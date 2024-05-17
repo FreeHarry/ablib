@@ -4,10 +4,10 @@ include .gitignore
 include .gitattributes
 include *.txt *.md *.toml
 include MANIFEST.in
-include dev/*.txt
 include extra/*.bat
 include src/ablib/*.pyi
 
+graft dev
 graft tests
 
 prune tests/cache

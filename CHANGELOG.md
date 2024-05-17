@@ -2,6 +2,20 @@
 All notable changes to the Assorted Base Library (ablib) will be documented in
 this file.
 
+## [1.1.2] - 2024-05-17
+
+### Changed
+- Improve build process for the package and the documentation.
+- Use `ruff` linter and formatter.
+- Some optimizations in consideration to new Python 3.12.
+- Code refactoring.
+
+### Fixed
+- Invalid escape sequences in string literals in relation to `SyntaxWarning` in
+  new Python 3.12.
+- Linter warnings.
+- Minor bugfixes and stability improvements.
+
 ## [1.1.1] - 2020-05-14
 
 ### Changed
@@ -25,5 +39,5 @@ this file.
 Initial release.
 
 ---
-The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
-and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/)
+and this project adheres to [PEP 440 Versioning](https://peps.python.org/pep-0440/).

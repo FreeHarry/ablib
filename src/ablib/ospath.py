@@ -481,20 +481,20 @@ def get_info2pattern(pattern, normalize=False):
       [windows]).
     - Pattern can have wildcards (*, ?).
     - Excluding pattern operates always after including pattern.
-    - After the path pattern one or more file filter pattern can be definied
+    - After the path pattern one or more file filter pattern can be defined
       (see function get_filter2pattern() for more details).
 
     Examples:
-    - c:/mypath
-    - c:/mypath|*.html
-    - c:/mypath/*
-    - c:/mypath/**
-    - c:/mypath/*|*.py|*.exe
-    - c:/mypath/**|*.py|*.exe
-    - !c:/mypath/*|*.py|*.exe
-    - c:/mypath/*|!*.pyc
-    - c:/mypath/*|*.py|!*config*|*.txt
-    - !c:/mypath/*|*.py|!*.pyc|*.txt
+    - c:\\mypath
+    - c:\\mypath|*.html
+    - c:\\mypath\\*
+    - c:\\mypath\\**
+    - c:\\mypath\\*|*.py|*.exe
+    - c:\\mypath\\**|*.py|*.exe
+    - !c:\\mypath\\*|*.py|*.exe
+    - c:\\mypath\\*|!*.pyc
+    - c:\\mypath\\*|*.py|!*config*|*.txt
+    - !c:\\mypath\\*|*.py|!*.pyc|*.txt
     """
     sections = pattern.split("|", 1) + [""]
     pattern = sections[0]

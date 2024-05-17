@@ -44,7 +44,6 @@ def get_dlg(parent, caption, pkg_info):
         description,
         "",
         "Version: {version}",
-        "Date: {date}",
         "Build: {buildtimestr}",
         "Author: {author}",
         "Support: {author_email}",
