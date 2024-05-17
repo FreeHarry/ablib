@@ -1,0 +1,14 @@
+# Requirements for development
+
+# Seeders
+build
+pip
+setuptools
+wheel
+
+# General
+ruff
+wxPython
+
+# Only on windows machines
+pywin32; sys_platform == 'win32'

@@ -1,0 +1,56 @@
+[build-system]
+build-backend = "setuptools.build_meta"
+requires = ["setuptools"]
+
+[project]
+name = "ablib"
+authors = [{name = "Harald Hanöfner", email = ""}]
+classifiers = [
+  "Development Status :: 5 - Production/Stable",
+  "Operating System :: Microsoft :: Windows",
+  "Operating System :: POSIX",
+  "Operating System :: MacOS",
+  "Intended Audience :: Developers",
+  "Topic :: Software Development :: Libraries",
+  "License :: OSI Approved :: MIT License",
+  "Programming Language :: Python",
+]
+dependencies = [
+  "build",
+  "pywin32; os_name == 'nt'",
+  "setuptools",
+  "wheel",
+]
+description = "Assorted Base Library (ablib) bundles general modules and tools for general use."
+dynamic = ["version"]
+keywords = ["library", "tools", "general", "base", "modules"]
+license = {text = "MIT License"}
+readme = "README.md"
+requires-python = ">=3.11"
+
+[project.optional-dependencies]
+gui = ["wxPython"]
+
+[project.scripts]
+builddoc = "ablib.tools.builddoc:launch"
+buildimglib = "ablib.tools.buildimglib:launch"
+buildpkg = "ablib.tools.buildpkg:launch"
+
+[tool.setuptools]
+license-files = ["LICENSE.txt"]
+zip-safe = false
+
+[tool.setuptools.dynamic]
+version = {attr = "ablib.VERSION"}
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.ruff]
+builtins = ["_", "ngettext", "pgettext"]
+line-length = 80
+show-fixes = true
+
+[tool.ruff.lint]
+fixable = ["I", "W605"]
+select = ["I", "E4", "E7", "E9", "F", "W605"]

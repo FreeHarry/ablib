@@ -1,0 +1,982 @@
+# ============================================================================ #
+# Author and Copyright © 2004-2024 Harald Hanöfner
+# MIT License
+# ============================================================================ #
+
+"""
+Editor, inherited and partially extend from wx.stc.
+"""
+
+import re
+
+import wx
+from wx import stc as stc
+
+# Some default settings
+MARKER_NUMBER = 0
+INDIC_SMART_HIGHLIGHT = 0
+NONE_WORD_CHARS = re.escape(
+    """\t\n\x0b\x0c\r !"#$%&'()*+,-./:;<=>?@[\\]^`{|}~"""
+)
+
+
+class Stc(stc.StyledTextCtrl):
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+
+        # Special state variables
+        self.act_margin_text_length = 0
+        self.act_view_state = None
+        self.break_smart_highlighting = False
+
+        # Set smart highlighting indicator
+        self.indicators = {}
+        self.IndicatorSetStyle(INDIC_SMART_HIGHLIGHT, stc.STC_INDIC_ROUNDBOX)
+        self.IndicatorSetForeground(INDIC_SMART_HIGHLIGHT, "green")
+        self.IndicatorSetUnder(INDIC_SMART_HIGHLIGHT, True)
+        self.IndicatorSetAlpha(INDIC_SMART_HIGHLIGHT, 50)
+
+        # Own options
+        self.comment_marker = ""
+        self.show_matched_braces = False
+        self.smart_highlighting = True
+        self.smart_highlighting_word = True
+        self.auto_margin_width = True
+
+        # Set default options for all languages
+        self.SetSelBackground(True, "#F0E68C")
+        self.SetCaretWidth(2)
+        self.SetCaretForeground("RED")
+        self.SetCaretLineVisible(True)
+        self.SetCaretLineBackground("#F0F8FF")
+        self.SetTabWidth(4)
+        self.SetUseTabs(False)
+        self.SetEndAtLastLine(False)
+        self.EmptyUndoBuffer()
+        self.SetVirtualSpaceOptions(1)
+
+        # Extra options
+        # self.SetBufferedDraw(True)
+        # self.SetProperty("tab.timmy.whinge.level", "1")
+        # self.SetViewWhiteSpace(True)
+        # self.SetViewEOL(True)
+        # self.SetEOLMode(stc.STC_EOL_LF)
+        # self.SetEOLMode(stc.STC_EOL_CRLF)
+        # self.SetEdgeMode(stc.STC_EDGE_LINE)
+        # self.SetEdgeColumn(79)
+        # self.SetAdditionalSelectionTyping(True)
+
+        # Wrap options
+        self.SetWrapMode(stc.STC_WRAP_NONE)
+
+        # Set default margin for all languages
+        self.SetMarginType(0, stc.STC_MARGIN_NUMBER)
+
+        # Set default marker margin for all languages
+        self.SetMarginType(1, stc.STC_MARGIN_SYMBOL)
+        self.SetMarginSensitive(1, True)
+        self.SetMarginWidth(1, 16)
+        self.MarkerDefine(
+            MARKER_NUMBER, stc.STC_MARK_SHORTARROW, "#CCFF00", "RED"
+        )
+
+        # Set visible policy
+        self.SetVisiblePolicy(stc.STC_VISIBLE_SLOP, 30)
+        self.SetYCaretPolicy(stc.STC_CARET_JUMPS | stc.STC_CARET_EVEN, 30)
+        self.SetXCaretPolicy(stc.STC_CARET_JUMPS | stc.STC_CARET_EVEN, 30)
+
+        # Events
+        self.Bind(stc.EVT_STC_UPDATEUI, self.update_ui)
+        self.Bind(stc.EVT_STC_MARGINCLICK, self.margin_click)
+        self.Bind(stc.EVT_STC_PAINTED, self.painted)
+        self.Bind(wx.EVT_RIGHT_DOWN, self.show_popup)
+        self.Bind(wx.EVT_KEY_DOWN, self.keystroke_all)
+
+    # ========== #
+
+    def __smart_highlighting(self, firstline, endline):
+        # Clear last temporary smart highlighting
+        self.clear_indicators(INDIC_SMART_HIGHLIGHT)
+
+        # Is selection?
+        selstart, selend = self.GetSelection()
+        if selstart == selend:
+            return
+
+        # Is multiple line selection?
+        if len(self.get_select_lines()) > 1:
+            return
+
+        # Is selection a word?
+        if self.smart_highlighting_word:
+            if not self.is_word(selstart, selend):
+                return
+
+        # Set regular expression; wx.stc use utf-8 internally, so we have to
+        # work with the raw data to get a correct selection
+        textlengh = self.GetTextLength()
+        seltext = self.GetSelectedText()
+        findword = re.compile(re.escape(seltext).encode("utf-8"), re.I)
+
+        # Iterate over displayed lines
+        self.break_smart_highlighting = False
+        for ln in range(firstline, endline + 1):
+            line = self.GetLineRaw(ln)
+            linepos = self.PositionFromLine(ln)
+
+            match = findword.search(line)
+            while line and match:
+                if self.break_smart_highlighting:
+                    self.break_smart_highlighting = False
+                    return
+                i, j = match.span()
+                match = findword.search(line, j)
+                if linepos + i == selstart and linepos + j == selend:
+                    continue  # exclude current selection
+
+                if self.smart_highlighting_word:
+                    if not self.is_word(linepos + i, linepos + j):
+                        continue
+
+                # Set styling
+                self.SetIndicatorCurrent(INDIC_SMART_HIGHLIGHT)
+                self.IndicatorFillRange(linepos + i, j - i)
+                indic = self.indicators.setdefault(
+                    INDIC_SMART_HIGHLIGHT, [textlengh]
+                )
+                indic.append((linepos + i, j - i))
+
+    # ========== #
+
+    def show_popup(self, evt):
+        # Set carret to popup menu position, if no selection
+        if not self.get_selection_length():
+            pos = self.PositionFromPoint(evt.GetPosition())
+            self.SetSelection(pos, pos)
+
+        popupmenu = wx.Menu()
+
+        # Helper function
+        def bypass(*args):
+            func = args[0]
+
+            def execute(*rest, **kwrest):
+                return func(*args[1:])
+
+            return execute
+
+        item = wx.MenuItem(popupmenu, -1, "Undo")
+        popupmenu.Append(item)
+        self.Bind(wx.EVT_MENU, bypass(self.Undo), item)
+        item.Enable(self.CanUndo())
+
+        item = wx.MenuItem(popupmenu, -1, "Redo")
+        popupmenu.Append(item)
+        self.Bind(wx.EVT_MENU, bypass(self.Redo), item)
+        item.Enable(self.CanRedo())
+
+        popupmenu.AppendSeparator()
+        item = wx.MenuItem(popupmenu, -1, "Cut")
+        popupmenu.Append(item)
+        self.Bind(wx.EVT_MENU, bypass(self.Cut), item)
+        item.Enable(self.get_selection_length())
+
+        item = wx.MenuItem(popupmenu, -1, "Copy")
+        popupmenu.Append(item)
+        self.Bind(wx.EVT_MENU, bypass(self.Copy), item)
+        item.Enable(self.get_selection_length())
+
+        item = wx.MenuItem(popupmenu, -1, "Paste")
+        popupmenu.Append(item)
+        self.Bind(wx.EVT_MENU, bypass(self.Paste), item)
+        item.Enable(self.CanPaste())
+
+        item = wx.MenuItem(popupmenu, -1, "Delete")
+        popupmenu.Append(item)
+        self.Bind(wx.EVT_MENU, bypass(self.Clear), item)
+        item.Enable(self.get_selection_length())
+
+        popupmenu.AppendSeparator()
+        item = wx.MenuItem(popupmenu, -1, "Select all")
+        popupmenu.Append(item)
+        self.Bind(wx.EVT_MENU, bypass(self.SelectAll), item)
+
+        if self.smart_highlighting:
+            item = wx.MenuItem(
+                popupmenu,
+                -1,
+                "Smart highlighting only words",
+                kind=wx.ITEM_CHECK,
+            )
+            popupmenu.Append(item)
+            self.Bind(
+                wx.EVT_MENU,
+                bypass(
+                    self.set_smart_highlighting,
+                    True,
+                    self.smart_highlighting_word ^ 1,
+                ),
+                item,
+            )
+            item.Check(self.smart_highlighting_word)
+
+        popupmenu.AppendSeparator()
+        item = wx.MenuItem(popupmenu, -1, "Modify digits")
+        popupmenu.Append(item)
+        self.Bind(wx.EVT_MENU, bypass(self.modify_digits), item)
+
+        # Allow extending popup menu from outside
+        self.extend_popup(popupmenu)
+
+        x, y = evt.GetPosition()
+        self.PopupMenu(popupmenu, (x, y))
+        popupmenu.Destroy()
+        self.Update()
+        evt.Skip()
+
+    def extend_popup(self, popupmenu):
+        """Override this function to extend standard popup menu"""
+        pass
+
+    # ========== #
+
+    def update_ui(self, evt):
+        if self.show_matched_braces:
+            self.mark_matched_braces()
+        self.visible_view_is_changed()
+        evt.Skip()
+
+    def painted(self, evt):
+        self.visible_view_is_changed()
+        evt.Skip()
+
+    def keystroke_all(self, evt):
+        key = evt.GetKeyCode()
+        if not evt.AltDown():
+            if evt.ControlDown() and evt.ShiftDown():
+                if key == wx.WXK_DOWN:
+                    self.move_lines_down()
+                elif key == wx.WXK_UP:
+                    self.move_lines_up()
+            elif evt.ControlDown():
+                if key == 81:
+                    self.comment_block()
+            elif evt.ShiftDown():
+                if key == wx.WXK_F2:
+                    self.previous_bookmark()
+            elif key == wx.WXK_F2:
+                self.next_bookmark()
+        evt.Skip()
+
+    def margin_click(self, evt):
+        margin = evt.GetMargin()
+        if margin == 1:
+            curline = self.LineFromPosition(evt.GetPosition())
+
+            if self.MarkerGet(curline) & (1 << MARKER_NUMBER):
+                self.MarkerDelete(curline, MARKER_NUMBER)
+            else:
+                self.MarkerAdd(curline, MARKER_NUMBER)
+
+        elif margin == 2:
+            # Fold and unfold as needed
+            if evt.GetShift() or evt.GetControl():
+                self.fold_all()
+            else:
+                curline = self.LineFromPosition(evt.GetPosition())
+                if self.GetFoldLevel(curline) & stc.STC_FOLDLEVELHEADERFLAG:
+                    self.ToggleFold(curline)
+
+            self.visible_view_is_changed(True)
+        evt.Skip()
+
+    # ========== #
+
+    def visible_view_is_changed(self, reset=False):
+        self.break_smart_highlighting = True
+        area = self.get_visible_area()
+        curstate = (area, self.GetSelection())
+
+        if self.act_view_state == curstate and not reset:
+            return
+        self.act_view_state = curstate
+
+        #
+        if self.auto_margin_width:
+            self.set_line_num_margin_auto_width()
+        if self.smart_highlighting:
+            self.__smart_highlighting(*area)
+
+    # ========== #
+
+    def set_line_wrapping(self, state=True, indentation=-1):
+        if state:
+            self.SetWrapMode(stc.STC_WRAP_WORD)
+        else:
+            self.SetWrapMode(stc.STC_WRAP_NONE)
+            return
+
+        if indentation < 0:
+            self.SetWrapIndentMode(stc.STC_WRAPINDENT_SAME)
+        elif not indentation:
+            self.SetWrapIndentMode(stc.STC_WRAPINDENT_FIXED)
+        else:
+            self.SetWrapIndentMode(stc.STC_WRAPINDENT_INDENT)
+            self.SetWrapStartIndent(indentation)
+
+    # ========== #
+
+    def set_show_matched_braces(self, state=True):
+        self.show_matched_braces = state
+
+    def set_comment_marker(self, marker):
+        self.comment_marker = marker
+
+    def set_smart_highlighting(self, state=True, only_words=True):
+        self.smart_highlighting = state
+        self.smart_highlighting_word = only_words
+        if state:
+            self.__smart_highlighting(*self.get_visible_area())
+        else:
+            # Clear last temporary smart highlighting
+            self.clear_indicators(INDIC_SMART_HIGHLIGHT)
+
+    # ========== #
+
+    def is_word(self, start, end, checker=None):
+        # Is sel?
+        if start == end:
+            return
+
+        # Is multiline?
+        curline = self.LineFromPosition(start)
+        if curline != self.LineFromPosition(end):
+            return
+
+        # Check char before selection
+        if self.PositionFromLine(curline) < start:
+            if self.GetTextRange(start - 1, start) not in NONE_WORD_CHARS:
+                return
+
+        # Check char after selection
+        if self.GetLineEndPosition(curline) > end:
+            if self.GetTextRange(end, end + 1) not in NONE_WORD_CHARS:
+                return
+
+        # Check selected text
+        if not checker:
+            checker = re.compile(r"^[^{}]+$".format(NONE_WORD_CHARS))
+        return checker.match(self.GetTextRange(start, end))
+
+    def select_word(self):
+        self.WordLeft()
+        self.WordRightEndExtend()
+
+    def select_whole_line(self, startline, endline=None):
+        if endline is None:
+            endline = startline
+        self.SetSelection(
+            self.PositionFromLine(startline), self.GetLineEndPosition(endline)
+        )
+
+    def select_whole_line_to_pos(self, start, end=None):
+        if end is None:
+            end = start
+        self.select_whole_line(
+            self.LineFromPosition(start), self.LineFromPosition(end)
+        )
+
+    def get_selection_length(self):
+        p1, p2 = self.GetSelection()
+        return p2 - p1
+
+    def get_rect_selection_cols(self):
+        if self.SelectionIsRectangle():
+            start = self.GetRectangularSelectionAnchor()
+            end = self.GetRectangularSelectionCaret()
+            anchorspace = self.GetRectangularSelectionAnchorVirtualSpace()
+            caretspace = self.GetRectangularSelectionCaretVirtualSpace()
+            if start > end:
+                start_col = self.GetColumn(end) + caretspace
+                end_col = self.GetColumn(start) + anchorspace
+            else:
+                start_col = self.GetColumn(start) + anchorspace
+                end_col = self.GetColumn(end) + caretspace
+            return start_col, end_col
+
+    def get_select_lines(self, extend_selection=False):
+        start, end = self.GetSelection()
+        startline = self.LineFromPosition(start)
+        endline = self.LineFromPosition(end)
+        if extend_selection:
+            self.select_whole_line(startline, endline)
+        return list(range(startline, endline + 1))
+
+    def get_select_text_lines(self, extend_selection=False):
+        return [
+            self.GetLine(ln) for ln in self.get_select_lines(extend_selection)
+        ]
+
+    def get_visible_area(self):
+        pos = self.PositionFromPoint(wx.Point(0, 0))
+        firstline = self.LineFromPosition(pos)
+        pos = self.PositionFromPoint(wx.Point(0, self.GetSize().GetHeight()))
+        endline = self.LineFromPosition(pos)
+        return firstline, endline
+
+    def set_visible_area(self, firstline, endline):
+        self.ScrollToLine(firstline)
+        self.ScrollToLine(endline)
+        self.ScrollToLine(firstline)
+
+    def clear_indicators(self, indic):
+        # Clear last temporary smart indicators
+        if indic in self.indicators:
+            cur_text_lenght = self.GetTextLength()
+            if self.indicators[indic][0] != cur_text_lenght:
+                # If text length changed, reset indicators in full text
+                self.SetIndicatorCurrent(INDIC_SMART_HIGHLIGHT)
+                self.IndicatorClearRange(0, cur_text_lenght)
+            else:
+                # Reset indicators only in affected text
+                for pos, lenght in self.indicators[indic][1:]:
+                    self.SetIndicatorCurrent(INDIC_SMART_HIGHLIGHT)
+                    self.IndicatorClearRange(pos, lenght)
+
+            del self.indicators[indic]
+
+    def ensure_visible_intelligent(self, pos=None):
+        if pos is None:
+            pos = self.GetCurrentPos()
+
+        line = self.LineFromPosition(pos)
+        self.EnsureCaretVisible()
+        self.EnsureVisibleEnforcePolicy(line)
+
+    # ========== #
+
+    def set_line_num_margin_auto_width(self):
+        line = self.get_visible_area()[1]
+
+        textlength = len(str(line + 1)) + 1
+        if textlength < 4:
+            textlength = 4
+        if textlength == self.act_margin_text_length:
+            return
+        self.act_margin_text_length = textlength
+        width = self.TextWidth(stc.STC_STYLE_LINENUMBER, "_" * textlength)
+        self.SetMarginWidth(0, width)
+
+    # ========== #
+
+    def next_bookmark(self):
+        self.jump_to_bookmark(1)
+
+    def previous_bookmark(self):
+        self.jump_to_bookmark(-1)
+
+    def jump_to_bookmark(self, direction=1):
+        # Set search attr
+        if direction == -1:
+            searcher = self.MarkerPrevious
+            end = self.GetLineCount()
+        else:
+            searcher = self.MarkerNext
+            end = 0
+
+        # Jump to startline
+        curline = self.GetCurrentLine()
+        if self.MarkerGet(curline) & (1 << MARKER_NUMBER):
+            curline += direction
+
+        # Find bookmark
+        nextline = searcher(curline, (1 << MARKER_NUMBER))
+        if nextline == -1:
+            nextline = searcher(end, (1 << MARKER_NUMBER))
+            if nextline == -1:
+                return
+
+        # Jump to bookmark
+        nextpos = self.PositionFromLine(nextline)
+        self.ensure_visible_intelligent(nextpos)
+        self.SetSelection(nextpos, nextpos)
+
+    def delete_all_bookmarks(self):
+        self.MarkerDeleteAll(MARKER_NUMBER)
+
+    # ========== #
+
+    def mark_next(self, wrap=True):
+        """Mark next volatile word"""
+        if not self.get_selection_length():
+            self.select_word()
+
+        p1, p2 = self.GetSelection()
+        text = self.GetSelectedText()
+        self.SetSelection(p2, p2)
+        self.SearchAnchor()
+
+        pos = self.SearchNext(stc.STC_FIND_MATCHCASE, text)
+        if pos == -1:
+            if not wrap:
+                return False
+            self.DocumentStart()
+            self.SearchAnchor()
+            pos = self.SearchNext(stc.STC_FIND_MATCHCASE, text)
+
+        # Reset selection, to correct ensure visible
+        p1, p2 = self.GetSelection()
+        self.SetSelection(p1, p2)
+        self.ensure_visible_intelligent()
+        return True
+
+    def mark_prev(self, wrap=True):
+        """Mark previous volatile word"""
+        if not self.get_selection_length():
+            self.select_word()
+
+        p1, p2 = self.GetSelection()
+        text = self.GetSelectedText()
+        self.SetSelection(p1, p1)
+        self.SearchAnchor()
+
+        pos = self.SearchPrev(stc.STC_FIND_MATCHCASE, text)
+        if pos == -1:
+            if not wrap:
+                return False
+            self.DocumentEnd()
+            self.SearchAnchor()
+            pos = self.SearchPrev(stc.STC_FIND_MATCHCASE, text)
+
+        # Reset selection, to correct ensure visible
+        p1, p2 = self.GetSelection()
+        self.SetSelection(p1, p2)
+        self.ensure_visible_intelligent()
+        return True
+
+    # ========== #
+
+    def comment_block(self):
+        """Comment/uncomment a selected block"""
+        if not self.comment_marker:
+            return
+        self.BeginUndoAction()
+        start, end = self.GetSelection()
+        comlen = len(self.comment_marker)
+        for i, n in enumerate(self.get_select_lines()):
+            pos = self.GetLineIndentPosition(n)
+            if self.GetLine(n).rstrip():
+                char = self.GetTextRange(pos, pos + comlen)
+                if char == self.comment_marker:
+                    if not i:
+                        start -= comlen
+                    end -= comlen
+                    self.SetSelection(pos, pos + comlen)
+                    self.ReplaceSelection("")
+                else:
+                    if not i:
+                        start += comlen
+                    end += comlen
+                    self.InsertText(pos, self.comment_marker)
+
+        self.SetSelection(start, end)
+        self.EndUndoAction()
+
+    def move_lines_up(self):
+        """Move lines up"""
+        # Extend selection to whole lines
+        lines = self.get_select_lines(True)
+
+        # Check document start
+        prev_lineno = lines[0] - 1
+        if prev_lineno < 0:
+            return
+
+        self.BeginUndoAction()
+
+        # Cut previous line
+        prev_line = self.GetLine(prev_lineno)
+        self.GotoPos(self.PositionFromLine(prev_lineno))
+        self.LineDelete()
+
+        # Transponse lines up
+        self.InsertText(self.PositionFromLine(lines[-1]), prev_line)
+
+        # Refresh selection
+        self.SetSelection(
+            self.PositionFromLine(lines[0] - 1),
+            self.GetLineEndPosition(lines[-1] - 1),
+        )
+
+        self.EndUndoAction()
+
+    def move_lines_down(self):
+        """Move lines down"""
+        # Extend selection to whole lines
+        lines = self.get_select_lines(True)
+
+        # Check document end
+        next_lineno = lines[-1] + 1
+        if next_lineno == self.GetLineCount():
+            return
+
+        self.BeginUndoAction()
+
+        # Cut next line
+        next_line = self.GetLine(next_lineno)
+        self.GotoPos(self.PositionFromLine(next_lineno))
+        self.LineDelete()
+
+        # Transponse lines down; allow vertical space extending
+        if not next_line or next_line[-1] not in "\r\n":
+            self.GotoPos(self.PositionFromLine(lines[0]))
+            self.NewLine()
+        self.InsertText(self.PositionFromLine(lines[0]), next_line)
+
+        # Refresh selection
+        self.SetSelection(
+            self.PositionFromLine(lines[0] + 1),
+            self.GetLineEndPosition(lines[-1] + 1),
+        )
+
+        self.EndUndoAction()
+
+    def fold_all(self):
+        """Expand/close all foldes"""
+        line_count = self.GetLineCount()
+        expanding = True
+
+        # Find out if we are folding or unfolding
+        for lineno in range(line_count):
+            if self.GetFoldLevel(lineno) & stc.STC_FOLDLEVELHEADERFLAG:
+                expanding = not self.GetFoldExpanded(lineno)
+                break
+
+        lineno = 0
+        while lineno < line_count:
+            level = self.GetFoldLevel(lineno)
+            if (
+                level & stc.STC_FOLDLEVELHEADERFLAG
+                and (level & stc.STC_FOLDLEVELNUMBERMASK)
+                == stc.STC_FOLDLEVELBASE
+            ):
+                if expanding:
+                    self.SetFoldExpanded(lineno, True)
+                    lineno = self.expand_fold(lineno, True)
+                    lineno = lineno - 1
+                else:
+                    last_child = self.GetLastChild(lineno, -1)
+                    self.SetFoldExpanded(lineno, False)
+
+                    if last_child > lineno:
+                        self.HideLines(lineno + 1, last_child)
+
+            lineno = lineno + 1
+
+    def expand_fold(self, line, doExpand, force=False, vis_levels=0, level=-1):
+        """Expand/close one fold"""
+        last_child = self.GetLastChild(line, level)
+        line = line + 1
+
+        while line <= last_child:
+            if force:
+                if vis_levels > 0:
+                    self.ShowLines(line, line)
+                else:
+                    self.HideLines(line, line)
+            else:
+                if doExpand:
+                    self.ShowLines(line, line)
+
+            if level == -1:
+                level = self.GetFoldLevel(line)
+
+            if level & stc.STC_FOLDLEVELHEADERFLAG:
+                if force:
+                    if vis_levels > 1:
+                        self.SetFoldExpanded(line, True)
+                    else:
+                        self.SetFoldExpanded(line, False)
+                    line = self.expand_fold(
+                        line, doExpand, force, vis_levels - 1
+                    )
+
+                else:
+                    if doExpand and self.GetFoldExpanded(line):
+                        line = self.expand_fold(
+                            line, True, force, vis_levels - 1
+                        )
+                    else:
+                        line = self.expand_fold(
+                            line, False, force, vis_levels - 1
+                        )
+            else:
+                line = line + 1
+
+        return line
+
+    def mark_matched_braces(self):
+        """Mark matched braces"""
+        # Check for matching braces
+        brace_at_caret = -1
+        brace_opposite = -1
+        char_before = None
+        caret_pos = self.GetCurrentPos()
+
+        if caret_pos > 0:
+            char_before = self.GetCharAt(caret_pos - 1)
+
+        # Check before
+        if char_before and chr(char_before) in "[]{}()":
+            brace_at_caret = caret_pos - 1
+
+        # Check after
+        if brace_at_caret < 0:
+            char_after = self.GetCharAt(caret_pos)
+            if char_after and chr(char_after) in "[]{}()":
+                brace_at_caret = caret_pos
+
+        if brace_at_caret >= 0:
+            brace_opposite = self.BraceMatch(brace_at_caret)
+
+        if brace_at_caret != -1 and brace_opposite == -1:
+            self.BraceBadLight(brace_at_caret)
+        else:
+            self.BraceHighlight(brace_at_caret, brace_opposite)
+
+    def modify_digits(self):
+        """Shows an dialog to modify digits in [selected] text"""
+        # Open dialog
+        dlg = CalcDlg(self, "Modify digits...")
+        if dlg.ShowModal() != wx.ID_OK:
+            return
+
+        # We have to work with the raw data to get a correct selection
+        op = dlg.get_operation().encode("utf-8")
+        ign_minus = dlg.is_minus_ignore()
+        dlg.Destroy()
+
+        ### subfunction ###
+        counter = [None]
+
+        def do_op(bytstr):
+            """Execute the operation and return the result in original format"""
+            try:
+                # Find the digit position
+                if op.startswith(b"="):
+                    initial, inc = op[1:], b""
+                    if b";" in op:
+                        initial, inc = op[1:].split(b";")
+                    if not initial:
+                        return bytstr
+                    elif counter[0] is None:
+                        counter[0] = int(initial)
+                    else:
+                        counter[0] = eval(
+                            b"%s+%s" % (counter[0], (inc or b"0"))
+                        )
+                    return b"%i" % counter[0]
+                else:
+                    dpos = bytstr.rfind(b".")
+                    dpos_op = op.rfind(b".")
+                    if dpos_op != -1:
+                        dpos = dpos_op
+
+                    if dpos == -1:
+                        fmt = b"%i"
+                    else:
+                        if b"." in op:
+                            fmt = b"%%.%if" % (len(op) - dpos - 1)
+                        else:
+                            fmt = b"%%.%if" % (len(bytstr) - dpos - 1)
+                    return fmt % float(eval(bytstr + op))
+            except Exception:
+                # Do nothing if any error occured
+                return bytstr
+
+        ###
+
+        # Set regular expression search for digits; wx.stc use utf-8 internally,
+        # so we have to work with the raw data to get a correct selection
+        if ign_minus:
+            regex = re.compile(rb"\d+\.\d+|\d+")
+        else:
+            regex = re.compile(rb"-?\d+\.\d+|-?\d+")
+
+        # Get selection
+        rectcols = self.get_rect_selection_cols()
+        startpos, endpos = self.GetSelection()
+        if rectcols:
+            anchorpos = self.GetRectangularSelectionAnchor()
+            if anchorpos > endpos:
+                endpos = anchorpos
+            else:
+                startpos = anchorpos
+
+        sel_origin = startpos
+        if startpos == endpos:
+            startpos, endpos = 0, self.GetTextLength()
+            sel_origin = startpos
+            text = self.GetTextRaw()
+            self.SelectAll()
+        else:
+            self.ClearSelections()
+            # Expand selection to whole lines
+            self.select_whole_line_to_pos(startpos, endpos)
+            blockstart = self.PositionFromLine(self.LineFromPosition(startpos))
+            startpos -= blockstart
+            endpos -= blockstart
+            text = self.GetSelectedTextRaw()
+
+        # Search first occurence
+        match = regex.search(text, startpos, endpos)
+        if not match:
+            return
+
+        # Find and execute operation in text
+        newtext = b""
+        prevpos = 0
+        while match:
+            fpos1, fpos2 = match.span()
+            newtext += text[prevpos:fpos1]
+
+            # If rectangle selection
+            if rectcols:
+                linestartpos = text.rfind(b"\n", 0, fpos1) + 1
+                lineendpos = text.find(b"\n", fpos1)
+                if lineendpos < 0:
+                    lineendpos = len(text)
+
+                rselpos1 = linestartpos + rectcols[0]
+                rselpos2 = lineendpos
+                if rselpos2 > linestartpos + rectcols[1]:
+                    rselpos2 = linestartpos + rectcols[1]
+
+                newline = b""
+                prevline = fpos1
+                submatch = regex.search(text, rselpos1, rselpos2)
+
+                # Find and execute operation in selected text inside line
+                while submatch:
+                    fsubpos1, fsubpos2 = submatch.span()
+                    newline += text[prevline:fsubpos1]
+                    newline += do_op(text[fsubpos1:fsubpos2])
+
+                    prevline = fsubpos2
+                    submatch = regex.search(text, prevline, rselpos2)
+
+                newtext += newline + text[prevline:lineendpos]
+                prevpos = lineendpos
+
+            # If standard selection
+            else:
+                newtext += do_op(text[fpos1:fpos2])
+                prevpos = fpos2
+
+            match = regex.search(text, prevpos, endpos)
+
+        newtext += text[prevpos:]
+
+        # Replace affected lines
+        firstline, endline = self.get_visible_area()
+        self.BeginUndoAction()
+        self.Freeze()
+        self.ReplaceSelection(newtext.decode("utf-8"))
+        self.SetSelection(sel_origin, sel_origin)  # restore start sel point
+        self.EnsureCaretVisible()
+        self.set_visible_area(firstline, endline)
+        self.Thaw()
+        self.EndUndoAction()
+
+
+# ============================================================================ #
+
+helpstr = """
+Follow operators are possible ...
+
++   addition (+number)
+-   subtraction (-number)
+*   multiplication (*number)
+/   division (/number)
+**   power (**number)
+=   increase or decrease (=start number; increment number)
+""".strip()
+
+_lastpos = [None, None]
+_lastvalues = ["", False]
+
+
+class CalcDlg(wx.Dialog):
+    def __init__(
+        self, parent, title, style=wx.DEFAULT_DIALOG_STYLE | wx.RESIZE_BORDER
+    ):
+        super().__init__(parent, -1, title, size=(-1, -1), style=style)
+        self.SetIcon(wx.GetApp().GetTopWindow().GetIcon())
+
+        self.parent = parent
+
+        msglabel1 = wx.StaticText(self, -1, "Operation: ")
+        self.textctrl1 = wx.TextCtrl(self, -1, _lastvalues[0], size=(200, -1))
+        msglabel2 = wx.StaticText(self, -1, "[?]")
+        msglabel2.Bind(wx.EVT_LEFT_DOWN, self.get_help_str, msglabel2)
+
+        self.cb1 = wx.CheckBox(self, -1, "Ignore minus")
+        self.cb1.SetValue(_lastvalues[1])
+
+        stline = wx.StaticLine(self, -1, style=wx.LI_HORIZONTAL)
+
+        btn1 = wx.Button(self, wx.ID_CANCEL, "Cancel")
+        self.Bind(wx.EVT_BUTTON, self.close_window, btn1)
+        btn1.SetDefault()
+
+        btn2 = wx.Button(self, wx.ID_OK, "Ok")
+        self.Bind(wx.EVT_BUTTON, self.close_window, btn2)
+        btn2.SetDefault()
+
+        sizer = wx.BoxSizer(wx.HORIZONTAL)
+        sizer.Add(msglabel1, 0, wx.ALIGN_CENTER_VERTICAL | wx.ALL, 3)
+        sizer.Add(self.textctrl1, 1, wx.EXPAND | wx.ALL, 3)
+        sizer.Add(msglabel2, 0, wx.ALIGN_CENTER_VERTICAL | wx.ALL, 3)
+
+        sizer2 = wx.BoxSizer(wx.HORIZONTAL)
+        sizer2.Add(btn1, 0, wx.EXPAND | wx.ALL, 3)
+        sizer2.Add(btn2, 0, wx.EXPAND | wx.ALL, 3)
+
+        sizer3 = wx.BoxSizer(wx.VERTICAL)
+        sizer3.Add(sizer, 0, wx.EXPAND | wx.ALL, 5)
+        sizer3.Add(self.cb1, 1, wx.EXPAND | wx.ALL, 8)
+        sizer3.Add(stline, 0, wx.EXPAND | wx.ALL, 5)
+        sizer3.Add(sizer2, 0, wx.ALIGN_RIGHT | wx.ALL, 5)
+
+        self.Bind(wx.EVT_CLOSE, self.close_window)
+
+        self.SetSizerAndFit(sizer3)
+        self.SetAutoLayout(True)
+        self.Layout()
+        if _lastpos[0]:
+            self.SetPosition(_lastpos[0])
+            self.SetSize(_lastpos[1])
+        else:
+            self.CenterOnParent()
+
+    # ========== #
+
+    def get_help_str(self, evt=None):
+        tip = wx.TipWindow(self, helpstr, 500)
+        return tip
+
+    def get_operation(self):
+        return self.textctrl1.GetValue().strip().replace(",", ".")
+
+    def is_minus_ignore(self):
+        return self.cb1.GetValue()
+
+    def close_window(self, evt):
+        _lastvalues[0] = self.get_operation()
+        _lastvalues[1] = self.is_minus_ignore()
+        _lastpos[0] = self.GetPosition()
+        _lastpos[1] = self.GetSize()
+        if self.parent and self.IsModal():
+            self.EndModal(evt.GetId())
+        else:
+            self.Destroy()

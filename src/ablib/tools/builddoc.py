@@ -1,0 +1,242 @@
+# ============================================================================ #
+# Author and Copyright © 2003-2024 Harald Hanöfner
+# MIT License
+# ============================================================================ #
+
+"""
+This is a python implementation of the default makefile that is built using
+sphinx-quickstart. It extends it with the additional builder ``auto`` and add
+the dependency of a python configuration file, named as ``make.py``.
+
+Build with ``auto`` builder using mode ``-b`` in ``sphinx-build``::
+
+    builddoc.py MAKE_PY auto
+
+Build everything else in make-mode using mode ``-M`` in ``sphinx-build``::
+
+    builddoc.py MAKE_PY
+    builddoc.py MAKE_PY html
+    builddoc.py MAKE_PY html -a -E
+    builddoc.py MAKE_PY txt
+    builddoc.py MAKE_PY gettext
+    builddoc.py MAKE_PY linkcheck
+    builddoc.py MAKE_PY clean
+
+Show default help of ``sphinx-build`` command::
+
+    # List available builders
+    builddoc.py MAKE_PY help
+
+    # Show the help message
+    builddoc.py MAKE_PY --help
+
+    See https://www.sphinx-doc.org/en/master/man/sphinx-build.html.
+
+Conventional building (just for information and as reminder)::
+
+    Linux:
+
+    make html
+    make gettext && sphinx-intl update -p build/gettext -l de
+
+    Windows:
+
+    ./make.bat html
+    ./make.bat gettext "&" sphinx-intl update -p build/gettext -l de
+
+Default configuration (which can be changed in ``make.py``):
+
+    - sourcedir: "source"
+    - builddir: "build"
+    - sphinxopts: ""
+    - translations: []
+    - builders: ["html"]
+    - hhc: ""
+    - preprocess: None
+    - postprocess: None
+"""
+
+import importlib.util
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+IS_WINNT = os.name == "nt"
+
+# Default options; you can set these variables from the command line.
+SPHINXBUILD = Path(os.getenv("SPHINXBUILD", "sphinx-build"))
+SPHINXINTL = Path(os.getenv("SPHINXINTL", "sphinx-intl"))
+
+# This is the default configuration buffer. It designates all necessary
+# sections and options.
+DEFAULT_CONFIG = {
+    # Default sphinx options
+    "sourcedir": "source",
+    "builddir": "build",
+    "sphinxopts": "",
+    # Builddoc related options; only used with builders 'gettext' and 'auto'
+    "translations": [],
+    # Builddoc related options; only used with builder 'auto'
+    "builders": ["html"],
+    "hhc": "",
+    # Process-options take a function with 3 args: lang, builder, builddir
+    "preprocess": None,
+    "postprocess": None,
+}
+
+# ============================================================================ #
+
+
+def load_config(path):
+    """Load the configuration from the given python file."""
+    spec = importlib.util.spec_from_file_location("builddoc_makepy", path)
+    config = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(config)
+
+    for name in DEFAULT_CONFIG:
+        if not hasattr(config, name):
+            setattr(config, name, DEFAULT_CONFIG[name])
+    return config
+
+
+def get_default_sphinx_env():
+    """Get the default environment for running sphinx as subprocess."""
+    env = os.environ.copy()
+    bin = "Scripts" if IS_WINNT else "bin"
+    # TODO: On windows `env` cannot override the PATH environment variable if
+    # `shell=False`.
+    env["PATH"] = str(Path(sys.exec_prefix, bin)) + os.pathsep + env["PATH"]
+    return env
+
+
+def get_full_builddir(builder, lang=""):
+    """Return the build dir for the given language"""
+    subdir = f"{builder}-{lang}" if lang not in ["", "en"] else builder
+    return Path(BUILDDIR, subdir)
+
+
+def run_process(command, **kwargs):
+    """Run the specified command in a subprocess"""
+    sys.stdout.flush()  # Do flushing possible pending messages!
+    p = subprocess.run(command, env=ENVIRONMENT, **kwargs)
+    return p
+
+
+def cli_build(builder, languages=""):
+    """Build to command line options, using the ``-M`` mode (make-mode)."""
+    command = [SPHINXBUILD]
+    if builder:
+        command += ["-M", builder, SOURCEDIR, BUILDDIR] + SPHINXOPTS
+    else:
+        command += SPHINXOPTS
+    run_process(command)
+
+    # Just add translations
+    if builder == "gettext" and languages:
+        target = get_full_builddir(builder)
+        command = [SPHINXINTL, "update", "-p", target, "-l", languages]
+        run_process(command)
+
+
+def auto_build(config):
+    """Build with builder ``auto``, using the ``-b`` mode."""
+    translations = ["en"] + config.translations
+    for lang in translations:
+        for builder in config.builders:
+            builddir = get_full_builddir(builder, lang)
+            print(f"Auto-build <{builddir}>")
+
+            # Run the pre process
+            if config.preprocess:
+                config.preprocess(lang, builder, builddir)
+
+            # Do building
+            command = (
+                [
+                    SPHINXBUILD,
+                    "-b",
+                    builder,
+                    "-d",
+                    Path(BUILDDIR, "doctrees"),
+                    "-D",
+                    f"language={lang}",
+                ]
+                + SPHINXOPTS
+                + [SOURCEDIR, builddir]
+            )
+            run_process(command)
+
+            # Compile htmlhelp
+            if builder == "htmlhelp" and config.hhc and IS_WINNT:
+                print("Running HTML Help Workshop")
+                hhp = list(Path(builddir, builder).glob("*.hhp"))[0]
+                command = [config.hhc, hhp]
+                p = run_process(command, capture_output=True, text=True)
+                if not p.returncode:
+                    # For the HTML Help Workshop, returncode=0 is an error
+                    # and returncode=1 is ok!
+                    print(f"Error: {p.stdout}")
+                else:
+                    print("build succeeded.")
+            print()
+
+            # Run the post process
+            if config.postprocess:
+                config.postprocess(lang, builder, builddir)
+
+
+# ============================================================================ #
+
+
+def build(make_py, *args):
+    """Build the documentation according the given ``make_py`` configuration
+    file and control the build process by the ``*args``.
+
+    The builder ``auto`` is using the ``-b`` mode, while running sphinx-build.
+    All other modes are using the ``-M`` mode (make-mode). For the differences,
+    see on https://www.sphinx-doc.org/en/master/man/sphinx-build.html.
+    """
+    cfgpath = Path(make_py).resolve()
+    if not (cfgpath.name.lower() == "make.py" and cfgpath.exists()):
+        raise ValueError("The first argument must be a valid make.py!")
+
+    config = load_config(cfgpath)
+    global ENVIRONMENT, SOURCEDIR, BUILDDIR, SPHINXOPTS
+    ENVIRONMENT = get_default_sphinx_env()
+    SOURCEDIR = Path(config.sourcedir)
+    BUILDDIR = Path(config.builddir)
+    SPHINXOPTS = config.sphinxopts + list(args[1:])
+
+    cwd = os.getcwd()
+    try:
+        # We change the working directory to the directory of the make_py,
+        # because this is the base root for relative paths defined therein.
+        os.chdir(cfgpath.parent)
+        if args and args[0] == "auto":
+            auto_build(config)
+        else:
+            builder = args[0] if args else "help"
+            if builder.startswith("-"):
+                SPHINXOPTS.append(builder)
+                builder = ""
+            languages = ",".join(config.translations)
+            cli_build(builder, languages)
+    finally:
+        # Reset original working directory.
+        os.chdir(cwd)
+
+
+def launch():
+    """Run as cli-tool."""
+    argv = sys.argv[1:]
+    if not argv:
+        print("Give me a make.py and valid options.")
+    else:
+        build(*argv)
+
+
+# ============================================================================ #
+
+if __name__ == "__main__":
+    launch()

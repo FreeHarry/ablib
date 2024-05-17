@@ -1,0 +1,15 @@
+# Definition rules for additional files within this package
+
+include .gitignore
+include .gitattributes
+include *.txt *.md *.toml
+include MANIFEST.in
+include dev/*.txt
+include extra/*.bat
+include src/ablib/*.pyi
+
+graft tests
+
+prune tests/cache
+
+global-exclude *.py[cod]

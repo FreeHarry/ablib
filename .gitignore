@@ -1,0 +1,26 @@
+# Byte-compiled / optimized / DLL files
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Distribution / packaging
+/build/
+/build-setup-x64/
+/dist/
+/dist-pkg/
+/sdist/
+/wheels/
+*.egg-info/
+*.egg
+
+# Sphinx documentation
+doc/build/
+
+# Environments
+/.venv/
+
+# Temporary dev-stuff
+/dev/temp/
+
+# Ruff cache
+.ruff_cache/

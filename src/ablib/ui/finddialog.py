@@ -1,0 +1,868 @@
+# ============================================================================ #
+# Author and Copyright © 2004-2024 Harald Hanöfner
+# MIT License
+# ============================================================================ #
+
+"""
+Show a find & replace dialog and help to execute find and replace operations.
+"""
+
+import copy
+import re
+
+import wx
+from wx import stc as stc
+
+from ablib.etc import _  # init gettext translation
+from ablib.ui import regexinfo
+
+# Space used for widgets sizing
+SPACE = 3
+
+# Cache for reloading regex's faster
+_re_cache = {}
+
+# Store defaults and current instance options
+OPTIONS = {
+    "position": None,
+    "transparency": 255,
+    "wordWrap": True,
+    "viewAllChars": False,
+}
+
+# ============================================================================ #
+# Specific events
+
+myEVT_FIND = wx.NewEventType()
+EVT_FIND = wx.PyEventBinder(myEVT_FIND, 1)
+myEVT_FIND_NEXT = wx.NewEventType()
+EVT_FIND_NEXT = wx.PyEventBinder(myEVT_FIND_NEXT, 1)
+myEVT_COUNT = wx.NewEventType()
+EVT_COUNT = wx.PyEventBinder(myEVT_COUNT, 1)
+myEVT_FIND_REPLACE = wx.NewEventType()
+EVT_FIND_REPLACE = wx.PyEventBinder(myEVT_FIND_REPLACE, 1)
+myEVT_FIND_REPLACE_ALL = wx.NewEventType()
+EVT_FIND_REPLACE_ALL = wx.PyEventBinder(myEVT_FIND_REPLACE_ALL, 1)
+myEVT_FIND_REPLACE_IN_ALL_OPEN_FILES = wx.NewEventType()
+EVT_FIND_REPLACE_IN_ALL_OPEN_FILES = wx.PyEventBinder(
+    myEVT_FIND_REPLACE_IN_ALL_OPEN_FILES, 1
+)
+myEVT_FIND_CLOSE = wx.NewEventType()
+EVT_FIND_CLOSE = wx.PyEventBinder(myEVT_FIND_CLOSE, 1)
+
+
+class FindEvent(wx.PyCommandEvent):
+    """Event for the find and replace buttons in FindReplacePanel"""
+
+    def __init__(self, evtType, finddata):
+        super().__init__(evtType)
+        self.set_find_data(finddata)
+
+    def set_find_data(self, finddata):
+        """Sets a copy of the given finddata"""
+        self.finddata = copy.copy(finddata)
+
+    def get_find_data(self):
+        """Returns the current finddata"""
+        return self.finddata
+
+
+class PseudoFindEvent:
+    """Imitate the FindEvent to transmit finddata as a pseudo FindEvent"""
+
+    def __init__(self, finddata):
+        self.set_find_data(finddata)
+
+    def set_find_data(self, finddata):
+        """Sets a copy of the given finddata"""
+        self.finddata = copy.copy(finddata)
+
+    def get_find_data(self):
+        """Returns the current finddata"""
+        return self.finddata
+
+
+# ============================================================================ #
+
+
+class FindService:
+    def __init__(self, backward_buf_len=1000):
+        """
+        Initialize the find service instance and offer find methods.
+        backward_buf_len = the buffer len for up (back) searching
+        """
+        self.backward_buf_len = backward_buf_len
+
+    def get_re_object(self, finddata, encoding=None):
+        """Return the regex to the given finddata and encoding"""
+        find_string = finddata.get_find_string()
+
+        # Create new regular expression
+        flags = 0
+        if finddata.match_regular_expr:
+            pattern = find_string
+        else:
+            pattern = re.escape(find_string)  # treat as literal string
+        if not finddata.match_case:
+            flags = re.IGNORECASE
+        if finddata.match_whole_word:
+            pattern = r"\b{}\b".format(pattern)
+
+        # Encode the pattern if an encoding was given
+        if encoding:
+            pattern = pattern.encode(encoding)
+
+        # Try to get existing regular expression from buffer
+        regex = _re_cache.get((pattern, flags))
+        if regex:
+            return regex
+
+        try:
+            # Create regular expression
+            regex = re.compile(pattern, flags)
+
+            # Save regular expression to buffer
+            _re_cache[(pattern, flags)] = regex
+
+            return regex
+
+        except Exception as err:
+            finddata.show_reg_ex_err(err)
+
+    def show_no_ref_message(self, finddata):
+        """Show a no reference found message to the given finddata"""
+        msg = _("Search string not found!")
+        if not finddata.match_wrap:
+            if finddata.match_down:
+                msg = _("Search string not found below the current position!")
+            else:
+                msg = _("Search string not found above the current position!")
+        msg += "\n \n"
+        msg += "{}: '{}'".format(_("Pattern"), finddata.get_find_string())
+
+        dlg = wx.MessageDialog(
+            None, msg, _("Information"), wx.OK | wx.ICON_EXCLAMATION
+        )
+        dlg.ShowModal()
+
+    def do_find(
+        self, text, finddata, start_loc, show_msg=True, encoding="utf-8"
+    ):
+        """
+        Exceute finding in text to the given finddata and return an instance
+        of FindObj().
+        text = the text for finding. If given as bytes encoding is used.
+        finddata = the finddata instance
+        start_loc = the start location
+        show_msg = if True shows a no reference message if finding fails
+        encoding = the encoding, only if text was given as bytes
+        """
+        if isinstance(text, bytes):
+            regex = self.get_re_object(finddata, encoding=encoding)
+        else:
+            regex = self.get_re_object(finddata)
+        wrap = finddata.match_wrap
+        eof = False
+
+        if not regex:
+            return FindObj(regex=regex, finddata=finddata)
+
+        elif finddata.match_down:
+            while True:
+                match = regex.search(text, start_loc)
+                if match:
+                    sel = match.span()
+                    if start_loc == len(text):
+                        match = False
+                    elif sel[0] != sel[1]:
+                        # Return sel only if span > 0
+                        return FindObj(match, sel, regex, finddata, eof)
+
+                    # Increment pos, if span is 0
+                    start_loc += 1
+
+                if not match:
+                    eof = True
+                    if wrap:  # try again from top of file
+                        wrap = False
+                        match = True
+                        start_loc = 0
+                    else:
+                        break
+
+        else:
+            bbuflen = self.backward_buf_len
+            start = 0
+            for lpart in (text[:start_loc], text[start_loc:]):
+                while lpart:
+                    # Set previous search buffer
+                    lpart, rpart = lpart[:-bbuflen], lpart[-bbuflen:]
+
+                    lastspan = tuple()
+                    match = regex.search(rpart)
+                    while match:
+                        i, j = match.span()
+
+                        if i == j:
+                            if j == len(rpart):
+                                # Return last matching sel
+                                i, j = lastspan
+                                plength = start + len(lpart)
+                                sel = (plength + i, plength + j)
+                                return FindObj(match, sel, regex, finddata, eof)
+
+                            # Increment pos, if span is 0
+                            j += 1
+                        else:
+                            lastspan = (i, j)
+
+                        submatch = regex.search(rpart, j)
+                        if not submatch:
+                            # Return last matching sel only if span > 0
+                            plength = start + len(lpart)
+                            sel = (plength + i, plength + j)
+                            return FindObj(match, sel, regex, finddata, eof)
+                        match = submatch
+
+                eof = True
+                if not wrap:
+                    break
+                start = start_loc  # try again from bottom of file
+
+        if show_msg:
+            self.show_no_ref_message(finddata)
+        return FindObj(regex=regex, finddata=finddata, eof=True)
+
+
+class FindObj:
+    def __init__(
+        self, match=None, sel=None, regex=None, finddata=None, eof=False
+    ):
+        """
+        Initialize the findobject instance.
+        match = the match object
+        sel = the current selection span
+        regex = the regular expression
+        finddata = the finddata
+        eof = if True, then top or end of the text were skipped
+        """
+        self.match = match
+        self.sel = sel
+        self.regex = regex
+        self.finddata = finddata
+        self.eof = eof
+
+    def expand(self, template, encoding="utf-8"):
+        """
+        Similiar to match.expand in python's re module. If the regular
+        expression pattern is bytes the given encoding is used at expanding.
+        """
+        if not self.finddata.match_regular_expr or not self.regex.groups:
+            return template
+        try:
+            if isinstance(self.regex.pattern, bytes):
+                return self.match.expand(template.encode(encoding)).decode(
+                    encoding
+                )
+            else:
+                return self.match.expand(template)
+        except Exception as err:
+            self.finddata.show_reg_ex_err(err, show_repl_str=True)
+
+
+class FindData:
+    _default = {
+        "find_strings": [],
+        "repl_strings": [],
+        "match_whole_word": False,
+        "match_case": False,
+        "match_regular_expr": False,
+        "match_wrap": True,
+        "match_down": True,
+        "repl_all_in_sel": False,
+    }
+
+    def __init__(self, **kwargs):
+        """
+        Initialize the finddata instance.
+        kwargs = allows to set existing arguments
+        """
+        self.__dict__.update(self._default)  # first set default
+        self.set_data(kwargs)
+
+    def show_reg_ex_err(self, err, show_repl_str=False):
+        """Show the given regex error in a message dialog"""
+        msg = str(err).capitalize()
+        msg += "\n \n"
+        msg += "{}: '{}'".format(_("Pattern"), self.get_find_string())
+        if show_repl_str:
+            msg += "\n{}: '{}'".format(_("Replace"), self.get_replace_string())
+
+        dlg = wx.MessageDialog(
+            None, msg, _("Regular expression error"), wx.OK | wx.ICON_ERROR
+        )
+        dlg.ShowModal()
+
+    def get_data(self):
+        """Returns the whole finddata as dictionary"""
+        return self.__dict__
+
+    def get_find_string(self, default=""):
+        """Returns the first string from the find history or default"""
+        return self.find_strings and self.find_strings[0] or default
+
+    def get_find_strings(self):
+        """Returns the complete find string history"""
+        return self.find_strings
+
+    def get_replace_string(self, default=""):
+        """Returns the first string from the replace history or default"""
+        return self.repl_strings and self.repl_strings[0] or default
+
+    def get_replace_strings(self):
+        """Returns the complete replace string history"""
+        return self.repl_strings
+
+    #
+    def set_data(self, data):
+        """Set/update the data with the given dictionary"""
+        self.__dict__.update(data)
+
+    def set_find_string(self, value, maxnum=30):
+        """
+        Set/add the given value as findstring at the first position in the
+        find history and reduce the history to the value maxnum.
+        """
+        if value:
+            value in self.find_strings and self.find_strings.remove(value)
+            self.find_strings.insert(0, value)
+            del self.find_strings[maxnum:]
+
+    def set_find_strings(self, values, maxnum=30):
+        """Set the find string history and reduce it to value maxnum"""
+        self.find_strings = values[:maxnum]
+
+    def set_replace_string(self, value, maxnum=30):
+        """
+        Set/add the given value as replacestring at the first position in the
+        replace history and reduce the history to the value maxnum.
+        """
+        value in self.repl_strings and self.repl_strings.remove(value)
+        self.repl_strings.insert(0, value)
+        del self.repl_strings[maxnum:]
+
+    def set_replace_strings(self, values, maxnum=30):
+        """Set the replace string history and reduce it to value maxnum"""
+        self.repl_strings = values[:maxnum]
+
+
+# ============================================================================ #
+
+
+class FindReplaceDialog(wx.Dialog):
+    def __init__(
+        self, parent, finddata=FindData(), replace=False, insel=False, title=""
+    ):
+        """
+        Opens the find replace dialog.
+        parent = the parent window
+        finddata = the finddata instace
+        replace = if True opens the replace panel right away
+        insel = if True, show the 'count/replace in selection' option
+        title = the window title
+        """
+        super().__init__(
+            parent, -1, style=wx.DEFAULT_DIALOG_STYLE | wx.RESIZE_BORDER
+        )
+
+        self.SetIcon(wx.GetApp().GetTopWindow().GetIcon())
+        self.SetTitle(title or _("Find & Replace ..."))
+
+        #
+        self.parent = parent
+        self.finddata = finddata
+        self.replace = replace
+
+        self.nb = wx.Notebook(self, -1)
+
+        self.win1 = FindReplacePanel(self.nb, replace=False, insel=insel)
+        self.nb.AddPage(self.win1, _("Find"))
+
+        self.win2 = FindReplacePanel(self.nb, replace=True, insel=insel)
+        self.nb.AddPage(self.win2, _("Replace"))
+
+        sizer = wx.BoxSizer(wx.VERTICAL)
+        sizer.Add(self.nb, 1, wx.EXPAND | wx.ALL, 0)
+
+        self.Bind(wx.EVT_CLOSE, self.close_window)
+        self.nb.Bind(wx.EVT_NOTEBOOK_PAGE_CHANGED, self.page_changed)
+
+        self.SetAutoLayout(True)
+        self.SetSizerAndFit(sizer)
+        self.SetMaxSize((-1, self.GetSize().Height))
+        self.Layout()
+
+        # Fill data
+        if not self.replace:
+            self.nb.SetSelection(0)
+            self.win1.set_find_data(self.finddata)
+        else:
+            self.nb.SetSelection(1)
+            self.win2.set_find_data(self.finddata)
+
+        # Set transparency
+        self.SetTransparent(OPTIONS["transparency"])
+
+        # Positioning
+        if OPTIONS["position"] is None:
+            self.CentreOnParent()
+        else:
+            self.SetPosition(OPTIONS["position"])
+
+    # ========== #
+
+    def page_changed(self, evt):
+        sel = evt.GetSelection()
+        if sel == 0:
+            self.finddata = self.win2.get_find_data(self.finddata)
+            self.win1.set_find_data(self.finddata)
+        else:
+            self.finddata = self.win1.get_find_data(self.finddata)
+            self.win2.set_find_data(self.finddata)
+        evt.Skip()
+
+    def get_find_data(self):
+        return self.finddata
+
+    def close_window(self, evt):
+        sel = self.nb.GetSelection()
+        if sel:
+            self.win2.execute_event(evt)
+        else:
+            self.win1.execute_event(evt)
+        self.close_dialog(evt)
+
+    def close_dialog(self, evt):
+        OPTIONS["position"] = self.GetPosition()
+        if self.parent and self.IsModal():
+            self.EndModal(evt.GetId())
+        else:
+            self.Destroy()
+
+
+class FindReplacePanel(wx.Panel):
+    def __init__(self, parent, replace=False, insel=False):
+        """
+        Initialize a find replace panel
+        parent = the parent window (normally a wx.Notebook window)
+        replace = if True show a replace panel instead of a find panel
+        insel = if True, show the 'replace in selection' option
+        """
+        super().__init__(parent, -1, size=(450, -1))
+
+        self.parent = parent
+        self.grandparent = self.parent.GetParent()
+        self.replace = replace
+        self.insel = insel
+        self.find_next = False
+        self.match_down = True
+        self.finddata = FindData()
+
+        stbox1 = wx.StaticBox(self)
+
+        # Find input and buttons
+        bmp = wx.ArtProvider.GetBitmap(wx.ART_NORMAL_FILE, size=(16, 16))
+        self.find_stb = wx.StaticText(self, -1, _("Find:"))
+        self.find_ctrl = wx.ComboBox(self, -1, "", size=(-1, -1), choices=[])
+        self.Bind(wx.EVT_TEXT, self.change_find_ctrl_text, self.find_ctrl)
+        self.find_btn_multiline = wx.Button(self, -1, style=wx.BU_EXACTFIT)
+        self.find_btn_multiline.SetToolTip(_("Edit multiline text"))
+        self.find_btn_multiline.SetBitmap(bmp)
+        self.find_btn_prev = wx.Button(self, -1, "◁", style=wx.BU_EXACTFIT)
+        self.find_btn_prev.SetToolTip(_("Find previous"))
+        self.find_btn_next = wx.Button(self, -1, "▷", style=wx.BU_EXACTFIT)
+        self.find_btn_next.SetToolTip(_("Find next"))
+        self.Bind(
+            wx.EVT_BUTTON, self.edit_multiline_text, self.find_btn_multiline
+        )
+        self.Bind(wx.EVT_BUTTON, self.execute_event, self.find_btn_prev)
+        self.Bind(wx.EVT_BUTTON, self.execute_event, self.find_btn_next)
+
+        # Replace input and buttons
+        if self.replace:
+            self.repl_stb = wx.StaticText(self, -1, _("Replace:"))
+            self.repl_ctrl = wx.ComboBox(
+                self, -1, "", size=(-1, -1), choices=[]
+            )
+            self.repl_btn_multiline = wx.Button(self, -1, style=wx.BU_EXACTFIT)
+            self.repl_btn_multiline.SetToolTip(_("Edit multiline text"))
+            self.repl_btn_multiline.SetBitmap(bmp)
+            self.repl_btn_prev = wx.Button(self, -1, "◀", style=wx.BU_EXACTFIT)
+            self.repl_btn_prev.SetToolTip(_("Replace previous"))
+            self.repl_btn_next = wx.Button(self, -1, "▶", style=wx.BU_EXACTFIT)
+            self.repl_btn_next.SetToolTip(_("Replace next"))
+            self.Bind(
+                wx.EVT_BUTTON, self.edit_multiline_text, self.repl_btn_multiline
+            )
+            self.Bind(wx.EVT_BUTTON, self.execute_event, self.repl_btn_prev)
+            self.Bind(wx.EVT_BUTTON, self.execute_event, self.repl_btn_next)
+
+        # Find-in-selection checkbox
+        if self.insel:
+            self.sel_ctrl = wx.CheckBox(self, -1, _("In selection"))
+            sizer = wx.BoxSizer(wx.HORIZONTAL)
+            sizer.Add(wx.Size(), 1, wx.EXPAND)
+            sizer.Add(self.sel_ctrl, 0, wx.ALIGN_CENTER_VERTICAL)
+            sizer.Add(
+                wx.StaticLine(self, -1, size=wx.Size(15, -1)),
+                0,
+                wx.ALIGN_CENTER_VERTICAL,
+            )
+            sizer.Add(
+                wx.StaticLine(self, -1, style=wx.LI_VERTICAL),
+                0,
+                wx.EXPAND | wx.TOP | wx.BOTTOM,
+                SPACE,
+            )
+
+        # Further find and replace buttons
+        self.count_btn = wx.Button(self, -1, _("Count all"))
+        self.Bind(wx.EVT_BUTTON, self.execute_event, self.count_btn)
+        if self.replace:
+            self.repl_all_btn = wx.Button(self, -1, _("Replace all"))
+            self.Bind(wx.EVT_BUTTON, self.execute_event, self.repl_all_btn)
+            self.repl_in_all_files_btn = wx.Button(
+                self, -1, _("Replace in\nall files")
+            )
+            self.Bind(
+                wx.EVT_BUTTON, self.execute_event, self.repl_in_all_files_btn
+            )
+        self.cancel_btn = wx.Button(self, wx.ID_CANCEL, _("Cancel"))
+        self.Bind(wx.EVT_BUTTON, self.execute_event, self.cancel_btn)
+
+        # Options
+        self.whole_word_ctrl = wx.CheckBox(self, -1, _("Match whole word"))
+        self.match_case_ctrl = wx.CheckBox(self, -1, _("Match case"))
+        self.wrap_ctrl = wx.CheckBox(self, -1, _("Wrap at top or end"))
+        self.regex_ctrl = wx.CheckBox(self, -1, _("Regular expression"))
+        self.regex_help = regexinfo.InfoButton(self)
+
+        # Slider for transparence
+        self.transp_stb = wx.StaticText(self, -1, _("Transparency:"))
+        self.slider = wx.Slider(
+            self,
+            -1,
+            OPTIONS["transparency"],
+            25,
+            255,
+            size=(150, -1),
+            style=wx.SL_HORIZONTAL,
+        )
+        self.Bind(wx.EVT_SCROLL, self.slider_change)
+
+        # Sizing
+        sizer2 = wx.BoxSizer(wx.HORIZONTAL)
+        sizer2.Add(self.find_ctrl, 1, wx.ALIGN_CENTER_VERTICAL)
+        sizer2.Add(wx.Size(), 0, wx.ALIGN_CENTER_VERTICAL)
+
+        if self.replace:
+            sizer3 = wx.BoxSizer(wx.HORIZONTAL)
+            sizer3.Add(self.repl_ctrl, 1, wx.ALIGN_CENTER_VERTICAL)
+            sizer3.Add(wx.Size(), 0, wx.ALIGN_CENTER_VERTICAL)
+
+        sizer4 = wx.BoxSizer(wx.HORIZONTAL)
+        sizer4.Add(self.find_btn_multiline, 0, wx.EXPAND | wx.RIGHT, SPACE)
+        sizer4.Add(self.find_btn_prev, 1, wx.EXPAND)
+        sizer4.Add(wx.Size(), 0, wx.EXPAND | wx.RIGHT, SPACE)
+        sizer4.Add(self.find_btn_next, 1, wx.EXPAND)
+
+        if self.replace:
+            sizer5 = wx.BoxSizer(wx.HORIZONTAL)
+            sizer5.Add(self.repl_btn_multiline, 0, wx.EXPAND | wx.RIGHT, SPACE)
+            sizer5.Add(self.repl_btn_prev, 1, wx.EXPAND)
+            sizer5.Add(wx.Size(), 0, wx.EXPAND | wx.RIGHT, SPACE)
+            sizer5.Add(self.repl_btn_next, 1, wx.EXPAND)
+
+        sizer6 = wx.BoxSizer(wx.HORIZONTAL)
+        sizer6.Add(self.regex_ctrl, 0, wx.ALIGN_CENTER_VERTICAL, SPACE)
+        sizer6.Add(self.regex_help, 0, wx.ALIGN_CENTER_VERTICAL, SPACE)
+
+        sizer7 = wx.BoxSizer(wx.HORIZONTAL)
+        sizer7.Add(self.transp_stb, 0, wx.ALIGN_CENTER_VERTICAL, SPACE)
+        sizer7.Add(self.slider, 0, wx.ALIGN_CENTER_VERTICAL, SPACE)
+
+        sizer8 = wx.BoxSizer(wx.VERTICAL)
+        sizer8.Add(self.whole_word_ctrl, 0, wx.BOTTOM, SPACE)
+        sizer8.Add(self.match_case_ctrl, 0, wx.BOTTOM, SPACE)
+        sizer8.Add(self.wrap_ctrl, 0, wx.BOTTOM, SPACE)
+        sizer8.Add(sizer6, 0, wx.BOTTOM, 2 * SPACE)
+        sizer8.Add(sizer7, 0, wx.BOTTOM, SPACE)
+
+        row = 0
+        sizer9 = wx.GridBagSizer(SPACE, SPACE)
+        sizer9.Add(
+            self.find_stb,
+            pos=(row, 0),
+            span=(1, 1),
+            flag=wx.ALIGN_CENTER_VERTICAL,
+        )
+        sizer9.Add(sizer2, pos=(row, 1), span=(1, 2), flag=wx.EXPAND)
+        sizer9.Add(sizer4, pos=(row, 3), span=(1, 1), flag=wx.EXPAND)
+        row += 1
+        if self.replace:
+            sizer9.Add(
+                self.repl_stb,
+                pos=(row, 0),
+                span=(1, 1),
+                flag=wx.ALIGN_CENTER_VERTICAL,
+            )
+            sizer9.Add(sizer3, pos=(row, 1), span=(1, 2), flag=wx.EXPAND)
+            sizer9.Add(sizer5, pos=(row, 3), span=(1, 1), flag=wx.EXPAND)
+            row += 1
+        sizer9.Add(
+            sizer8, pos=(row, 0), span=(4, 2), flag=wx.EXPAND | wx.TOP, border=5
+        )
+        if self.insel:
+            if self.replace:
+                sizer9.Add(sizer, pos=(row, 2), span=(2, 1), flag=wx.EXPAND)
+            else:
+                sizer9.Add(sizer, pos=(row, 2), span=(1, 1), flag=wx.EXPAND)
+
+        for win in [
+            "count_btn",
+            "repl_all_btn",
+            "repl_in_all_files_btn",
+            "cancel_btn",
+        ]:
+            if self.replace or not win.startswith("repl"):
+                sizer9.Add(
+                    getattr(self, win),
+                    pos=(row, 3),
+                    span=(1, 1),
+                    flag=wx.EXPAND,
+                )
+                row += 1
+        sizer9.AddGrowableCol(2, 1)
+
+        sizer10 = wx.StaticBoxSizer(stbox1, wx.VERTICAL)
+        sizer10.Add(sizer9, 1, wx.EXPAND | wx.ALL, 0)
+
+        self.SetSizer(sizer10)
+
+    # ========== #
+
+    def change_find_ctrl_text(self, evt=None):
+        text = self.find_ctrl.GetValue()
+        self.find_btn_prev.Enable(bool(text))
+        self.find_btn_next.Enable(bool(text))
+        self.count_btn.Enable(bool(text))
+        if self.replace:
+            self.repl_btn_prev.Enable(bool(text))
+            self.repl_btn_next.Enable(bool(text))
+            self.repl_all_btn.Enable(bool(text))
+            self.repl_in_all_files_btn.Enable(bool(text))
+
+    def edit_multiline_text(self, evt):
+        win = evt.GetEventObject()
+        if win == self.find_btn_multiline:
+            textctrl = self.find_ctrl
+        else:
+            textctrl = self.repl_ctrl
+        text = textctrl.GetValue()
+        dlg = TextEditDialog(self, _("Edit multiline text"), text)
+        if dlg.ShowModal() == wx.ID_OK:
+            textctrl.ChangeValue(dlg.get_text())
+
+    def execute_event(self, evt):
+        idn = evt.GetId()
+
+        # Save last values from controls
+        value = self.find_ctrl.GetValue()
+        if value not in self.find_ctrl.GetStrings():
+            self.find_ctrl.Insert(self.find_ctrl.GetValue(), 0)
+            self.finddata.set_find_string(self.find_ctrl.GetValue())
+
+        if self.replace:
+            value = self.repl_ctrl.GetValue()
+            if value not in self.repl_ctrl.GetStrings():
+                self.repl_ctrl.Insert(value, 0)
+                self.finddata.set_replace_string(self.repl_ctrl.GetValue())
+
+        # Reset match down flag
+        self.match_down = not (
+            idn == self.find_btn_prev.GetId()
+            or (self.replace and idn == self.repl_btn_prev.GetId())
+        )
+
+        # Create events
+        if not self.find_next and idn in [
+            self.find_btn_prev.GetId(),
+            self.find_btn_next.GetId(),
+        ]:
+            evt = FindEvent(myEVT_FIND, self.get_find_data())
+        elif idn in [self.find_btn_prev.GetId(), self.find_btn_next.GetId()]:
+            evt = FindEvent(myEVT_FIND_NEXT, self.get_find_data())
+        elif idn == self.count_btn.GetId():
+            evt = FindEvent(myEVT_COUNT, self.get_find_data())
+        elif self.replace and idn in [
+            self.repl_btn_prev.GetId(),
+            self.repl_btn_next.GetId(),
+        ]:
+            evt = FindEvent(myEVT_FIND_REPLACE, self.get_find_data())
+        elif self.replace and idn == self.repl_all_btn.GetId():
+            evt = FindEvent(myEVT_FIND_REPLACE_ALL, self.get_find_data())
+        elif self.replace and idn == self.repl_in_all_files_btn.GetId():
+            evt = FindEvent(
+                myEVT_FIND_REPLACE_IN_ALL_OPEN_FILES, self.get_find_data()
+            )
+        else:
+            evt = FindEvent(myEVT_FIND_CLOSE, self.get_find_data())
+
+        # Post the event
+        self.find_next = True
+        wx.PostEvent(self.grandparent.GetParent() or self, evt)
+        if idn == self.cancel_btn.GetId():
+            self.grandparent.close_dialog(evt)
+
+    def slider_change(self, evt):
+        alpha = self.slider.GetValue()
+        if OPTIONS["transparency"] != alpha:
+            self.grandparent.SetTransparent(alpha)
+            if alpha == 255:
+                self.Layout()  # bug? at the moment, it is necessary
+        OPTIONS["transparency"] = alpha
+
+    def set_find_data(self, finddata):
+        self.finddata = finddata
+        self.find_ctrl.SetItems(finddata.get_find_strings())
+        self.find_ctrl.SetValue(finddata.get_find_string())
+        if self.replace:
+            self.repl_ctrl.SetItems(finddata.get_replace_strings())
+            self.repl_ctrl.SetValue(finddata.get_replace_string())
+        self.whole_word_ctrl.SetValue(finddata.match_whole_word)
+        self.match_case_ctrl.SetValue(finddata.match_case)
+        self.regex_ctrl.SetValue(finddata.match_regular_expr)
+        self.wrap_ctrl.SetValue(finddata.match_wrap)
+        if self.insel:
+            self.sel_ctrl.SetValue(finddata.repl_all_in_sel)
+        self.match_down = finddata.match_down
+
+        self.change_find_ctrl_text()
+        wx.CallAfter(self.find_ctrl.SetFocus)
+
+    def get_find_data(self, finddata=None):
+        finddata = finddata or self.finddata
+        finddata.set_find_string(self.find_ctrl.GetValue())
+        if self.replace:
+            finddata.set_replace_string(self.repl_ctrl.GetValue())
+        finddata.match_whole_word = self.whole_word_ctrl.GetValue()
+        finddata.match_case = self.match_case_ctrl.GetValue()
+        finddata.match_regular_expr = self.regex_ctrl.GetValue()
+        finddata.match_wrap = self.wrap_ctrl.GetValue()
+        finddata.match_down = self.match_down
+        if self.insel:
+            finddata.repl_all_in_sel = self.sel_ctrl.GetValue()
+        return finddata
+
+
+class TextEditDialog(wx.Dialog):
+    def __init__(self, parent, title, text):
+        super().__init__(
+            parent,
+            -1,
+            title,
+            (-1, -1),
+            (350, 250),
+            style=wx.DEFAULT_DIALOG_STYLE | wx.RESIZE_BORDER,
+        )
+        self.SetIcon(wx.GetApp().GetTopWindow().GetIcon())
+
+        self.parent = parent
+
+        # Create widgets
+        self.textview = stc.StyledTextCtrl(self, -1, style=0)
+        self.textview.SetMarginWidth(1, 0)  # switch off margin typ 1
+        self.textview.SetText(text)
+
+        # We will work internally only with \n
+        self.textview.SetEOLMode(stc.STC_EOL_LF)
+
+        # Options buttons
+        self.btn_wrap = wx.ToggleButton(self, -1, "↩", style=wx.BU_EXACTFIT)
+        self.btn_wrap.SetValue(OPTIONS["wordWrap"])
+        self.btn_wrap.SetToolTip(_("Word wrap lines"))
+        self.toggle_line_wrapping(None, OPTIONS["wordWrap"])
+        self.Bind(wx.EVT_TOGGLEBUTTON, self.toggle_line_wrapping, self.btn_wrap)
+
+        self.btn_allchars = wx.ToggleButton(self, -1, "¶", style=wx.BU_EXACTFIT)
+        self.btn_allchars.SetValue(OPTIONS["viewAllChars"])
+        self.btn_allchars.SetToolTip(_("Show all characters"))
+        self.toggle_view_all_chars(None, OPTIONS["viewAllChars"])
+        self.Bind(
+            wx.EVT_TOGGLEBUTTON, self.toggle_view_all_chars, self.btn_allchars
+        )
+
+        # Ok and cancel buttons
+        self.btn_ok = wx.Button(self, wx.ID_OK, _("Ok"), style=wx.BU_EXACTFIT)
+        self.btn_close = wx.Button(
+            self, wx.ID_CANCEL, _("Cancel"), style=wx.BU_EXACTFIT
+        )
+
+        # Another events
+        self.Bind(wx.EVT_CLOSE, self.close_window)
+        self.Bind(wx.EVT_BUTTON, self.commit, self.btn_ok)
+        self.Bind(wx.EVT_BUTTON, self.close_window, self.btn_close)
+
+        # Sizing
+        sizer = wx.BoxSizer(wx.VERTICAL)
+        sizer.Add(self.textview, 1, wx.EXPAND | wx.ALL, SPACE)
+
+        sizer2 = wx.BoxSizer(wx.HORIZONTAL)
+        sizer2.Add(self.btn_wrap, 0, wx.ALIGN_CENTER_VERTICAL | wx.LEFT, SPACE)
+        sizer2.Add(
+            self.btn_allchars, 0, wx.ALIGN_CENTER_VERTICAL | wx.LEFT, SPACE
+        )
+        sizer2.Add(wx.Size(), 1, wx.EXPAND | wx.ALL, SPACE)
+        sizer2.Add(self.btn_ok, 0, wx.EXPAND | wx.ALL, SPACE)
+        sizer2.Add(self.btn_close, 0, wx.EXPAND | wx.ALL, SPACE)
+
+        sizer3 = wx.BoxSizer(wx.VERTICAL)
+        sizer3.Add(sizer, 1, wx.EXPAND, SPACE)
+        sizer3.Add(sizer2, 0, wx.EXPAND | wx.LEFT | wx.RIGHT | wx.BOTTOM, SPACE)
+
+        self.SetAutoLayout(True)
+        self.SetSizer(sizer3)
+        self.Layout()
+
+        self.SetMinSize(self.GetSize())
+
+    # ========== #
+
+    def toggle_line_wrapping(self, evt, state=False):
+        if evt:
+            state = evt.IsChecked()
+            evt.Skip()
+        OPTIONS["wordWrap"] = state
+        self.textview.SetWrapMode(
+            stc.STC_WRAP_WORD if state else stc.STC_WRAP_NONE
+        )
+
+    def toggle_view_all_chars(self, evt, state=False):
+        if evt:
+            state = evt.IsChecked()
+            evt.Skip()
+        OPTIONS["viewAllChars"] = state
+        self.textview.SetViewEOL(state)
+        self.textview.SetViewWhiteSpace(int(state))
+
+    def get_text(self):
+        return self.textview.GetText()
+
+    def commit(self, evt):
+        self.close_window(evt)
+
+    def close_window(self, evt):
+        if self.parent and self.IsModal():
+            self.EndModal(evt.GetId())
+        else:
+            self.Destroy()
