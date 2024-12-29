@@ -10,7 +10,6 @@ Contains tests to the designated module.
 import unittest
 
 from ablib.ui import busywin as busywin
-
 from tests.ui import wtc
 
 

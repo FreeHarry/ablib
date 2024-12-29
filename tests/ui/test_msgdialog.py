@@ -10,8 +10,8 @@ Contains tests to the designated module.
 import unittest
 
 import wx
-from ablib.ui import msgdialog as msgdialog
 
+from ablib.ui import msgdialog as msgdialog
 from tests.ui import wtc
 
 

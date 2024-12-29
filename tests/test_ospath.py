@@ -12,7 +12,6 @@ import time
 import unittest
 
 from ablib import ospath as ospath
-
 from tests import TEST_PKG_DIR
 
 logger = logging.getLogger(__name__)

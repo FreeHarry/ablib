@@ -10,7 +10,6 @@ Contains tests to the designated module.
 import unittest
 
 from ablib.ui import pwddialog as pwddialog
-
 from tests.ui import wtc
 
 

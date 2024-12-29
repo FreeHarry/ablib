@@ -830,7 +830,9 @@ class TxfFile:
                         # New part initializing can produce a wrong recognized
                         # name and description; correct that here at object
                         # finalizing
-                        desc = re.sub("', *'", "", initvalue[len(value) :], 1)
+                        desc = re.sub(
+                            "', *'", "", initvalue[len(value) :], count=1
+                        )
                         path[-1] = value
                         pdata.name = value
                         pdata.desc = desc

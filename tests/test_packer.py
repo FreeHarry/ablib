@@ -13,7 +13,6 @@ import unittest
 from pathlib import Path
 
 from ablib import packer as packer
-
 from tests import CACHE_DIR
 
 logger = logging.getLogger(__name__)

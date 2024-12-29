@@ -10,7 +10,6 @@ Contains tests to the designated module.
 import unittest
 
 from ablib.ui import choicedialog as choicedialog
-
 from tests.ui import wtc
 
 

@@ -164,7 +164,7 @@ def splitcsv(s, delmiter=";", quotechar='"', fillchars=" "):
     while s:
         s = s.lstrip(fillchars)
         if s.startswith(quotechar):
-            value, s = re.split(pattern, s[1:], 1)
+            value, s = re.split(pattern, s[1:], maxsplit=1)
             values.append(value)
         else:
             value, s = (s).split(delmiter, 1)

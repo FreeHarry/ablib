@@ -11,7 +11,6 @@ import logging
 import unittest
 
 from ablib import vcard as vcard
-
 from tests import RESOURCES_DIR
 
 logger = logging.getLogger(__name__)

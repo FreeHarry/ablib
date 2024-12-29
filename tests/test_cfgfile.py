@@ -12,7 +12,6 @@ import time
 import unittest
 
 from ablib import cfgfile as cfgfile
-
 from tests import CACHE_DIR
 
 logger = logging.getLogger(__name__)

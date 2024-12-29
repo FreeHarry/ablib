@@ -11,7 +11,6 @@ import unittest
 
 from ablib import PKG_INFO
 from ablib.ui import aboutdlg as aboutdlg
-
 from tests.ui import wtc
 
 
