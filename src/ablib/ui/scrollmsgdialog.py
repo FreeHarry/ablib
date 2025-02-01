@@ -149,15 +149,18 @@ class ScrolledMessageDialog(wx.Dialog):
         )
         self.toggle_view_pos_btn.SetToolTip(_("Go to page top/bottom"))
 
+        self.extrabut = wx.Button(self, wx.ID_MORE, _("Extra"))
         self.savebut = wx.Button(self, wx.ID_SAVE, _("Save"))
         self.okbut = wx.Button(self, wx.ID_OK, _("Ok"))
         self.cancelbut = wx.Button(self, wx.ID_CANCEL, _("Cancel"))
+        self.extrabut.Show(False)
         self.savebut.Show(False)
         self.cancelbut.Show(False)
 
         # Events
         self.Bind(wx.EVT_CLOSE, self.close_window)
         self.Bind(wx.EVT_BUTTON, self.toggle_view_pos, self.toggle_view_pos_btn)
+        self.Bind(wx.EVT_BUTTON, self.extra, self.extrabut)
         self.Bind(wx.EVT_BUTTON, self.save, self.savebut)
         self.Bind(wx.EVT_BUTTON, self.commit, self.okbut)
         self.Bind(wx.EVT_BUTTON, self.close_window, self.cancelbut)
@@ -166,6 +169,7 @@ class ScrolledMessageDialog(wx.Dialog):
         sizer = wx.BoxSizer(wx.HORIZONTAL)
         sizer.Add(self.toggle_view_pos_btn, 0, wx.ALL, 0)
         sizer.Add(wx.Size(), 1, wx.EXPAND | wx.ALL, 0)
+        sizer.Add(self.extrabut, 0, wx.EXPAND | wx.LEFT, 5)
         sizer.Add(self.savebut, 0, wx.EXPAND | wx.LEFT, 5)
         sizer.Add(self.okbut, 0, wx.EXPAND | wx.LEFT, 5)
         sizer.Add(self.cancelbut, 0, wx.EXPAND | wx.LEFT, 5)
@@ -269,6 +273,11 @@ class ScrolledMessageDialog(wx.Dialog):
         self.toggle_view_pos_btn.Show(state)
         self.Update()
 
+    def show_extra_button(self, state=True):
+        """Show an extra button"""
+        self.extrabut.Show(state)
+        self.Update()
+
     def show_save_button(self, state=True):
         """Show a save button"""
         self.savebut.Show(state)
@@ -288,11 +297,17 @@ class ScrolledMessageDialog(wx.Dialog):
         """Show all buttons"""
         for btn in (
             self.show_view_pos_button,
+            self.show_extra_button,
             self.show_save_button,
             self.show_cancel_button,
             self.show_ok_button,
         ):
             btn(state)
+
+    def set_extra_button_text(self, text):
+        """Set the extra button text"""
+        self.extrabut.SetLabel(text)
+        self.Update()
 
     def set_save_button_text(self, text):
         """Set the save button text"""
@@ -356,6 +371,10 @@ class ScrolledMessageDialog(wx.Dialog):
             return self.message
         elif self.msgmode == "WEBVIEW":
             return self.message
+
+    def extra(self, evt):
+        """The function to the extra button"""
+        self.close_window(evt)
 
     def save(self, evt):
         """Save the message on the storage"""

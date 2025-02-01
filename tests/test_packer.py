@@ -41,8 +41,7 @@ class BaseTests(unittest.TestCase):
         runtime = time.perf_counter() - starttime
 
         logger.debug(
-            f"Packing and unpacking of '{member1}' "
-            f"needs {runtime:f} seconds."
+            f"Packing and unpacking of '{member1}' needs {runtime:f} seconds."
         )
 
         self.assertEqual(archive_comment, archive_comment_inp)
