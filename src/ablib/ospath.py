@@ -211,18 +211,18 @@ def startfile(path):
 
 
 def open_default_webbrowser(url):
-    """Open an url in the default system webbrowser."""
+    """Try to open an url in the default system webbrowser."""
     if os.name == "nt":
-        # On windows we use ``os.startfile`` directly. Opening via the
+        # On windows we prioritize ``os.startfile`` directly. Opening via the
         # webbrowser module can slow down the process if there are many lazy
         # network paths included in os.environ["Path"]. That is because of the
         # design of shutil.which() that is called in the webbrowser module.
         try:
             os.startfile(url)
-        except OSError:
-            # [Error 22] No application is associated with the specified
-            # file for this operation: '<URL>'
-            pass
+        except OSError as err:
+            # In case of errors, e.g. no application is associated or found, we
+            # use the webbrowser module as second step.
+            webbrowser.open_new_tab(url)
     else:
         webbrowser.open_new_tab(url)
 
