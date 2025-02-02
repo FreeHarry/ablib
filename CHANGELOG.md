@@ -2,6 +2,16 @@
 All notable changes to the Assorted Base Library (ablib) will be documented in
 this file.
 
+## [1.1.3] - 2025-02-02
+
+### Changed
+- Add an optional `Extra` button to the ScrolledMessageDialog.
+- Tiny adaptions for Python 3.13.
+- Update copyright.
+
+### Fixed
+- Minor bugfixes and stability improvements.
+
 ## [1.1.2] - 2024-05-17
 
 ### Changed

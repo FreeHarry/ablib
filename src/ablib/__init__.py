@@ -14,7 +14,7 @@ import logging
 import sys
 from pathlib import Path
 
-VERSION = "1.1.2"
+VERSION = "1.1.3"
 PKGNAME = "ablib"
 
 if hasattr(sys, "frozen"):

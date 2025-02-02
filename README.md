@@ -13,7 +13,7 @@ Before executing the commands you have to enter inside the package via the
 command line.
 
 ```bash
-cd swttools
+cd ablib
 ```
 
 ### Source package
