@@ -3,7 +3,7 @@
 :: Be careful to change lines inside this block. They are used to update the
 :: launcher by itself.
 ::
-:: Author and Copyright © 2011-2024 Harald Hanöfner
+:: Author and Copyright © Harald Hanöfner
 :: MIT License
 
 :: Initialization start of the launcher
