@@ -136,6 +136,10 @@ class ScrolledMessageDialog(wx.Dialog):
             self.textview = HtmlWindow(self)
             self.textview.SetPage(message)
         elif self.msgmode == "WEBVIEW":
+            if sys.platform == "linux":
+                # Workaround for webkit backend with NVIDIA card on linux.
+                # See https://github.com/tauri-apps/wry/issues/1366
+                os.environ["WEBKIT_DISABLE_DMABUF_RENDERER"] = "1"
             self.textview = webview.WebView.New(self)
             self.textview.SetPage(message, "")
         else:
