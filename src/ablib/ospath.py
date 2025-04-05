@@ -219,7 +219,7 @@ def open_default_webbrowser(url):
         # design of shutil.which() that is called in the webbrowser module.
         try:
             os.startfile(url)
-        except OSError as err:
+        except OSError:
             # In case of errors, e.g. no application is associated or found, we
             # use the webbrowser module as second step.
             webbrowser.open_new_tab(url)
