@@ -1,0 +1,11 @@
+# See https://git-scm.com/docs/gitattributes for details...
+# and https://github.com/gitattributes/gitattributes for samples...
+
+# Auto detect text files and perform LF normalization. It will handle all files
+# not found in below sections.
+*          text=auto eol=lf
+
+# These are explicitly windows files and should use crlf.
+*.bat      text eol=crlf
+*.cmd      text eol=crlf
+*.ps1      text eol=crlf
