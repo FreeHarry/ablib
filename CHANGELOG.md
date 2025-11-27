@@ -2,6 +2,12 @@
 All notable changes to the Assorted Base Library (ablib) will be documented in
 this file.
 
+## [1.1.4] - 2025-11-27
+
+### Changed
+- Add two functions to `winnt` module: `get_drive_unc_map` and `unc_to_drive`.
+- Move function `make_drive_logical` from module `winnt` to module `cadenv`.
+
 ## [1.1.3] - 2025-02-02
 
 ### Changed

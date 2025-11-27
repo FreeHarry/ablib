@@ -7,6 +7,7 @@
 Contains some windows nt specific classes and functions.
 """
 
+import logging
 import os
 import struct
 
@@ -15,6 +16,7 @@ import win32api
 import win32clipboard
 import win32com.client
 import win32process
+import win32wnet
 
 try:
     import wx
@@ -29,22 +31,63 @@ DROPEFFECT_FORMAT = win32clipboard.RegisterClipboardFormat(
     shellcon.CFSTR_PREFERREDDROPEFFECT
 )
 
+logger = logging.getLogger(__name__)
+
 # ============================================================================ #
 # Misc windows nt specific functions
 
 
-def make_drive_logical(path, surrogate=None):
-    sharepoint, tail = os.path.splitdrive(path)
-    if len(sharepoint) == 2 and sharepoint.endswith(":"):
-        return path
-    drives = win32api.GetLogicalDriveStrings().split("\0")[:-1]
+def get_drive_unc_map(swap=False):
+    """
+    Return a dictionary, mapping the drive letters to their UNC share points.
+    swap = If is 'True' the mapping is done vice versa and the share points are
+           stored in lowercase. Is the same share point mapped to more than one
+           drive letter, the first one is taken.
+    """
+    mapping = {}
+    drives = win32api.GetLogicalDriveStrings().split("\x00")
+    drives = [d for d in drives if d]  # Remove empty entries
     for drive in drives:
+        drive_letter = drive[:2]  # e.g. 'Z:'
         try:
-            if os.path.samefile(drive, sharepoint):
-                return os.path.join(drive, tail)
-        except OSError:
-            pass
-    return surrogate
+            unc_share = win32wnet.WNetGetConnection(drive_letter)
+        except Exception:
+            # Ignore local drives or drives without UNC mapping.
+            continue
+        if swap:
+            if drive_letter not in mapping:
+                # Prioritize the first mapping if share point is mapped more
+                # than once.
+                mapping[unc_share.lower()] = drive_letter
+        else:
+            mapping[drive_letter] = unc_share
+    return mapping
+
+
+def unc_to_drive(path, surrogate=None):
+    """
+    Ensure the drive part of the given path is a logical drive letter. If not
+    convert it from the UNC share point part before returning the path.
+    path = The path specified via an UNC share point
+    surrogate = The surrogate path which is returned in case of errors. If is
+                'None', the path is returned unchanged.
+    """
+    # Return it unchanged if path starts with a drive letter or is relative.
+    if not os.path.normpath(path).startswith(r"\\"):
+        return path
+
+    unc_share, tail = os.path.splitdrive(path)
+    mapping = get_drive_unc_map(swap=True)
+
+    # Find matching UNC prefix
+    drive = mapping.get(unc_share.lower())
+    if drive:
+        path = os.path.join(drive, tail)
+    elif surrogate is not None:
+        path = surrogate
+    else:
+        logger.debug("Error while resolving UNC path: %s", unc_share)
+    return path
 
 
 # ============================================================================ #

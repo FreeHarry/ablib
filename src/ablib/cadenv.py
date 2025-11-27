@@ -19,9 +19,10 @@ import shutil
 import subprocess
 from collections.abc import Mapping
 
+import win32api
+
 import ablib.etc
 import ablib.ospath
-import ablib.winnt
 
 logger = logging.getLogger(__name__)
 
@@ -72,6 +73,25 @@ def read_tebis_version_ini(appdir):
     cfgfile = configparser.ConfigParser(strict=False, interpolation=None)
     cfgfile.read([tebis_ini], encoding=detect_encoding(tebis_ini))
     return cfgfile
+
+
+def make_drive_logical(path, surrogate=None):
+    """
+    Ensure the drive part of the given path is a logical drive letter. If not
+    convert it from the UNC share point part before returning the path. In case
+    of errors return the surrogate path.
+    """
+    sharepoint, tail = os.path.splitdrive(path)
+    if len(sharepoint) == 2 and sharepoint.endswith(":"):
+        return path
+    drives = win32api.GetLogicalDriveStrings().split("\0")[:-1]
+    for drive in drives:
+        try:
+            if os.path.samefile(drive, sharepoint):
+                return os.path.join(drive, tail)
+        except OSError:
+            pass
+    return surrogate
 
 
 # ============================================================================ #
@@ -318,7 +338,7 @@ class TebisEnv:
 
         # Correct and initialize workdir
         if workdir is not None:
-            workdir = ablib.winnt.make_drive_logical(
+            workdir = make_drive_logical(
                 workdir, os.path.expanduser(os.path.join("~", "Documents"))
             )
             general["workdir"] = os.path.join(
