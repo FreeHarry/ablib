@@ -29,9 +29,11 @@ Is the module variable ``clean_zipped_dirs`` set to `True`, zipped packages
 
 import functools
 import os
+import re
 import shutil
 import subprocess
 import sys
+import tempfile
 import types
 import typing as t
 from contextlib import contextmanager
@@ -86,10 +88,16 @@ def read_doc_config(make_py: Path) -> types.ModuleType:
 
 def print_cp_op(src: Path, dst: Path, base: Path) -> None:
     """Print ``src`` and ``dst`` paths of a copy operation relative to the given
-    ``base`` root.
+    ``base`` root if possible. Otherwise the path is printed as it is.
     """
-    src_rel = src.relative_to(base)
-    dst_rel = dst.relative_to(base)
+    try:
+        src_rel = src.relative_to(base)
+    except ValueError:
+        src_rel = src
+    try:
+        dst_rel = dst.relative_to(base)
+    except ValueError:
+        dst_rel = dst
     print(f"{src_rel} => {dst_rel}")
 
 
@@ -156,6 +164,58 @@ def perform_dist(project_path: Path) -> t.Generator:
         # Do clean up.
         for name in ["build", "dist"]:
             remove_path(Path(project_path, name))
+
+
+# ============================================================================ #
+
+
+def create_iss_duplicate(project_path: Path, iss_file_org: Path) -> Path:
+    """Create and return a duplicate of the original iss-file.
+
+    It updates the following definitions while duplicating the file:
+
+    .. code-block:: text
+
+       #define MyAppVersion ""
+       #define MyAppSourceDir ""
+       #define MyAppInstallerMarker ""
+
+    The iss-file expects to be in encoding 'utf-8-sig'.
+    """
+    # Subdir 'build' is fixed in 'setup_nt.py' and should not be changed.
+    build_dir = Path(project_path, "build")
+
+    # Read info from pyproject.toml.
+    pinfo = read_pyproject_toml(project_path)
+    regex = re.compile(
+        r'^#define +(?P<key>[a-zA-Z_]\w*) +"(?P<value>[^"]+)"', flags=re.M
+    )
+    repl_map = {
+        "MyAppVersion": pinfo["project"]["version"],
+        "MyAppSourceDir": str(build_dir),
+        "MyAppInstallerMarker": INSTALLER_MARKER,
+    }
+
+    def _replacer(matchobj):
+        """Insert the correct value from the replace-map."""
+        full = matchobj.group(0)
+        key = matchobj.group("key")
+        if key in repl_map:
+            pos = matchobj.start(0)
+            start, end = matchobj.span("value")
+            full = full[: start - pos] + repl_map[key] + full[end - pos :]
+        return full
+
+    # Write out the duplicated iss-file, while replacing the definitions.
+    iss_file_duplicated = None
+    with tempfile.NamedTemporaryFile(
+        "w+", encoding="utf-8-sig", dir=iss_file_org.parent, delete=False
+    ) as fobj:
+        content = iss_file_org.read_text(encoding="utf-8-sig")
+        content = regex.sub(_replacer, content)
+        fobj.write(content)
+        iss_file_duplicated = Path(fobj.name)
+    return iss_file_duplicated
 
 
 # ============================================================================ #

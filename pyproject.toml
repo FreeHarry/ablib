@@ -12,21 +12,21 @@ classifiers = [
   "Operating System :: MacOS",
   "Intended Audience :: Developers",
   "Topic :: Software Development :: Libraries",
-  "License :: OSI Approved :: MIT License",
   "Programming Language :: Python",
 ]
 dependencies = [
   "build",
-  "pywin32; os_name == 'nt'",
+  "pywin32; sys_platform=='win32'",
   "setuptools",
   "wheel",
 ]
 description = "Assorted Base Library (ablib) bundles general modules and tools for general use."
 dynamic = ["version"]
 keywords = ["library", "tools", "general", "base", "modules"]
-license = {text = "MIT License"}
+license = "MIT"
+license-files = ["LICENSE.txt"]
 readme = "README.md"
-requires-python = ">=3.11"
+requires-python = ">=3.13.4"
 
 [project.optional-dependencies]
 gui = ["wxPython"]
@@ -36,8 +36,28 @@ builddoc = "ablib.tools.builddoc:launch"
 buildimglib = "ablib.tools.buildimglib:launch"
 buildpkg = "ablib.tools.buildpkg:launch"
 
+[dependency-groups]
+dev = [
+  "build",
+  "cx_freeze; sys_platform=='win32'",
+  "pip",
+  "setuptools",
+  "wheel",
+  {include-group = "doc"},
+  {include-group = "lint"},
+]
+doc = [
+  "furo",
+  "myst-parser",
+  "sphinx-click",
+  "sphinx-copybutton",
+  "sphinx",
+]
+lint = [
+  "ruff",
+]
+
 [tool.setuptools]
-license-files = ["LICENSE.txt"]
 zip-safe = false
 
 [tool.setuptools.dynamic]

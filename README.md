@@ -3,41 +3,151 @@
 The package Assorted Base Library (ablib) is a library that contains various,
 general base modules and tools for general use in other projects.
 
-## Requirements
+## Changelog
 
-To be done ...
+Most recent changes are listed in the [Changelog](changelog.md).
 
-## Build
+Please examine the changes before updating to a new release. Maybe there are
+incompatible changes mentioned, which you should keep in mind when upgrading to
+a new release\.
+
+The changelog is also included within the distribution packages.
+
+## Installing
+
+### Library
+
+Just use the output packages of the [Automatized Build](#automatized-build) as usual.
+
+## Development
+
+Before starting development, checkout the source code from the git-repo and
+create your own dev-branch. Ensure to fullfil the needed
+[requirements](#requirements) to develop Assorted Base Library.
+
+### Requirements
+
+- Python version
+  - Python >= 3.13.4
+- Python package dependencies
+  - Look into the included `pyproject.toml` file.
+
+### Development Mode
+
+The development mode allows you to implement and test changes iteratively,
+before cutting a release and preparing a distribution archive. For more infos
+see here in the [setuptools documentation](https://setuptools.pypa.io/en/latest/userguide/development_mode.html).
+
+Follow the steps below to ensure the development environment.
+
+``` bash
+# Change the directory into the Assorted Base Library project on your client.
+cd ablib
+
+# Create a virtual python environment in subdirectory '.venv'. Use the option
+# '--clear' if you want to delete the contents of the environment directory,
+# before environment creation.
+python -m venv [--clear] .venv
+
+# Activate the virtual environment.
+# Linux
+source .venv/bin/activate
+# Windows
+.venv/Scripts/activate
+
+# Install or upgrade all necessary dependencies.
+python -m pip install --editable . --upgrade --group dev
+
+# Now you can develop, test and run the tool as you need.
+python -m ablib
+
+# After finishing everything, deactivate the virtual environment.
+deactivate
+```
+
+### Code Styling
+
+The coding style should be in line with the following standards:
+
+- [pep8](https://peps.python.org/pep-0008/)
+- [ruff](https://pypi.org/project/ruff/)
+
+The utility `ruff` is helping you to have well formatted python code. The
+default settings for it are stored within the `pyproject.toml`. If you are in
+[Development Mode](#development-mode) as described above and your current
+working directory is pointing to the Assorted Base Library directory, just run:
+
+``` bash
+ruff check . --fix
+ruff format .
+
+# Or both at once ...
+echo "[LINT]" && ruff check . --fix; echo "[FORMAT]" && ruff format .
+```
+
+### Versioning
+
+The versioning of Assorted Base Library must be specified only at one single location,
+which is python source file `./src/ablib/__init__.py` of the repo.
+
+``` python
+VERSION = "x.x.x"
+```
+
+The versioning format adheres to [PEP 440](https://peps.python.org/pep-0440/).
+
+## Automatized Build
+
+Build all distribution packages collectively and automatized in one single step.
+That is the ...
+- Source- and Wheel packages.
+
+The result will be a distribution collection, which encapsulates the different
+packages into a single versioned folder (named as `ablib-$VERSION`).
+
+Before start, ensure the [version](#versioning) is correctly specified,
+especially if you want to publish the distribution collection later.
+
+After all is prepared, run the automatized build with this command:
+
+``` bash
+cd ablib
+buildpkg [$OUTPUT_PATH]
+```
+
+The builder script `buildpkg` from the package `ablib`, will build the
+distribution collection into the specified `OUTPUT_PATH`, which is by default
+the directory `dist-pkg` of the project root.
+
+Finally you will have it structured within the `OUTPUT_PATH` as following:
+- `ablib-$VERSION`
+  - `ablib-<version>-py3-none-any.whl`
+  - `ablib-<version>.tar.gz`
+
+This structure is reflecting the different distribution packages within its
+distribution collection.
+
+## Manual Build
+
+The above approach is recommended, but you can also generate the different
+distribution packages without the builder script - explicit and separated.
 
 Before executing the commands you have to enter inside the package via the
 command line.
 
-```bash
+``` bash
 cd ablib
 ```
 
-### Source package
+Build Source- and Wheel packages:
 
-```bash
-python setup.py sdist
+``` bash
+python -m build
 ```
 
-The source package will be generated in the directory `dist`. After it the
-intermediate directory `*.egg-info` will appear inside the package. You may
-remove these for your own.
+The source and wheel package will be generated in the directory `dist`. After it
+the intermediate directory `*.egg-info` will appear inside the package.
 
-## Install
+---
 
-### Local
-
-Use the following command to install it locally in editable mode (`-e` or
-`--editable`). At the best in a specific virtual environment.
-
-```bash
-pip install -e .
-```
-
-Note: For installing in editable mode you don't need to run a build process
-before. Just run the above single command. Simple and easy. And all changes
-inside the source will be directly reflected in the environment you installed
-it.
+In case you have any questions, feel free to contact me (Harald Hanöfner).

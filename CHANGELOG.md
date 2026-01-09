@@ -1,6 +1,16 @@
 # Changelog
+
 All notable changes to the Assorted Base Library (ablib) will be documented in
 this file.
+
+## [1.1.5] - 2026-01-08
+
+### Changed
+- Improve build process for the package and the documentation.
+- Adapt to Python 3.14.
+
+### Fixed
+- Minor bugfixes and stability improvements.
 
 ## [1.1.4] - 2025-11-27
 
