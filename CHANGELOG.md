@@ -66,4 +66,4 @@ Initial release.
 
 ---
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/)
-and this project adheres to [PEP 440 Versioning](https://peps.python.org/pep-0440/).
+and this project adheres to the [version scheme](https://packaging.python.org/en/latest/specifications/version-specifiers/) used for Python software distributions.

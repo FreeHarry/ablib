@@ -5,7 +5,7 @@ general base modules and tools for general use in other projects.
 
 ## Changelog
 
-Most recent changes are listed in the [Changelog](changelog.md).
+Most recent changes are listed in the [Changelog](CHANGELOG.md).
 
 Please examine the changes before updating to a new release. Maybe there are
 incompatible changes mentioned, which you should keep in mind when upgrading to
@@ -94,7 +94,7 @@ which is python source file `./src/ablib/__init__.py` of the repo.
 VERSION = "x.x.x"
 ```
 
-The versioning format adheres to [PEP 440](https://peps.python.org/pep-0440/).
+The project adheres to the [version scheme](https://packaging.python.org/en/latest/specifications/version-specifiers/) used for Python software distributions.
 
 ## Automatized Build
 
