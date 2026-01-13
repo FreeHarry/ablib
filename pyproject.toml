@@ -4,6 +4,8 @@ requires = ["setuptools"]
 
 [project]
 name = "ablib"
+version = "1.1.5"
+description = "Assorted Base Library (ablib) bundles general modules and tools for general use."
 authors = [{name = "Harald Hanöfner", email = ""}]
 classifiers = [
   "Development Status :: 5 - Production/Stable",
@@ -20,8 +22,6 @@ dependencies = [
   "setuptools",
   "wheel",
 ]
-description = "Assorted Base Library (ablib) bundles general modules and tools for general use."
-dynamic = ["version"]
 keywords = ["library", "tools", "general", "base", "modules"]
 license = "MIT"
 license-files = ["LICENSE.txt"]
@@ -59,9 +59,6 @@ lint = [
 
 [tool.setuptools]
 zip-safe = false
-
-[tool.setuptools.dynamic]
-version = {attr = "ablib.VERSION"}
 
 [tool.setuptools.packages.find]
 where = ["src"]

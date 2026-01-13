@@ -34,14 +34,15 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import tomllib
 import types
 import typing as t
 from contextlib import contextmanager
 from pathlib import Path
 
-from setuptools.config.pyprojecttoml import read_configuration
+from build import ProjectBuilder
 
-from ablib import PROJDIR
+import ablib
 from ablib.tools import builddoc
 
 HERE = Path(__file__).resolve().parent
@@ -69,11 +70,12 @@ clean_zipped_dirs = False
 @functools.cache
 def read_pyproject_toml(project_path: Path) -> dict:
     """Read and return the content of the 'pyproject.toml' as a python
-    dictionary. It uses a private module from ``setuptools`` to retrieve the
-    information.
+    dictionary. It does not resolve any dynamics nor does it any other special
+    transformation, but just read and return it via `tomllib.load`.
     """
     tomlfile = Path(project_path, PYPROJECT_TOML)
-    pinfo = read_configuration(tomlfile)
+    with open(tomlfile, "rb") as f:
+        pinfo = tomllib.load(f)
     return pinfo
 
 
@@ -261,9 +263,25 @@ def build_winnt_pkg(
         # Subdir 'build' is fixed in 'setup_nt.py' and should not be changed.
         build_dir = Path(project_path, "build")
 
+        print("Ensure metadata is available for the builder...")
+        metadata_path = Path(output_path, "metadata")
+        pbuilder = ProjectBuilder(project_path, sys.executable)
+        pbuilder.metadata_path(metadata_path)
+
+        # We add the metadata folder to the PYTHONPATH, so the builder app can
+        # correctly find it and can add what is needed for the package.
+        env = os.environ.copy()
+        env["PYTHONPATH"] = str(metadata_path) + (
+            os.pathsep + env["PYTHONPATH"] if "PYTHONPATH" in env else ""
+        )
+
+        print("Run build...")
         argv = [sys.executable, setup_nt_path, "build"]
-        proc = subprocess.run(argv)
+        proc = subprocess.run(argv, env=env)
         proc.check_returncode()
+
+        # Remove the metadata path, since we just need it temporary.
+        remove_path(metadata_path)
 
         # Move build directory to distribution path.
         print()
@@ -402,7 +420,7 @@ def build(
     if "ablib" in dependencies:
         # Include 'ablib' distribution if required.
         print()
-        build_source_pkg(PROJDIR, versioned_output_path)
+        build_source_pkg(ablib.PROJDIR, versioned_output_path)
 
     # Build windows executables (only if OS is Windows).
     print()

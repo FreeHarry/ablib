@@ -7,6 +7,8 @@ this file.
 
 ### Changed
 - Improve build process for the package and the documentation.
+- Handle the version specifier and the development dependencies also within the
+  `pyproject.toml` file.
 - Adapt to Python 3.14.
 
 ### Fixed

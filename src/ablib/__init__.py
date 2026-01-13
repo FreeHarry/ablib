@@ -10,11 +10,12 @@ Pay attention to have this metadata not in contradiction to the information
 within ``pyproject.toml``.
 """
 
+import importlib.metadata
+import tomllib
 import logging
 import sys
 from pathlib import Path
 
-VERSION = "1.1.5"
 PKGNAME = "ablib"
 
 if hasattr(sys, "frozen"):
@@ -32,6 +33,17 @@ try:
     BUILD = str(int(INITFILE.stat().st_mtime))
 except (OSError, ValueError):
     BUILD = ""
+
+try:
+    VERSION = importlib.metadata.version(PKGNAME)
+except importlib.metadata.PackageNotFoundError:
+    try:
+        # If package is not installed nor in development mode, get version info
+        # directly from 'pyproject.toml' file.
+        with open(Path(PROJDIR, "pyproject.toml"), "rb") as f:
+            VERSION = tomllib.load(f)["project"]["version"]
+    except:
+        raise AttributeError("Version info is inaccessible!")
 
 # Combine metadata in one single map and provide it project wide.
 PKG_INFO = dict(
