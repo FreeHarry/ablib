@@ -9,7 +9,7 @@ Most recent changes are listed in the [Changelog](CHANGELOG.md).
 
 Please examine the changes before updating to a new release. Maybe there are
 incompatible changes mentioned, which you should keep in mind when upgrading to
-a new release\.
+a new release.
 
 The changelog is also included within the distribution packages.
 
@@ -38,13 +38,28 @@ All project metadata, including the version specifier, must be defined in the
 [pyproject.toml](https://packaging.python.org/en/latest/specifications/pyproject-toml/)
 file, located in the project root.
 
-The project adheres to the [version scheme](https://packaging.python.org/en/latest/specifications/version-specifiers/) used for Python software distributions.
+The project adheres to the [version scheme](https://packaging.python.org/en/latest/specifications/version-specifiers/)
+used for Python software distributions. See some example below:
 
-Note: When you changed something in the `pyproject.toml` and you have installed
-the project in development mode, you have to perform a re-installation.
+```
+1.0.dev0
+1.0a1
+1.0b2
+1.0rc1
+1.0
+1.0.post1
+1.0.1
+```
+When releasing a new version, the version specifier must be updated in the
+`pyproject.toml`, as well as in the corresponding release notes of the
+`CHANGELOG.MD`.
+
+**Note:** When you changed anything in the `pyproject.toml` and you have
+installed the project in development mode, you have to perform a
+re-installation.
 
 ``` bash
-python -m pip install --editable .
+python -m pip install --editable . --group dev
 ```
 
 This ensures to have all metadata and dependencies up-to-date during
@@ -112,8 +127,9 @@ That is the ...
 The result will be a distribution collection, which encapsulates the different
 packages into a single versioned folder (named as `ablib-$VERSION`).
 
-Before start, ensure the [version](#versioning) is correctly specified,
-especially if you want to publish the distribution collection later.
+Before start, ensure the [version](#project-metadata-and-versioning) is
+correctly specified, especially if you want to publish the distribution
+collection later.
 
 After all is prepared, run the automatized build with this command:
 

@@ -14,7 +14,7 @@ __pycache__/
 *.egg
 
 # Sphinx documentation
-doc/build/
+docs/build/
 
 # Environments
 /.venv/

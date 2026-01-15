@@ -11,9 +11,9 @@ within ``pyproject.toml``.
 """
 
 import importlib.metadata
-import tomllib
 import logging
 import sys
+import tomllib
 from pathlib import Path
 
 PKGNAME = "ablib"
@@ -34,15 +34,24 @@ try:
 except (OSError, ValueError):
     BUILD = ""
 
-try:
-    VERSION = importlib.metadata.version(PKGNAME)
-except importlib.metadata.PackageNotFoundError:
+VERSION = None
+PYPROJECT_TOML = Path(PROJDIR, "pyproject.toml")
+if PYPROJECT_TOML.is_file(follow_symlinks=False):
+    # If we do develop on the package, means the 'pyproject.toml' does exists,
+    # obtain version directly from it.
     try:
-        # If package is not installed nor in development mode, get version info
-        # directly from 'pyproject.toml' file.
-        with open(Path(PROJDIR, "pyproject.toml"), "rb") as f:
+        with open(PYPROJECT_TOML, "rb") as f:
             VERSION = tomllib.load(f)["project"]["version"]
-    except:
+    except Exception:
+        pass
+if not VERSION:
+    # As fallback for all other situations, obtain version from metadata.
+    try:
+        # It can return 'None' for ill-defined metadata!
+        VERSION = importlib.metadata.version(PKGNAME)
+    except importlib.metadata.PackageNotFoundError:
+        pass
+    if not VERSION:
         raise AttributeError("Version info is inaccessible!")
 
 # Combine metadata in one single map and provide it project wide.

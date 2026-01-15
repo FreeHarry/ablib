@@ -11,7 +11,7 @@ It is expecting the following files in the project directory:
 
 - ``pyproject.toml``
 - ``setup_nt.py`` (for creating the ms-windows executable)
-- ``doc/make.py`` (the ``builddoc`` config file)
+- ``docs/make.py`` (the ``builddoc`` config file)
 
 Based on these files the package building process is performed.
 
@@ -23,8 +23,9 @@ The distribution packages are moved to the given output path, which is by
 default ``dist-pkg``. They are bundled within a versioned subdir that represent
 the distribution collection.
 
-Is the module variable ``clean_zipped_dirs`` set to `True`, zipped packages
-(winnt and doc) will be cleaned afterwards, in case zipping was performed.
+Is the module variable ``clean_zipped_dirs`` set to `True`, the original
+generated dirs (winnt and docs) of the zipped packages will be cleaned
+afterwards, in case zipping was performed.
 """
 
 import functools
@@ -52,13 +53,15 @@ IS_WINNT = os.name == "nt"
 # These files must exist in the project directory.
 PYPROJECT_TOML = Path("pyproject.toml")
 SETUP_NT_PY = Path("setup_nt.py")
-DOC_MAKE_PY = Path("doc", "make.py")
+DOCS_DIR = Path("docs")
+DOCS_MAKE_PY = Path(DOCS_DIR, "make.py")
 
-# This marker defines the prefix for the installer, which will be generated via
-# the 'setup_nt.py' and 'setup.iss' (Inno Setup installer script).
+# This marker depends on the setting in the file 'setup.iss' (Inno Setup
+# installer script), located in the project directory. It is used to copy the
+# installer to the proper sub directory below 'dist'.
 INSTALLER_MARKER = "-setup-x64"
 
-# Controls if zipped packages (winnt and doc) can be cleaned after zipping, or
+# Controls if zipped packages (winnt and docs) can be cleaned after zipping, or
 # should be left next to zipped ones.
 clean_zipped_dirs = False
 
@@ -81,7 +84,7 @@ def read_pyproject_toml(project_path: Path) -> dict:
 
 @functools.cache
 def read_doc_config(make_py: Path) -> types.ModuleType:
-    """Read and return doc-config represented by the given ``make_py``."""
+    """Read and return docs-config represented by the given ``make_py``."""
     return builddoc.load_config(make_py)
 
 
@@ -316,9 +319,9 @@ def build_doc(project_path: Path, fresh: bool = False) -> None:
     documentation.
     """
     print("Build documentation...")
-    make_py = Path(project_path, DOC_MAKE_PY)
+    make_py = Path(project_path, DOCS_MAKE_PY)
     if not make_py.exists():
-        print("No '{}' found!".format(DOC_MAKE_PY))
+        print("No '{}' found!".format(DOCS_MAKE_PY))
         return
 
     if fresh:
@@ -329,9 +332,9 @@ def build_doc(project_path: Path, fresh: bool = False) -> None:
 def clean_doc(project_path: Path) -> None:
     """Clean the build directory of the project documentation."""
     print("Clean documentation build directory...")
-    make_py = Path(project_path, DOC_MAKE_PY)
+    make_py = Path(project_path, DOCS_MAKE_PY)
     if not make_py.exists():
-        print("No '{}' found!".format(DOC_MAKE_PY))
+        print("No '{}' found!".format(DOCS_MAKE_PY))
         return
 
     builddoc.build(*(make_py, "clean"))
@@ -344,19 +347,19 @@ def copy_doc(
     zip: bool = False,
 ) -> None:
     """Copy the documentation according given paths and type pattern. If ``zip``
-    is `True`, the resulting 'doc' folder is zipped too.
+    is `True`, the resulting 'docs' folder is zipped too.
     """
     print(f"Copy documentation based on type pattern '{doc_type_pattern}'...")
-    make_py = Path(project_path, DOC_MAKE_PY)
+    make_py = Path(project_path, DOCS_MAKE_PY)
     if not make_py.exists():
-        print("No '{}' found!".format(DOC_MAKE_PY))
+        print("No '{}' found!".format(DOCS_MAKE_PY))
         return
 
     doc_config = read_doc_config(make_py)
     docpath_build = Path(make_py.parent, doc_config.builddir)
     html_doc_dirs = list(Path(docpath_build).glob(doc_type_pattern))
-    doc_num = len(html_doc_dirs)
-    if not doc_num:
+    doc_dir_num = len(html_doc_dirs)
+    if not doc_dir_num:
         raise FileNotFoundError(
             f"No documentation found by type pattern '{doc_type_pattern}' "
             f"in {docpath_build}!"
@@ -366,7 +369,7 @@ def copy_doc(
     for src in html_doc_dirs:
         # The content of a single doc-dir is copied directly into the
         # destination, whereas multiple doc-dirs keep there separation by dirs.
-        subdir = src.name if doc_num > 1 else ""
+        subdir = src.name if doc_dir_num > 1 else ""
         dst = Path(doc_output_path, subdir)
         print_cp_op(src, dst, project_path)
         copy_path(src, dst)
@@ -376,7 +379,7 @@ def copy_doc(
         print()
         print("Zip documentation...")
         doc_parent = doc_output_path.parent
-        zip_fname = Path(doc_parent, f"{doc_parent.name}-doc.zip")
+        zip_fname = Path(doc_parent, f"{doc_parent.name}-docs.zip")
         print_cp_op(doc_output_path, zip_fname, project_path)
         zip_dir(zip_fname, doc_output_path)
 
@@ -392,6 +395,11 @@ def build(
     """
     project_path = Path(project_path).resolve()
     output_path = Path(project_path, output_path).resolve()
+    if output_path == project_path:
+        # Ensure output path is not the same as project path. Use the default
+        # dir in this case.
+        output_path = Path(project_path, OUTPUT_PATH).resolve()
+
     print(f"Perform building packages for <{project_path}>...")
     if not project_path.exists():
         raise FileNotFoundError(f"Project path {project_path} doesn't exist!")
@@ -412,7 +420,7 @@ def build(
     # Build the documentation.
     print()
     build_doc(project_path, fresh=True)
-    copy_doc(project_path, Path(versioned_output_path, "doc"), zip=True)
+    copy_doc(project_path, Path(versioned_output_path, DOCS_DIR), zip=True)
 
     # Build source and built distribution.
     print()

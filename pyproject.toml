@@ -43,10 +43,10 @@ dev = [
   "pip",
   "setuptools",
   "wheel",
-  {include-group = "doc"},
+  {include-group = "docs"},
   {include-group = "lint"},
 ]
-doc = [
+docs = [
   "furo",
   "myst-parser",
   "sphinx-click",

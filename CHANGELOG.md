@@ -3,12 +3,13 @@
 All notable changes to the Assorted Base Library (ablib) will be documented in
 this file.
 
-## [1.1.5] - 2026-01-08
+## [1.1.5] - 2026-01-15
 
 ### Changed
 - Improve build process for the package and the documentation.
 - Handle the version specifier and the development dependencies also within the
   `pyproject.toml` file.
+- Rename `doc` to `docs`, to follow the python package guidelines.
 - Adapt to Python 3.14.
 
 ### Fixed
