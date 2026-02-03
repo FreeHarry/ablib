@@ -296,21 +296,17 @@ class VListCtrl(wx.ListCtrl):
     def column_sort_wrapper(self, dataagent, column_sorter):
         """
         Represents a wrapper for the given column sorter. By default it calls
-        the column sorter with the data object of the data agent and tries to
-        transform its returned value as number or lowercase string before
-        returning it. Otherwise it returns the pure value.
-        This method allows additional sort key manipulations on top of the
-        given column sorter.
+        the column sorter with the data object of the data agent and if of type
+        string or bytes it does return the value in lowercase. Otherwise it
+        returns the pure value. This method allows additional sort key
+        manipulations on top of the given column sorter.
         """
         data = dataagent.data
         value = column_sorter(data)
-        try:
-            return float(value)
-        except (ValueError, TypeError):
-            try:
-                return value.lower()
-            except AttributeError:
-                return value
+        if isinstance(value, (str, bytes)):
+            return value.lower()
+        else:
+            return value
 
     def set_sort_images(self, img_normal, img_reverse):
         """
