@@ -32,6 +32,20 @@ create your own dev-branch. Ensure to fullfil the needed
 - Python package dependencies
   - Look into the included `pyproject.toml` file.
 
+### Using `uv`
+
+It is possible to use [uv](https://github.com/astral-sh/uv) when developing this
+project.
+
+Using `uv` is convenient, since it handles many things for you automatically
+(managing your environment, updating and locking your dependencies, etc.). You
+can clone the repo, and then directly use `uv run <app>` for developing and
+testing.
+
+If doing so, you have to take the responsibility to skip all what is not needed
+from the README, while using `uv` in your workflow. But please note, the whole
+workflow isn't adopted to `uv` until now (e.g. for building the distributions).
+
 ### Project metadata and versioning
 
 All project metadata, including the version specifier, must be defined in the
