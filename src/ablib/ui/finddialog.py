@@ -494,12 +494,18 @@ class FindReplacePanel(wx.Panel):
             self.repl_ctrl = wx.ComboBox(
                 stbox1, -1, "", size=(-1, -1), choices=[]
             )
-            self.repl_btn_multiline = wx.Button(stbox1, -1, style=wx.BU_EXACTFIT)
+            self.repl_btn_multiline = wx.Button(
+                stbox1, -1, style=wx.BU_EXACTFIT
+            )
             self.repl_btn_multiline.SetToolTip(_("Edit multiline text"))
             self.repl_btn_multiline.SetBitmap(bmp)
-            self.repl_btn_prev = wx.Button(stbox1, -1, "◀", style=wx.BU_EXACTFIT)
+            self.repl_btn_prev = wx.Button(
+                stbox1, -1, "◀", style=wx.BU_EXACTFIT
+            )
             self.repl_btn_prev.SetToolTip(_("Replace previous"))
-            self.repl_btn_next = wx.Button(stbox1, -1, "▶", style=wx.BU_EXACTFIT)
+            self.repl_btn_next = wx.Button(
+                stbox1, -1, "▶", style=wx.BU_EXACTFIT
+            )
             self.repl_btn_next.SetToolTip(_("Replace next"))
             self.Bind(
                 wx.EVT_BUTTON, self.edit_multiline_text, self.repl_btn_multiline
