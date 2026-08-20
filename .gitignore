@@ -17,7 +17,7 @@ __pycache__/
 docs/build/
 
 # Environments
-/.venv/
+.venv
 
 # Temporary dev-stuff
 /dev/temp/
