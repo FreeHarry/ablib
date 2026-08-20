@@ -472,15 +472,15 @@ class FindReplacePanel(wx.Panel):
 
         # Find input and buttons
         bmp = wx.ArtProvider.GetBitmap(wx.ART_NORMAL_FILE, size=(16, 16))
-        self.find_stb = wx.StaticText(self, -1, _("Find:"))
-        self.find_ctrl = wx.ComboBox(self, -1, "", size=(-1, -1), choices=[])
+        self.find_stb = wx.StaticText(stbox1, -1, _("Find:"))
+        self.find_ctrl = wx.ComboBox(stbox1, -1, "", size=(-1, -1), choices=[])
         self.Bind(wx.EVT_TEXT, self.change_find_ctrl_text, self.find_ctrl)
-        self.find_btn_multiline = wx.Button(self, -1, style=wx.BU_EXACTFIT)
+        self.find_btn_multiline = wx.Button(stbox1, -1, style=wx.BU_EXACTFIT)
         self.find_btn_multiline.SetToolTip(_("Edit multiline text"))
         self.find_btn_multiline.SetBitmap(bmp)
-        self.find_btn_prev = wx.Button(self, -1, "◁", style=wx.BU_EXACTFIT)
+        self.find_btn_prev = wx.Button(stbox1, -1, "◁", style=wx.BU_EXACTFIT)
         self.find_btn_prev.SetToolTip(_("Find previous"))
-        self.find_btn_next = wx.Button(self, -1, "▷", style=wx.BU_EXACTFIT)
+        self.find_btn_next = wx.Button(stbox1, -1, "▷", style=wx.BU_EXACTFIT)
         self.find_btn_next.SetToolTip(_("Find next"))
         self.Bind(
             wx.EVT_BUTTON, self.edit_multiline_text, self.find_btn_multiline
@@ -490,16 +490,16 @@ class FindReplacePanel(wx.Panel):
 
         # Replace input and buttons
         if self.replace:
-            self.repl_stb = wx.StaticText(self, -1, _("Replace:"))
+            self.repl_stb = wx.StaticText(stbox1, -1, _("Replace:"))
             self.repl_ctrl = wx.ComboBox(
-                self, -1, "", size=(-1, -1), choices=[]
+                stbox1, -1, "", size=(-1, -1), choices=[]
             )
-            self.repl_btn_multiline = wx.Button(self, -1, style=wx.BU_EXACTFIT)
+            self.repl_btn_multiline = wx.Button(stbox1, -1, style=wx.BU_EXACTFIT)
             self.repl_btn_multiline.SetToolTip(_("Edit multiline text"))
             self.repl_btn_multiline.SetBitmap(bmp)
-            self.repl_btn_prev = wx.Button(self, -1, "◀", style=wx.BU_EXACTFIT)
+            self.repl_btn_prev = wx.Button(stbox1, -1, "◀", style=wx.BU_EXACTFIT)
             self.repl_btn_prev.SetToolTip(_("Replace previous"))
-            self.repl_btn_next = wx.Button(self, -1, "▶", style=wx.BU_EXACTFIT)
+            self.repl_btn_next = wx.Button(stbox1, -1, "▶", style=wx.BU_EXACTFIT)
             self.repl_btn_next.SetToolTip(_("Replace next"))
             self.Bind(
                 wx.EVT_BUTTON, self.edit_multiline_text, self.repl_btn_multiline
@@ -509,48 +509,48 @@ class FindReplacePanel(wx.Panel):
 
         # Find-in-selection checkbox
         if self.insel:
-            self.sel_ctrl = wx.CheckBox(self, -1, _("In selection"))
+            self.sel_ctrl = wx.CheckBox(stbox1, -1, _("In selection"))
             sizer = wx.BoxSizer(wx.HORIZONTAL)
             sizer.Add(wx.Size(), 1, wx.EXPAND)
             sizer.Add(self.sel_ctrl, 0, wx.ALIGN_CENTER_VERTICAL)
             sizer.Add(
-                wx.StaticLine(self, -1, size=wx.Size(15, -1)),
+                wx.StaticLine(stbox1, -1, size=wx.Size(15, -1)),
                 0,
                 wx.ALIGN_CENTER_VERTICAL,
             )
             sizer.Add(
-                wx.StaticLine(self, -1, style=wx.LI_VERTICAL),
+                wx.StaticLine(stbox1, -1, style=wx.LI_VERTICAL),
                 0,
                 wx.EXPAND | wx.TOP | wx.BOTTOM,
                 SPACE,
             )
 
         # Further find and replace buttons
-        self.count_btn = wx.Button(self, -1, _("Count all"))
+        self.count_btn = wx.Button(stbox1, -1, _("Count all"))
         self.Bind(wx.EVT_BUTTON, self.execute_event, self.count_btn)
         if self.replace:
-            self.repl_all_btn = wx.Button(self, -1, _("Replace all"))
+            self.repl_all_btn = wx.Button(stbox1, -1, _("Replace all"))
             self.Bind(wx.EVT_BUTTON, self.execute_event, self.repl_all_btn)
             self.repl_in_all_files_btn = wx.Button(
-                self, -1, _("Replace in\nall files")
+                stbox1, -1, _("Replace in\nall files")
             )
             self.Bind(
                 wx.EVT_BUTTON, self.execute_event, self.repl_in_all_files_btn
             )
-        self.cancel_btn = wx.Button(self, wx.ID_CANCEL, _("Cancel"))
+        self.cancel_btn = wx.Button(stbox1, wx.ID_CANCEL, _("Cancel"))
         self.Bind(wx.EVT_BUTTON, self.execute_event, self.cancel_btn)
 
         # Options
-        self.whole_word_ctrl = wx.CheckBox(self, -1, _("Match whole word"))
-        self.match_case_ctrl = wx.CheckBox(self, -1, _("Match case"))
-        self.wrap_ctrl = wx.CheckBox(self, -1, _("Wrap at top or end"))
-        self.regex_ctrl = wx.CheckBox(self, -1, _("Regular expression"))
-        self.regex_help = regexinfo.InfoButton(self)
+        self.whole_word_ctrl = wx.CheckBox(stbox1, -1, _("Match whole word"))
+        self.match_case_ctrl = wx.CheckBox(stbox1, -1, _("Match case"))
+        self.wrap_ctrl = wx.CheckBox(stbox1, -1, _("Wrap at top or end"))
+        self.regex_ctrl = wx.CheckBox(stbox1, -1, _("Regular expression"))
+        self.regex_help = regexinfo.InfoButton(stbox1)
 
         # Slider for transparence
-        self.transp_stb = wx.StaticText(self, -1, _("Transparency:"))
+        self.transp_stb = wx.StaticText(stbox1, -1, _("Transparency:"))
         self.slider = wx.Slider(
-            self,
+            stbox1,
             -1,
             OPTIONS["transparency"],
             25,
