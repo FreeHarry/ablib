@@ -71,6 +71,3 @@ show-fixes = true
 [tool.ruff.lint]
 fixable = ["I", "W605", "W291"]
 select = ["I", "E4", "E7", "E9", "F", "W605", "W291"]
-
-[tool.uv]
-preview-features = ["centralized-project-envs"]

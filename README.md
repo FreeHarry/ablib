@@ -63,6 +63,7 @@ used for Python software distributions. See some example below:
 1.0.post1
 1.0.1
 ```
+
 When releasing a new version, the version specifier must be updated in the
 `pyproject.toml`, as well as in the corresponding release notes of the
 `CHANGELOG.MD`.
@@ -71,7 +72,7 @@ When releasing a new version, the version specifier must be updated in the
 installed the project in development mode, you have to perform a
 re-installation.
 
-``` bash
+```bash
 python -m pip install --editable . --group dev
 ```
 
@@ -86,7 +87,7 @@ see here in the [setuptools documentation](https://setuptools.pypa.io/en/latest/
 
 Follow the steps below to ensure the development environment.
 
-``` bash
+```bash
 # Change the directory into the Assorted Base Library project on your client.
 cd ablib
 
@@ -123,7 +124,7 @@ default settings for it are stored within the `pyproject.toml`. If you are in
 [Development Mode](#development-mode) as described above and your current
 working directory is pointing to the Assorted Base Library directory, just run:
 
-``` bash
+```bash
 ruff check . --fix
 ruff format .
 
@@ -146,7 +147,7 @@ collection later.
 
 After all is prepared, run the automatized build with this command:
 
-``` bash
+```bash
 cd ablib
 buildpkg [$OUTPUT_PATH]
 ```
@@ -171,13 +172,13 @@ distribution packages without the builder script - explicit and separated.
 Before executing the commands you have to enter inside the package via the
 command line.
 
-``` bash
+```bash
 cd ablib
 ```
 
 Build Source- and Wheel packages:
 
-``` bash
+```bash
 python -m build
 ```
 
