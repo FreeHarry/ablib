@@ -3,6 +3,31 @@
 All notable changes to the Assorted Base Library (ablib) will be documented in
 this file.
 
+## [Unreleased]
+
+### Added
+- Module `ui.scaling`: `dlu` (dialog units), `icon_size` and
+  `fit_notebook_pages`. Native wx only, no ctypes.
+- `ui.checklist.CheckList`: check list with native checkboxes.
+- `buildimglib` builds image libraries of SVG and PNG files with one module
+  head. It provides bitmap bundles (`bundle`, `bundles`, `adapt`, `size`).
+- `ui.scrollmsgdialog.set_stc_styles` and dark styles `STC_COLORS_DARK`.
+
+### Changed
+- Dialog sizes and `ui.listctrl.Column` widths are in dialog units now.
+- `ui.listctrl` accepts bitmap bundles in `SetSmallImages`.
+- Default zebra color, caret line and selection colors follow the system theme.
+
+### Fixed
+- `ui.dim` never restores a window smaller than its minimum size.
+- `ui.checkdialog` is at most half as wide as the screen.
+- `ui.scrollmsgdialog`: html pages fit into the dialog and leave no focus
+  frame copies when scrolling.
+- The cli tool `buildimglib` failed with an `IndexError`.
+- Toggle buttons of `ui.pwddialog` and `ui.finddialog` are too narrow on some
+  GTK themes.
+- Cut check boxes in `ui.checkdialog` on GTK (uses `ui.checklist` now).
+
 ## [1.1.5] - 2026-01-15
 
 ### Changed

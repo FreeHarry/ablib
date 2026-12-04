@@ -30,7 +30,7 @@ def launch():
     if len(argv) != 1:
         print("To less/much arguments. Give me a single config file!")
     else:
-        build(argv[1])
+        build(argv[0])
 
 
 # ============================================================================ #

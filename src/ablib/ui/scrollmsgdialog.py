@@ -18,6 +18,19 @@ from wx import stc as stc
 
 from ablib import ospath
 from ablib.etc import _  # init gettext translation
+from ablib.ui import scaling
+
+# Replacements of the syntax colors for dark themes
+STC_COLORS_DARK = {
+    "#000000": "#E0E0E0",
+    "#008000": "#7DC97D",
+    "#0000FF": "#82AAFF",
+    "#FF0000": "#FF7373",
+    "#8000FF": "#C49BFF",
+    "#804000": "#D6A57A",
+    "#FF8000": "#FFB066",
+    "#FEFDE0": "#3A3920",
+}
 
 
 def set_clipbrd_text(text):
@@ -34,6 +47,26 @@ def set_clipbrd_text(text):
         clipboard.Close()
 
 
+def set_stc_styles(ctrl, styles):
+    """
+    Set the styles of a wx.stc.StyledTextCtrl suitable to the system theme.
+    ctrl = the StyledTextCtrl
+    styles = a dict like {style number: style spec}, defined for a light theme
+    """
+    bg = wx.SystemSettings.GetColour(wx.SYS_COLOUR_WINDOW)
+    fg = wx.SystemSettings.GetColour(wx.SYS_COLOUR_WINDOWTEXT)
+    ctrl.StyleSetBackground(stc.STC_STYLE_DEFAULT, bg)
+    ctrl.StyleSetForeground(stc.STC_STYLE_DEFAULT, fg)
+    ctrl.StyleClearAll()
+    ctrl.SetCaretForeground(fg)
+    is_dark = wx.SystemSettings.GetAppearance().IsDark()
+    for number, spec in styles.items():
+        if is_dark:
+            for light, dark in STC_COLORS_DARK.items():
+                spec = spec.replace(light, dark)
+        ctrl.StyleSetSpec(number, spec)
+
+
 # ============================================================================ #
 
 
@@ -47,6 +80,7 @@ class HtmlWindow(wx.html.HtmlWindow):
         self.SetBorders(5)
         self.Bind(wx.EVT_KEY_DOWN, self.key_stroke)
         self.Bind(wx.html.EVT_HTML_LINK_CLICKED, self.html_link_clicked)
+        self.Bind(wx.EVT_SCROLLWIN, self.win_scroll)
 
     def key_stroke(self, evt):
         key = evt.GetKeyCode()
@@ -61,6 +95,12 @@ class HtmlWindow(wx.html.HtmlWindow):
         url = evt.GetLinkInfo().GetHref()
         ospath.open_default_webbrowser(url)
 
+    def win_scroll(self, evt):
+        """Redraw all; else copies of the focus frame are scrolled along"""
+        evt.Skip()
+        if self.HasFocus():
+            wx.CallAfter(lambda: self and self.Refresh())
+
 
 class StcTextCtrl(stc.StyledTextCtrl):
     def __init__(self, parent, size=wx.DefaultSize):
@@ -74,12 +114,15 @@ class StcTextCtrl(stc.StyledTextCtrl):
 
     def set_lex_config(self):
         self.SetLexer(stc.STC_LEX_PROPERTIES)
-        self.StyleSetSpec(stc.STC_PROPS_DEFAULT, "fore:#000000")
-        self.StyleSetSpec(stc.STC_PROPS_COMMENT, "fore:#008000")
-        self.StyleSetSpec(stc.STC_PROPS_SECTION, "bold,fore:#0000FF")
-        self.StyleSetSpec(stc.STC_PROPS_ASSIGNMENT, "fore:#FF0000")
-        self.StyleSetSpec(stc.STC_PROPS_DEFVAL, "fore:#8000FF")
-        self.StyleSetSpec(stc.STC_PROPS_KEY, "fore:#804000")
+        styles = {
+            stc.STC_PROPS_DEFAULT: "fore:#000000",
+            stc.STC_PROPS_COMMENT: "fore:#008000",
+            stc.STC_PROPS_SECTION: "bold,fore:#0000FF",
+            stc.STC_PROPS_ASSIGNMENT: "fore:#FF0000",
+            stc.STC_PROPS_DEFVAL: "fore:#8000FF",
+            stc.STC_PROPS_KEY: "fore:#804000",
+        }
+        set_stc_styles(self, styles)
 
 
 class ScrolledMessageDialog(wx.Dialog):
@@ -91,7 +134,7 @@ class ScrolledMessageDialog(wx.Dialog):
         msgmode="TEXT",
         readonly=True,
         pos=wx.DefaultPosition,
-        size=(500, 300),
+        size=None,
         style=wx.DEFAULT_DIALOG_STYLE | wx.RESIZE_BORDER,
     ):
         """
@@ -102,11 +145,12 @@ class ScrolledMessageDialog(wx.Dialog):
         msgmode = the message view mode (TEXT, STC, HTML, WEBVIEW)
         readonly = True or False; default is True
         pos = position for the dialog
-        size = size for the dialog
+        size = size for the dialog; a default size is used if size is None
         style = window styling flags
         """
 
-        super().__init__(parent, -1, title, pos, size, style)
+        super().__init__(parent, -1, title, pos, style=style)
+        self.SetSize(size or scaling.dlu(self, (250, 125)))
         self.SetIcon(wx.GetApp().GetTopWindow().GetIcon())
 
         #
@@ -163,6 +207,7 @@ class ScrolledMessageDialog(wx.Dialog):
 
         # Events
         self.Bind(wx.EVT_CLOSE, self.close_window)
+        self.Bind(wx.EVT_INIT_DIALOG, self.init_dialog)
         self.Bind(wx.EVT_BUTTON, self.toggle_view_pos, self.toggle_view_pos_btn)
         self.Bind(wx.EVT_BUTTON, self.extra, self.extrabut)
         self.Bind(wx.EVT_BUTTON, self.save, self.savebut)
@@ -185,6 +230,16 @@ class ScrolledMessageDialog(wx.Dialog):
         self.SetAutoLayout(True)
         self.SetSizer(sizer2)
         self.Layout()
+
+        # The html view draws a focus frame, so the focus starts at the button
+        self.okbut.SetFocus()
+
+    # ========== #
+
+    def init_dialog(self, evt):
+        evt.Skip()
+        if self.msgmode == "HTML":
+            wx.CallAfter(self.fit_to_html_page)  # after the first layout
 
     # ========== #
 
@@ -215,6 +270,31 @@ class ScrolledMessageDialog(wx.Dialog):
             height = int(width * 0.66)
         self.textview.SetMinSize((width, height))
         self.Fit()
+
+    def fit_to_html_page(self, max_part=2 / 3):
+        """
+        Enlarge the dialog, so the html page fits without scrolling.
+        max_part = the maximal part of the screen size
+        """
+        cell = self.textview.GetInternalRepresentation()
+        if not cell:
+            return
+        client = self.textview.GetClientSize()
+        missing = wx.Size(
+            max(0, cell.GetWidth() - client.width),
+            max(0, cell.GetHeight() - client.height),
+        )
+        if missing == wx.Size(0, 0):
+            return
+        display = wx.Display.GetFromWindow(self)
+        area = wx.Display(max(display, 0)).GetClientArea()
+        size = self.GetSize() + missing
+        size.DecTo(
+            wx.Size(int(area.width * max_part), int(area.height * max_part))
+        )
+        self.SetSize(size)
+        self.Layout()
+        self.textview.Layout()  # wraps the page to the new width
 
     def set_font(self, font):
         """Set message box font"""
@@ -252,7 +332,8 @@ class ScrolledMessageDialog(wx.Dialog):
         elif self.msgmode == "WEBVIEW":
             self.textview.RunScript("scrollTo(0, 0)")
         self.view_pos = 0
-        self.textview.SetFocus()
+        if self.msgmode != "HTML":
+            self.textview.SetFocus()
 
     def goto_bottom(self):
         """Go to the bottom of the page"""
@@ -270,7 +351,8 @@ class ScrolledMessageDialog(wx.Dialog):
                 "document.documentElement.scrollHeight)"
             )
         self.view_pos = 1
-        self.textview.SetFocus()
+        if self.msgmode != "HTML":
+            self.textview.SetFocus()
 
     def show_view_pos_button(self, state=True):
         """Show go buttons"""

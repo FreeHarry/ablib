@@ -210,7 +210,9 @@ class BitmapPanel(wx.Panel):
         if isinstance(bmp_style, wx.Bitmap):
             bmp = bmp_style
         else:
-            bmp = wx.ArtProvider.GetBitmap(bmp_style, wx.ART_OTHER, (32, 32))
+            bmp = wx.ArtProvider.GetBitmap(
+                bmp_style, wx.ART_OTHER, self.FromDIP(wx.Size(32, 32))
+            )
         self.bmp1 = wx.StaticBitmap(
             self, -1, bmp, (-1, -1), (bmp.GetWidth(), bmp.GetHeight())
         )

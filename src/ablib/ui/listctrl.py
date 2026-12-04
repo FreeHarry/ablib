@@ -12,6 +12,8 @@ data buffer, that is given when creating/updating the listctrl.
 import wx
 import wx.lib.newevent
 
+from ablib.ui import scaling
+
 LIST_STATE_SELFOC = wx.LIST_STATE_SELECTED | wx.LIST_STATE_FOCUSED
 EVT_LIST_ITEM_STATE_IMG_CHANGED = wx.PyEventBinder(wx.NewEventType(), 1)
 
@@ -120,10 +122,13 @@ class VListCtrl(wx.ListCtrl):
         # Holds extra text attributes dynamical (e.g item colors, ..)
         self.attr = {}
 
+        # True if images were set as bitmap bundles instead of an imagelist
+        self.has_bundle_images = False
+
         # Generate columns
         for i, dataobj in enumerate(self.columns):
             self.InsertColumn(i, dataobj.label, dataobj.align)
-            self.SetColumnWidth(i, dataobj.width)
+            self.SetColumnWidth(i, self.get_default_column_width(i))
             if dataobj.image is not None:
                 self.SetColumnImage(i, dataobj.image)
 
@@ -150,6 +155,15 @@ class VListCtrl(wx.ListCtrl):
         self.Bind(wx.EVT_LIST_COL_CLICK, self.__column_click, self)
 
     # ========== #
+
+    def SetSmallImages(self, images):
+        """
+        Overwrites original wx-method.
+        Sets a list of bitmap bundles, which is not visible in GetImageList.
+        """
+        super().SetSmallImages(images)
+        self.has_bundle_images = bool(images)
+        self.__bundle_images = list(images)
 
     def OnGetItemText(self, item_id, col):
         """
@@ -247,6 +261,12 @@ class VListCtrl(wx.ListCtrl):
     # ========== #
     # Column-width automatic
 
+    def get_default_column_width(self, col):
+        """Return the initial column width; Column.width is in dialog units"""
+        width = self.columns[col].width
+        # Negative values are special wx flags (e.g. wx.LIST_AUTOSIZE)
+        return width if width < 0 else scaling.dlu(self, width)
+
     def do_auto_resize(self):
         """Do auto resize the width of the specified columns"""
         if not self or self.GetSize().height < 32:
@@ -257,7 +277,8 @@ class VListCtrl(wx.ListCtrl):
             return
 
         min_col_width = sum(
-            max(2, self.columns[c].width) for c in self.auto_resize_cols
+            max(2, self.get_default_column_width(c))
+            for c in self.auto_resize_cols
         )
         fix_col_width = sum(
             self.GetColumnWidth(c)
@@ -611,7 +632,8 @@ class VListCtrl(wx.ListCtrl):
         if not self.IsSelected(item_id):
             if on_item_label:
                 text = self.GetItemText(item_id)
-                labelwidth = self.GetTextExtent(text).width + 20  # + img space?
+                labelwidth = self.GetTextExtent(text).width
+                labelwidth += self.get_image_width() + self.FromDIP(4)
                 if point[0] > labelwidth:
                     self.select_all(False)
                     return None
@@ -714,6 +736,8 @@ class VListCtrl(wx.ListCtrl):
             # Show alternating row colors
             if item_id % 2:
                 bgcolor = self.alternate_row_colors[0]
+                if bgcolor is None:
+                    bgcolor = self.get_default_zebra_color()
             else:
                 bgcolor = self.alternate_row_colors[1]
 
@@ -738,9 +762,22 @@ class VListCtrl(wx.ListCtrl):
 
     def has_image_list(self):
         """Returns True if there is an imagelist associated"""
-        return self.GetImageList(wx.IMAGE_LIST_NORMAL) or self.GetImageList(
-            wx.IMAGE_LIST_SMALL
+        return (
+            self.has_bundle_images
+            or self.GetImageList(wx.IMAGE_LIST_NORMAL)
+            or self.GetImageList(wx.IMAGE_LIST_SMALL)
         )
+
+    def get_image_width(self):
+        """Returns the width of the item images or 16 if there are none"""
+        if self.has_bundle_images:
+            return (
+                self.__bundle_images[0].GetPreferredLogicalSizeFor(self).width
+            )
+        imagelist = self.GetImageList(wx.IMAGE_LIST_SMALL)
+        if imagelist and imagelist.GetImageCount():
+            return imagelist.GetSize(0)[0]
+        return self.FromDIP(scaling.icon_size()).width
 
     def enable_grid_style(self, state=True):
         """Show a grid styled list if state is True"""
@@ -753,6 +790,19 @@ class VListCtrl(wx.ListCtrl):
         elif self.HasFlag(gridstyle):
             self.ToggleWindowStyle(gridstyle)
 
+    def get_default_zebra_color(self):
+        """
+        Return the default alternating color according the current system
+        theme. It is (247, 247, 247) for black text on a white background, like
+        in wx.dataview.DataViewCtrl.
+        """
+        bg = wx.SystemSettings.GetColour(wx.SYS_COLOUR_LISTBOX)
+        fg = wx.SystemSettings.GetColour(wx.SYS_COLOUR_LISTBOXTEXT)
+        return tuple(
+            int(b + (f - b) * 0.03)
+            for b, f in zip(bg.Get(False), fg.Get(False))
+        )
+
     def enable_zebra_style(self, state=True, color1=None, color2=None):
         """
         Show a zebra styled list if state is True. If no specific colors are
@@ -761,8 +811,6 @@ class VListCtrl(wx.ListCtrl):
         if not state:
             self.alternate_row_colors = None
         else:
-            if color1 is None:
-                color1 = (247, 247, 247)  # same as in wx.dataview.DataViewCtrl
             self.alternate_row_colors = (color1, color2)
 
     # ========== #

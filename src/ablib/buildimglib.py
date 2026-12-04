@@ -39,9 +39,15 @@ import base64
 import io
 
 import wx
+from ablib.ui import scaling
+
+# This color within svg data is the neutral outline color. It is replaced
+# on dark system themes to keep the outlines visible.
+OUTLINE_COLOR = b"#444445"
+OUTLINE_COLOR_DARK = b"#d0d0d0"
 
 catalog = {}
-_wximagelist = None
+_bundles = {}
 
 
 def add(name, data):
@@ -57,18 +63,12 @@ def add(name, data):
 
 # ============================================================================ #
 # The following functions can be used for retrieving the embedded images from
-# the catalog.
+# the catalog. The images are scaled to the system font.
 
 
-def wximagelist():
-    global _wximagelist
-    if _wximagelist is None:
-        _wximagelist = wx.ImageList(16, 16)
-        for name in catalog:
-            _wximagelist.Add(bmp(name))
-        for name in catalog:
-            _wximagelist.Add(bmp(name, True))
-    return _wximagelist
+def size():
+    # In DIP; the bitmap bundles convert it to pixels
+    return scaling.icon_size()
 
 
 def data(name):
@@ -83,16 +83,59 @@ def pos(name, disabled=False):
     return pos
 
 
-def img(name, disabled=False):
-    stream = io.BytesIO(data(name))
-    img = wx.Image(stream)
-    if disabled:
-        return img.ConvertToDisabled()
-    return img
+def bundle(name, disabled=False):
+    is_dark = wx.SystemSettings.GetAppearance().IsDark()
+    key = (name, disabled, is_dark)
+    if key not in _bundles:
+        imgdata = data(name)
+        if imgdata.lstrip().startswith((b"<svg", b"<?xml")):
+            if is_dark:
+                imgdata = imgdata.replace(OUTLINE_COLOR, OUTLINE_COLOR_DARK)
+            bundle = wx.BitmapBundle.FromSVG(imgdata, size())
+        else:
+            bundle = wx.BitmapBundle.FromImage(wx.Image(io.BytesIO(imgdata)))
+        if disabled:
+            brightness = 90 if is_dark else 255
+            bundle = wx.BitmapBundle.FromBitmaps(
+                [
+                    wx.Bitmap(
+                        bundle.GetBitmap(size() * factor)
+                        .ConvertToImage()
+                        .ConvertToDisabled(brightness)
+                    )
+                    for factor in (1, 2)
+                ]
+            )
+        _bundles[key] = bundle
+    return _bundles[key]
+
+
+def adapt(other):
+    # Returns the same image as the given bundle, but for the current theme
+    for (name, disabled, is_dark), item in list(_bundles.items()):
+        if item.IsSameAs(other):
+            return bundle(name, disabled)
+    return other
+
+
+def bundles():
+    # The order corresponds to the function 'pos'
+    return [bundle(name, d) for d in (False, True) for name in catalog]
+
+
+def wximagelist():
+    imagelist = wx.ImageList(*size())
+    for item in bundles():
+        imagelist.Add(item.GetBitmap(size()))
+    return imagelist
 
 
 def bmp(name, disabled=False):
-    return wx.Bitmap(img(name, disabled))
+    return bundle(name, disabled).GetBitmap(size())
+
+
+def img(name, disabled=False):
+    return bmp(name, disabled).ConvertToImage()
 
 
 def icon(name, disabled=False):
@@ -293,6 +336,8 @@ def build_image_db(paths, initialroot, outputfile, append=False, ign_fext=True):
     outputfile = name of the python outputfile
     append = ifTrue, append new images to (possibly) existing pyfile
     ign_fext = ignore file extension in image names
+
+    The images can be svg files or other image types like png.
     """
     initialroot = initialroot or ""
     has_wildcard = re.compile(r"\*|\?|\[.+?\]")

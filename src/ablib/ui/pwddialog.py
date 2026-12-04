@@ -10,6 +10,7 @@ Shows an password dialog.
 import wx
 
 from ablib.etc import _  # init gettext translation
+from ablib.ui import scaling
 
 
 class PwdField(wx.Panel):
@@ -43,6 +44,9 @@ class PwdField(wx.Panel):
         self.show_pwd_btn = wx.ToggleButton(self, -1, "#", style=wx.BU_EXACTFIT)
         self.show_pwd_btn.SetValue(not show_pwd)
         self.show_pwd_btn.SetToolTip(_("Show/hide password"))
+        # Exact fit is too narrow for the padding of some GTK themes
+        height = self.show_pwd_btn.GetBestSize().height
+        self.show_pwd_btn.SetMinSize(wx.Size(height, -1))
         self.Bind(wx.EVT_TOGGLEBUTTON, self.show_pwd, self.show_pwd_btn)
 
         # Sizing
@@ -53,6 +57,8 @@ class PwdField(wx.Panel):
 
         self.SetAutoLayout(True)
         self.SetSizer(sizer)
+        # Start with the best size, not with the tiny default size
+        self.SetInitialSize(size)
         self.Layout()
         wx.CallAfter(self.pwd_view1.SetInsertionPointEnd)
 
@@ -126,7 +132,9 @@ class PwdDialog(wx.Dialog):
             self.msgbox = wx.StaticText(self, -1, self.message)
 
         # Password field
-        self.pwd_field = PwdField(self, password, size=(350, -1))
+        self.pwd_field = PwdField(
+            self, password, size=scaling.dlu(self, (175, -1))
+        )
         self.Bind(
             wx.EVT_TEXT_ENTER, self.enter_text_view, self.pwd_field.pwd_view1
         )

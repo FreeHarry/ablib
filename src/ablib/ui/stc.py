@@ -12,6 +12,8 @@ import re
 import wx
 from wx import stc as stc
 
+from ablib.ui import scaling
+
 # Some default settings
 MARKER_NUMBER = 0
 INDIC_SMART_HIGHLIGHT = 0
@@ -44,11 +46,12 @@ class Stc(stc.StyledTextCtrl):
         self.auto_margin_width = True
 
         # Set default options for all languages
-        self.SetSelBackground(True, "#F0E68C")
+        is_dark = wx.SystemSettings.GetAppearance().IsDark()
+        self.SetSelBackground(True, "#5C5530" if is_dark else "#F0E68C")
         self.SetCaretWidth(2)
         self.SetCaretForeground("RED")
         self.SetCaretLineVisible(True)
-        self.SetCaretLineBackground("#F0F8FF")
+        self.SetCaretLineBackground("#33383D" if is_dark else "#F0F8FF")
         self.SetTabWidth(4)
         self.SetUseTabs(False)
         self.SetEndAtLastLine(False)
@@ -916,7 +919,9 @@ class CalcDlg(wx.Dialog):
         self.parent = parent
 
         msglabel1 = wx.StaticText(self, -1, "Operation: ")
-        self.textctrl1 = wx.TextCtrl(self, -1, _lastvalues[0], size=(200, -1))
+        self.textctrl1 = wx.TextCtrl(
+            self, -1, _lastvalues[0], size=scaling.dlu(self, (100, -1))
+        )
         msglabel2 = wx.StaticText(self, -1, "[?]")
         msglabel2.Bind(wx.EVT_LEFT_DOWN, self.get_help_str, msglabel2)
 

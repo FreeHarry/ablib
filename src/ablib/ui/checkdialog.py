@@ -14,6 +14,7 @@ import fnmatch
 import wx
 
 from ablib.etc import _  # init gettext translation
+from ablib.ui.checklist import CheckList
 
 
 def get_optimize_filterstr(filterstr):
@@ -60,14 +61,14 @@ class CheckDialog(wx.Dialog):
         # Create widgets
         choices = list(map(str, self.choices))
         self.st1 = wx.StaticText(self, -1, text)
-        self.lcb1 = wx.CheckListBox(self, -1, choices=choices)
+        self.lcb1 = CheckList(self, -1, choices=choices)
         self.lcb1.Bind(wx.EVT_CHECKLISTBOX, self.check_list_box)
 
         self.cb1 = wx.CheckBox(self, -1, "0|0", style=wx.CHK_3STATE)
         self.cb1.Bind(wx.EVT_CHECKBOX, self.check_box)
 
         self.line1 = wx.StaticLine(
-            self, -1, size=(1, 20), style=wx.LI_HORIZONTAL
+            self, -1, size=self.FromDIP(wx.Size(1, 20)), style=wx.LI_HORIZONTAL
         )
         self.sc1 = wx.SearchCtrl(self, -1, style=wx.TE_PROCESS_ENTER)
         self.sc1.Bind(wx.EVT_SEARCH, self.select_hits)
@@ -119,8 +120,10 @@ class CheckDialog(wx.Dialog):
         self.SetSizer(sizer4)
         self.Layout()
 
-        # Set best width
-        w = self.GetBestSize().width
+        # Set best width, but at most half of the screen width
+        display = wx.Display.GetFromWindow(self)
+        area = wx.Display(max(display, 0)).GetClientArea()
+        w = min(self.GetBestSize().width, area.width // 2)
         if w > self.GetSize().width:
             self.SetSize((w, -1))
 

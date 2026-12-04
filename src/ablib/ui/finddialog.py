@@ -14,7 +14,7 @@ import wx
 from wx import stc as stc
 
 from ablib.etc import _  # init gettext translation
-from ablib.ui import regexinfo
+from ablib.ui import regexinfo, scaling
 
 # Space used for widgets sizing
 SPACE = 3
@@ -458,7 +458,7 @@ class FindReplacePanel(wx.Panel):
         replace = if True show a replace panel instead of a find panel
         insel = if True, show the 'replace in selection' option
         """
-        super().__init__(parent, -1, size=(450, -1))
+        super().__init__(parent, -1, size=scaling.dlu(parent, (225, -1)))
 
         self.parent = parent
         self.grandparent = self.parent.GetParent()
@@ -471,7 +471,9 @@ class FindReplacePanel(wx.Panel):
         stbox1 = wx.StaticBox(self)
 
         # Find input and buttons
-        bmp = wx.ArtProvider.GetBitmap(wx.ART_NORMAL_FILE, size=(16, 16))
+        bmp = wx.ArtProvider.GetBitmap(
+            wx.ART_NORMAL_FILE, size=self.FromDIP(scaling.icon_size())
+        )
         self.find_stb = wx.StaticText(stbox1, -1, _("Find:"))
         self.find_ctrl = wx.ComboBox(stbox1, -1, "", size=(-1, -1), choices=[])
         self.Bind(wx.EVT_TEXT, self.change_find_ctrl_text, self.find_ctrl)
@@ -561,7 +563,7 @@ class FindReplacePanel(wx.Panel):
             OPTIONS["transparency"],
             25,
             255,
-            size=(150, -1),
+            size=scaling.dlu(self, (75, -1)),
             style=wx.SL_HORIZONTAL,
         )
         self.Bind(wx.EVT_SCROLL, self.slider_change)
@@ -807,6 +809,9 @@ class TextEditDialog(wx.Dialog):
         self.Bind(
             wx.EVT_TOGGLEBUTTON, self.toggle_view_all_chars, self.btn_allchars
         )
+        # Exact fit is too narrow for the padding of some GTK themes
+        for btn in (self.btn_wrap, self.btn_allchars):
+            btn.SetMinSize(wx.Size(btn.GetBestSize().height, -1))
 
         # Ok and cancel buttons
         self.btn_ok = wx.Button(self, wx.ID_OK, _("Ok"), style=wx.BU_EXACTFIT)

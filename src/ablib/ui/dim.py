@@ -88,6 +88,12 @@ class Dimension(dict):
                 rect = wx.Rect(*rect)
                 area = self.__get_monitor_area(monitor)
 
+                # Never go below the minimal required size. The saved size can
+                # be too small, e.g. if the system scaling has been changed.
+                minsize = win.GetMinSize()
+                rect.SetWidth(max(rect.width, minsize.width))
+                rect.SetHeight(max(rect.height, minsize.height))
+
                 # Just allow maximal display size
                 if rect.width > area.width:
                     rect.SetWidth(area.width)

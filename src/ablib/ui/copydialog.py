@@ -16,7 +16,7 @@ import wx
 
 from ablib import ospath, progressbar
 from ablib.etc import _  # init gettext translation
-from ablib.ui import repldialog
+from ablib.ui import repldialog, scaling
 
 if os.name == "nt":
     import win32file
@@ -72,7 +72,7 @@ class CopyDialog(wx.Dialog):
         self.text3 = wx.StaticText(self, -1, "", style=wx.ALIGN_LEFT)
 
         # Progress
-        self.g1 = wx.Gauge(self, -1, 100, size=(400, 20))
+        self.g1 = wx.Gauge(self, -1, 100, size=scaling.dlu(self, (200, 8)))
         self.progressbar = progressbar.GuiBar(wxgauge=self.g1)
 
         # Runtime, remain time, progress in %
@@ -463,7 +463,9 @@ class BitmapPanel(wx.Panel):
         """Bitmap to show for copy process."""
         super().__init__(parent, -1)
 
-        bmp = wx.ArtProvider.GetBitmap(wx.ART_COPY, wx.ART_OTHER, (32, 32))
+        bmp = wx.ArtProvider.GetBitmap(
+            wx.ART_COPY, wx.ART_OTHER, self.FromDIP(wx.Size(32, 32))
+        )
         self.bmp1 = wx.StaticBitmap(
             self, -1, bmp, (-1, -1), (bmp.GetWidth(), bmp.GetHeight())
         )

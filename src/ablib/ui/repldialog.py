@@ -127,7 +127,9 @@ class BitmapPanel(wx.Panel):
         """Bitmap to show on replace dialog"""
         super().__init__(parent, -1)
 
-        bmp = wx.ArtProvider.GetBitmap(style, wx.ART_OTHER, (32, 32))
+        bmp = wx.ArtProvider.GetBitmap(
+            style, wx.ART_OTHER, self.FromDIP(wx.Size(32, 32))
+        )
         self.bmp1 = wx.StaticBitmap(
             self, -1, bmp, (-1, -1), (bmp.GetWidth(), bmp.GetHeight())
         )

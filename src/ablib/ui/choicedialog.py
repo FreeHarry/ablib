@@ -12,6 +12,7 @@ returns the objects themselves.
 import wx
 
 from ablib.etc import _  # init gettext translation
+from ablib.ui import scaling
 
 
 class ChoiceDialog(wx.Dialog):
@@ -31,7 +32,7 @@ class ChoiceDialog(wx.Dialog):
         text = text to show above the choice if it was given
         choices = list of strings or string representable objects
         pos = position for the dialog
-        size = size for the dialog
+        size = size for the dialog in dialog units
         style = dialog style
         """
         super().__init__(
@@ -39,9 +40,9 @@ class ChoiceDialog(wx.Dialog):
             -1,
             title,
             pos,
-            size,
             style=wx.DEFAULT_DIALOG_STYLE | wx.RESIZE_BORDER | style,
         )
+        self.SetSize(scaling.dlu(self, size))
         self.SetIcon(wx.GetApp().GetTopWindow().GetIcon())
 
         self.parent = parent

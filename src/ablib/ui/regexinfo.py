@@ -10,7 +10,7 @@ Shows a regular expression info dialog and info button.
 import wx
 
 from ablib.etc import _  # init gettext translation
-from ablib.ui import scrollmsgdialog
+from ablib.ui import scaling, scrollmsgdialog
 
 # ============================================================================ #
 
@@ -26,7 +26,7 @@ class InfoDialog(scrollmsgdialog.ScrolledMessageDialog):
             _("Regular expression info - Quick reference"),
             "",
             msgmode="HTML",
-            size=(450, 350),
+            size=scaling.dlu(parent, (225, 145)),
         )
 
         self.show_ok_button(False)
@@ -53,7 +53,9 @@ class InfoButton(wx.StaticBitmap):
         parent = parent window
         size = button size
         """
-        bmp = wx.ArtProvider.GetBitmap(wx.ART_TIP, size=(16, 16))
+        bmp = wx.ArtProvider.GetBitmap(
+            wx.ART_TIP, size=wx.Window.FromDIP(scaling.icon_size(), parent)
+        )
         super().__init__(parent, -1, bmp, size=size)
 
         self.parent = parent
