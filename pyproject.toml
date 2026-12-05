@@ -41,6 +41,7 @@ dev = [
   "build",
   "cx_freeze; sys_platform=='win32'",
   "pip",
+  "pytest>=9.2.0",
   "setuptools",
   "wheel",
   {include-group = "docs"},

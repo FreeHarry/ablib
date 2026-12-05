@@ -6,17 +6,32 @@ this file.
 ## [Unreleased]
 
 ### Added
+- Module `ui.clipboard`: clipboard access, which retries while another
+  program holds the clipboard.
+- Module `ui.theme`: one theme handling (colors, styled text controls, aui
+  art) for all applications; they register their own colors with
+  `add_colors`. `watch_system_theme` offers to restart, if the system theme
+  was switched. `INDIC_SMART_HIGHLIGHT` moved there from `ui.stc`.
+- Module `ui.restart`: offers to restart the application at a quiet moment
+  (no running process or open dialog) and restarts it after the main loop.
+- `ospath.restart_app` restarts the application, so that a calling shell
+  waits until it is closed: in place on Linux and macOS, as a waited for child
+  process on Windows.
 - Module `ui.scaling`: `dlu` (dialog units), `icon_size` and
   `fit_notebook_pages`. Native wx only, no ctypes.
 - `ui.checklist.CheckList`: check list with native checkboxes.
 - `buildimglib` builds image libraries of SVG and PNG files with one module
-  head. It provides bitmap bundles (`bundle`, `bundles`, `adapt`, `size`).
-- `ui.scrollmsgdialog.set_stc_styles` and dark styles `STC_COLORS_DARK`.
+  head. It provides bitmap bundles (`bundle`, `bundles`, `size`).
 
 ### Changed
 - Dialog sizes and `ui.listctrl.Column` widths are in dialog units now.
 - `ui.listctrl` accepts bitmap bundles in `SetSmallImages`.
-- Default zebra color, caret line and selection colors follow the system theme.
+- Default zebra color and caret line follow the system theme.
+- `ui.finddialog`: more space around the find/replace pages; the text edit
+  dialog follows the system font and uses icons for its toggle buttons.
+- `ui.regexinfo` uses a web view: the table wraps its columns to the window
+  width, readable colors on dark themes and a wider than high dialog.
+- `logkit`: shorter separator lines in the logfile header.
 
 ### Fixed
 - `ui.dim` never restores a window smaller than its minimum size.
@@ -27,6 +42,17 @@ this file.
 - Toggle buttons of `ui.pwddialog` and `ui.finddialog` are too narrow on some
   GTK themes.
 - Cut check boxes in `ui.checkdialog` on GTK (uses `ui.checklist` now).
+- Text edit dialog of `ui.finddialog`: invisible caret and white space
+  characters on dark themes, nearly invisible word wrap button on Linux.
+- `ui.filetype.correct_invalid_icon` failed with a float icon size.
+- Copying to the clipboard failed on Windows with `OleFlushClipboard`
+  (`ui.scrollmsgdialog.set_clipbrd_text`), if another program accessed it.
+- Unreadable selected text in styled text controls (white on yellow); they
+  use the system highlight colors now, the smart highlighting is green.
+- `ui.stc.Stc`: the smart highlighting appeared and disappeared on Linux only
+  after scrolling; the default context menu appeared after the own one.
+- `logkit` writes the logfile header again, if another program cleared or
+  deleted the logfile in between.
 
 ## [1.1.5] - 2026-01-15
 

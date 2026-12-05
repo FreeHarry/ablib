@@ -60,6 +60,9 @@ class Column:
         """
         Contains columns specific data and provides the item getter and sorter
         functions for the column.
+        width = the initial width in dialog units (see 'scaling.dlu'), so it
+            follows the system font; negative values are wx flags (e.g.
+            wx.LIST_AUTOSIZE_USEHEADER)
         """
         self.label = label
         self.width = width

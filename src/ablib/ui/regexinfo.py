@@ -7,10 +7,12 @@
 Shows a regular expression info dialog and info button.
 """
 
+import string
+
 import wx
 
 from ablib.etc import _  # init gettext translation
-from ablib.ui import scaling, scrollmsgdialog
+from ablib.ui import scaling, scrollmsgdialog, theme
 
 # ============================================================================ #
 
@@ -25,13 +27,11 @@ class InfoDialog(scrollmsgdialog.ScrolledMessageDialog):
             parent,
             _("Regular expression info - Quick reference"),
             "",
-            msgmode="HTML",
-            size=scaling.dlu(parent, (225, 145)),
+            msgmode="WEBVIEW",
+            size=scaling.dlu(parent, (300, 160)),
         )
 
-        self.show_ok_button(False)
-        self.show_view_pos_button(False)
-        self.set_message(RE_INFO)
+        self.set_message(get_re_info())
 
         self.SetEscapeId(wx.ID_NONE)
 
@@ -90,14 +90,20 @@ RE_INFO = r"""
     <meta content="text/html; charset=UTF-8" http-equiv="content-type">
     <title>Regular Expression Info</title>
     <meta content="Harald Hanöfner" name="author">
+    <style>
+      :root { color-scheme: $scheme; }
+      body { font-family: $font; font-size: ${size}pt; margin: 4px; }
+      table { border-collapse: collapse; }
+      td { vertical-align: top; padding: 2px 4px; border: 1px solid $grid; }
+      td:first-child { white-space: nowrap; }
+      tbody td:first-child { font-family: monospace; font-weight: bold; }
+    </style>
   </head>
-  <body style="color:black; background-color:#FFFFCC;" alink="#EE0000"
-
-    link="#0000EE" vlink="#551A8B">
+  <body text="$fg" bgcolor="$bg" link="$link" vlink="$vlink">
     <table style="width: 100%;" border="1" cellpadding="2px" cellspacing="0">
       <thead>
         <tr>
-          <td style="text-align:left; width:30%;">
+          <td style="text-align:left;">
           <span style="font-weight: bold;">Metacharacter</span>
           </td>
           <td style="text-align: left;">
@@ -106,38 +112,38 @@ RE_INFO = r"""
       </thead>
       <tbody>
         <tr>
-          <td><font color="#ff0000">.</font></td>
+          <td><font color="$mark">.</font></td>
           <td>(Dot.) In the default mode, this matches any character except a
             newline</td>
         </tr>
         <tr>
-          <td><font color="#ff0000">^</font> </td>
+          <td><font color="$mark">^</font> </td>
           <td>Matches the start of the string</td>
         </tr>
         <tr>
-          <td><font color="#ff0000">$</font> </td>
+          <td><font color="$mark">$</font> </td>
           <td>Matches the end of the string or just before the newline at the
             end of the string</td>
         </tr>
         <tr>
-          <td><font color="#ff0000">*</font> </td>
+          <td><font color="$mark">*</font> </td>
           <td>Causes the resulting RE to match 0 or more repetitions of the
             preceding RE, as many repetitions as are possible. ab* will match
             'a', 'ab', or 'a' followed by any number of 'b's.</td>
         </tr>
         <tr>
-          <td><font color="#ff0000">+</font> </td>
+          <td><font color="$mark">+</font> </td>
           <td>Causes the resulting RE to match 1 or more repetitions of the
             preceding RE. ab+ will match 'a' followed by any non-zero number of
             'b's; it will not match just 'a'.</td>
         </tr>
         <tr>
-          <td><font color="#ff0000">?</font></td>
+          <td><font color="$mark">?</font></td>
           <td>Causes the resulting RE to match 0 or 1 repetitions of the
             preceding RE. ab? will match either 'a' or 'ab'.</td>
         </tr>
         <tr>
-          <td><font color="#ff0000">*?, +?, ??</font></td>
+          <td><font color="$mark">*?, +?, ??</font></td>
           <td>The '*', '+', and '?' qualifiers are all greedy; they match as
             much text as possible. Sometimes this behavior isn't desired; if the
             RE &lt;.*&gt; is matched against '&lt;h1&gt;title&lt;/h1&gt;', it
@@ -147,19 +153,19 @@ RE_INFO = r"""
             Using .*? in the previous expression will match only '&lt;h1&gt;'.</td>
         </tr>
         <tr>
-          <td><font color="#ff0000">{m}</font> </td>
+          <td><font color="$mark">{m}</font> </td>
           <td>Specifies that exactly m copies of the previous RE should be
             matched; fewer matches cause the entire RE not to match. For
             example, a{6} will match exactly six 'a' characters, but not five. </td>
         </tr>
         <tr>
-          <td><font color="#ff0000">{m,n}</font> </td>
+          <td><font color="$mark">{m,n}</font> </td>
           <td>Causes the resulting RE to match from m to n repetitions of the
             preceding RE, attempting to match as many repetitions as possible.
             For example, a{3,5} will match from 3 to 5 'a' characters. </td>
         </tr>
         <tr>
-          <td><font color="#ff0000">{m,n}?</font></td>
+          <td><font color="$mark">{m,n}?</font></td>
           <td>Causes the resulting RE to match from m to n repetitions of the
             preceding RE, attempting to match as few repetitions as possible.
             This is the non-greedy version of the previous qualifier. For
@@ -167,18 +173,18 @@ RE_INFO = r"""
             characters, while a{3,5}? will only match 3 characters.</td>
         </tr>
         <tr>
-          <td><font color="#ff0000">\</font></td>
+          <td><font color="$mark">\</font></td>
           <td>Either escapes special characters (permitting you to match
             characters like '*', '?', and so forth), or signals a special
             sequence; special sequences are discussed below.</td>
         </tr>
         <tr>
-          <td><font color="#ff0000">[amk]</font> </td>
+          <td><font color="$mark">[amk]</font> </td>
           <td>Characters can be listed individually, e.g. [amk] will match 'a',
             'm', or 'k'. </td>
         </tr>
         <tr>
-          <td><font color="#ff0000">[0-6] or [A-Za-z]</td>
+          <td><font color="$mark">[0-6] or [A-Za-z]</td>
           <td>Ranges of characters can be indicated by giving two characters and
             separating them by a '-', for example [a-z] will match any lowercase
             ASCII letter, [0-5][0-9] will match all the two-digits numbers from
@@ -192,7 +198,7 @@ RE_INFO = r"""
             it with a backslash, or place it at the beginning of the set.</td>
         </tr>
         <tr>
-          <td><font color="#ff0000">[^0-6] or [^A-Za-z]</td>
+          <td><font color="$mark">[^0-6] or [^A-Za-z]</td>
           <td>Characters that are not within a range can be matched by
             complementing the set. If the first character of the set is '^', all
             the characters that are not in the set will be matched. For example,
@@ -201,7 +207,7 @@ RE_INFO = r"""
             character in the set.</td>
         </tr>
         <tr>
-          <td><font color="#ff0000">|</font></td>
+          <td><font color="$mark">|</font></td>
           <td>A|B, where A and B can be arbitrary REs, creates a regular
             expression that will match either A or B. An arbitrary number of REs
             can be separated by the '|' in this way. This can be used inside
@@ -213,7 +219,7 @@ RE_INFO = r"""
             greedy.</td>
         </tr>
         <tr>
-          <td><font color="#ff0000">(abc)</font></td>
+          <td><font color="$mark">(abc)</font></td>
           <td>Matches whatever regular expression is inside the parentheses, and
             indicates the start and end of a group; the contents of a group can
             be retrieved after a match has been performed, and can be matched
@@ -221,7 +227,7 @@ RE_INFO = r"""
             below.</td>
         </tr>
         <tr>
-          <td><font color="#ff0000">\number</font></td>
+          <td><font color="$mark">\number</font></td>
           <td>Matches the contents of the group of the same number. Groups are
             numbered starting from 1. For example, (.+) \1 matches 'the the' or
             '55 55', but not 'the end' (note the space after the group). This
@@ -232,11 +238,11 @@ RE_INFO = r"""
             character class, all numeric escapes are treated as characters.</td>
         </tr>
         <tr>
-          <td><font color="#ff0000">\A</font></td>
+          <td><font color="$mark">\A</font></td>
           <td>Matches only at the start of the string.</td>
         </tr>
         <tr>
-          <td><font color="#ff0000">\b</font></td>
+          <td><font color="$mark">\b</font></td>
           <td>Matches the empty string, but only at the beginning or end of a
             word. A word is defined as a sequence of alphanumeric or underscore
             characters, so the end of a word is indicated by whitespace or a
@@ -245,54 +251,54 @@ RE_INFO = r"""
             'foo3'.</td>
         </tr>
         <tr>
-          <td><font color="#ff0000">\B</font></td>
+          <td><font color="$mark">\B</font></td>
           <td>Matches the empty string, but only when it is not at the beginning
             or end of a word. This means that 'py\B' matches 'python', 'py3',
             'py2', but not 'py', 'py.', or 'py!'.</td>
         </tr>
         <tr>
-          <td><font color="#ff0000">\d</font> </td>
+          <td><font color="$mark">\d</font> </td>
           <td>Matches any decimal digit; this is equivalent to the set [0-9]. </td>
         </tr>
         <tr>
-          <td><font color="#ff0000">\D</font> </td>
+          <td><font color="$mark">\D</font> </td>
           <td>Matches any non-digit character; this is equivalent to the set
             [^0-9]. </td>
         </tr>
         <tr>
-          <td><font color="#ff0000">\s</font></td>
+          <td><font color="$mark">\s</font></td>
           <td>Matches any whitespace character, this is equivalent to the set [\t\n\r\f\v].
           </td>
         </tr>
         <tr>
-          <td><font color="#ff0000">\S</font></td>
+          <td><font color="$mark">\S</font></td>
           <td>Matches any non-whitespace character; this is equivalent to the
             set [^\t\n\r\f\v].</td>
         </tr>
         <tr>
-          <td><font color="#ff0000">\w </font> </td>
+          <td><font color="$mark">\w </font> </td>
           <td>Matches any alphanumeric character and the underscore; this is
             equivalent to the set [a-zA-Z0-9_]. </td>
         </tr>
         <tr>
-          <td><font color="#ff0000">\W</font> </td>
+          <td><font color="$mark">\W</font> </td>
           <td>Matches any non-alphanumeric character; this is equivalent to the
             set [^a-zA-Z0-9_].</td>
         </tr>
         <tr>
-          <td><font color="#ff0000">\Z</font></td>
+          <td><font color="$mark">\Z</font></td>
           <td>Matches only at the end of the string.</td>
         </tr>
         <tr>
-          <td><font color="#ff0000">\n</font></td>
+          <td><font color="$mark">\n</font></td>
           <td>ASCII Linefeed (LF)</td>
         </tr>
         <tr>
-          <td><font color="#ff0000">\r</font></td>
+          <td><font color="$mark">\r</font></td>
           <td>ASCII Carriage Return (CR)</td>
         </tr>
         <tr>
-          <td><font color="#ff0000">\t</font></td>
+          <td><font color="$mark">\t</font></td>
           <td>ASCII Horizontal Tab (TAB)</td>
         </tr>
       </tbody>
@@ -304,3 +310,33 @@ RE_INFO = r"""
   </body>
 </html>
 """.strip()
+
+
+def get_re_info():
+    """Returns the info page with colors suitable to the system theme"""
+    if theme.is_dark():
+        colors = {
+            "link": "#82AAFF",
+            "vlink": "#C49BFF",
+            "mark": "#FF7373",
+            "scheme": "dark",
+        }
+    else:
+        colors = {
+            "link": "#0000EE",
+            "vlink": "#551A8B",
+            "mark": "#FF0000",
+            "scheme": "light",
+        }
+    # The default colors of the system theme
+    for key, idn in (
+        ("fg", wx.SYS_COLOUR_WINDOWTEXT),
+        ("bg", wx.SYS_COLOUR_WINDOW),
+        ("grid", wx.SYS_COLOUR_GRAYTEXT),
+    ):
+        color = wx.SystemSettings.GetColour(idn)
+        colors[key] = color.GetAsString(wx.C2S_HTML_SYNTAX)[:7]
+    font = wx.SystemSettings.GetFont(wx.SYS_DEFAULT_GUI_FONT)
+    colors["font"] = "'{}', sans-serif".format(font.GetFaceName())
+    colors["size"] = font.GetFractionalPointSize()
+    return string.Template(RE_INFO).safe_substitute(colors)

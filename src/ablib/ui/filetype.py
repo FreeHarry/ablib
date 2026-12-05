@@ -42,7 +42,9 @@ def correct_invalid_icon(index, size=(-1, -1)):
     w, h = size
     for scale in (1.25, 1.5, 1.75, 2):
         # Try to get the valid icon to windows font scaling (dpi scale)
-        icon = wx.Icon(index, wx.BITMAP_TYPE_ICO, w * scale, h * scale)
+        icon = wx.Icon(
+            index, wx.BITMAP_TYPE_ICO, round(w * scale), round(h * scale)
+        )
         if icon.IsOk():
             return icon
     return wx.Icon(index, wx.BITMAP_TYPE_ICO)

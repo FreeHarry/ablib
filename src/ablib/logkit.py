@@ -79,13 +79,12 @@ def init_logging(logstream=sys.stdout, logfile=None, level=logging.DEBUG):
         hdl.setFormatter(fmt)
         handlers.append(hdl)
     if logfile:
-        fmt = MultilineFormatter(
+        fmt_str = (
             "%(asctime)-19s | %(levelname)-8s | %(flat_message)s ... "
-            "[%(threadName)s::%(pathname)s::%(lineno)s::%(name)s]",
-            dt_format_str,
-            subsequent_indent=33,
+            "[%(threadName)s::%(pathname)s::%(lineno)s::%(name)s]"
         )
-        caption = fmt._fmt % {
+        fmt = MultilineFormatter(fmt_str, dt_format_str, subsequent_indent=33)
+        caption = fmt_str % {
             "asctime": "DATE/TIME",
             "levelname": "LEVEL",
             "flat_message": "MESSAGE",
@@ -100,9 +99,9 @@ def init_logging(logstream=sys.stdout, logfile=None, level=logging.DEBUG):
                 TITLE,
                 len(TITLE) * "━",
                 "",
-                150 * "─",
+                len(caption) * "─",
                 caption,
-                150 * "─",
+                len(caption) * "─",
                 "",
             ]
         )
@@ -148,12 +147,16 @@ class RedirectStderrFileHandler:
 
         lines = []
         try:
+            filename = os.getenv("ERRORLOGFILE", APPNAME + ".log")
+            if self._file is not None and not os.path.exists(filename):
+                self._file.close()  # deleted by another program
+                self._file = None
             if self._file is None:
-                filename = os.getenv("ERRORLOGFILE", APPNAME + ".log")
                 self._file = open(filename, "a", encoding="utf-8")
-                if not os.stat(filename).st_size:
-                    lines.append(self.header)
-                    lines.append("")
+            # Also if the content was cleared by another program in between
+            if not os.stat(filename).st_size:
+                lines.append(self.header)
+                lines.append("")
 
             curtime = time.time()
             if curtime > self._last_time_stamp + self._granularity:
@@ -197,7 +200,24 @@ class RotatingFileHandlerWithHeader(logging.handlers.RotatingFileHandler):
         f = super()._open()
         if not os.stat(f.name).st_size:
             f.write(self.header)
+            f.flush()
         return f
+
+    def emit(self, record):
+        """
+        Write the header again, if the file was cleared or deleted by another
+        program in between.
+        """
+        if self.stream:
+            try:
+                if not os.stat(self.baseFilename).st_size:
+                    self.stream.write(self.header)
+            except FileNotFoundError:
+                self.stream.close()
+                self.stream = None  # reopened by the base class with header
+            except OSError:
+                pass
+        super().emit(record)
 
 
 # ============================================================================ #

@@ -14,7 +14,7 @@ import wx
 from wx import stc as stc
 
 from ablib.etc import _  # init gettext translation
-from ablib.ui import regexinfo, scaling
+from ablib.ui import imglib, regexinfo, scaling, theme
 
 # Space used for widgets sizing
 SPACE = 3
@@ -392,7 +392,7 @@ class FindReplaceDialog(wx.Dialog):
         self.nb.AddPage(self.win2, _("Replace"))
 
         sizer = wx.BoxSizer(wx.VERTICAL)
-        sizer.Add(self.nb, 1, wx.EXPAND | wx.ALL, 0)
+        sizer.Add(self.nb, 1, wx.EXPAND | wx.ALL, 2 * SPACE)
 
         self.Bind(wx.EVT_CLOSE, self.close_window)
         self.nb.Bind(wx.EVT_NOTEBOOK_PAGE_CHANGED, self.page_changed)
@@ -471,18 +471,24 @@ class FindReplacePanel(wx.Panel):
         stbox1 = wx.StaticBox(self)
 
         # Find input and buttons
-        bmp = wx.ArtProvider.GetBitmap(
-            wx.ART_NORMAL_FILE, size=self.FromDIP(scaling.icon_size())
-        )
+        bmp = imglib.bundle("edit-multiline")
         self.find_stb = wx.StaticText(stbox1, -1, _("Find:"))
         self.find_ctrl = wx.ComboBox(stbox1, -1, "", size=(-1, -1), choices=[])
         self.Bind(wx.EVT_TEXT, self.change_find_ctrl_text, self.find_ctrl)
         self.find_btn_multiline = wx.Button(stbox1, -1, style=wx.BU_EXACTFIT)
         self.find_btn_multiline.SetToolTip(_("Edit multiline text"))
         self.find_btn_multiline.SetBitmap(bmp)
-        self.find_btn_prev = wx.Button(stbox1, -1, "◁", style=wx.BU_EXACTFIT)
+        self.find_btn_prev = wx.Button(stbox1, -1, style=wx.BU_EXACTFIT)
+        self.find_btn_prev.SetBitmap(imglib.bundle("find-prev"))
+        self.find_btn_prev.SetBitmapDisabled(
+            imglib.bundle("find-prev", disabled=True)
+        )
         self.find_btn_prev.SetToolTip(_("Find previous"))
-        self.find_btn_next = wx.Button(stbox1, -1, "▷", style=wx.BU_EXACTFIT)
+        self.find_btn_next = wx.Button(stbox1, -1, style=wx.BU_EXACTFIT)
+        self.find_btn_next.SetBitmap(imglib.bundle("find-next"))
+        self.find_btn_next.SetBitmapDisabled(
+            imglib.bundle("find-next", disabled=True)
+        )
         self.find_btn_next.SetToolTip(_("Find next"))
         self.Bind(
             wx.EVT_BUTTON, self.edit_multiline_text, self.find_btn_multiline
@@ -501,12 +507,16 @@ class FindReplacePanel(wx.Panel):
             )
             self.repl_btn_multiline.SetToolTip(_("Edit multiline text"))
             self.repl_btn_multiline.SetBitmap(bmp)
-            self.repl_btn_prev = wx.Button(
-                stbox1, -1, "◀", style=wx.BU_EXACTFIT
+            self.repl_btn_prev = wx.Button(stbox1, -1, style=wx.BU_EXACTFIT)
+            self.repl_btn_prev.SetBitmap(imglib.bundle("replace-prev"))
+            self.repl_btn_prev.SetBitmapDisabled(
+                imglib.bundle("replace-prev", disabled=True)
             )
             self.repl_btn_prev.SetToolTip(_("Replace previous"))
-            self.repl_btn_next = wx.Button(
-                stbox1, -1, "▶", style=wx.BU_EXACTFIT
+            self.repl_btn_next = wx.Button(stbox1, -1, style=wx.BU_EXACTFIT)
+            self.repl_btn_next.SetBitmap(imglib.bundle("replace-next"))
+            self.repl_btn_next.SetBitmapDisabled(
+                imglib.bundle("replace-next", disabled=True)
             )
             self.repl_btn_next.SetToolTip(_("Replace next"))
             self.Bind(
@@ -514,6 +524,15 @@ class FindReplacePanel(wx.Panel):
             )
             self.Bind(wx.EVT_BUTTON, self.execute_event, self.repl_btn_prev)
             self.Bind(wx.EVT_BUTTON, self.execute_event, self.repl_btn_next)
+
+        # Exact fit is too narrow for the bitmap buttons on some GTK themes
+        for btn in (
+            self.find_btn_multiline,
+            getattr(self, "repl_btn_multiline", None),
+        ):
+            if btn:
+                size = btn.GetBestSize()
+                btn.SetMinSize(wx.Size(max(size.width, size.height), -1))
 
         # Find-in-selection checkbox
         if self.insel:
@@ -653,9 +672,13 @@ class FindReplacePanel(wx.Panel):
         sizer9.AddGrowableCol(2, 1)
 
         sizer10 = wx.StaticBoxSizer(stbox1, wx.VERTICAL)
-        sizer10.Add(sizer9, 1, wx.EXPAND | wx.ALL, 0)
+        sizer10.Add(sizer9, 1, wx.EXPAND | wx.ALL, SPACE)
 
-        self.SetSizer(sizer10)
+        # Keep a distance to the border of the notebook page
+        sizer11 = wx.BoxSizer(wx.VERTICAL)
+        sizer11.Add(sizer10, 1, wx.EXPAND | wx.ALL, 2 * SPACE)
+
+        self.SetSizer(sizer11)
 
     # ========== #
 
@@ -779,10 +802,9 @@ class TextEditDialog(wx.Dialog):
             parent,
             -1,
             title,
-            (-1, -1),
-            (350, 250),
             style=wx.DEFAULT_DIALOG_STYLE | wx.RESIZE_BORDER,
         )
+        self.SetSize(scaling.dlu(self, (175, 105)))
         self.SetIcon(wx.GetApp().GetTopWindow().GetIcon())
 
         self.parent = parent
@@ -792,17 +814,23 @@ class TextEditDialog(wx.Dialog):
         self.textview.SetMarginWidth(1, 0)  # switch off margin typ 1
         self.textview.SetText(text)
 
+        # Colors suitable to the system theme; the caret and the visible
+        # white space characters use the text color
+        theme.set_stc_colors(self.textview)
+
         # We will work internally only with \n
         self.textview.SetEOLMode(stc.STC_EOL_LF)
 
         # Options buttons
-        self.btn_wrap = wx.ToggleButton(self, -1, "↩", style=wx.BU_EXACTFIT)
+        self.btn_wrap = wx.ToggleButton(self, -1, style=wx.BU_EXACTFIT)
+        self.btn_wrap.SetBitmap(imglib.bundle("word-wrap"))
         self.btn_wrap.SetValue(OPTIONS["wordWrap"])
         self.btn_wrap.SetToolTip(_("Word wrap lines"))
         self.toggle_line_wrapping(None, OPTIONS["wordWrap"])
         self.Bind(wx.EVT_TOGGLEBUTTON, self.toggle_line_wrapping, self.btn_wrap)
 
-        self.btn_allchars = wx.ToggleButton(self, -1, "¶", style=wx.BU_EXACTFIT)
+        self.btn_allchars = wx.ToggleButton(self, -1, style=wx.BU_EXACTFIT)
+        self.btn_allchars.SetBitmap(imglib.bundle("linends"))
         self.btn_allchars.SetValue(OPTIONS["viewAllChars"])
         self.btn_allchars.SetToolTip(_("Show all characters"))
         self.toggle_view_all_chars(None, OPTIONS["viewAllChars"])
@@ -811,7 +839,8 @@ class TextEditDialog(wx.Dialog):
         )
         # Exact fit is too narrow for the padding of some GTK themes
         for btn in (self.btn_wrap, self.btn_allchars):
-            btn.SetMinSize(wx.Size(btn.GetBestSize().height, -1))
+            size = btn.GetBestSize()
+            btn.SetMinSize(wx.Size(max(size.width, size.height), -1))
 
         # Ok and cancel buttons
         self.btn_ok = wx.Button(self, wx.ID_OK, _("Ok"), style=wx.BU_EXACTFIT)

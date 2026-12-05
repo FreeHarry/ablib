@@ -12,11 +12,11 @@ import re
 import wx
 from wx import stc as stc
 
-from ablib.ui import scaling
+from ablib.ui import scaling, theme
+from ablib.ui.theme import INDIC_SMART_HIGHLIGHT
 
 # Some default settings
 MARKER_NUMBER = 0
-INDIC_SMART_HIGHLIGHT = 0
 NONE_WORD_CHARS = re.escape(
     """\t\n\x0b\x0c\r !"#$%&'()*+,-./:;<=>?@[\\]^`{|}~"""
 )
@@ -29,14 +29,11 @@ class Stc(stc.StyledTextCtrl):
         # Special state variables
         self.act_margin_text_length = 0
         self.act_view_state = None
+        self.view_change_pending = False
         self.break_smart_highlighting = False
 
-        # Set smart highlighting indicator
+        # Smart highlighting indicators
         self.indicators = {}
-        self.IndicatorSetStyle(INDIC_SMART_HIGHLIGHT, stc.STC_INDIC_ROUNDBOX)
-        self.IndicatorSetForeground(INDIC_SMART_HIGHLIGHT, "green")
-        self.IndicatorSetUnder(INDIC_SMART_HIGHLIGHT, True)
-        self.IndicatorSetAlpha(INDIC_SMART_HIGHLIGHT, 50)
 
         # Own options
         self.comment_marker = ""
@@ -45,18 +42,18 @@ class Stc(stc.StyledTextCtrl):
         self.smart_highlighting_word = True
         self.auto_margin_width = True
 
-        # Set default options for all languages
-        is_dark = wx.SystemSettings.GetAppearance().IsDark()
-        self.SetSelBackground(True, "#5C5530" if is_dark else "#F0E68C")
+        # Set default options for all languages; the colors according to the
+        # system theme
+        self.caret_color = "RED"
+        theme.set_stc_colors(self)
         self.SetCaretWidth(2)
-        self.SetCaretForeground("RED")
         self.SetCaretLineVisible(True)
-        self.SetCaretLineBackground("#33383D" if is_dark else "#F0F8FF")
         self.SetTabWidth(4)
         self.SetUseTabs(False)
         self.SetEndAtLastLine(False)
         self.EmptyUndoBuffer()
         self.SetVirtualSpaceOptions(1)
+        self.UsePopUp(stc.STC_POPUP_NEVER)  # own popup menu, see 'show_popup'
 
         # Extra options
         # self.SetBufferedDraw(True)
@@ -246,11 +243,11 @@ class Stc(stc.StyledTextCtrl):
     def update_ui(self, evt):
         if self.show_matched_braces:
             self.mark_matched_braces()
-        self.visible_view_is_changed()
+        self.visible_view_is_changed_later()
         evt.Skip()
 
     def painted(self, evt):
-        self.visible_view_is_changed()
+        self.visible_view_is_changed_later()
         evt.Skip()
 
     def keystroke_all(self, evt):
@@ -294,6 +291,19 @@ class Stc(stc.StyledTextCtrl):
         evt.Skip()
 
     # ========== #
+
+    def visible_view_is_changed_later(self):
+        # Scintilla sends its update and painted events while painting. On GTK
+        # indicators set at this time are not drawn until the next repaint
+        # (e.g. by scrolling), so the smart highlighting is done afterwards.
+        if not self.view_change_pending:
+            self.view_change_pending = True
+            wx.CallAfter(self.__visible_view_is_changed_now)
+
+    def __visible_view_is_changed_now(self):
+        if self:  # not destroyed in between
+            self.view_change_pending = False
+            self.visible_view_is_changed()
 
     def visible_view_is_changed(self, reset=False):
         self.break_smart_highlighting = True

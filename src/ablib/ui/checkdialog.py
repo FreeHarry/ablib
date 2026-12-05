@@ -14,6 +14,7 @@ import fnmatch
 import wx
 
 from ablib.etc import _  # init gettext translation
+from ablib.ui import scaling
 from ablib.ui.checklist import CheckList
 
 
@@ -73,13 +74,27 @@ class CheckDialog(wx.Dialog):
         self.sc1 = wx.SearchCtrl(self, -1, style=wx.TE_PROCESS_ENTER)
         self.sc1.Bind(wx.EVT_SEARCH, self.select_hits)
 
-        self.btn_add = wx.Button(self, -1, "+", style=wx.BU_EXACTFIT)
+        self.btn_add = wx.Button(self, -1, style=wx.BU_EXACTFIT)
+        self.btn_add.SetBitmap(
+            wx.ArtProvider.GetBitmapBundle(
+                wx.ART_PLUS, wx.ART_BUTTON, scaling.icon_size()
+            )
+        )
         self.btn_add.SetToolTip(_("Select hits"))
         self.Bind(wx.EVT_BUTTON, self.select_hits, self.btn_add)
 
-        self.btn_sub = wx.Button(self, -1, "-", style=wx.BU_EXACTFIT)
+        self.btn_sub = wx.Button(self, -1, style=wx.BU_EXACTFIT)
+        self.btn_sub.SetBitmap(
+            wx.ArtProvider.GetBitmapBundle(
+                wx.ART_MINUS, wx.ART_BUTTON, scaling.icon_size()
+            )
+        )
         self.Bind(wx.EVT_BUTTON, self.unselect_hits, self.btn_sub)
         self.btn_sub.SetToolTip(_("Unselect hits"))
+        # Exact fit is too narrow for the padding of some GTK themes
+        for btn in (self.btn_add, self.btn_sub):
+            size = btn.GetBestSize()
+            btn.SetMinSize(wx.Size(max(size.width, size.height), -1))
 
         # Ok and cancel buttons
         self.btn_ok = wx.Button(self, wx.ID_OK, _("Ok"))

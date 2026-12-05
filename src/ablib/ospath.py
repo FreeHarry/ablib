@@ -10,6 +10,7 @@ Furthermore it contains classes and functions for retrieving path information.
 Todo: Improve regex 'IS_WILDCARD'!
 """
 
+import atexit
 import fnmatch
 import logging
 import os
@@ -225,6 +226,41 @@ def open_default_webbrowser(url):
             webbrowser.open_new_tab(url)
     else:
         webbrowser.open_new_tab(url)
+
+
+# The started program as absolute path; the application may change its working
+# directory later
+_ARGV0 = os.path.abspath(sys.argv[0]) if sys.argv and sys.argv[0] else ""
+
+
+def restart_app(args=None):
+    """
+    Restart the application. Call it at the end, after the gui main loop has
+    ended and all resources are released (e.g. a wx.SingleInstanceChecker). It
+    doesn't return.
+
+    The exit functions (atexit) run before, so e.g. the options are saved
+    before the restarted application reads them. A calling shell waits until
+    the restarted application is closed, so its prompt appears afterwards: on
+    Linux and macOS the process is replaced (same process id); on Windows the
+    restarted application runs as child process, which is waited for (the old
+    process stays without windows until then).
+    args = the command line; None: the current program without arguments
+    """
+    if args is None:
+        args = [sys.executable]
+        if not hasattr(sys, "frozen"):
+            args.append(_ARGV0)  # if not frozen with cx_freeze
+    atexit._run_exitfuncs()  # they wouldn't run with 'execv' or too late
+    for stream in (sys.stdout, sys.stderr):
+        try:
+            stream.flush()
+        except (AttributeError, OSError, ValueError):
+            pass  # e.g. None (no console), closed or a redirection
+    if os.name == "nt":
+        # 'execv' isn't a replacement on Windows, but a new process
+        os._exit(subprocess.call(args))
+    os.execv(args[0], args)
 
 
 # ============================================================================ #

@@ -35,6 +35,7 @@ IMGLIB_CAPTION = """
 """.strip()
 
 IMGLIB_HEAD = """
+# ruff: noqa: I001 (the import order fits to the applications)
 import base64
 import io
 
@@ -108,14 +109,6 @@ def bundle(name, disabled=False):
             )
         _bundles[key] = bundle
     return _bundles[key]
-
-
-def adapt(other):
-    # Returns the same image as the given bundle, but for the current theme
-    for (name, disabled, is_dark), item in list(_bundles.items()):
-        if item.IsSameAs(other):
-            return bundle(name, disabled)
-    return other
 
 
 def bundles():

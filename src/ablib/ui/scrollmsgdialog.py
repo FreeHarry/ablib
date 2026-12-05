@@ -18,53 +18,12 @@ from wx import stc as stc
 
 from ablib import ospath
 from ablib.etc import _  # init gettext translation
-from ablib.ui import scaling
-
-# Replacements of the syntax colors for dark themes
-STC_COLORS_DARK = {
-    "#000000": "#E0E0E0",
-    "#008000": "#7DC97D",
-    "#0000FF": "#82AAFF",
-    "#FF0000": "#FF7373",
-    "#8000FF": "#C49BFF",
-    "#804000": "#D6A57A",
-    "#FF8000": "#FFB066",
-    "#FEFDE0": "#3A3920",
-}
+from ablib.ui import clipboard, imglib, scaling, theme
 
 
 def set_clipbrd_text(text):
     """Set text to clipboard"""
-    data = wx.TextDataObject(text)
-    try:
-        clipboard = wx.TheClipboard
-        clipboard.Open()
-        clipboard.SetData(data)
-        clipboard.Flush()
-    except Exception:
-        pass
-    finally:
-        clipboard.Close()
-
-
-def set_stc_styles(ctrl, styles):
-    """
-    Set the styles of a wx.stc.StyledTextCtrl suitable to the system theme.
-    ctrl = the StyledTextCtrl
-    styles = a dict like {style number: style spec}, defined for a light theme
-    """
-    bg = wx.SystemSettings.GetColour(wx.SYS_COLOUR_WINDOW)
-    fg = wx.SystemSettings.GetColour(wx.SYS_COLOUR_WINDOWTEXT)
-    ctrl.StyleSetBackground(stc.STC_STYLE_DEFAULT, bg)
-    ctrl.StyleSetForeground(stc.STC_STYLE_DEFAULT, fg)
-    ctrl.StyleClearAll()
-    ctrl.SetCaretForeground(fg)
-    is_dark = wx.SystemSettings.GetAppearance().IsDark()
-    for number, spec in styles.items():
-        if is_dark:
-            for light, dark in STC_COLORS_DARK.items():
-                spec = spec.replace(light, dark)
-        ctrl.StyleSetSpec(number, spec)
+    clipboard.set_text(text)
 
 
 # ============================================================================ #
@@ -122,7 +81,7 @@ class StcTextCtrl(stc.StyledTextCtrl):
             stc.STC_PROPS_DEFVAL: "fore:#8000FF",
             stc.STC_PROPS_KEY: "fore:#804000",
         }
-        set_stc_styles(self, styles)
+        theme.set_stc_colors(self, styles)
 
 
 class ScrolledMessageDialog(wx.Dialog):
@@ -192,14 +151,17 @@ class ScrolledMessageDialog(wx.Dialog):
             )
 
         # Buttons
-        self.toggle_view_pos_btn = wx.Button(
-            self, -1, "⇅", style=wx.BU_EXACTFIT
-        )
+        self.toggle_view_pos_btn = wx.Button(self, -1, style=wx.BU_EXACTFIT)
+        self.toggle_view_pos_btn.SetBitmap(imglib.bundle("goto-top-bottom"))
         self.toggle_view_pos_btn.SetToolTip(_("Go to page top/bottom"))
 
         self.extrabut = wx.Button(self, wx.ID_MORE, _("Extra"))
         self.savebut = wx.Button(self, wx.ID_SAVE, _("Save"))
         self.okbut = wx.Button(self, wx.ID_OK, _("Ok"))
+
+        # As high as the text buttons and square
+        height = self.okbut.GetBestSize().height
+        self.toggle_view_pos_btn.SetMinSize(wx.Size(height, height))
         self.cancelbut = wx.Button(self, wx.ID_CANCEL, _("Cancel"))
         self.extrabut.Show(False)
         self.savebut.Show(False)
@@ -216,7 +178,7 @@ class ScrolledMessageDialog(wx.Dialog):
 
         # Sizing
         sizer = wx.BoxSizer(wx.HORIZONTAL)
-        sizer.Add(self.toggle_view_pos_btn, 0, wx.ALL, 0)
+        sizer.Add(self.toggle_view_pos_btn, 0, wx.EXPAND)
         sizer.Add(wx.Size(), 1, wx.EXPAND | wx.ALL, 0)
         sizer.Add(self.extrabut, 0, wx.EXPAND | wx.LEFT, 5)
         sizer.Add(self.savebut, 0, wx.EXPAND | wx.LEFT, 5)
