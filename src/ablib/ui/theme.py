@@ -15,11 +15,11 @@ restart (see 'watch_system_theme').
 import re
 
 import wx
+import wx.aui as aui
 from wx import stc as stc
-from wx.lib.agw import aui as aui
 
 from ablib.etc import _  # init gettext translation
-from ablib.ui import restart
+from ablib.ui import restart, scaling
 
 # The color definitions like {name: (light theme, dark theme)}, filled by the
 # applications. Instead of a rgb value a system color id can be given.
@@ -189,18 +189,29 @@ def adapt_html(html):
     return html.replace("<body>", body, 1)
 
 
-def get_dock_art():
+def get_dock_art(win):
     """
-    Returns a new art provider for an AuiManager, which reads the current
-    system colors. The default background has a gradient to almost white,
-    which doesn't fit to dark themes.
+    Returns a new art provider for an AuiManager of the given window. The pane
+    captions get enough space for an icon (see 'scaling.icon_size') and the
+    text. Their text colors contrast to the caption colors; some GTK themes
+    give text colors, which don't fit to these.
     """
     art = aui.AuiDefaultDockArt()
-    if is_dark():
-        art.SetColour(
-            aui.AUI_DOCKART_BACKGROUND_GRADIENT_COLOUR,
-            art.GetColour(aui.AUI_DOCKART_BACKGROUND_COLOUR),
-        )
+    art.SetMetric(
+        aui.AUI_DOCKART_CAPTION_SIZE,
+        max(win.FromDIP(scaling.icon_size()).height, win.GetCharHeight()) + 2,
+    )
+    for bg, fg in (
+        (
+            aui.AUI_DOCKART_ACTIVE_CAPTION_COLOUR,
+            aui.AUI_DOCKART_ACTIVE_CAPTION_TEXT_COLOUR,
+        ),
+        (
+            aui.AUI_DOCKART_INACTIVE_CAPTION_COLOUR,
+            aui.AUI_DOCKART_INACTIVE_CAPTION_TEXT_COLOUR,
+        ),
+    ):
+        art.SetColour(fg, get_contrast_color(art.GetColour(bg)))
     return art
 
 
@@ -262,24 +273,3 @@ def watch_system_theme(
 
     frame.Bind(wx.EVT_SYS_COLOUR_CHANGED, sys_colour_changed)
     frame.Bind(wx.EVT_ACTIVATE, activate)
-
-
-# ============================================================================ #
-
-
-class TabArt(aui.AuiDefaultTabArt):
-    """
-    Notebook tabs with colors of the current theme. The default tabs have a
-    gradient to white, which makes the light text unreadable on dark themes.
-    """
-
-    def SetDefaultColours(self, base_colour=None):
-        """Overwrites original wx-method"""
-        super().SetDefaultColours(base_colour)
-        if is_dark():
-            base = self._base_colour
-            self._background_top_colour = base.ChangeLightness(90)
-            self._background_bottom_colour = base.ChangeLightness(110)
-            self._tab_bottom_colour = base.ChangeLightness(125)
-            self._tab_gradient_highlight_colour = base.ChangeLightness(125)
-            self._tab_inactive_bottom_colour = base.ChangeLightness(105)

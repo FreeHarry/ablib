@@ -16,7 +16,7 @@ import hashlib
 import re
 
 import wx
-from wx.lib.agw import aui as aui
+import wx.aui as aui
 
 # Saves the md5 hash values to the windows for faster reloading within the
 # Same instance

@@ -9,7 +9,7 @@ this file.
 - Module `ui.clipboard`: clipboard access, which retries while another
   program holds the clipboard.
 - Module `ui.theme`: one theme handling (colors, styled text controls, aui
-  art) for all applications; they register their own colors with
+  dock art) for all applications; they register their own colors with
   `add_colors`. `watch_system_theme` offers to restart, if the system theme
   was switched. `INDIC_SMART_HIGHLIGHT` moved there from `ui.stc`.
 - Module `ui.restart`: offers to restart the application at a quiet moment
@@ -32,6 +32,7 @@ this file.
 - `ui.regexinfo` uses a web view: the table wraps its columns to the window
   width, readable colors on dark themes and a wider than high dialog.
 - `logkit`: shorter separator lines in the logfile header.
+- `ui.dim` uses `wx.aui` instead of `wx.lib.agw.aui`.
 
 ### Fixed
 - `ui.dim` never restores a window smaller than its minimum size.
