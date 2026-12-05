@@ -24,3 +24,6 @@ docs/build/
 
 # Ruff cache
 .ruff_cache/
+
+# Test output
+/tests/cache/

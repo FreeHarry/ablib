@@ -22,6 +22,9 @@ CACHE_DIR = TEST_PKG_DIR / "cache"
 RESOURCES_DIR = TEST_PKG_DIR / "resources"
 LOGFILE = CACHE_DIR / "tests.log"
 
+# The cache folder holds the test output; it isn't under version control.
+CACHE_DIR.mkdir(exist_ok=True)
+
 # Remove the logfile, so we will have always only the current output.
 if LOGFILE.exists():
     os.remove(LOGFILE)
