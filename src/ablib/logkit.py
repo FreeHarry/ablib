@@ -16,6 +16,7 @@ import platform
 import re
 import sys
 import time
+from collections import deque
 
 # Some variables
 HOSTNAME = platform.node()
@@ -23,12 +24,33 @@ USERNAME = getpass.getuser()
 APPNAME = os.path.abspath(sys.argv[0])
 TITLE = "LOGGING OF {}".format(APPNAME)
 
+# Logfile settings
+LOGFILE_ENCODING = "utf-8"
+LOGFILE_MAX_BYTES = 50 * 10**6
+LOGFILE_BACKUP_COUNT = 1
+EXCEPTION_INDENTATION = 33  # column of the message in a logfile line
+NEWLINE_SYMBOL = "⮐"  # Alternatives: ⮐ ⮒ ␊ ␤ ⏎ ↵ ␍
+
+# Maximum number of messages per level kept in `log_collector`.
+LOG_COLLECTOR_MAXLEN = 10000
+
+# Set to `True` by the first successful call of `init_logging`.
+LOGGING_IS_INITIALIZED = False
+
+# Logged messages by level name, e.g. ``log_collector.get("ERROR")``. Each
+# value is a deque of the flat messages (see `flatten_message`).
+log_collector = {}
+
 # Default date time formatting
 dt_format_str = "%Y-%m-%d %H:%M:%S"
+
+# Regular expression for the different newline representations.
+REPLACE_NL_REGEX = re.compile(r"\r\n|\r|\n")
 
 # Nonpublic
 _stderr_org = sys.stderr
 _stderr_redirecting_initialized = False
+_STDOUT = object()  # default of `init_logging`: sys.stdout at call time
 
 # ============================================================================ #
 
@@ -59,45 +81,83 @@ def init_sys_stderr_redirecting():
     atexit.register(sys.stderr.close)
 
 
-def init_logging(logstream=sys.stdout, logfile=None, level=logging.DEBUG):
+def init_logging(
+    logstream=_STDOUT,
+    logfile=None,
+    level=None,
+    logstream_level=logging.DEBUG,
+    logfile_level=logging.DEBUG,
+    logstream_fmt=None,
+    title=None,
+):
     """
-    Initialize logging to ``logstream`` and/or ``logfile`` with the given
-    ``level``. The execution of this function will close and reject all previous
-    logging handlers. It is recommended to start logging at the earliest
-    possible moment of your application.
+    Initialize logging to ``logstream`` (default: `sys.stdout`) and/or
+    ``logfile``. A value of `None` disables the one or the other; if both are
+    `None`, only the `log_collector` gets the messages.
+
+    ``logstream_level`` and ``logfile_level`` set the loglevel separately,
+    either as number or as level name (e.g. "info"). If ``level`` is given, it
+    overrides both of them.
+
+    ``logstream_fmt`` replaces the default format of the logstream, e.g.
+    "%(message)s" for plain messages. ``title`` replaces `TITLE` in the
+    logfile header.
+
+    The logfile is utf-8 encoded and rotated at `LOGFILE_MAX_BYTES`. Each
+    message takes one line: its newlines are replaced by `NEWLINE_SYMBOL`.
+    Exception tracebacks follow indented to the message column. Empty messages
+    are not written to the logfile. The ``extra`` attributes ``insert_before``
+    and ``insert_after`` of a log call add text around the logfile line, e.g.
+    ``extra={"insert_before": "\\n"}`` for an empty line before.
+
+    Every message also goes into the `log_collector`, whatever the levels are.
+
+    The execution of this function will close and reject all previous logging
+    handlers. It is recommended to start logging at the earliest possible
+    moment of your application. If the logfile can't be opened, it raises a
+    `LogfileError`. After the first successful call `LOGGING_IS_INITIALIZED`
+    is `True`.
     """
-    handlers = []
+    global LOGGING_IS_INITIALIZED
+    if level is not None:
+        logstream_level = logfile_level = level
+    if logstream is _STDOUT:
+        logstream = sys.stdout
+    handlers: list[logging.Handler] = [LogCollectorHandler()]
     if logstream:
         hdl = logging.StreamHandler(stream=logstream)
-        fmt = logging.Formatter(
-            "\n"
-            "[%(levelname)s | %(asctime)s | "
-            "%(threadName)s::%(pathname)s::%(lineno)s::%(name)s]\n"
-            "%(message)s",
-            dt_format_str,
-        )
-        hdl.setFormatter(fmt)
+        hdl.setLevel(_normalize_level(logstream_level))
+        if logstream_fmt is None:
+            logstream_fmt = (
+                "\n"
+                "[%(levelname)s | %(asctime)s | "
+                "%(threadName)s::%(pathname)s::%(lineno)s::%(name)s]\n"
+                "%(message)s"
+            )
+        hdl.setFormatter(logging.Formatter(logstream_fmt, dt_format_str))
         handlers.append(hdl)
     if logfile:
         fmt_str = (
-            "%(asctime)-19s | %(levelname)-8s | %(flat_message)s ... "
-            "[%(threadName)s::%(pathname)s::%(lineno)s::%(name)s]"
+            "%(asctime)-19s | %(levelname)-8s | %(flat_message)s <--> "
+            "[%(threadName)s::%(filename)s::%(lineno)s::%(funcName)s::%(name)s]"
         )
-        fmt = MultilineFormatter(fmt_str, dt_format_str, subsequent_indent=33)
         caption = fmt_str % {
             "asctime": "DATE/TIME",
             "levelname": "LEVEL",
             "flat_message": "MESSAGE",
             "threadName": "THREAD",
-            "pathname": "FILE",
+            "filename": "FILE",
             "lineno": "LINENO",
+            "funcName": "FUNCTION",
             "name": "LOGGER",
         }
+        if title is None:
+            title = TITLE
         header = "\n".join(
             [
-                len(TITLE) * "━",
-                TITLE,
-                len(TITLE) * "━",
+                len(title) * "━",
+                title,
+                len(title) * "━",
                 "",
                 len(caption) * "─",
                 caption,
@@ -108,25 +168,62 @@ def init_logging(logstream=sys.stdout, logfile=None, level=logging.DEBUG):
         hdl = RotatingFileHandlerWithHeader(
             header=header,
             filename=logfile,
-            maxBytes=50 * 10**6,
-            backupCount=1,
-            encoding="utf-8",
+            maxBytes=LOGFILE_MAX_BYTES,
+            backupCount=LOGFILE_BACKUP_COUNT,
+            encoding=LOGFILE_ENCODING,
         )
-        hdl.setFormatter(fmt)
+        hdl.setLevel(_normalize_level(logfile_level))
+        hdl.setFormatter(
+            LogfileFormatter(
+                fmt_str, dt_format_str, subsequent_indent=EXCEPTION_INDENTATION
+            )
+        )
         hdl.addFilter(_LogfileFormatterFilter())
         handlers.append(hdl)
-    if not handlers:
-        # Suppress all logging messages
-        handlers.append(logging.NullHandler())
-    logging.basicConfig(level=level, handlers=handlers, force=True)
+    # The root logger lets everything pass; the handlers filter by their own
+    # level.
+    logging.basicConfig(level=logging.NOTSET, handlers=handlers, force=True)
+    LOGGING_IS_INITIALIZED = True
+
+
+def reset_log_collector():
+    """
+    Remove all messages from the `log_collector`. The dict object stays the
+    same, so references to it remain valid.
+    """
+    log_collector.clear()
+
+
+def flatten_message(message):
+    """
+    Return ``message`` without trailing whitespace and with all its newlines
+    replaced by `NEWLINE_SYMBOL`.
+    """
+    return REPLACE_NL_REGEX.sub(NEWLINE_SYMBOL, message.rstrip())
+
+
+def _normalize_level(level):
+    """
+    Return ``level`` as accepted by ``Handler.setLevel``: a number stays as is,
+    a level name is upper-cased.
+    """
+    if isinstance(level, str):
+        return level.upper() or "NOTSET"
+    return level
 
 
 # ============================================================================ #
 
 
+class LogfileError(OSError):
+    """
+    Raised if the logfile can't be opened, e.g. if its directory doesn't exist
+    or it isn't writable. It's an `OSError`, so existing handlers still catch
+    it.
+    """
+
+
 class RedirectStderrFileHandler:
-    _last_time_stamp = 0
-    _file = None
     _granularity = 1  # max-distance in seconds to glue error messages together
 
     def __init__(self, header, caption, indent=0):
@@ -139,6 +236,8 @@ class RedirectStderrFileHandler:
         self.header = header
         self.caption = caption
         self.indent = indent
+        self._file = None
+        self._last_time_stamp = 0
 
     def write(self, s):
         if _stderr_org:
@@ -195,12 +294,15 @@ class RotatingFileHandlerWithHeader(logging.handlers.RotatingFileHandler):
     def _open(self):
         """
         Open the current base file with the (original) mode and encoding.
-        Return the resulting stream.
+        Return the resulting stream. Raise a `LogfileError` if that fails.
         """
-        f = super()._open()
-        if not os.stat(f.name).st_size:
-            f.write(self.header)
-            f.flush()
+        try:
+            f = super()._open()
+            if not os.stat(f.name).st_size:
+                f.write(self.header)
+                f.flush()
+        except OSError as err:
+            raise LogfileError(err) from err
         return f
 
     def emit(self, record):
@@ -218,6 +320,25 @@ class RotatingFileHandlerWithHeader(logging.handlers.RotatingFileHandler):
             except OSError:
                 pass
         super().emit(record)
+
+
+class LogCollectorHandler(logging.Handler):
+    """
+    Collect the flat messages of all records by level name in the module's
+    `log_collector`, e.g. to count errors at the end of a run.
+    """
+
+    def emit(self, record):
+        try:
+            message = flatten_message(record.getMessage())
+        except Exception:
+            self.handleError(record)
+            return
+        messages = log_collector.get(record.levelname)
+        if messages is None:
+            messages = deque(maxlen=LOG_COLLECTOR_MAXLEN)
+            log_collector[record.levelname] = messages
+        messages.append(message)
 
 
 # ============================================================================ #
@@ -289,15 +410,34 @@ class MultilineFormatter(logging.Formatter):
         return output
 
 
+class LogfileFormatter(MultilineFormatter):
+    """
+    Logfile formatter: a `MultilineFormatter`, which also adds the ``extra``
+    attributes ``insert_before`` and ``insert_after`` of a record around the
+    formatted output.
+    """
+
+    def format(self, record):
+        output = super().format(record)
+        insert_before = getattr(record, "insert_before", None)
+        if insert_before:
+            output = insert_before + output
+        insert_after = getattr(record, "insert_after", None)
+        if insert_after:
+            output += insert_after
+        return output
+
+
 # ============================================================================ #
 
 
 class _LogfileFormatterFilter(logging.Filter):
     def filter(self, record):
         """
-        Implement the attribute ``flat_message`` in the given ``record``. Inside
-        the flat message all line ends are replaced with a corresponding symbol
-        character.
+        Implement the attribute ``flat_message`` in the given ``record`` (see
+        `flatten_message`). Skip records with an empty message, unless they
+        carry an exception or stack info.
         """
-        record.flat_message = record.getMessage().replace("\n", "↵")
-        return True
+        message = flatten_message(record.getMessage())
+        record.flat_message = message
+        return bool(message or record.exc_info or record.stack_info)

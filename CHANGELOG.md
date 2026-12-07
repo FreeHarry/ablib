@@ -34,6 +34,11 @@ this file.
   (`state`, `set_state`), placed left of the size grip; lighter default
   colours on dark themes (`default_state_colour`).
 - `cfgfile` transforms `wx.Colour`.
+- `logkit`: separate levels for logstream and logfile (`logstream_level`,
+  `logfile_level`), `logstream_fmt` and `title` arguments, a `log_collector`
+  of all messages by level with `reset_log_collector`,
+  `LOGGING_IS_INITIALIZED`, `LogfileError` and `LogfileFormatter` with the
+  `extra` attributes `insert_before` and `insert_after`.
 
 ### Changed
 - Private methods of `txfile.Tree`, `txfile.TxfFile`, `ui.stc.Stc` and
@@ -47,9 +52,14 @@ this file.
 - `ui.regexinfo` uses a web view: the table wraps its columns to the window
   width, readable colors on dark themes and a wider than high dialog.
 - `logkit`: shorter separator lines in the logfile header.
+- `logkit`: the root logger level is `NOTSET`, the handlers filter; `level`
+  still sets both handlers. The logfile shows the file name and function
+  instead of the path, uses ` <--> ` before them and `⮐` for newlines (also
+  `\r\n` and `\r`); empty messages are left out.
 - `ui.dim` uses `wx.aui` instead of `wx.lib.agw.aui`.
 
 ### Fixed
+- `logkit`: `init_logging()` takes `sys.stdout` at call time, not at import.
 - `ui.dim` never restores a window smaller than its minimum size.
 - `ui.checkdialog` is at most half as wide as the screen.
 - `ui.scrollmsgdialog`: html pages fit into the dialog and leave no focus
