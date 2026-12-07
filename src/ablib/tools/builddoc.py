@@ -10,25 +10,25 @@ the dependency of a python configuration file, named as ``make.py``.
 
 Build with ``auto`` builder using mode ``-b`` in ``sphinx-build``::
 
-    builddoc.py MAKE_PY auto
+    builddoc MAKE_PY auto
 
 Build everything else in make-mode using mode ``-M`` in ``sphinx-build``::
 
-    builddoc.py MAKE_PY
-    builddoc.py MAKE_PY html
-    builddoc.py MAKE_PY html -a -E
-    builddoc.py MAKE_PY txt
-    builddoc.py MAKE_PY gettext
-    builddoc.py MAKE_PY linkcheck
-    builddoc.py MAKE_PY clean
+    builddoc MAKE_PY
+    builddoc MAKE_PY html
+    builddoc MAKE_PY html -a -E
+    builddoc MAKE_PY txt
+    builddoc MAKE_PY gettext
+    builddoc MAKE_PY linkcheck
+    builddoc MAKE_PY clean
 
 Show default help of ``sphinx-build`` command::
 
     # List available builders
-    builddoc.py MAKE_PY help
+    builddoc MAKE_PY help
 
     # Show the help message
-    builddoc.py MAKE_PY --help
+    builddoc MAKE_PY --help
 
     See https://www.sphinx-doc.org/en/master/man/sphinx-build.html.
 

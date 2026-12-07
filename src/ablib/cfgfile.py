@@ -11,6 +11,7 @@ of having single options before any sections. The values are always
 serialized json strings.
 """
 
+import ast
 import atexit
 import json
 import os
@@ -115,6 +116,57 @@ def getwritabledir(dirs, fname=""):
     return os.path.abspath(os.getcwd())
 
 
+def load_legacy(fname, sep="="):
+    """
+    Helper function, to load an option file in the legacy text format of the
+    predecessor library hhlib (module hhConfigParser) and return its options
+    as dict. Every option is written as "repr(key) = repr(value)"; following
+    lines starting with "~" continue the value. It can be used to migrate old
+    option files once.
+    fname = file name of the legacy option file
+    sep = separator between key and value
+    """
+    with open(fname, "rb") as fobj:
+        data = fobj.read()
+    try:
+        text = data.decode("utf-8")
+    except UnicodeDecodeError:
+        text = data.decode("latin-1")  # very old files are latin-1 encoded
+
+    buf = []
+    for lineno, line in enumerate(text.splitlines(), 1):
+        line = line.strip()
+        if line and not line.startswith(("*", "#")):
+            if line.startswith("~"):
+                if not buf:
+                    raise ValueError(
+                        "{}, line {}: continuation line without an "
+                        "option".format(fname, lineno)
+                    )
+                buf[-1][1] += line[1:].strip()
+            else:
+                buf.append(list(_split_legacy_option(line, sep)))
+
+    return {key: ast.literal_eval(value) for key, value in buf}
+
+
+def _split_legacy_option(line, sep):
+    """
+    Return the key and the value string of a legacy option line. The key is
+    a Python literal, so it is split at the first separator after a valid
+    key (a key like 'a=b' contains the separator).
+    """
+    pos = line.find(sep)
+    while pos >= 0:
+        try:
+            key = ast.literal_eval(line[:pos].strip())
+        except (SyntaxError, ValueError):
+            pos = line.find(sep, pos + len(sep))
+        else:
+            return key, line[pos + len(sep) :].strip()
+    raise ValueError("invalid option line: {!r}".format(line))
+
+
 # ============================================================================ #
 
 
@@ -167,6 +219,12 @@ class TransformTable:
             ("UserDict", UserDict, dict, UserDict),
             ("set", set, list, set),
             ("tuple", tuple, list, tuple),
+            (
+                "wx.Colour",
+                wx.Colour,
+                lambda c: list(c.Get(includeAlpha=True)),
+                lambda v: wx.Colour(*v),
+            ),
             ("wx.Point", wx.Point, list, wx.Point),
             ("wx.Rect", wx.Rect, list, wx.Rect),
             ("wx.Size", wx.Size, list, wx.Size),

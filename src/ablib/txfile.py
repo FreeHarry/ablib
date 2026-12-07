@@ -570,6 +570,85 @@ class Tree(BaseData):
         """
         super().__init__()
 
+    # ========== #
+
+    def __get_new_name(self, path, name):
+        """
+        Returns a new non existing name to the given directory; add
+        contingently an index.
+        path = the directory path
+        name = the initial name; doubled names gets an ascending id
+        """
+        newpath = path + (name,)
+        if self.exist(newpath):
+            idn = 0
+            while True:
+                idn += 1
+                testname = path + ("{} ({})".format(name, idn),)
+                if not self.exist(testname):
+                    newpath = testname
+                    break
+        return newpath
+
+    def __form_name(self, name, datadict, searchdict, pattern):
+        """
+        Form a new name to the given pattern and replace variables to
+        corresponding values from datadict.
+        name = current name of object
+        datadict = holds vars and values from object
+        searchdict = holds the regular expressions to filter values
+        pattern = holds the name construction pattern
+        """
+        if not pattern:
+            return name
+
+        def _var_repl(matchobj):
+            pattern = matchobj.group(1).strip() + ",,"
+            # Split variable and format and searcher part
+            var, form, searcher = [p.strip() for p in pattern.split(",")][:3]
+            searcher = searchdict.get(searcher)
+
+            # Modify value with searcher
+            value = datadict.get(var, "~")
+            if searcher:
+                submatch = re.search(searcher, value)
+                if submatch:
+                    try:
+                        # If there is a subgroup called 'target' use it first
+                        value = submatch.group("target")
+                    except IndexError:
+                        value = submatch.group()
+
+            # Replace and form the value
+            if form:
+                rstrip_zeros = form.endswith("<0")
+                if rstrip_zeros:
+                    form = form[:-2]
+
+                try:
+                    # If elem and format is digitable
+                    value = form.format(float(value))
+                except Exception:
+                    try:
+                        # If elem is match with format
+                        value = form.format(value)
+                    except Exception:
+                        # If format is defect or elem is unmatch with elem
+                        pass
+
+                # Rstrip zeros from a floating number
+                if rstrip_zeros and "." in value:
+                    value = value.rstrip("0")
+                    if value.endswith("."):
+                        value = value[:-1]
+
+            return value
+
+        newname = REPLACE_VARS.sub(_var_repl, pattern)
+        return newname.strip()
+
+    # ========== #
+
     def set(self, path, obj, update=True):
         """set data to path"""
         node = self
@@ -649,92 +728,15 @@ class Tree(BaseData):
                     pattern = ""
 
                 # Form the new name correspond to the pattern
-                newname = self._form_name(name, datadict, searchdict, pattern)
+                newname = self.__form_name(name, datadict, searchdict, pattern)
                 if name == newname:
                     continue
 
                 # Rename old path to new path name
-                newpath = self._get_new_name(dname, newname)
+                newpath = self.__get_new_name(dname, newname)
                 self.set(newpath, self.pop(path))
                 if log:
                     print("{}: '{}' => '{}'".format(child.typ, name, newname))
-
-    # ========== #
-
-    def _get_new_name(self, path, name):
-        """
-        Returns a new non existing name to the given directory; add
-        contingently an index.
-        path = the directory path
-        name = the initial name; doubled names gets an ascending id
-        """
-        newpath = path + (name,)
-        if self.exist(newpath):
-            idn = 0
-            while True:
-                idn += 1
-                testname = path + ("{} ({})".format(name, idn),)
-                if not self.exist(testname):
-                    newpath = testname
-                    break
-        return newpath
-
-    def _form_name(self, name, datadict, searchdict, pattern):
-        """
-        Form a new name to the given pattern and replace variables to
-        corresponding values from datadict.
-        name = current name of object
-        datadict = holds vars and values from object
-        searchdict = holds the regular expressions to filter values
-        pattern = holds the name construction pattern
-        """
-        if not pattern:
-            return name
-
-        def _var_repl(matchobj):
-            pattern = matchobj.group(1).strip() + ",,"
-            # Split variable and format and searcher part
-            var, form, searcher = [p.strip() for p in pattern.split(",")][:3]
-            searcher = searchdict.get(searcher)
-
-            # Modify value with searcher
-            value = datadict.get(var, "~")
-            if searcher:
-                submatch = re.search(searcher, value)
-                if submatch:
-                    try:
-                        # If there is a subgroup called 'target' use it first
-                        value = submatch.group("target")
-                    except IndexError:
-                        value = submatch.group()
-
-            # Replace and form the value
-            if form:
-                rstrip_zeros = form.endswith("<0")
-                if rstrip_zeros:
-                    form = form[:-2]
-
-                try:
-                    # If elem and format is digitable
-                    value = form.format(float(value))
-                except Exception:
-                    try:
-                        # If elem is match with format
-                        value = form.format(value)
-                    except Exception:
-                        # If format is defect or elem is unmatch with elem
-                        pass
-
-                # Rstrip zeros from a floating number
-                if rstrip_zeros and "." in value:
-                    value = value.rstrip("0")
-                    if value.endswith("."):
-                        value = value[:-1]
-
-            return value
-
-        newname = REPLACE_VARS.sub(_var_repl, pattern)
-        return newname.strip()
 
 
 # ============================================================================ #
@@ -756,6 +758,88 @@ class TxfFile:
         self.sepindent = None  # key/value separator
 
         self.close_part_type = None
+
+    # ========== #
+
+    def __isnewpart(self, key, values, keypath, lineno, line):
+        """Returns True if key and values represents the start of an new part"""
+        if not key:
+            return
+
+        # Avoid creating a new part for variables in exclude-buffer
+        for excl, excl_subpath in EXCLUDE:
+            if excl in key:
+                if excl_subpath is not None:
+                    if "/".join(keypath).endswith("/".join(excl_subpath)):
+                        return
+                else:
+                    return
+
+        if values.startswith("'"):
+            if values.endswith("'"):
+                try:
+                    value, desc = self.__extract_value_and_desc(lineno, line)
+                    return True
+                except TxfLineFormatError:
+                    return
+
+    def __is_end_obj(self, keypath, sep, key, values, lineno, line, bundle):
+        """
+        Check, whether a line finished a specific part. Returns True or False.
+        keypath = current key path
+        sep = separator of line
+        key = key in line
+        values = values in line
+        lineno = line number of line
+        line = the current line
+        bundle = the current key, that signed a bundled object
+        """
+        if key.startswith("End '"):
+            if self.close_part_type == CLOSE_PART_TYP_T3_5:
+                raise DifferentClosePartTypes(lineno, line)
+            self.close_part_type = CLOSE_PART_TYP_T3_4
+            return True
+
+        elif sep and key == "End" and values.startswith("'"):
+            if bundle is not None:
+                value = self.__extract_value(lineno, line)
+                if value == bundle:
+                    self.close_part_type = CLOSE_PART_TYP_T3_5
+                    return True
+
+            else:
+                if self.close_part_type == CLOSE_PART_TYP_T3_4:
+                    raise DifferentClosePartTypes(lineno, line)
+                self.close_part_type = CLOSE_PART_TYP_T3_5
+                return True
+
+    def __split_line(self, line):
+        """Split the line into specific parts"""
+        orgkey, sep, orgvalues = line.partition(":")
+        key, values = orgkey.strip(), orgvalues.strip()
+        return key, values, orgkey, sep, orgvalues
+
+    def __extract_value(self, lineno, line):
+        """
+        Extract the value from current line
+        lineno = line number of line
+        line = the current line
+        """
+        match = FIND_VALUE.search(line)
+        if not match:
+            raise TxfLineFormatError(lineno, line)
+        return match.group(1)
+
+    def __extract_value_and_desc(self, lineno, line):
+        """
+        Extract the value and description from current line
+        lineno = line number of line
+        line = the current line
+        """
+        match = FIND_NAME_AND_DESC.search(line)
+        if not match:
+            raise TxfLineFormatError(lineno, line)
+        return match.group(1, 2)
 
     # ========== #
 
@@ -809,15 +893,15 @@ class TxfFile:
         for lineno, line in enumerate(fobj):
             lineno += 1
             progressfunc and progressfunc(len(line))
-            key, values, orgkey, sep, orgvalues = self._split_line(line)
+            key, values, orgkey, sep, orgvalues = self.__split_line(line)
 
             if not (key or sep or values) or key.startswith("*"):
                 pass
 
-            elif self._is_end_obj(
+            elif self.__is_end_obj(
                 keypath, sep, key, values, lineno, line, bundle
             ):
-                value = self._extract_value(lineno, line)
+                value = self.__extract_value(lineno, line)
                 if bundle is None and [value] != path[-1:]:
                     initvalue = initvalues.get(tuple(path), None)
                     if not initvalue or not initvalue.startswith(value):
@@ -859,9 +943,9 @@ class TxfFile:
                 and sep
                 and key in BUNDLE
             ):
-                initvalue = self._extract_value(lineno, line)
+                initvalue = self.__extract_value(lineno, line)
                 try:
-                    value, desc = self._extract_value_and_desc(lineno, line)
+                    value, desc = self.__extract_value_and_desc(lineno, line)
                 except TxfLineFormatError:
                     value, desc = initvalue, ""
                     # Fix a potential(?) bug in txf file
@@ -880,7 +964,7 @@ class TxfFile:
                 bundle = value
 
             elif bundle is None and sep and key in FOLDER:
-                initvalue = self._extract_value(lineno, line)
+                initvalue = self.__extract_value(lineno, line)
 
                 if not sepindent:
                     sepindent = len(orgkey)
@@ -897,10 +981,10 @@ class TxfFile:
             elif (
                 bundle is None
                 and sep
-                and self._isnewpart(key, values, keypath, lineno, line)
+                and self.__isnewpart(key, values, keypath, lineno, line)
             ):
-                initvalue = self._extract_value(lineno, line)
-                value, desc = self._extract_value_and_desc(lineno, line)
+                initvalue = self.__extract_value(lineno, line)
+                value, desc = self.__extract_value_and_desc(lineno, line)
 
                 path.append(value)
                 keypath.append(key)
@@ -1112,7 +1196,7 @@ class TxfFile:
         typ = ""
         version = None
         for line in header:
-            key, values, orgkey, sep, orgvalues = self._split_line(line)
+            key, values, orgkey, sep, orgvalues = self.__split_line(line)
             if not (key or sep or values):
                 continue
 
@@ -1161,88 +1245,6 @@ class TxfFile:
         lform = line formatter
         """
         return get_part_end(obj_or_name, self.close_part_type, lform)
-
-    # ========== #
-
-    def _isnewpart(self, key, values, keypath, lineno, line):
-        """Returns True if key and values represents the start of an new part"""
-        if not key:
-            return
-
-        # Avoid creating a new part for variables in exclude-buffer
-        for excl, excl_subpath in EXCLUDE:
-            if excl in key:
-                if excl_subpath is not None:
-                    if "/".join(keypath).endswith("/".join(excl_subpath)):
-                        return
-                else:
-                    return
-
-        if values.startswith("'"):
-            if values.endswith("'"):
-                try:
-                    value, desc = self._extract_value_and_desc(lineno, line)
-                    return True
-                except TxfLineFormatError:
-                    return
-
-    def _is_end_obj(self, keypath, sep, key, values, lineno, line, bundle):
-        """
-        Check, whether a line finished a specific part. Returns True or False.
-        keypath = current key path
-        sep = separator of line
-        key = key in line
-        values = values in line
-        lineno = line number of line
-        line = the current line
-        bundle = the current key, that signed a bundled object
-        """
-        if key.startswith("End '"):
-            if self.close_part_type == CLOSE_PART_TYP_T3_5:
-                raise DifferentClosePartTypes(lineno, line)
-            self.close_part_type = CLOSE_PART_TYP_T3_4
-            return True
-
-        elif sep and key == "End" and values.startswith("'"):
-            if bundle is not None:
-                value = self._extract_value(lineno, line)
-                if value == bundle:
-                    self.close_part_type = CLOSE_PART_TYP_T3_5
-                    return True
-
-            else:
-                if self.close_part_type == CLOSE_PART_TYP_T3_4:
-                    raise DifferentClosePartTypes(lineno, line)
-                self.close_part_type = CLOSE_PART_TYP_T3_5
-                return True
-
-    def _split_line(self, line):
-        """Split the line into specific parts"""
-        orgkey, sep, orgvalues = line.partition(":")
-        key, values = orgkey.strip(), orgvalues.strip()
-        return key, values, orgkey, sep, orgvalues
-
-    def _extract_value(self, lineno, line):
-        """
-        Extract the value from current line
-        lineno = line number of line
-        line = the current line
-        """
-        match = FIND_VALUE.search(line)
-        if not match:
-            raise TxfLineFormatError(lineno, line)
-        return match.group(1)
-
-    def _extract_value_and_desc(self, lineno, line):
-        """
-        Extract the value and description from current line
-        lineno = line number of line
-        line = the current line
-        """
-        match = FIND_NAME_AND_DESC.search(line)
-        if not match:
-            raise TxfLineFormatError(lineno, line)
-        return match.group(1, 2)
 
 
 # ============================================================================ #

@@ -9,6 +9,7 @@ A collection of various more or less useful global functions and classes.
 
 import argparse
 import ast
+import base64
 import builtins
 import configparser
 import datetime
@@ -198,7 +199,7 @@ def getimgdatastr(*names):
             buf = f.read()
 
         # Encode base 64
-        embdata = buf.encode("base64")
+        embdata = base64.encodebytes(buf).decode("ascii")
 
         # Return in an usable python code format
         data = [repr(line) for line in embdata.splitlines()]

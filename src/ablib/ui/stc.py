@@ -146,6 +146,11 @@ class Stc(stc.StyledTextCtrl):
                 )
                 indic.append((linepos + i, j - i))
 
+    def __visible_view_is_changed_now(self):
+        if self:  # not destroyed in between
+            self.view_change_pending = False
+            self.visible_view_is_changed()
+
     # ========== #
 
     def show_popup(self, evt):
@@ -299,11 +304,6 @@ class Stc(stc.StyledTextCtrl):
         if not self.view_change_pending:
             self.view_change_pending = True
             wx.CallAfter(self.__visible_view_is_changed_now)
-
-    def __visible_view_is_changed_now(self):
-        if self:  # not destroyed in between
-            self.view_change_pending = False
-            self.visible_view_is_changed()
 
     def visible_view_is_changed(self, reset=False):
         self.break_smart_highlighting = True

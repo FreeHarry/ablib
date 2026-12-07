@@ -22,8 +22,23 @@ this file.
 - `ui.checklist.CheckList`: check list with native checkboxes.
 - `buildimglib` builds image libraries of SVG and PNG files with one module
   head. It provides bitmap bundles (`bundle`, `bundles`, `size`).
+- Integrated from the predecessor library hhlib:
+  - Package `ui.pathdialog` (from `hhPathDialog` and `hhPathCtrl`): file
+    dialog with drives, special folders, own links and file operations. The
+    links are created and edited in a link dialog (name and origin); an
+    origin is resolved as absolute or relative path automatically. It works
+    on Linux too and keeps its settings in a mapping given by the caller
+    instead of the windows registry.
+  - `cfgfile.load_legacy` (reads option files of `hhConfigParser`).
+- `ui.statusbar.Statusbar`: optional last field with a round state indicator
+  (`state`, `set_state`), placed left of the size grip; lighter default
+  colours on dark themes (`default_state_colour`).
+- `cfgfile` transforms `wx.Colour`.
 
 ### Changed
+- Private methods of `txfile.Tree`, `txfile.TxfFile`, `ui.stc.Stc` and
+  `ui.statusbar.Statusbar` are grouped in front of the own methods; the
+  private methods of `txfile` start with `__` now.
 - Dialog sizes and `ui.listctrl.Column` widths are in dialog units now.
 - `ui.listctrl` accepts bitmap bundles in `SetSmallImages`.
 - Default zebra color and caret line follow the system theme.
@@ -54,6 +69,11 @@ this file.
   after scrolling; the default context menu appeared after the own one.
 - `logkit` writes the logfile header again, if another program cleared or
   deleted the logfile in between.
+- `etc.getimgdatastr` failed with an `AttributeError` (Python 2 leftover).
+- `winnt.set_dropeffect_to_clipbrd` wrote 3 instead of 4 bytes, so
+  `winnt.get_dropeffect_from_clipbrd` failed to read it.
+- `ui.statusbar.Statusbar` changed the list of widths given by the caller.
+- `ui.statusbar.Statusbar`: log message `SB_GETRECT` on Windows.
 
 ## [1.1.5] - 2026-01-15
 

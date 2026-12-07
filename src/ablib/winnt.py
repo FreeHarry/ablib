@@ -152,7 +152,7 @@ def get_dropeffect_from_clipbrd():
         try:
             if win32clipboard.IsClipboardFormatAvailable(DROPEFFECT_FORMAT):
                 data = win32clipboard.GetClipboardData(DROPEFFECT_FORMAT)
-                dropeffect = struct.unpack("i", data)[0]
+                dropeffect = struct.unpack("i", data[:4].ljust(4, b"\0"))[0]
         finally:
             win32clipboard.CloseClipboard()
     return dropeffect
@@ -167,7 +167,7 @@ def set_dropeffect_to_clipbrd(move=False, flush=False):
     dropeffect = move and shellcon.DROPEFFECT_MOVE or shellcon.DROPEFFECT_COPY
     if __open_clibbrd(flush=flush):
         try:
-            flag = struct.pack("i", dropeffect)[:3]
+            flag = struct.pack("i", dropeffect)
             win32clipboard.SetClipboardData(DROPEFFECT_FORMAT, flag)
         finally:
             win32clipboard.CloseClipboard()

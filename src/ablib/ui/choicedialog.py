@@ -121,20 +121,3 @@ class ChoiceDialog(wx.Dialog):
                 self.EndModal(return_id)
         else:
             self.Destroy()
-
-
-if __name__ == "__main__":
-    # Test
-    choices = ["Neu.txt", "asds.txt", "Alt.txt", "ffff.txt", "rtrtrt.txt"]
-
-    class MyApp(wx.App):
-        def OnInit(self):
-            """Overwrites original wx-method"""
-            dialog = ChoiceDialog(None, "Show data...", "Choices:", choices)
-            dialog.Show(True)
-            self.SetTopWindow(dialog)
-            dialog.set_selection([1, 3])
-            return True
-
-    app = MyApp(redirect=False)
-    app.MainLoop()
