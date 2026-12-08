@@ -1,0 +1,11 @@
+# Base configuration (defaults) for tests/test_cfgtoml.py
+editor = ""
+work_dir = "work"
+
+[server]
+host = "localhost"
+port = 8080
+
+[colors]
+fg = "black"
+bg = "white"

@@ -10,6 +10,7 @@ Shows a replace dialog with four buttons.
 import wx
 
 from ablib.etc import _  # init gettext translation
+from ablib.img.wxbmp import BitmapPanel
 
 
 class ReplDialog(wx.Dialog):
@@ -120,19 +121,3 @@ class ReplDialog(wx.Dialog):
         else:
             self.SetReturnCode(state)
             self.Destroy()
-
-
-class BitmapPanel(wx.Panel):
-    def __init__(self, parent, style):
-        """Bitmap to show on replace dialog"""
-        super().__init__(parent, -1)
-
-        bmp = wx.ArtProvider.GetBitmap(
-            style, wx.ART_OTHER, self.FromDIP(wx.Size(32, 32))
-        )
-        self.bmp1 = wx.StaticBitmap(
-            self, -1, bmp, (-1, -1), (bmp.GetWidth(), bmp.GetHeight())
-        )
-
-        sizer = wx.BoxSizer(wx.HORIZONTAL)
-        sizer.Add(self.bmp1, 0, wx.EXPAND | wx.ALL, 3)

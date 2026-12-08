@@ -23,7 +23,7 @@ import shutil
 import sys
 import zipfile
 
-import ablib.ospath
+from ablib import ospath
 
 # Define the image module templates ...
 IMGLIB_CAPTION = """
@@ -152,10 +152,11 @@ add(
 # ============================================================================ #
 
 
-class Filter:
+class SourceNameScanner:
     def __init__(self, obj_start, obj_end, obj_arg_id=0, exclude=None):
         """
-        Represents a filter, for finding image names in python files. The
+        Scans python files for image names; its 'findall' method can be used
+        as filter function of 'find_imgnames'. The
         filter should be defined to find complete objects, that represents
         a python object structured in the ast tree!
 
@@ -447,7 +448,25 @@ def build_image_db_from_cfg(fname):
     outputfile = base_options["outputfile"]
     fp = base_options["imagepattern"]
 
-    pinfo = ablib.ospath.Info(imagedir, fp=fp, subdir=False)
-    ablib.buildimglib.build_image_db(
-        sorted(pinfo.files), imagedir, outputfile, False
-    )
+    pinfo = ospath.Info(imagedir, fp=fp, subdir=False)
+    build_image_db(sorted(pinfo.files), imagedir, outputfile, False)
+
+
+def getimgdatastr(*names):
+    """
+    Returns the image data as python source string: one base64 encoded tuple
+    of strings per image, named by the image base name.
+    names = file names as arguments or one list of files
+    """
+    if len(names) == 1 and isinstance(names[0], (tuple, list)):
+        names = names[0]
+
+    datastr = ""
+    for name in names:
+        with open(name, "rb") as f:
+            buf = f.read()
+        embdata = base64.encodebytes(buf).decode("ascii")
+        data = [repr(line) for line in embdata.splitlines()]
+        base = os.path.splitext(os.path.basename(name))[0]
+        datastr += "{} = (\n{})\n\n".format(base, "\n".join(data))
+    return datastr

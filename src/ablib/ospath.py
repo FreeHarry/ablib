@@ -6,8 +6,6 @@
 """
 Some useful trimming and manipulating functions for operating system paths.
 Furthermore it contains classes and functions for retrieving path information.
-
-Todo: Improve regex 'IS_WILDCARD'!
 """
 
 import atexit
@@ -25,7 +23,10 @@ import ablib.etc
 
 logger = logging.getLogger(__name__)
 
-IS_WILDCARD = re.compile("[*?[]")
+IS_WIN32 = sys.platform == "win32"
+
+# Wildcards of path patterns; brackets are no wildcards, they match literally
+IS_WILDCARD = re.compile(r"[*?]")
 
 # ============================================================================ #
 # Various mixed functions
@@ -201,14 +202,105 @@ def fnform(name, mode, dstdir="", repl=None):
     return os.path.join(dstdir, name)
 
 
-def startfile(path):
-    """Start a file system-independent with its associated application"""
+def startfile(path, open_with_fallback=False):
+    """
+    Start a file system-independent with its associated application.
+    open_with_fallback = if True and no application is associated on windows,
+                         the 'Open with' dialog is shown instead of raising
+                         an OSError
+    """
     if os.name == "nt":
-        os.startfile(path)
+        try:
+            os.startfile(path)
+        except OSError:
+            if not open_with_fallback:
+                raise
+            subprocess.Popen(
+                ["rundll32.exe", "shell32.dll,OpenAs_RunDLL", path]
+            )
     elif sys.platform == "darwin":
         subprocess.Popen(["open", path])
     else:
         subprocess.Popen(["xdg-open", path])
+
+
+def open_in_file_manager(path):
+    """Open the dir in the file manager; for a file its dir is opened and the
+    file is selected (windows only)"""
+    if IS_WIN32:
+        if os.path.isdir(path):
+            subprocess.Popen(
+                "explorer.exe /E, " + subprocess.list2cmdline([path])
+            )
+        elif os.path.isfile(path):
+            subprocess.Popen(
+                "explorer.exe /E, /select, " + subprocess.list2cmdline([path])
+            )
+    elif os.path.isdir(path):
+        startfile(path)
+    elif os.path.isfile(path):
+        startfile(os.path.dirname(path))
+
+
+def can_trash():
+    """Return True if trash() moves the paths to the trash (posix: 'gio')"""
+    return IS_WIN32 or bool(shutil.which("gio"))
+
+
+def trash(paths, allowundo=True):
+    """
+    Delete the paths without asking: move them to the recycle bin/trash, if
+    allowundo is True and can_trash() is True, otherwise delete them
+    permanently. Returns a list of error messages.
+    paths = list of paths
+    allowundo = if True, move the paths to the recycle bin/trash
+    """
+    if not paths:
+        return []
+    if IS_WIN32:
+        from ablib import winnt
+
+        code, aborted = winnt.del2recycler(
+            *paths, allowundo=allowundo, silent=True
+        )
+        if code:
+            msg = ablib.etc._("Deleting failed (error code {code})")
+            return [msg.format(code=code)]
+        return []
+
+    errors = []
+    if allowundo and can_trash():
+        result = subprocess.run(
+            ["gio", "trash", "--", *paths], capture_output=True, text=True
+        )
+        if result.returncode:
+            errors.append(result.stderr.strip())
+        return errors
+    for path in paths:
+        try:
+            if os.path.isdir(path) and not os.path.islink(path):
+                shutil.rmtree(path)
+            else:
+                os.remove(path)
+        except OSError as err:
+            errors.append(str(err))
+    return errors
+
+
+# ============================================================================ #
+# Windows links (*.lnk)
+
+LINK_EXT = ".lnk"
+
+
+def is_link(path):
+    """Return True if the path is a windows link (*.lnk)"""
+    return IS_WIN32 and path.lower().endswith(LINK_EXT)
+
+
+def strip_link_ext(name):
+    """Return the name without the extension, if it is a windows link"""
+    return name[: -len(LINK_EXT)] if is_link(name) else name
 
 
 def open_default_webbrowser(url):
@@ -267,6 +359,29 @@ def restart_app(args=None):
 # Default application directories
 
 
+def _xdg_config_home():
+    """Return the xdg dir of the user configuration"""
+    return os.getenv("XDG_CONFIG_HOME") or os.path.expanduser("~/.config")
+
+
+def _get_xdg_user_dirs():
+    """Return a dict of the xdg user dirs like {'DESKTOP': path, ...}"""
+    home = os.path.expanduser("~")
+    dirs = {"DESKTOP": os.path.join(home, "Desktop")}
+    try:
+        fname = os.path.join(_xdg_config_home(), "user-dirs.dirs")
+        with open(fname, encoding="utf-8") as f:
+            for line in f:
+                line = line.strip()
+                if line.startswith("XDG_") and "=" in line:
+                    key, value = line.split("=", 1)
+                    value = value.strip('"').replace("$HOME", home)
+                    dirs[key[4:].replace("_DIR", "")] = value
+    except OSError:
+        pass
+    return dirs
+
+
 def user_config_dir(appname=None, brand=None, move=False):
     """
     Return the user configuration directory dependent to the given appname and
@@ -274,7 +389,7 @@ def user_config_dir(appname=None, brand=None, move=False):
     a possible existing application folder into its brand folder.
     """
     if sys.platform.startswith("linux"):
-        root = os.getenv("XDG_CONFIG_HOME") or os.path.expanduser("~/.config")
+        root = _xdg_config_home()
     elif sys.platform.startswith("darwin"):
         root = os.path.expanduser("~/Library/Preferences")
     else:
@@ -321,7 +436,98 @@ def site_config_dir(appname=None, brand=None):
 
 
 # ============================================================================ #
+# Drives and special folders
+
+# Drive kinds
+DRIVE_UNKNOWN = "unknown"
+DRIVE_FLOPPY = "floppy"
+DRIVE_REMOVABLE = "removable"
+DRIVE_FIXED = "fixed"
+DRIVE_REMOTE = "remote"
+DRIVE_CDROM = "cdrom"
+
+# File systems of remote and optical drives (posix)
+_REMOTE_FS = ("nfs", "nfs4", "cifs", "smbfs", "smb3", "fuse.sshfs", "afpfs")
+_CDROM_FS = ("iso9660", "udf")
+
+
+def get_drives():
+    """
+    Return a list of (path, kind) tuples of all drives (windows) or of the
+    root, home and mount points of removable and remote drives (posix).
+    kind = one of the DRIVE_* constants
+    """
+    if IS_WIN32:
+        from ablib import winnt
+
+        return winnt.get_drives()
+
+    drives = [("/", DRIVE_FIXED), (os.path.expanduser("~"), DRIVE_FIXED)]
+    try:
+        with open("/proc/mounts", encoding="utf-8") as fobj:
+            mounts = [line.split()[1:3] for line in fobj if line.strip()]
+    except OSError:
+        mounts = []
+        if os.path.isdir("/Volumes"):  # macOS
+            for name in sorted(os.listdir("/Volumes")):
+                mounts.append([os.path.join("/Volumes", name), ""])
+
+    for mountpoint, fstype in mounts:
+        mountpoint = mountpoint.replace("\\040", " ")
+        if mountpoint.startswith(
+            ("/media/", "/run/media/", "/mnt/", "/Volumes/")
+        ):
+            if fstype in _REMOTE_FS:
+                kind = DRIVE_REMOTE
+            elif fstype in _CDROM_FS:
+                kind = DRIVE_CDROM
+            else:
+                kind = DRIVE_REMOVABLE
+            drives.append((mountpoint, kind))
+        elif fstype in _REMOTE_FS:
+            drives.append((mountpoint, DRIVE_REMOTE))
+    return drives
+
+
+def get_volume_name(path):
+    """Return the volume name of the drive (windows) or the base name"""
+    if IS_WIN32:
+        from ablib import winnt
+
+        return winnt.get_volume_name(path)
+    return os.path.basename(path.rstrip(os.sep)) or os.sep
+
+
+def get_special_folders():
+    """Return a list of (name, path) tuples of the existing special folders"""
+    if IS_WIN32:
+        from ablib import winnt
+
+        return winnt.get_special_folders()
+
+    _ = ablib.etc._
+    xdg = _get_xdg_user_dirs()
+    candidates = [
+        (_("Home"), os.path.expanduser("~")),
+        (_("Desktop"), xdg.get("DESKTOP")),
+        (_("Documents"), xdg.get("DOCUMENTS")),
+        (_("Downloads"), xdg.get("DOWNLOAD")),
+        (_("Pictures"), xdg.get("PICTURES")),
+        (_("Application data"), _xdg_config_home()),
+        (_("Temporary directory"), os.environ.get("TMPDIR") or "/tmp"),
+    ]
+    return [
+        (name, path)
+        for name, path in candidates
+        if path and os.path.isdir(path)
+    ]
+
+
+# ============================================================================ #
 # Size formatting functions
+
+# Decimal size units (SI)
+SIZE_UNITS = {"B": 1, "KB": 10**3, "MB": 10**6, "GB": 10**9, "TB": 10**12}
 
 
 def __getfilesize(path_or_int):
@@ -341,61 +547,45 @@ def __getfilesize(path_or_int):
         return path_or_int
 
 
+def _format_size(path_or_int, unit, precision=0):
+    """
+    Return size as string in the given unit (a key of SIZE_UNITS). A size
+    between 0 and 1 unit shows at least the smallest value of the precision.
+    path_or_int = file or filesize
+    precision = a number indicating how many digits should be displayed
+    """
+    size = __getfilesize(path_or_int) / SIZE_UNITS[unit]
+    if 0 < size < 1:
+        size = max(size, 10**-precision)
+    return "{:.{}f} {}".format(size, precision, unit)
+
+
 def b(path_or_int):
     """
     Return size as bytes string (B)
     path_or_int = file or filesize
     """
-    size = __getfilesize(path_or_int)
-    return "{} B".format(size)
+    return "{} B".format(__getfilesize(path_or_int))
 
 
 def kb(path_or_int, precision=0):
-    """
-    Return size as kilo bytes string (KB)
-    path_or_int = file or filesize
-    precision = a number indicating how many digits should be displayed
-    """
-    size = __getfilesize(path_or_int) / 1000
-    if 0 < size < 1:
-        size = max(size, 10**-precision)
-    return "{:.{}f} KB".format(size, precision)
+    """Return size as kilo bytes string (KB), see _format_size"""
+    return _format_size(path_or_int, "KB", precision)
 
 
 def mb(path_or_int, precision=0):
-    """
-    Return size as mega bytes string (MB)
-    path_or_int = file or filesize
-    precision = a number indicating how many digits should be displayed
-    """
-    size = __getfilesize(path_or_int) / 1000000
-    if 0 < size < 1:
-        size = max(size, 10**-precision)
-    return "{:.{}f} MB".format(size, precision)
+    """Return size as mega bytes string (MB), see _format_size"""
+    return _format_size(path_or_int, "MB", precision)
 
 
 def gb(path_or_int, precision=0):
-    """
-    Return size as giga bytes string (GB)
-    path_or_int = file or filesize
-    precision = a number indicating how many digits should be displayed
-    """
-    size = __getfilesize(path_or_int) / 1000000000
-    if 0 < size < 1:
-        size = max(size, 10**-precision)
-    return "{:.{}f} GB".format(size, precision)
+    """Return size as giga bytes string (GB), see _format_size"""
+    return _format_size(path_or_int, "GB", precision)
 
 
 def tb(path_or_int, precision=0):
-    """
-    Return size as tera bytes string (TB)
-    path_or_int = file or filesize
-    precision = a number indicating how many digits should be displayed
-    """
-    size = __getfilesize(path_or_int) / 1000000000000
-    if 0 < size < 1:
-        size = max(size, 10**-precision)
-    return "{:.{}f} TB".format(size, precision)
+    """Return size as tera bytes string (TB), see _format_size"""
+    return _format_size(path_or_int, "TB", precision)
 
 
 def ab(path_or_int, with_bytes=False):
@@ -405,13 +595,13 @@ def ab(path_or_int, with_bytes=False):
     with_bytes = if True show the bytes value additional
     """
     size = __getfilesize(path_or_int)
-    if size >= 1000000000000:
+    if size >= SIZE_UNITS["TB"]:
         value = tb(size, 2)
-    elif size >= 1000000000:
+    elif size >= SIZE_UNITS["GB"]:
         value = gb(size, 1)
-    elif size >= 1000000:
+    elif size >= SIZE_UNITS["MB"]:
         value = mb(size)
-    elif size >= 1000:
+    elif size >= SIZE_UNITS["KB"]:
         value = kb(size)
     else:
         return b(size)
@@ -422,6 +612,21 @@ def ab(path_or_int, with_bytes=False):
 
 # ============================================================================ #
 # Filter functions
+
+
+def get_optimize_filterstr(filterstr):
+    """
+    Return the filter string for fnmatch: a string without wildcards (*, ?)
+    is enclosed in '*', so that it matches as substring.
+    """
+    if filterstr and not IS_WILDCARD.search(filterstr):
+        return "*{}*".format(filterstr)
+    return filterstr
+
+
+def _escape_brackets(pattern):
+    """Escape the brackets of a fnmatch pattern, so they match literally"""
+    return re.sub(r"[][]", lambda m: "[{}]".format(m[0]), pattern)
 
 
 def get_filter2pattern(pattern):
@@ -459,7 +664,8 @@ def get_filter2pattern(pattern):
 def get_dirs2pattern(pattern, normalize=False):
     """
     Returns all directory paths to a glob-style path pattern.
-    pattern = the shell-style path pattern; wildcards (*, ?) accepted
+    pattern = the shell-style path pattern; wildcards (*, ?) accepted,
+              brackets match literally (e.g. a directory named '[old]')
     normalize = if True normalize the dirnames
 
     Examples:
@@ -492,7 +698,7 @@ def get_dirs2pattern(pattern, normalize=False):
             except OSError:
                 siblings = []
 
-            for sibling in fnmatch.filter(siblings, base):
+            for sibling in fnmatch.filter(siblings, _escape_brackets(base)):
                 child = os.path.join(parent, sibling)
                 children.append(child)
 
@@ -515,7 +721,7 @@ def get_info2pattern(pattern, normalize=False):
     - Pattern ends with a '/**' or '\\**' do searching in subdirs.
     - Pattern can contain environment variables ($name, ${name} or %name%
       [windows]).
-    - Pattern can have wildcards (*, ?).
+    - Pattern can have wildcards (*, ?); brackets match literally.
     - Excluding pattern operates always after including pattern.
     - After the path pattern one or more file filter pattern can be defined
       (see function get_filter2pattern() for more details).
@@ -593,7 +799,7 @@ class Filter:
         elif isinstance(pattern, (list, tuple)):
             firstentry = pattern[0]
             if not all(isinstance(p, type(firstentry)) for p in pattern):
-                ValueError("Mixed types in sequence are forbidden")
+                raise ValueError("Mixed types in sequence are forbidden")
             elif isinstance(firstentry, str):
                 pass
             else:

@@ -24,15 +24,13 @@ from typing import Any
 import wx
 
 import ablib.etc
+from ablib import ospath
 from ablib.etc import _  # init gettext translation
-from ablib.ui import copydialog, imglib, scaling
-from ablib.ui.pathdialog import (
-    linkdialog,
-    oslayer,
-    pathctrl,
-    pathdata,
-    pathlist,
-)
+from ablib.ui import clipboard, copydialog, imglib, scaling
+from ablib.ui.pathdialog import linkdialog, pathctrl, pathdata, pathlist
+
+if ospath.IS_WIN32:
+    from ablib import winnt
 
 # Default options
 DEFAULT_OPTIONS: dict[str, Any] = {
@@ -442,7 +440,7 @@ class PathDialog(wx.Dialog):
         self.checkb1 = wx.CheckBox(sbox, -1, _("System files"))
         self.checkb1.SetValue(bool(self.opt["show_system_files"]))
         self.Bind(wx.EVT_CHECKBOX, self.__show_system_files, self.checkb1)
-        if not oslayer.IS_WIN32:
+        if not ospath.IS_WIN32:
             self.checkb1.Hide()  # there are no system files
 
         self.checkb2 = wx.CheckBox(sbox, -1, _("Hidden files"))
@@ -458,7 +456,7 @@ class PathDialog(wx.Dialog):
         self.checkb4 = wx.CheckBox(sbox, -1, _("Own copy dialog"))
         self.checkb4.SetValue(bool(self.opt["own_copy_dialog"]))
         self.Bind(wx.EVT_CHECKBOX, self.__own_copy_dialog, self.checkb4)
-        if not oslayer.can_use_shell_copy():
+        if not ospath.IS_WIN32:
             self.checkb4.Hide()  # always the own copy dialog
 
     def __do_layout(self):
@@ -719,7 +717,7 @@ class PathDialog(wx.Dialog):
                 item,
             )
 
-            clipbrd_paths = oslayer.get_paths_from_clipbrd()
+            clipbrd_paths = clipboard.get_paths()
             popupmenu.AppendSeparator()
             item = popupmenu.Append(-1, _("Paste"))
             self.Bind(
@@ -771,7 +769,7 @@ class PathDialog(wx.Dialog):
             elif key == ord("C"):
                 self.copy_paths()
             elif key == ord("V"):
-                self.insert_paths(None, oslayer.get_paths_from_clipbrd())
+                self.insert_paths(None, clipboard.get_paths())
         elif key == wx.WXK_DELETE:
             self.delete_paths()
         elif key == wx.WXK_F2:
@@ -947,7 +945,7 @@ class PathDialog(wx.Dialog):
     def __combo_selection_change(self, evt):
         dname, base = os.path.split(evt.GetString())
         if os.path.isdir(dname):
-            self.set_current_dir(dname, selnames=[oslayer.strip_link_ext(base)])
+            self.set_current_dir(dname, selnames=[ospath.strip_link_ext(base)])
 
     def __filter_change(self, evt):
         self.set_filter(self.filter[evt.GetSelection()][1])
@@ -965,7 +963,7 @@ class PathDialog(wx.Dialog):
         if self.cur_dir is None or not name:
             return
         # Bad char in file name
-        bad_chars = "|?*:" if oslayer.IS_WIN32 else "|?*"
+        bad_chars = "|?*:" if ospath.IS_WIN32 else "|?*"
         if any(c in name for c in bad_chars):
             return
         # Ask user to overwrite the file, if the overwrite flag is set
@@ -1006,7 +1004,7 @@ class PathDialog(wx.Dialog):
             if selected:
                 paths.append(info.path)
         self.main_list.Refresh()
-        oslayer.set_paths_to_clipbrd(paths, cut=cut)
+        clipboard.set_paths(paths, cut=cut)
 
     def __item_at(self, listctrl, pos):
         """Return the item at the position (also beside its text) or -1"""
@@ -1019,7 +1017,7 @@ class PathDialog(wx.Dialog):
             self.set_current_dir(path)
         else:
             dname, base = os.path.split(path)
-            self.set_current_dir(dname, selnames=[oslayer.strip_link_ext(base)])
+            self.set_current_dir(dname, selnames=[ospath.strip_link_ext(base)])
 
     def __show_missing(self):
         """Show the message, that an object doesn't exist"""
@@ -1068,7 +1066,7 @@ class PathDialog(wx.Dialog):
             self.set_current_dir(path)
         elif os.path.isfile(path):
             try:
-                oslayer.open_path(path)
+                ospath.startfile(path, open_with_fallback=True)
             except OSError as err:
                 self.show_error(str(err))
 
@@ -1078,12 +1076,36 @@ class PathDialog(wx.Dialog):
             path = self.cur_dir
         else:
             path = self.main_list.get_data_from_index(index).path
-        oslayer.open_in_file_manager(path)
+        ospath.open_in_file_manager(path)
 
     def rename_path(self, evt, index):
         """Start to rename the item"""
         self.ignore_mouse_pos_by_rename = True
         self.main_list.EditLabel(index)
+
+    def __remove_paths(self, paths, allowundo):
+        """
+        Delete the paths. On windows the windows shell dialog is used,
+        otherwise the user is asked and the paths are moved to the trash (if
+        possible and allowundo is True) or deleted permanently.
+        """
+        if ospath.IS_WIN32:
+            winnt.del2recycler(*paths, allowundo=allowundo, window=self)
+            return
+
+        use_trash = allowundo and ospath.can_trash()
+        if use_trash:
+            msg = _("Do you really want to move {} object(s) to the trash?")
+        else:
+            msg = _("Do you really want to delete {} object(s) permanently?")
+        style = wx.YES_NO | wx.NO_DEFAULT | wx.ICON_QUESTION
+        dlg = wx.MessageDialog(self, msg.format(len(paths)), _("Delete"), style)
+        answer = dlg.ShowModal()
+        dlg.Destroy()
+        if answer == wx.ID_YES:
+            errors = ospath.trash(paths, allowundo=use_trash)
+            if errors:
+                self.show_error("\n".join(errors))
 
     def delete_paths(self, evt=None):
         """Delete the selected items; with shift they are deleted directly"""
@@ -1099,7 +1121,7 @@ class PathDialog(wx.Dialog):
             return
 
         allowundo = not wx.GetMouseState().ShiftDown()
-        oslayer.delete_paths(self, [path for i, path in selection], allowundo)
+        self.__remove_paths([path for i, path in selection], allowundo)
         self.Update()
 
         # If root was changed, return
@@ -1136,19 +1158,19 @@ class PathDialog(wx.Dialog):
         curdir = self.cur_dir
         oldbasenames = set(os.listdir(curdir))
         if move is None:
-            move = oslayer.is_cut_in_clipbrd(objects)
+            move = clipboard.is_cut(objects)
 
-        if self.opt["own_copy_dialog"] or not oslayer.can_use_shell_copy():
+        if self.opt["own_copy_dialog"] or not ospath.IS_WIN32:
             if move:
                 dlg = copydialog.CopyDialog(self, _("Files will be moved"))
                 dlg.move(objects, curdir)
-                oslayer.reset_cut_in_clipbrd()
+                clipboard.reset_cut()
             else:
                 dlg = copydialog.CopyDialog(self, _("Files will be copied"))
                 dlg.copy(objects, curdir)
             dlg.close_dialog()
         else:
-            oslayer.insert_paths_with_shell(self, objects, curdir, move)
+            winnt.insert2dir(*objects, dir=curdir, do_move=move, window=self)
         self.Update()
 
         # If root was changed, return
@@ -1166,7 +1188,7 @@ class PathDialog(wx.Dialog):
             if os.path.isdir(newpath):
                 newlabels.append(base)
             else:
-                newlabels.append(oslayer.strip_link_ext(base))
+                newlabels.append(ospath.strip_link_ext(base))
             if newpath not in curitempaths:
                 info = pathdata.PathInfo.from_path(newpath, self.buf)
                 if self.match_object(info):
@@ -1222,7 +1244,7 @@ class PathDialog(wx.Dialog):
             # Follow the windows link and set the target as origin
             if info.objType == pathdata.OBJ_LINK:
                 path = info.get("lpath") or path
-                base = oslayer.strip_link_ext(base)
+                base = ospath.strip_link_ext(base)
         self.create_link(name=base, origin=path)
 
     def get_link_tooltip(self, index):
@@ -1282,7 +1304,7 @@ class PathDialog(wx.Dialog):
         """Fill the system folder list"""
         self.list2.DeleteAllItems()
         self.sys_folders = []
-        for row, (name, path) in enumerate(oslayer.get_special_folders()):
+        for row, (name, path) in enumerate(ospath.get_special_folders()):
             self.list2.InsertItem(row, name, pathdata.IMG_SYSTEM_FOLDER)
             self.sys_folders.append(path)
         self.list2.SetColumnWidth(0, wx.LIST_AUTOSIZE_USEHEADER)
@@ -1328,7 +1350,7 @@ class PathDialog(wx.Dialog):
                 objects = self.find_drives()
                 self.main_list.update_list(objects, pathlist.LABEL_MODE_DRIVE)
             else:
-                objects = self.find_dirs_files(path)
+                objects = self.find_dirs_files(self.cur_dir)
                 if objects is not None:
                     self.main_list.update_list(
                         objects, pathlist.LABEL_MODE_PATH
@@ -1378,7 +1400,7 @@ class PathDialog(wx.Dialog):
         """Return the normalized dir or None"""
         if curdir is not None:
             curdir = os.path.normpath(curdir)
-            if oslayer.IS_WIN32 and curdir.endswith(":"):
+            if ospath.IS_WIN32 and curdir.endswith(":"):
                 curdir += os.sep
             if check_if_dir:
                 if os.path.isfile(curdir):
@@ -1398,8 +1420,7 @@ class PathDialog(wx.Dialog):
     def find_drives(self):
         """Return the drive infos"""
         return [
-            pathdata.DriveInfo(path, kind)
-            for path, kind in oslayer.get_drives()
+            pathdata.DriveInfo(path, kind) for path, kind in ospath.get_drives()
         ]
 
     def find_dirs_files(self, curpath):

@@ -15,6 +15,7 @@ import pythoncom
 import win32api
 import win32clipboard
 import win32com.client
+import win32file
 import win32process
 import win32wnet
 
@@ -25,6 +26,7 @@ except ImportError:
 from win32com.shell import shell, shellcon
 
 from ablib import ospath
+from ablib.etc import _  # init gettext translation
 
 # Define the drop effect format for setting/getting clipboard drop effects
 DROPEFFECT_FORMAT = win32clipboard.RegisterClipboardFormat(
@@ -87,6 +89,79 @@ def unc_to_drive(path, surrogate=None):
         path = surrogate
     else:
         logger.debug("Error while resolving UNC path: %s", unc_share)
+    return path
+
+
+def get_drives():
+    """Return a list of (path, kind) tuples of all drives; see ospath"""
+    drives = []
+    for drive in os.listdrives():
+        path = drive.rstrip("\\")
+        typ = win32file.GetDriveType(drive)
+        if path in ("A:", "B:") and typ == win32file.DRIVE_REMOVABLE:
+            kind = ospath.DRIVE_FLOPPY
+        elif typ in (win32file.DRIVE_REMOVABLE, win32file.DRIVE_RAMDISK):
+            kind = ospath.DRIVE_REMOVABLE
+        elif typ == win32file.DRIVE_FIXED:
+            kind = ospath.DRIVE_FIXED
+        elif typ == win32file.DRIVE_REMOTE:
+            kind = ospath.DRIVE_REMOTE
+        elif typ == win32file.DRIVE_CDROM:
+            kind = ospath.DRIVE_CDROM
+        else:
+            kind = ospath.DRIVE_UNKNOWN
+        drives.append((path, kind))
+    return drives
+
+
+def get_volume_name(path):
+    """Return the volume name of the drive or an empty string"""
+    try:
+        return win32api.GetVolumeInformation(path + "\\")[0]
+    except Exception:
+        return ""
+
+
+def get_special_folders():
+    """Return a list of (name, path) tuples of the existing special folders"""
+    csidl_or_env = [
+        ("USERPROFILE", _("User profile")),
+        ("ALLUSERSPROFILE", _("All users profile")),
+        (shellcon.CSIDL_DESKTOP, _("Desktop")),
+        (shellcon.CSIDL_COMMON_DESKTOPDIRECTORY, _("All users desktop")),
+        (shellcon.CSIDL_PERSONAL, _("Documents")),
+        ("APPDATA", _("Application data")),
+        ("HOMEDRIVE", _("Home drive")),
+        (shellcon.CSIDL_FAVORITES, _("Favorites")),
+        (shellcon.CSIDL_NETHOOD, _("Network")),
+        (shellcon.CSIDL_STARTMENU, _("Start menu")),
+        (shellcon.CSIDL_RECENT, _("Recent")),
+        (shellcon.CSIDL_HISTORY, _("History")),
+        (shellcon.CSIDL_STARTUP, _("Autostart")),
+        (shellcon.CSIDL_SYSTEM, _("System directory")),
+        ("TEMP", _("Temporary directory")),
+        ("PROGRAMFILES", _("Programs")),
+    ]
+    folders = []
+    for key, name in csidl_or_env:
+        try:
+            if isinstance(key, int):
+                path = shell.SHGetSpecialFolderPath(-1, key, 0)
+            else:
+                path = os.environ[key]
+        except Exception:
+            continue
+        folders.append((name, path))
+    return folders
+
+
+def get_link_target(path):
+    """Return the target path of a windows link (*.lnk) or the path itself"""
+    if ospath.is_link(path):
+        try:
+            return Link(path).get_path()[0]
+        except Exception:
+            return ""
     return path
 
 

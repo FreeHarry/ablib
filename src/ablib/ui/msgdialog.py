@@ -10,6 +10,7 @@ Shows a optimized wxPython message dialog.
 import wx
 
 from ablib.etc import _  # init gettext translation
+from ablib.img.wxbmp import BitmapPanel
 
 # Message id's to art id's
 ICON_STYLES = {
@@ -60,16 +61,13 @@ class MsgDlg(wx.Dialog):
 
         # Bitmap and text
         sizer = wx.BoxSizer(wx.HORIZONTAL)
-        iconstyle = None
         if bmp is None:
-            for istyle, bmp in ICON_STYLES.items():
+            for istyle, art_id in ICON_STYLES.items():
                 if style & istyle:
-                    iconstyle = ICON_STYLES.get(istyle)
+                    bmp = art_id
                     break
-        elif not isinstance(bmp, wx.Bitmap):
-            iconstyle = bmp
-        if iconstyle:
-            bmp_panel = BitmapPanel(self, iconstyle)
+        if bmp:
+            bmp_panel = BitmapPanel(self, bmp)
             sizer.Add(
                 bmp_panel, 0, wx.ALIGN_TOP | wx.TOP | wx.BOTTOM | wx.LEFT, 10
             )
@@ -200,23 +198,3 @@ class MsgDlg(wx.Dialog):
         else:
             self.SetReturnCode(idn)
             self.Destroy()
-
-
-class BitmapPanel(wx.Panel):
-    def __init__(self, parent, bmp_style):
-        """Bitmap to show on message dialog"""
-        super().__init__(parent, -1)
-
-        if isinstance(bmp_style, wx.Bitmap):
-            bmp = bmp_style
-        else:
-            bmp = wx.ArtProvider.GetBitmap(
-                bmp_style, wx.ART_OTHER, self.FromDIP(wx.Size(32, 32))
-            )
-        self.bmp1 = wx.StaticBitmap(
-            self, -1, bmp, (-1, -1), (bmp.GetWidth(), bmp.GetHeight())
-        )
-
-        sizer = wx.BoxSizer(wx.HORIZONTAL)
-        sizer.Add(self.bmp1, 0, wx.EXPAND | wx.ALL, 0)
-        self.SetSizer(sizer)

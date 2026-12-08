@@ -10,18 +10,18 @@ This script collects the images inside a project and builds an image library
 stored in a python file.
 
 It needs a config file as first argument, which contains the controlling
-options. See `ablib.buildimglib.build_image_db_from_cfg` about the specification
+options. See `ablib.img.embed.build_image_db_from_cfg` about the specification
 of this config file.
 """
 
 import sys
 
-import ablib.buildimglib
+from ablib.img import embed
 
 
 def build(fname):
     """Run build of image library."""
-    ablib.buildimglib.build_image_db_from_cfg(fname)
+    embed.build_image_db_from_cfg(fname)
 
 
 def launch():

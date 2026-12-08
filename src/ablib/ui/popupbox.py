@@ -11,12 +11,7 @@ import fnmatch
 
 import wx
 
-
-def get_optimize_filterstr(filterstr):
-    """Returns an filterstr, optimized with added wildcards on demand"""
-    if filterstr and "?" not in filterstr and "*" not in filterstr:
-        return "*{}*".format(filterstr)
-    return filterstr
+from ablib.ospath import get_optimize_filterstr
 
 
 def get_screen_rect_to_windows(*windows):

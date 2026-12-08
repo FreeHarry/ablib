@@ -20,10 +20,11 @@ resolution-markers = [
 
 [[package]]
 name = "ablib"
-version = "1.1.5"
+version = "1.2.0"
 source = { editable = "." }
 dependencies = [
     { name = "build" },
+    { name = "packaging" },
     { name = "pywin32", marker = "sys_platform == 'win32'" },
     { name = "setuptools" },
     { name = "wheel" },
@@ -63,6 +64,7 @@ lint = [
 [package.metadata]
 requires-dist = [
     { name = "build" },
+    { name = "packaging" },
     { name = "pywin32", marker = "sys_platform == 'win32'" },
     { name = "setuptools" },
     { name = "wheel" },

@@ -14,6 +14,8 @@ import time
 import zipfile
 import zlib
 
+from ablib.etc import ProcessBreak
+
 # Specific filename forming. We import it for offering it inside this module.
 from ablib.ospath import fnform  # noqa: F401
 
@@ -62,12 +64,6 @@ class IOAgent:
 
 
 # ============================================================================ #
-
-
-class ProcessBreak(Exception):
-    """Use it to breaks a current compress or decompress process"""
-
-    pass
 
 
 class ZipFile(zipfile.ZipFile):

@@ -12,6 +12,7 @@ import re
 import wx
 from wx import stc as stc
 
+from ablib.etc import _, ffunc  # init gettext translation
 from ablib.ui import scaling, theme
 from ablib.ui.theme import INDIC_SMART_HIGHLIGHT
 
@@ -161,62 +162,53 @@ class Stc(stc.StyledTextCtrl):
 
         popupmenu = wx.Menu()
 
-        # Helper function
-        def bypass(*args):
-            func = args[0]
-
-            def execute(*rest, **kwrest):
-                return func(*args[1:])
-
-            return execute
-
-        item = wx.MenuItem(popupmenu, -1, "Undo")
+        item = wx.MenuItem(popupmenu, -1, _("Undo"))
         popupmenu.Append(item)
-        self.Bind(wx.EVT_MENU, bypass(self.Undo), item)
+        self.Bind(wx.EVT_MENU, ffunc(self.Undo), item)
         item.Enable(self.CanUndo())
 
-        item = wx.MenuItem(popupmenu, -1, "Redo")
+        item = wx.MenuItem(popupmenu, -1, _("Redo"))
         popupmenu.Append(item)
-        self.Bind(wx.EVT_MENU, bypass(self.Redo), item)
+        self.Bind(wx.EVT_MENU, ffunc(self.Redo), item)
         item.Enable(self.CanRedo())
 
         popupmenu.AppendSeparator()
-        item = wx.MenuItem(popupmenu, -1, "Cut")
+        item = wx.MenuItem(popupmenu, -1, _("Cut"))
         popupmenu.Append(item)
-        self.Bind(wx.EVT_MENU, bypass(self.Cut), item)
+        self.Bind(wx.EVT_MENU, ffunc(self.Cut), item)
         item.Enable(self.get_selection_length())
 
-        item = wx.MenuItem(popupmenu, -1, "Copy")
+        item = wx.MenuItem(popupmenu, -1, _("Copy"))
         popupmenu.Append(item)
-        self.Bind(wx.EVT_MENU, bypass(self.Copy), item)
+        self.Bind(wx.EVT_MENU, ffunc(self.Copy), item)
         item.Enable(self.get_selection_length())
 
-        item = wx.MenuItem(popupmenu, -1, "Paste")
+        item = wx.MenuItem(popupmenu, -1, _("Paste"))
         popupmenu.Append(item)
-        self.Bind(wx.EVT_MENU, bypass(self.Paste), item)
+        self.Bind(wx.EVT_MENU, ffunc(self.Paste), item)
         item.Enable(self.CanPaste())
 
-        item = wx.MenuItem(popupmenu, -1, "Delete")
+        item = wx.MenuItem(popupmenu, -1, _("Delete"))
         popupmenu.Append(item)
-        self.Bind(wx.EVT_MENU, bypass(self.Clear), item)
+        self.Bind(wx.EVT_MENU, ffunc(self.Clear), item)
         item.Enable(self.get_selection_length())
 
         popupmenu.AppendSeparator()
-        item = wx.MenuItem(popupmenu, -1, "Select all")
+        item = wx.MenuItem(popupmenu, -1, _("Select all"))
         popupmenu.Append(item)
-        self.Bind(wx.EVT_MENU, bypass(self.SelectAll), item)
+        self.Bind(wx.EVT_MENU, ffunc(self.SelectAll), item)
 
         if self.smart_highlighting:
             item = wx.MenuItem(
                 popupmenu,
                 -1,
-                "Smart highlighting only words",
+                _("Smart highlighting only words"),
                 kind=wx.ITEM_CHECK,
             )
             popupmenu.Append(item)
             self.Bind(
                 wx.EVT_MENU,
-                bypass(
+                ffunc(
                     self.set_smart_highlighting,
                     True,
                     self.smart_highlighting_word ^ 1,
@@ -226,9 +218,9 @@ class Stc(stc.StyledTextCtrl):
             item.Check(self.smart_highlighting_word)
 
         popupmenu.AppendSeparator()
-        item = wx.MenuItem(popupmenu, -1, "Modify digits")
+        item = wx.MenuItem(popupmenu, -1, _("Modify digits"))
         popupmenu.Append(item)
-        self.Bind(wx.EVT_MENU, bypass(self.modify_digits), item)
+        self.Bind(wx.EVT_MENU, ffunc(self.modify_digits), item)
 
         # Allow extending popup menu from outside
         self.extend_popup(popupmenu)
@@ -760,7 +752,7 @@ class Stc(stc.StyledTextCtrl):
     def modify_digits(self):
         """Shows an dialog to modify digits in [selected] text"""
         # Open dialog
-        dlg = CalcDlg(self, "Modify digits...")
+        dlg = CalcDlg(self, _("Modify digits..."))
         if dlg.ShowModal() != wx.ID_OK:
             return
 
@@ -904,16 +896,6 @@ class Stc(stc.StyledTextCtrl):
 
 # ============================================================================ #
 
-helpstr = """
-Follow operators are possible ...
-
-+   addition (+number)
--   subtraction (-number)
-*   multiplication (*number)
-/   division (/number)
-**   power (**number)
-=   increase or decrease (=start number; increment number)
-""".strip()
 
 _lastpos = [None, None]
 _lastvalues = ["", False]
@@ -928,23 +910,23 @@ class CalcDlg(wx.Dialog):
 
         self.parent = parent
 
-        msglabel1 = wx.StaticText(self, -1, "Operation: ")
+        msglabel1 = wx.StaticText(self, -1, _("Operation: "))
         self.textctrl1 = wx.TextCtrl(
             self, -1, _lastvalues[0], size=scaling.dlu(self, (100, -1))
         )
         msglabel2 = wx.StaticText(self, -1, "[?]")
         msglabel2.Bind(wx.EVT_LEFT_DOWN, self.get_help_str, msglabel2)
 
-        self.cb1 = wx.CheckBox(self, -1, "Ignore minus")
+        self.cb1 = wx.CheckBox(self, -1, _("Ignore minus"))
         self.cb1.SetValue(_lastvalues[1])
 
         stline = wx.StaticLine(self, -1, style=wx.LI_HORIZONTAL)
 
-        btn1 = wx.Button(self, wx.ID_CANCEL, "Cancel")
+        btn1 = wx.Button(self, wx.ID_CANCEL, _("Cancel"))
         self.Bind(wx.EVT_BUTTON, self.close_window, btn1)
         btn1.SetDefault()
 
-        btn2 = wx.Button(self, wx.ID_OK, "Ok")
+        btn2 = wx.Button(self, wx.ID_OK, _("Ok"))
         self.Bind(wx.EVT_BUTTON, self.close_window, btn2)
         btn2.SetDefault()
 
@@ -977,6 +959,16 @@ class CalcDlg(wx.Dialog):
     # ========== #
 
     def get_help_str(self, evt=None):
+        helpstr = _(
+            "Follow operators are possible ...\n"
+            "\n"
+            "+   addition (+number)\n"
+            "-   subtraction (-number)\n"
+            "*   multiplication (*number)\n"
+            "/   division (/number)\n"
+            "**   power (**number)\n"
+            "=   increase or decrease (=start number; increment number)"
+        )
         tip = wx.TipWindow(self, helpstr, 500)
         return tip
 

@@ -16,9 +16,17 @@ import time
 
 import wx
 
+from ablib import ospath
+
+if ospath.IS_WIN32:
+    from ablib import winnt
+
 # Number of tries and the delay between them in seconds
 RETRIES = 10
 DELAY = 0.025
+
+# Cut paths of the file clipboard (posix only)
+_cut_paths = []
 
 
 def _retry(func):
@@ -92,3 +100,46 @@ def flush_data():
     if clipboard.IsOpened():
         clipboard.Close()
     return _retry(clipboard.Flush)
+
+
+# ============================================================================ #
+# File paths; on windows the windows shell clipboard formats are used
+
+
+def get_paths():
+    """Return the list of paths in the clipboard"""
+    if ospath.IS_WIN32:
+        return winnt.get_paths_from_clipbrd()
+    data = wx.FileDataObject()
+    if get_data(data):
+        return list(data.GetFilenames())
+    return []
+
+
+def set_paths(paths, cut=False):
+    """
+    Set the paths to the clipboard.
+    paths = list of paths
+    cut = if True, the paths will be moved when inserted
+    """
+    if ospath.IS_WIN32:
+        winnt.set_paths_to_clipbrd(paths)
+        winnt.set_dropeffect_to_clipbrd(move=cut)
+        return
+    data = wx.FileDataObject()
+    for path in paths:
+        data.AddFile(path)
+    set_data(data)
+    _cut_paths[:] = list(paths) if cut else []
+
+
+def is_cut(paths):
+    """Return True if the given clipboard paths were cut"""
+    if ospath.IS_WIN32:
+        return winnt.get_dropeffect_from_clipbrd() == 2
+    return bool(_cut_paths) and list(paths) == _cut_paths
+
+
+def reset_cut():
+    """Reset the cut state after moving (posix only)"""
+    _cut_paths[:] = []

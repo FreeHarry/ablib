@@ -1,0 +1,8 @@
+# User configuration for tests/test_cfgtoml.py
+editor = "vim"
+
+[server]
+port = 9090
+
+["!colors"]
+fg = "green"

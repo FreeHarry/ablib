@@ -6,109 +6,113 @@ this file.
 ## [Unreleased]
 
 ### Added
-- Module `ui.clipboard`: clipboard access, which retries while another
-  program holds the clipboard.
-- Module `ui.theme`: one theme handling (colors, styled text controls, aui
-  dock art) for all applications; they register their own colors with
-  `add_colors`. `watch_system_theme` offers to restart, if the system theme
-  was switched. `INDIC_SMART_HIGHLIGHT` moved there from `ui.stc`.
-- Module `ui.restart`: offers to restart the application at a quiet moment
-  (no running process or open dialog) and restarts it after the main loop.
-- `ospath.restart_app` restarts the application, so that a calling shell
-  waits until it is closed: in place on Linux and macOS, as a waited for child
-  process on Windows.
-- Module `ui.scaling`: `dlu` (dialog units), `icon_size` and
-  `fit_notebook_pages`. Native wx only, no ctypes.
+- `ui.theme`: shared colors, styled text and aui dock art; apps add colors via
+  `add_colors`; `watch_system_theme` offers a restart on a theme switch.
+- `ui.restart`: restarts the application at a quiet moment.
+- `ospath.restart_app`: restarts the application, a calling shell keeps waiting.
+- `ui.scaling`: `dlu`, `icon_size`, `fit_notebook_pages` (native wx).
 - `ui.checklist.CheckList`: check list with native checkboxes.
-- `buildimglib` builds image libraries of SVG and PNG files with one module
-  head. It provides bitmap bundles (`bundle`, `bundles`, `size`).
-- Integrated from the predecessor library hhlib:
-  - Package `ui.pathdialog` (from `hhPathDialog` and `hhPathCtrl`): file
-    dialog with drives, special folders, own links and file operations. The
-    links are created and edited in a link dialog (name and origin); an
-    origin is resolved as absolute or relative path automatically. It works
-    on Linux too and keeps its settings in a mapping given by the caller
-    instead of the windows registry.
-  - `cfgfile.load_legacy` (reads option files of `hhConfigParser`).
-- `ui.statusbar.Statusbar`: optional last field with a round state indicator
-  (`state`, `set_state`), placed left of the size grip; lighter default
-  colours on dark themes (`default_state_colour`).
-- `cfgfile` transforms `wx.Colour`.
-- `logkit`: separate levels for logstream and logfile (`logstream_level`,
-  `logfile_level`), `logstream_fmt` and `title` arguments, a `log_collector`
-  of all messages by level with `reset_log_collector`,
-  `LOGGING_IS_INITIALIZED`, `LogfileError` and `LogfileFormatter` with the
-  `extra` attributes `insert_before` and `insert_after`.
+- `ui.clipboard`: access retrying while another program holds the clipboard;
+  file paths (`get_paths`, `set_paths`, `is_cut`, `reset_cut`).
+- `ui.pathdialog` (from hhlib): file dialog with drives, special folders, links
+  and file operations; runs on Linux; settings in a mapping of the caller.
+- `cfgfile.load_legacy` reads `hhConfigParser` files; `cfgfile` transforms
+  `wx.Colour`.
+- `cfgtoml` (from testdonkey): TOML configuration with merged tables,
+  `!`-prefixed tables replaced as a unit, source file per value, converters.
+- `img.wxbmp`: bitmap conversion, bitmaps of path lists, `BitmapPanel`.
+- `ui.statusbar.Statusbar`: optional state indicator (`state`, `set_state`).
+- `logkit`: `logstream_level`, `logfile_level`, `logstream_fmt`, `title`,
+  `log_collector`, `LOGGING_IS_INITIALIZED`, `LogfileError`, `LogfileFormatter`.
+- `ospath`: drives, special folders, Windows links, `open_in_file_manager`,
+  `can_trash`, `trash`, `get_optimize_filterstr`, `IS_WIN32`, `SIZE_UNITS`;
+  `startfile` takes `open_with_fallback`.
+- `winnt`: `get_drives`, `get_volume_name`, `get_special_folders`,
+  `get_link_target`.
+- `etc.ProcessBreak` breaks `packer` and `ui.copydialog` processes.
 
 ### Changed
-- Private methods of `txfile.Tree`, `txfile.TxfFile`, `ui.stc.Stc` and
-  `ui.statusbar.Statusbar` are grouped in front of the own methods; the
-  private methods of `txfile` start with `__` now.
-- Dialog sizes and `ui.listctrl.Column` widths are in dialog units now.
-- `ui.listctrl` accepts bitmap bundles in `SetSmallImages`.
-- Default zebra color and caret line follow the system theme.
-- `ui.finddialog`: more space around the find/replace pages; the text edit
-  dialog follows the system font and uses icons for its toggle buttons.
-- `ui.regexinfo` uses a web view: the table wraps its columns to the window
-  width, readable colors on dark themes and a wider than high dialog.
-- `logkit`: shorter separator lines in the logfile header.
-- `logkit`: the root logger level is `NOTSET`, the handlers filter; `level`
-  still sets both handlers. The logfile shows the file name and function
-  instead of the path, uses ` <--> ` before them and `⮐` for newlines (also
-  `\r\n` and `\r`); empty messages are left out.
+- `buildimglib` is `img.embed`: one module head, bitmap bundles (`bundle`,
+  `bundles`, `size`), parse filter renamed to `SourceNameScanner`.
+- `pkginfo.Version` and `InvalidVersion` come from `packaging` (new dependency):
+  `is_pre`/`is_post`/`is_dev` → `is_*release`, `version_tuple` removed.
+- `etc.lfunc`: calling kwargs win over bound ones (like `rfunc`).
+- `ospath`: brackets in path patterns match literally; only `*` and `?` are
+  wildcards.
+- `ui.pathdialog.oslayer` split into `ospath`, `winnt`, `ui.clipboard` and
+  `img.wxbmp`.
+- `INDIC_SMART_HIGHLIGHT` moved from `ui.stc` to `ui.theme`.
 - `ui.dim` uses `wx.aui` instead of `wx.lib.agw.aui`.
+- Dialog sizes and `ui.listctrl.Column` widths are in dialog units.
+- `ui.listctrl`: `SetSmallImages` accepts bitmap bundles.
+- Default zebra color and caret line follow the system theme.
+- `ui.finddialog`: more space around the pages; text edit dialog uses the system
+  font and icon toggle buttons.
+- `ui.regexinfo`: web view with wrapping columns and dark theme colors.
+- `logkit`: handlers filter, root logger at `NOTSET`; logfile shows file name
+  and function, `⮐` for newlines, skips empty messages, shorter separators.
+- `cfgfile`: `OptionError`, `TransformError`, `TransformTableError` derive from
+  `ConfigFileError`.
+- Private methods of `txfile`, `ui.stc.Stc` and `ui.statusbar.Statusbar`
+  grouped first; those of `txfile` start with `__`.
 
 ### Fixed
+- Untranslated texts in the `ui.stc` context menu and digits dialog and in
+  `ospath.trash` errors.
+- `ui.stc.Stc`: smart highlighting showed only after scrolling on Linux; the
+  default context menu appeared after the own one.
+- Styled text controls: unreadable selection (white on yellow); they use the
+  system highlight colors, smart highlighting is green.
 - `logkit`: `init_logging()` takes `sys.stdout` at call time, not at import.
-- `ui.dim` never restores a window smaller than its minimum size.
-- `ui.checkdialog` is at most half as wide as the screen.
-- `ui.scrollmsgdialog`: html pages fit into the dialog and leave no focus
-  frame copies when scrolling.
-- The cli tool `buildimglib` failed with an `IndexError`.
-- Toggle buttons of `ui.pwddialog` and `ui.finddialog` are too narrow on some
-  GTK themes.
-- Cut check boxes in `ui.checkdialog` on GTK (uses `ui.checklist` now).
-- Text edit dialog of `ui.finddialog`: invisible caret and white space
-  characters on dark themes, nearly invisible word wrap button on Linux.
+- `logkit` rewrites the logfile header after another program cleared the file.
+- `ui.dim` restored windows below their minimum size.
+- `ui.checkdialog`: wider than half the screen; cut check boxes on GTK.
+- `ui.scrollmsgdialog`: html pages didn't fit; focus frame copies on scrolling.
+- `ui.scrollmsgdialog.set_clipbrd_text` failed on Windows while another program
+  accessed the clipboard.
+- Too narrow toggle buttons in `ui.pwddialog` and `ui.finddialog` on GTK.
+- `ui.finddialog` text edit dialog: invisible caret and white space on dark
+  themes; nearly invisible word wrap button on Linux.
+- Tool `buildimglib` failed with an `IndexError`.
+- `getimgdatastr` failed with an `AttributeError` and for lists of files.
 - `ui.filetype.correct_invalid_icon` failed with a float icon size.
-- Copying to the clipboard failed on Windows with `OleFlushClipboard`
-  (`ui.scrollmsgdialog.set_clipbrd_text`), if another program accessed it.
-- Unreadable selected text in styled text controls (white on yellow); they
-  use the system highlight colors now, the smart highlighting is green.
-- `ui.stc.Stc`: the smart highlighting appeared and disappeared on Linux only
-  after scrolling; the default context menu appeared after the own one.
-- `logkit` writes the logfile header again, if another program cleared or
-  deleted the logfile in between.
-- `etc.getimgdatastr` failed with an `AttributeError` (Python 2 leftover).
-- `winnt.set_dropeffect_to_clipbrd` wrote 3 instead of 4 bytes, so
-  `winnt.get_dropeffect_from_clipbrd` failed to read it.
-- `ui.statusbar.Statusbar` changed the list of widths given by the caller.
-- `ui.statusbar.Statusbar`: log message `SB_GETRECT` on Windows.
+- `winnt.set_dropeffect_to_clipbrd` wrote 3 instead of 4 bytes.
+- `ui.statusbar.Statusbar` changed the caller's widths; logged `SB_GETRECT` on
+  Windows.
+- `ospath.Filter` didn't raise on mixed pattern types.
+- `ui.msgdialog.MsgDlg` showed no icon for a `wx.Bitmap`.
+- `ui.pathdialog` on Windows: `C:` opened the drive's current dir, not its root.
+
+### Removed
+- `cfgparse` (use `cfgtoml`).
+- `etc.getimgdatastr` (use `img.embed.getimgdatastr`).
+- `cfgfile._test_options` and `ui.console.TestDialog` (moved into the tests).
 
 ## [1.1.5] - 2026-01-15
 
 ### Changed
-- Improve build process for the package and the documentation.
-- Handle the version specifier and the development dependencies also within the
-  `pyproject.toml` file.
-- Rename `doc` to `docs`, to follow the python package guidelines.
-- Adapt to Python 3.14.
+- Improved build of the package and the documentation.
+- Version specifier and development dependencies in `pyproject.toml`.
+- Renamed `doc` to `docs` (Python package guidelines).
+- Adapted to Python 3.14.
 
 ### Fixed
 - Minor bugfixes and stability improvements.
 
 ## [1.1.4] - 2025-11-27
 
+### Added
+- `winnt`: `get_drive_unc_map` and `unc_to_drive`.
+
 ### Changed
-- Add two functions to `winnt` module: `get_drive_unc_map` and `unc_to_drive`.
-- Move function `make_drive_logical` from module `winnt` to module `cadenv`.
+- `make_drive_logical` moved from `winnt` to `cadenv`.
 
 ## [1.1.3] - 2025-02-02
 
 ### Changed
-- Add an optional `Extra` button to the ScrolledMessageDialog.
-- Tiny adaptions for Python 3.13.
-- Update copyright.
+- Optional `Extra` button in the ScrolledMessageDialog.
+- Adapted to Python 3.13.
+- Updated copyright.
 
 ### Fixed
 - Minor bugfixes and stability improvements.
@@ -116,35 +120,32 @@ this file.
 ## [1.1.2] - 2024-05-17
 
 ### Changed
-- Improve build process for the package and the documentation.
-- Use `ruff` linter and formatter.
-- Some optimizations in consideration to new Python 3.12.
-- Code refactoring.
+- Improved build of the package and the documentation.
+- `ruff` as linter and formatter.
+- Adapted to Python 3.12; code refactoring.
 
 ### Fixed
-- Invalid escape sequences in string literals in relation to `SyntaxWarning` in
-  new Python 3.12.
+- Invalid escape sequences in string literals (`SyntaxWarning` in Python 3.12).
 - Linter warnings.
 - Minor bugfixes and stability improvements.
 
 ## [1.1.1] - 2020-05-14
 
 ### Changed
-- Extensive code refactoring.
-- More consistent internal method and variable naming.
-- Improve internal module and package documentation.
+- Extensive code refactoring; consistent internal naming.
+- Improved module and package documentation.
 
 ### Fixed
-- Minor bugfixes
+- Minor bugfixes.
 
 ## [1.1] - 2018-12-19
 
 ### Changed
-- Extensive code refactoring and improving since the first release.
-- Support now Windows, Linux/UNIX, Mac OS X 
+- Extensive code refactoring since the first release.
+- Supports Windows, Linux/UNIX and Mac OS X.
 
 ### Fixed
-- Minor bugfixes
+- Minor bugfixes.
 
 ## [1.0] - 2004-01-01
 Initial release.

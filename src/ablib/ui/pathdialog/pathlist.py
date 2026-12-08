@@ -15,9 +15,10 @@ import stat
 import wx
 import wx.lib.mixins.listctrl as listmix
 
+from ablib import ospath
 from ablib.etc import _  # init gettext translation
 from ablib.ui import theme
-from ablib.ui.pathdialog import oslayer, pathdata
+from ablib.ui.pathdialog import pathdata
 
 # Label ids
 LABEL_MODE_DRIVE = 0
@@ -211,7 +212,7 @@ class PathListCtrl(wx.ListCtrl, listmix.ColumnSorterMixin):
         obj = self.get_data_from_index(item)
         text = obj.get(self.columns[column].attr)
         if not column and obj.objType == pathdata.OBJ_LINK:
-            text = oslayer.strip_link_ext(text)
+            text = ospath.strip_link_ext(text)
         return text
 
     def OnGetItemImage(self, item):

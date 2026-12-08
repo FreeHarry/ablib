@@ -439,6 +439,8 @@ class PathCtrl(wx.Panel):
             return
         path = os.path.normpath(path or os.getcwd())
         parts = split_path(path)
+        # A drive 'C:' is drive-relative on windows; use its root 'C:\'
+        path = join_path(parts)
         # Keep the buttons after the path, if it is a part of the last path
         keep_forward = is_part_of(parts, self.lastpath)
         if not keep_forward:

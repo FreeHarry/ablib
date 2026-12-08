@@ -11,6 +11,7 @@ Integrated from the predecessor library hhlib (package hhPathDialog).
 """
 
 import os
+import shutil
 import stat
 import time
 
@@ -18,7 +19,10 @@ import wx
 
 from ablib import ospath
 from ablib.etc import _  # init gettext translation
-from ablib.ui.pathdialog import oslayer
+from ablib.img import wxbmp
+
+if ospath.IS_WIN32:
+    from ablib import winnt
 
 # Object ids (class PathInfo and DriveInfo)
 OBJ_DIR = 0
@@ -26,7 +30,7 @@ OBJ_FILE = 1
 OBJ_LINK = 2
 OBJ_RELATIVE = 3
 
-# Image ids of the base images (see oslayer.get_base_bitmaps)
+# Image ids of the base images (see ablib.img.wxbmp.get_base_bitmaps)
 IMG_FOLDER = 0
 IMG_FLOPPY = 1
 IMG_HARDDISK = 2
@@ -115,7 +119,7 @@ class DataBuffer:
         size = tuple(size or self.size)
         if size not in _imgl:
             imgl = wx.ImageList(*size)
-            for bmp in oslayer.get_base_bitmaps(size):
+            for bmp in wxbmp.get_base_bitmaps(size):
                 imgl.Add(bmp)
             _imgl[size] = imgl
         return _imgl[size]
@@ -126,10 +130,10 @@ class DataBuffer:
         ftypes = _ftypes.setdefault(size, {})
 
         fext = os.path.splitext(path)[1].lower()
-        if fext in (".exe", ".scr", ".ico", ".lnk") or not fext:
+        if fext in (".exe", ".scr", ".ico", ospath.LINK_EXT) or not fext:
             fext = path
         if fext not in ftypes:
-            bmp, typ = oslayer.get_file_bitmap_and_type(path, size)
+            bmp, typ = wxbmp.get_file_bitmap_and_type(path, size)
             index = self.get_imglist(size).Add(bmp)
             ftypes[fext] = (typ, index)
         return ftypes[fext]
@@ -168,7 +172,7 @@ class PathInfo:
         # File
         else:
             self.objType = OBJ_FILE
-            if oslayer.is_link(self.path):
+            if ospath.is_link(self.path):
                 self.objType = OBJ_LINK
 
     @classmethod
@@ -199,7 +203,10 @@ class PathInfo:
                 value = get_time_str(self.__dict__[name + "_sec"])
                 self.__dict__[name] = value
             elif name == "lpath":
-                self.__dict__[name] = oslayer.get_link_target(self.path)
+                if ospath.IS_WIN32:
+                    self.__dict__[name] = winnt.get_link_target(self.path)
+                else:
+                    self.__dict__[name] = self.path
         return self.__dict__.get(name, default)
 
     def get_icon(self):
@@ -219,7 +226,7 @@ class PathInfo:
         """
         dname = os.path.dirname(self.path)
         if self.objType == OBJ_LINK:
-            newbase += oslayer.LINK_EXT
+            newbase += ospath.LINK_EXT
         newpath = os.path.join(dname, newbase)
         try:
             # os.rename replaces an existing file on posix; only a change of
@@ -245,26 +252,29 @@ class DriveInfo:
         """
         Present the drive data.
         path = the drive path (or mount point)
-        kind = the drive kind (see oslayer.DRIVE_*)
+        kind = the drive kind (see ablib.ospath.DRIVE_*)
         """
         self.path = path
         self.objType = OBJ_DIR
 
         self.typ, self.iId = {
-            oslayer.DRIVE_FLOPPY: (_("Floppy disk drive"), IMG_FLOPPY),
-            oslayer.DRIVE_REMOVABLE: (_("Removable disk"), IMG_REMOVABLE),
-            oslayer.DRIVE_FIXED: (_("Local disk"), IMG_HARDDISK),
-            oslayer.DRIVE_REMOTE: (_("Network drive"), IMG_SERVER),
-            oslayer.DRIVE_CDROM: (_("CD drive"), IMG_CDROM),
+            ospath.DRIVE_FLOPPY: (_("Floppy disk drive"), IMG_FLOPPY),
+            ospath.DRIVE_REMOVABLE: (_("Removable disk"), IMG_REMOVABLE),
+            ospath.DRIVE_FIXED: (_("Local disk"), IMG_HARDDISK),
+            ospath.DRIVE_REMOTE: (_("Network drive"), IMG_SERVER),
+            ospath.DRIVE_CDROM: (_("CD drive"), IMG_CDROM),
         }.get(kind, (_("Unknown device"), IMG_MISSING))
 
         usage = None
-        if kind != oslayer.DRIVE_FLOPPY and os.path.exists(self.path):
-            usage = oslayer.get_disk_usage(self.path)
+        if kind != ospath.DRIVE_FLOPPY and os.path.exists(self.path):
+            try:
+                usage = shutil.disk_usage(self.path)
+            except OSError:
+                pass
         if usage:
-            self.tsize_i, self.fsize_i = usage
+            self.tsize_i, self.fsize_i = usage.total, usage.free
             self.asize_i = self.tsize_i - self.fsize_i
-            volume = oslayer.get_volume_name(self.path)
+            volume = ospath.get_volume_name(self.path)
             self.base = "{} ({})".format(self.path, volume)
             self.tsize = ospath.ab(self.tsize_i)
             self.fsize = ospath.ab(self.fsize_i)

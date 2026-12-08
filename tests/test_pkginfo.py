@@ -54,10 +54,10 @@ class BaseTests(unittest.TestCase):
         self.assertTrue(ver("1.0.post2") > ver("1.0.post2.dev333"))
         self.assertTrue(ver("1.0") > ver("1.0rc1"))
         self.assertTrue(ver("1.0") > ver("1.0.dev456"))
-        self.assertTrue(ver("1.0b1").is_pre)
-        self.assertTrue(ver("1.0.dev1").is_pre)
-        self.assertTrue(ver("1.0b2.post1").is_post)
-        self.assertTrue(ver("1.0a12.dev1").is_dev)
+        self.assertTrue(ver("1.0b1").is_prerelease)
+        self.assertTrue(ver("1.0.dev1").is_prerelease)
+        self.assertTrue(ver("1.0b2.post1").is_postrelease)
+        self.assertTrue(ver("1.0a12.dev1").is_devrelease)
 
     def test_version_order(self):
         versions = [pkginfo.Version(v) for v in _version_variants]

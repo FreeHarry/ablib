@@ -10,6 +10,8 @@ Prints a progress bar to the command line or to a gui.
 import logging
 import sys
 
+from ablib.ospath import SIZE_UNITS
+
 logger = logging.getLogger(__name__)
 
 
@@ -23,7 +25,11 @@ def std_printer(value):
 
 
 class Value(float):
-    """Standard value container for representing numbers of the progressbar"""
+    """
+    Standard value container for representing numbers of the progressbar. The
+    properties convert bytes to the decimal units of ablib.ospath.SIZE_UNITS,
+    e.g. use '{c.mb:.1f}' in a template.
+    """
 
     @property
     def b(self):
@@ -33,22 +39,22 @@ class Value(float):
     @property
     def kb(self):
         """Output byte value as KB"""
-        return self / 10**3
+        return self / SIZE_UNITS["KB"]
 
     @property
     def mb(self):
         """Output byte value as MB"""
-        return self / 10**6
+        return self / SIZE_UNITS["MB"]
 
     @property
     def gb(self):
         """Output byte value as GB"""
-        return self / 10**9
+        return self / SIZE_UNITS["GB"]
 
     @property
     def tb(self):
         """Output byte value as TB"""
-        return self / 10**12
+        return self / SIZE_UNITS["TB"]
 
 
 class Bar:

@@ -15,6 +15,7 @@ import wx
 
 from ablib import cfgfile as cfgfile
 from tests import CACHE_DIR
+from tests.data import sample_options
 
 logger = logging.getLogger(__name__)
 
@@ -25,7 +26,7 @@ class BaseTests(unittest.TestCase):
 
         starttime = time.perf_counter()
         opt1 = cfgfile.CfgFile(path, save_at_system_exit=False)
-        opt1.update(cfgfile._test_options())
+        opt1.update(sample_options())
         opt1.save()
         savetime = time.perf_counter() - starttime
 

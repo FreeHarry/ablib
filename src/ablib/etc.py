@@ -9,12 +9,10 @@ A collection of various more or less useful global functions and classes.
 
 import argparse
 import ast
-import base64
 import builtins
 import configparser
 import datetime
 import hashlib
-import os
 import re
 import string
 import time
@@ -59,18 +57,21 @@ def timeit_decorator(func):
 
 
 # ============================================================================ #
-# In functional programming, currying is a way to bind arguments with a
-# function and wait for the rest of the arguments to show up later. It provides
-# an easy way to tie up a function with some default parameters and call it
-# later.
-#
-# Example:
-# self.btn = wx.Button(self, -1, 'Ok')
-# self.Bind(wx.EVT_BUTTON, rfunc(self.commit, *args, **kwargs), self.btn)
+# Bind arguments to a function now and call it later, e.g. as wx event handler.
+# In functional programming this is partial application (related to currying).
+# They differ in the position of the bound arguments and whether the calling
+# arguments are passed at all.
 
 
 def rfunc(function, *args, **kwargs):
-    """Expand args right to second-calling args"""
+    """
+    Bind ``args`` on the right: ``function(*call_args, *args, **kwargs |
+    call_kwargs)``; calling kwargs win.
+
+    E.g. a wx handler with trailing extras::
+
+        self.Bind(wx.EVT_MENU, rfunc(self.on_open, 3), item)  # on_open(evt, 3)
+    """
 
     def execute(*rest, **kwrest):
         combi = dict(kwargs)
@@ -81,23 +82,44 @@ def rfunc(function, *args, **kwargs):
 
 
 def lfunc(function, *args, **kwargs):
-    """Expand args left to second-calling args"""
+    """
+    Bind ``args`` on the left: ``function(*args, *call_args, **kwargs |
+    call_kwargs)``; calling kwargs win.
+
+    E.g. a wx handler with leading extras::
+
+        self.Bind(wx.EVT_MENU, lfunc(self.on_open, 3), item)  # on_open(3, evt)
+    """
 
     def execute(*rest, **kwrest):
-        combi = dict(kwrest)
-        combi.update(kwargs)
+        combi = dict(kwargs)
+        combi.update(kwrest)
         return function(*args + rest, **combi)
 
     return execute
 
 
 def ffunc(function, *args, **kwargs):
-    """Calling args are frozen; ignore second-calling args"""
+    """
+    Freeze the call: ``function(*args, **kwargs)``; calling arguments are
+    ignored.
+
+    E.g. a wx handler without event::
+
+        self.Bind(wx.EVT_MENU, ffunc(self.on_open, 3), item)  # on_open(3)
+    """
 
     def execute(*rest, **kwrest):
         return function(*args, **kwargs)
 
     return execute
+
+
+# ============================================================================ #
+
+
+class ProcessBreak(Exception):
+    """Raise it to break a running process, e.g. on user termination"""
 
 
 # ============================================================================ #
@@ -182,30 +204,6 @@ def save_eval(expr_str, is_raw=False):
     if not is_raw:
         expr_str = expr_str.encode("unicode-escape").decode()
     return ast.literal_eval(expr_str)
-
-
-def getimgdatastr(*names):
-    """
-    Returns the image data as string.
-    names = file name or a list of files
-    """
-    if not isinstance(names, (tuple, list)):
-        names = [names]
-
-    datastr = ""
-    for name in names:
-        # Read image file
-        with open(name, "rb") as f:
-            buf = f.read()
-
-        # Encode base 64
-        embdata = base64.encodebytes(buf).decode("ascii")
-
-        # Return in an usable python code format
-        data = [repr(line) for line in embdata.splitlines()]
-        base = os.path.splitext(os.path.basename(name))[0]
-        datastr += "{} = (\n{})\n\n".format(base, "\n".join(data))
-    return datastr
 
 
 def getweekdays(y, w):
@@ -492,7 +490,9 @@ class Config:
         the given ``encoding``. If ``encoding`` is `None` the default platform
         encoding is used. The files will be loaded one after each other. E.g the
         first can be the default configuration, while the others are specified
-        configurations, which may contain only the divergent options.
+        configurations, which may contain only the divergent options. The files
+        are read in the given order, with last value found taking precedence
+        over values read earlier.
 
         The configuration format must be the same as it is needed for the class
         `configparser.ConfigParser`. Option values are interpreted as Python
@@ -509,7 +509,7 @@ class Config:
             self.raw.clear()
             self.modified.clear()
 
-        # Ensure unique files if there are several
+        # Ensure unique files, remove duplicates.
         paths = []
         for name in filenames:
             if name:

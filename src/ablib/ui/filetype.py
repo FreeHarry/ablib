@@ -14,14 +14,14 @@ import winreg
 import win32gui
 import wx
 
-from ablib import winnt
+from ablib import ospath, winnt
 from ablib.etc import _  # init gettext translation
 
 # A cache for faster reloading already touched icons
 _icon_buf = {}
 
 # Module variables
-SPECIAL_FILE_EXT = (".exe", ".scr", ".ico", ".lnk", ".dll")
+SPECIAL_FILE_EXT = (".exe", ".scr", ".ico", ospath.LINK_EXT, ".dll")
 SHELL_PATH = r"%SystemRoot%\system32\shell32.dll"
 
 DEFAULT_ICON_FILE = "{};{}".format(SHELL_PATH, 0)
@@ -111,7 +111,7 @@ class FileTyp:
             ext = ".{}".format(name.lstrip("*."))
 
         self.ext = ext.lower()
-        self.islink = self.ext == ".lnk" or islink
+        self.islink = self.ext == ospath.LINK_EXT or islink
         self.isdir = os.path.isabs(name) and os.path.isdir(name)
 
         self.mimetyp = self.__get_mime_typ()
@@ -232,7 +232,7 @@ class FileTyp:
     def get_icon_command(self):
         """Return the icon command for the file extension"""
         # Search to windows link file
-        if self.ext == ".lnk":
+        if self.ext == ospath.LINK_EXT:
             mslink = winnt.Link(self.name)
             path, index = mslink.get_icon_location()
             if path:

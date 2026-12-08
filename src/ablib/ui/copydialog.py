@@ -15,7 +15,8 @@ import time
 import wx
 
 from ablib import ospath, progressbar
-from ablib.etc import _  # init gettext translation
+from ablib.etc import ProcessBreak, _  # init gettext translation
+from ablib.img.wxbmp import BitmapPanel
 from ablib.ui import repldialog, scaling
 
 if os.name == "nt":
@@ -27,12 +28,6 @@ else:
 
 
 # ============================================================================ #
-
-
-class ProcessBreak(Exception):
-    """Use it to breaks the current copy process."""
-
-    pass
 
 
 class CopyDialog(wx.Dialog):
@@ -60,7 +55,7 @@ class CopyDialog(wx.Dialog):
         self.replstate = wx.ID_NO
 
         # Bitmap
-        self.bmp_panel = BitmapPanel(self)
+        self.bmp_panel = BitmapPanel(self, wx.ART_COPY)
 
         # Message text
         self.text1 = wx.StaticText(self, -1, message, style=wx.ALIGN_LEFT)
@@ -456,19 +451,3 @@ class CopyDialog(wx.Dialog):
         """Close copy file dialog."""
         if self:
             self.Destroy()
-
-
-class BitmapPanel(wx.Panel):
-    def __init__(self, parent):
-        """Bitmap to show for copy process."""
-        super().__init__(parent, -1)
-
-        bmp = wx.ArtProvider.GetBitmap(
-            wx.ART_COPY, wx.ART_OTHER, self.FromDIP(wx.Size(32, 32))
-        )
-        self.bmp1 = wx.StaticBitmap(
-            self, -1, bmp, (-1, -1), (bmp.GetWidth(), bmp.GetHeight())
-        )
-
-        sizer = wx.BoxSizer(wx.HORIZONTAL)
-        sizer.Add(self.bmp1, 0, wx.EXPAND | wx.ALL, 3)

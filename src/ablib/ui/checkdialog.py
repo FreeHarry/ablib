@@ -14,15 +14,9 @@ import fnmatch
 import wx
 
 from ablib.etc import _  # init gettext translation
+from ablib.ospath import get_optimize_filterstr
 from ablib.ui import scaling
 from ablib.ui.checklist import CheckList
-
-
-def get_optimize_filterstr(filterstr):
-    """Returns an filterstr, optimized with added wildcards on demand"""
-    if filterstr and "?" not in filterstr and "*" not in filterstr:
-        return "*{}*".format(filterstr)
-    return filterstr
 
 
 class CheckDialog(wx.Dialog):
