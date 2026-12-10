@@ -46,10 +46,10 @@ def get_dlg(parent, caption, pkg_info):
         "Version: {version}",
         "Build: {buildtimestr}",
         "Author: {author}",
-        "Support: {author_email}",
-        "",
-        "{copyright}",
     ]
+    if pkg_info.get("author_email"):
+        msg.append("Support: {author_email}")
+    msg += ["", "{copyright}"]
     msg = "\n".join(msg).format_map(safe_pkg_info)
     dlg = wx.MessageDialog(
         parent, msg, caption, style=wx.OK | wx.ICON_INFORMATION

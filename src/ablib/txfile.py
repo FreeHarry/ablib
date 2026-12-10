@@ -7,6 +7,7 @@
 Read, write and organize Tebis txf-files.
 """
 
+import ast
 import atexit
 import base64
 import copy
@@ -708,7 +709,7 @@ class Tree(BaseData):
         """
         searchdict = {}
         for opt in configp.options("Searcher"):
-            regex = eval(configp.get("Searcher", opt))
+            regex = ast.literal_eval(configp.get("Searcher", opt))
             searchdict[opt] = regex
 
         for path, child in self.iterate(True, path):

@@ -32,6 +32,7 @@ this file.
 - `etc.ProcessBreak` breaks `packer` and `ui.copydialog` processes.
 
 ### Changed
+- `ui.aboutdlg`: support email line only if `author_email` is given.
 - `buildimglib` is `img.embed`: one module head, bitmap bundles (`bundle`,
   `bundles`, `size`), parse filter renamed to `SourceNameScanner`.
 - `pkginfo.Version` and `InvalidVersion` come from `packaging` (new dependency):
