@@ -30,8 +30,10 @@ this file.
 - `winnt`: `get_drives`, `get_volume_name`, `get_special_folders`,
   `get_link_target`.
 - `etc.ProcessBreak` breaks `packer` and `ui.copydialog` processes.
+- `txfile`: tool db template from the local Tebis installation or a path.
 
 ### Changed
+- `txfile.TxfFile.write`: `extra_db` is `tool_db`, the tool db template.
 - `ui.aboutdlg`: support email line only if `author_email` is given.
 - `buildimglib` is `img.embed`: one module head, bitmap bundles (`bundle`,
   `bundles`, `size`), parse filter renamed to `SourceNameScanner`.
@@ -87,6 +89,7 @@ this file.
 ### Removed
 - `cfgparse` (use `cfgtoml`).
 - `etc.getimgdatastr` (use `img.embed.getimgdatastr`).
+- `txfile`: the embedded Tebis tool db and its functions.
 - `cfgfile._test_options` and `ui.console.TestDialog` (moved into the tests).
 
 ## [1.1.5] - 2026-01-15

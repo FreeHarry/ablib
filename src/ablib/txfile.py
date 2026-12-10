@@ -9,9 +9,8 @@ Read, write and organize Tebis txf-files.
 
 import ast
 import atexit
-import base64
 import copy
-import io
+import glob
 import os
 import re
 import shelve
@@ -19,7 +18,6 @@ import shutil
 import tempfile
 import time
 import urllib.parse
-import zipfile
 
 # This buffer holds string portions, that can produce potential errors by
 # txf import. If any string from this buffer match in a possible part variable,
@@ -57,6 +55,12 @@ REPLACE_VARS = re.compile(r"(?<!\$)\$\(([^()]+)\)")
 
 # Sorting (default is in file reading order)
 SORT_ALPHA = False
+
+# Tool db template: search the 'database.cnf' of the local Tebis installation
+TOOL_DB_AUTO = "auto"
+TOOL_DB_SEARCH = os.path.join(
+    "Tebis_AG", "Tebis V*", "templates", "database.cnf"
+)
 
 # Available close part types
 # Info: That can't handle via version string, because version is not a valid
@@ -224,6 +228,10 @@ class MissingVersionError(Exception):
         super().__init__(
             "Missing version information in the header of the txf file!"
         )
+
+
+class ToolDbMissingError(Exception):
+    """Raised if the given tool db template of a txf file doesn't exist"""
 
 
 class DifferentClosePartTypes(Exception):
@@ -746,7 +754,7 @@ class Tree(BaseData):
 class TxfFile:
     def __init__(self, fname):
         """
-        Initialize this class; its can read txf files.
+        Initialize this class; it can read txf files.
         fname = fname of txf-file
         """
         self.fname = fname
@@ -1038,28 +1046,35 @@ class TxfFile:
         self.lib = lib
         self.sepindent = sepindent
 
-    def write(self, fname=None, progressfunc=None, extra_db=True):
+    def write(self, fname=None, progressfunc=None, tool_db=TOOL_DB_AUTO):
         """
-        Write this object to a physical txf file with name 'self.fname'.
-        fname = new txf filename; when is given, overwrites existing filename
+        Write this object to the txf file 'self.fname'.
+
+        fname = new txf filename; if given, it replaces 'self.fname'
         progressfunc = see self.writefobj for more information
-        extra_db = if True an associated tool database will be generated, but
-                   only if the type is Tool. It tries to copy the source
-                   database and if that fails, a new dummy database is created.
-                   Existing databases are overwritten, except source and
-                   destination are equal.
+        tool_db = tool db template: TOOL_DB_AUTO (search the local Tebis
+                  installation) or the path of an empty Tebis tool db
+
+        A txf file of type Tool also gets a tool db (same name, '.tool'):
+        - the source tool db is copied, if there is one
+        - otherwise the template 'tool_db' is copied
+        An existing tool db is overwritten, unless it is the source itself.
+
+        Returns the path of the tool db, if it couldn't be written because
+        TOOL_DB_AUTO found no template; otherwise None.
+
+        Raises ToolDbMissingError before writing anything, if the template
+        path 'tool_db' doesn't exist.
         """
         if self.lib is None:
-            return
-        old_fname = None
-        if fname:
-            old_fname = self.fname
-            self.fname = fname
+            return None
+        new_fname = fname or self.fname
+        old_fname = self.fname if fname else None
 
         # Check if the dependent tool database should be copied/created
-        old_db_fname, db_fname = None, None
-        if extra_db and self.typ == "Tool":
-            db_fname = os.path.splitext(self.fname)[0] + ".tool"
+        old_db_fname, db_fname, src_db_fname = None, None, None
+        if self.typ == "Tool":
+            db_fname = os.path.splitext(new_fname)[0] + ".tool"
 
             # Detect old database path (from inside txf or from outside)
             old_db_fname = self.get_db_path()
@@ -1071,12 +1086,17 @@ class TxfFile:
                 if old_db_fname.lower() == db_fname.lower():
                     # Do nothing if db already exists and is equal
                     old_db_fname, db_fname = None, None
-                else:
-                    # Try updating header and do copy database later
-                    self.update_db_path(db_fname)
             else:
-                # Ignore old database and create a new dummy database
+                # Ignore old database; use the template instead
                 old_db_fname = None
+
+            # Raises an error before anything is written
+            if db_fname:
+                src_db_fname = get_tool_db_source(old_db_fname, tool_db)
+            if old_db_fname:
+                self.update_db_path(db_fname)  # db is copied later
+
+        self.fname = new_fname
 
         # Write during a tempfile
         try:
@@ -1101,11 +1121,12 @@ class TxfFile:
                 os.remove(ftemp)
 
         # Write the extra database; only necessary for tools
-        if db_fname:
-            if old_db_fname:
-                copy_tool_db(old_db_fname, db_fname)  # copy
-            else:
-                write_tool_db(db_fname)  # create new
+        if not db_fname:
+            return None
+        if not src_db_fname:
+            return db_fname
+        copy_tool_db(src_db_fname, db_fname)
+        return None
 
     def writefobj(self, fobj, progressfunc=None, remove_tool_db_info=False):
         """
@@ -1251,63 +1272,81 @@ class TxfFile:
 # ============================================================================ #
 
 
-def encode_db_string(decoded_str):
-    """Compress and encode the given bytes to a printable ASCII string"""
-    # Compress the bytes string
-    obj = io.BytesIO()
-    with zipfile.ZipFile(obj, "w", zipfile.ZIP_DEFLATED) as f:
-        f.writestr("data", decoded_str)
-    zipstr = obj.getvalue()
-
-    # Encode the binary data to a printable ascii string
-    lines = ["("]
-    data = base64.b64encode(zipstr)
-    while data:
-        part, data = data[:72], data[72:]
-        lines.append("".join(["    ", part]))
-    lines.append("    )")
-    return "\n".join(lines)
-
-
-def decode_db_string(encoded_str):
-    """Decode and decompress the given printable ASCII string to bytes"""
-    zipstr = base64.b64decode(encoded_str)  # decode
-    obj = io.BytesIO(zipstr)
-    with zipfile.ZipFile(obj, "r", zipfile.ZIP_DEFLATED) as f:
-        data = f.read("data")  # decompress
-    return data
-
-
-def write_tool_db(name):
-    """Write the tool db (Version >= 2.3) to the given path"""
-    with open(name, "wb") as f:
-        f.write(decode_db_string(tool_db_data))
-
-
 def copy_tool_db(src_name, dst_name):
     """Copy the tool db (Version >= 2.3) from src to dst"""
     shutil.copy2(src_name, dst_name)
 
 
-# ============================================================================ #
-# The following code is the binary code from the Tebis database.cnf, encoded
-# into a printable ASCII string. It represents an empty db as dummy for a
-# necessary, associated export db (TXF-Tool-Version >= 2.3).
-#
-# 1. Compress the original database.cnf
-# 2. Encode the string:
-#    # ----------------------------------------------------------------------
-#    dbname = r"C:\Program Files\Tebis_AG\Tebis V4.0\templates\database.cnf"
-#    binarystr = open(dbname, "rb").read()
-#    encodestr = encode_db_string(binarystr)
-#    decodecstr = decode_db_string(eval(encodestr))
-#    isok = decodecstr == binarystr
+def find_tool_db_template():
+    """
+    Return the 'templates/database.cnf' of the newest local Tebis installation
+    (Windows program files), or None if there is none.
+    """
+    found = set()
+    for var in ("ProgramW6432", "ProgramFiles", "ProgramFiles(x86)"):
+        root = os.environ.get(var)
+        if root:
+            pattern = os.path.join(glob.escape(root), TOOL_DB_SEARCH)
+            found.update(glob.glob(pattern))
 
-#    print("Integrity and encoding successful: {}".format(isok))
-#    print("Copy the following printable ASCII string into ablib.txfile:\n")
-#    print("tool_db_data = " + encodestr)
-#    # ----------------------------------------------------------------------
-# 3. Copy the result into this file
+    def version(path):
+        tebis_dir = os.path.basename(os.path.dirname(os.path.dirname(path)))
+        return [int(n) for n in re.findall(r"\d+", tebis_dir)]
+
+    return max(found, key=version, default=None)
 
 
-tool_db_data = b""  # Vendor file removed from the history
+def get_tool_db_source(source=None, template=TOOL_DB_AUTO):
+    """
+    Return the file to copy as tool db of a txf file of type Tool: 'source',
+    if it exists, otherwise the template.
+    source = the tool db of the source txf file, if any
+    template = path of an empty Tebis tool db, or TOOL_DB_AUTO (also an empty
+               value) to search it with find_tool_db_template(); the result
+               is None, if no source and no template is found
+    Raises ToolDbMissingError, if the given template path doesn't exist.
+    """
+    if source and os.path.exists(source):
+        return source
+    if not template or template == TOOL_DB_AUTO:
+        return find_tool_db_template()
+    if not os.path.isfile(template):
+        raise ToolDbMissingError(
+            "Tool db template '{}' not found".format(template)
+        )
+    return template
+
+
+def provide_tool_db(db_fname, source=None, template=TOOL_DB_AUTO):
+    """
+    Write the tool db 'db_fname' of a txf file of type Tool, as a copy of the
+    file get_tool_db_source() returns. A source equal to 'db_fname' is kept.
+    Returns None, or 'db_fname' if it wasn't written, because no source and
+    no template is found.
+    Raises ToolDbMissingError, if the given template path doesn't exist.
+    """
+    src_name = get_tool_db_source(source, template)
+    if not src_name:
+        return db_fname
+
+    def norm(path):
+        return os.path.normcase(os.path.abspath(path))
+
+    if norm(src_name) != norm(db_fname):
+        copy_tool_db(src_name, db_fname)
+    return None
+
+
+def missing_tool_db_lines(db_fname, hint):
+    """
+    Return the warning lines, if the tool db 'db_fname' wasn't written,
+    because no template was found.
+    hint = how to set the template in the app, e.g. "set it in the options"
+    """
+    return [
+        "Couldn't write the tool db beside the txf file!",
+        "-> {}".format(db_fname),
+        "-> Tebis needs this addon file to import the tools.",
+        "-> No local Tebis installation found as template;",
+        "   {}.".format(hint),
+    ]
