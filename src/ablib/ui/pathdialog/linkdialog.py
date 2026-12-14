@@ -1,7 +1,8 @@
-"""The dialog to create or edit an own link of the path dialog: its name and its
-origin. The origin is an absolute path or a path relative to the current dir
-of the path dialog (wildcards are allowed); the kind is evaluated from the
-origin, when the link is resolved.
+"""Dialog to create or edit the name and origin of an own path dialog link.
+
+The origin is an absolute path or a path relative to the current dir of the
+path dialog (wildcards are allowed); the kind is evaluated from the origin
+when the link is resolved.
 """
 
 import os
@@ -39,12 +40,13 @@ def describe(origin):
 class LinkDialog(wx.Dialog):
     def __init__(self, parent, title, name="", origin="", curdir=None):
         """Dialog to set the name and the origin of an own link.
-        parent = parent window
-        title = the dialog title
-        name = the link name
-        origin = the link origin (absolute or relative path)
-        curdir = the current dir of the path dialog; it can be taken over as
-                 origin and is the start dir to browse
+
+        :param parent: Parent window.
+        :param title: Dialog title.
+        :param name: Link name.
+        :param origin: Link origin (absolute or relative path).
+        :param curdir: Current dir of the path dialog; it can be taken over as
+            origin and is the start dir for browsing.
         """
         super().__init__(
             parent, -1, title, style=wx.DEFAULT_DIALOG_STYLE | wx.RESIZE_BORDER

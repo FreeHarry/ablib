@@ -1,6 +1,4 @@
-"""Some useful trimming and manipulating functions for operating system paths.
-Furthermore it contains classes and functions for retrieving path information.
-"""
+"""Trim and manipulate operating system paths and retrieve path information."""
 
 import atexit
 import contextlib
@@ -47,11 +45,12 @@ def trim_end(path):
 
 
 def trimname(name, maxlen=260, side="L", ellipsis="..."):
-    """Return the name trimmed to given max length.
-    name = name string
-    maxlen = the maximal length
-    side = the trimming side (R=right, C=center, L=left)
-    ellipsis = the alternative chars for the trimmed part of the name
+    """Return the name trimmed to the given maximum length.
+
+    :param name: Name string.
+    :param maxlen: Maximum length.
+    :param side: Trimming side (R=right, C=centre, L=left).
+    :param ellipsis: Replacement chars for the trimmed part of the name.
     """
     if len(name) <= maxlen:
         return name
@@ -72,12 +71,14 @@ def trimname(name, maxlen=260, side="L", ellipsis="..."):
 
 
 def trimpath(path, maxlen=50, sep=os.sep):
-    """Return the path trimmed to given max length. The trimming is done after
-    the drive (if exist) of the path and will be indicated with ellipsis. Note,
-    the drive is always kept!
-    path = the pathname string
-    maxlen = the maximal length
-    sep = a path separator
+    """Return the path trimmed to the given maximum length.
+
+    The trimming starts after the drive, which is always kept, and is marked
+    with an ellipsis.
+
+    :param path: Path string.
+    :param maxlen: Maximum length.
+    :param sep: Path separator.
     """
     if len(path) > maxlen:
         drive, path = os.path.splitdrive(path)
@@ -87,9 +88,9 @@ def trimpath(path, maxlen=50, sep=os.sep):
 
 
 def validpath(name, *dirs):
-    """Validate the given name. If the name exist return it unchanged. Otherwise
-    try to combine the name successive with the given directories and return
-    the first valid path combination. If all failed return None.
+    """Return the name, or its first existing join with one of the dirs.
+
+    An existing name is returned unchanged; None if all combinations fail.
     """
     if os.path.exists(name):
         return name
@@ -163,15 +164,15 @@ def expand(path):
 
 
 def fnform(name, mode, dstdir="", repl=None):
-    """Form a filename in relation to a second filename and/or directory
-    name = filename
-    mode = 0 => dstdir + basename of name
-           1 => dstdir + name without drive
-           2 => dstdir + name
-           string => if mode is a path, the name is relative to it
-    dstdir = destination directory
-    repl = a tuple of (old, new); replace old with new in the given name,
-           before joining it with dstdir
+    """Form a filename in relation to a second filename and/or directory.
+
+    :param name: Filename.
+    :param mode: 0 = dstdir + basename of name; 1 = dstdir + name without
+        drive; 2 = dstdir + name; a path string = name relative to it.
+    :param dstdir: Destination directory.
+    :param repl: Tuple of (old, new); replaces old with new in the name
+        before joining it with dstdir.
+    :raises ValueError: If mode is not 0, 1, 2 or a path string.
     """
     if mode == 0:
         name = os.path.basename(name)
@@ -192,10 +193,10 @@ def fnform(name, mode, dstdir="", repl=None):
 
 
 def startfile(path, open_with_fallback=False):
-    """Start a file system-independent with its associated application.
-    open_with_fallback = if True and no application is associated on windows,
-                         the 'Open with' dialog is shown instead of raising
-                         an OSError
+    """Start a file with its associated application, on any system.
+
+    :param open_with_fallback: On Windows, show the 'Open with' dialog instead
+        of raising an OSError if no application is associated.
     """
     # The system's file openers are started with the path as single argument
     if os.name == "nt":
@@ -214,8 +215,10 @@ def startfile(path, open_with_fallback=False):
 
 
 def open_in_file_manager(path):
-    """Open the dir in the file manager; for a file its dir is opened and the
-    file is selected (windows only)"""
+    """Open the dir in the file manager; for a file, open its dir.
+
+    On Windows the file is also selected.
+    """
     # The path is quoted by list2cmdline
     if IS_WIN32:
         if os.path.isdir(path):
@@ -238,11 +241,13 @@ def can_trash():
 
 
 def trash(paths, allowundo=True):
-    """Delete the paths without asking: move them to the recycle bin/trash, if
-    allowundo is True and can_trash() is True, otherwise delete them
-    permanently. Returns a list of error messages.
-    paths = list of paths
-    allowundo = if True, move the paths to the recycle bin/trash
+    """Delete the paths without asking; return a list of error messages.
+
+    The paths go to the recycle bin/trash if allowundo and can_trash() are
+    True; otherwise they are deleted permanently.
+
+    :param paths: List of paths.
+    :param allowundo: Move the paths to the recycle bin/trash.
     """
     if not paths:
         return []
@@ -319,9 +324,10 @@ _ARGV0 = os.path.abspath(sys.argv[0]) if sys.argv and sys.argv[0] else ""
 
 
 def restart_app(args=None):
-    """Restart the application. Call it at the end, after the gui main loop has
-    ended and all resources are released (e.g. a wx.SingleInstanceChecker). It
-    doesn't return.
+    """Restart the application; never returns.
+
+    Call it at the end, after the GUI main loop has ended and all resources
+    are released (e.g. a wx.SingleInstanceChecker).
 
     The exit functions (atexit) run before, so e.g. the options are saved
     before the restarted application reads them. A calling shell waits until
@@ -329,7 +335,9 @@ def restart_app(args=None):
     Linux and macOS the process is replaced (same process id); on Windows the
     restarted application runs as child process, which is waited for (the old
     process stays without windows until then).
-    args = the command line; None: the current program without arguments
+
+    :param args: Command line; None restarts the current program without
+        arguments.
     """
     if args is None:
         args = [sys.executable]
@@ -407,9 +415,7 @@ def user_config_dir(appname=None, brand=None, move=False):
 
 
 def site_config_dir(appname=None, brand=None):
-    """Return the site configuration directory dependent to the given appname
-    and brand.
-    """
+    """Return the site configuration directory for the appname and brand."""
     if sys.platform.startswith("linux"):
         root = os.path.expanduser("/etc/xdg")
     elif sys.platform.startswith("darwin"):
@@ -443,9 +449,10 @@ _CDROM_FS = ("iso9660", "udf")
 
 
 def get_drives():
-    """Return a list of (path, kind) tuples of all drives (windows) or of the
-    root, home and mount points of removable and remote drives (posix).
-    kind = one of the DRIVE_* constants
+    """Return a list of (path, kind) tuples of the drives.
+
+    Windows: all drives. Posix: the root, home and mount points of removable
+    and remote drives. The kind is one of the DRIVE_* constants.
     """
     if IS_WIN32:
         # Lazy: winnt imports ospath and needs pywin32
@@ -525,8 +532,9 @@ SIZE_UNITS = {"B": 1, "KB": 10**3, "MB": 10**6, "GB": 10**9, "TB": 10**12}
 
 
 def __getfilesize(path_or_int):
-    """Return usable size
-    path_or_int = file or filesize
+    """Return a usable size.
+
+    :param path_or_int: File or file size.
     """
     if isinstance(path_or_int, str):
         try:
@@ -541,10 +549,13 @@ def __getfilesize(path_or_int):
 
 
 def _format_size(path_or_int, unit, precision=0):
-    """Return size as string in the given unit (a key of SIZE_UNITS). A size
-    between 0 and 1 unit shows at least the smallest value of the precision.
-    path_or_int = file or filesize
-    precision = a number indicating how many digits should be displayed
+    """Return the size as string in the given unit (a key of SIZE_UNITS).
+
+    A size between 0 and 1 unit shows at least the smallest value of the
+    precision.
+
+    :param path_or_int: File or file size.
+    :param precision: Number of digits to display.
     """
     size = __getfilesize(path_or_int) / SIZE_UNITS[unit]
     if 0 < size < 1:
@@ -553,8 +564,9 @@ def _format_size(path_or_int, unit, precision=0):
 
 
 def b(path_or_int):
-    """Return size as bytes string (B)
-    path_or_int = file or filesize
+    """Return the size as bytes string (B).
+
+    :param path_or_int: File or file size.
     """
     return f"{__getfilesize(path_or_int)} B"
 
@@ -580,9 +592,10 @@ def tb(path_or_int, precision=0):
 
 
 def ab(path_or_int, with_bytes=False):
-    """Return size as string in auto format B, KB, MB, GB, TB
-    path_or_int = file or filesize
-    with_bytes = if True show the bytes value additional
+    """Return the size as string in auto format B, KB, MB, GB or TB.
+
+    :param path_or_int: File or file size.
+    :param with_bytes: Also show the value in bytes.
     """
     size = __getfilesize(path_or_int)
     if size >= SIZE_UNITS["TB"]:
@@ -605,8 +618,10 @@ def ab(path_or_int, with_bytes=False):
 
 
 def get_optimize_filterstr(filterstr):
-    """Return the filter string for fnmatch: a string without wildcards (*, ?)
-    is enclosed in '*', so that it matches as substring.
+    """Return the filter string for fnmatch.
+
+    A string without wildcards (*, ?) is enclosed in '*', so that it matches
+    as substring.
     """
     if filterstr and not IS_WILDCARD.search(filterstr):
         return f"*{filterstr}*"
@@ -619,21 +634,20 @@ def _escape_brackets(pattern):
 
 
 def get_filter2pattern(pattern):
-    """Returns a Filter() object from a filter pattern string.
-    pattern = the filter pattern string; an empty string matches all
+    """Return a Filter object from a filter pattern string.
+
+    :param pattern: Filter pattern string; an empty string matches all.
 
     File filter pattern conditions:
+
     - A filter accepts wildcards (*, ?).
     - A filter is matched against the whole path.
-    - A bang (!) before an filter switch them to an excluding filter.
-    - Multiple filters can separated with an vertical bar (|).
+    - A bang (!) before a filter makes it an excluding filter.
+    - Multiple filters can be separated with a vertical bar (|).
     - Environment variables are expanded.
-    - Excluding filters operates always after including filters.
+    - Excluding filters always operate after including filters.
 
-    Examples:
-    - *.py|*.txt
-    - *.py|*.txt|!*config*
-    - !*.pyc
+    Examples: ``*.py|*.txt``, ``*.py|*.txt|!*config*``, ``!*.pyc``.
     """
     pattern = expand(pattern)
 
@@ -650,15 +664,13 @@ def get_filter2pattern(pattern):
 
 
 def get_dirs2pattern(pattern, normalize=False):
-    """Returns all directory paths to a glob-style path pattern.
-    pattern = the shell-style path pattern; wildcards (*, ?) accepted,
-              brackets match literally (e.g. a directory named '[old]')
-    normalize = if True normalize the dirnames
+    """Return all directory paths matching a glob-style path pattern.
 
-    Examples:
-    - c:/mydir/*
-    - c:/*/*/mydir
-    - c:/*/*dir2*/mydir
+    :param pattern: Shell-style path pattern; wildcards (*, ?) are accepted,
+        brackets match literally (e.g. a directory named '[old]').
+    :param normalize: Normalise the directory names.
+
+    Examples: ``c:/mydir/*``, ``c:/*/*/mydir``, ``c:/*/*dir2*/mydir``.
     """
     if normalize:
         pattern = os.path.normpath(pattern)
@@ -695,34 +707,38 @@ def get_dirs2pattern(pattern, normalize=False):
 
 
 def get_info2pattern(pattern, normalize=False):
-    """Search all paths recursive in roots from a given path pattern string and
-    return a tuple like (a Info() object, is_excluded).
-    pattern = the path pattern string
-    normalize = if True normalize the pathnames
+    """Return a tuple of (Info object, is_excluded) for a path pattern.
+
+    The Info object searches all paths of the pattern's roots recursively.
+
+    :param pattern: Path pattern string.
+    :param normalize: Normalise the path names.
 
     Path pattern conditions:
-    - Pattern with a leading '#' or ';' will be ignored.
-    - Pattern starts with a bang (!) are excluded.
-    - Pattern can be a directory pattern or a full file path.
-    - Pattern ends with a '/**' or '\\**' do searching in subdirs.
-    - Pattern can contain environment variables ($name, ${name} or %name%
-      [windows]).
-    - Pattern can have wildcards (*, ?); brackets match literally.
-    - Excluding pattern operates always after including pattern.
-    - After the path pattern one or more file filter pattern can be defined
-      (see function get_filter2pattern() for more details).
 
-    Examples:
-    - c:\\mypath
-    - c:\\mypath|*.html
-    - c:\\mypath\\*
-    - c:\\mypath\\**
-    - c:\\mypath\\*|*.py|*.exe
-    - c:\\mypath\\**|*.py|*.exe
-    - !c:\\mypath\\*|*.py|*.exe
-    - c:\\mypath\\*|!*.pyc
-    - c:\\mypath\\*|*.py|!*config*|*.txt
-    - !c:\\mypath\\*|*.py|!*.pyc|*.txt
+    - A pattern with a leading '#' or ';' is ignored.
+    - A pattern starting with a bang (!) is excluded.
+    - A pattern can be a directory pattern or a full file path.
+    - A pattern ending with '/**' or '\\**' also searches the subdirs.
+    - A pattern can contain environment variables ($name, ${name} or %name%
+      [windows]).
+    - A pattern can have wildcards (*, ?); brackets match literally.
+    - Excluding patterns always operate after including patterns.
+    - One or more file filter patterns can follow the path pattern (see
+      :func:`get_filter2pattern`).
+
+    Examples::
+
+        c:\\mypath
+        c:\\mypath|*.html
+        c:\\mypath\\*
+        c:\\mypath\\**
+        c:\\mypath\\*|*.py|*.exe
+        c:\\mypath\\**|*.py|*.exe
+        !c:\\mypath\\*|*.py|*.exe
+        c:\\mypath\\*|!*.pyc
+        c:\\mypath\\*|*.py|!*config*|*.txt
+        !c:\\mypath\\*|*.py|!*.pyc|*.txt
     """
     sections = [*pattern.split("|", 1), ""]
     pattern = sections[0]
@@ -756,17 +772,13 @@ RE_TYPE = type(re.compile(""))
 
 class Filter:
     def __init__(self, include, exclude=None):
-        """Represents a path Filter object.
-        include = Can be:
-                  - None
-                  - Boolean value
-                  - Shell pattern string
-                  - List of shell pattern strings
-                  - Regular expression object
-                  - List of regular expression objects
-        exclude = same as include, but for excluding. The excluding filter
-                  operates always after the including filter.
-                  Default is None.
+        """Represent a path filter.
+
+        :param include: None, a boolean, a shell pattern string, a list of
+            shell pattern strings, a regular expression object or a list of
+            regular expression objects.
+        :param exclude: Same as include, but for excluding; it always
+            operates after the including filter.
         """
         self.include = self.__compile_pattern(include)
         self.exclude = self.__compile_pattern(exclude)
@@ -821,11 +833,12 @@ class Filter:
 
 class Entry:
     def __init__(self, path, typ=0, st=None, name=None):
-        """Represents a path Entry object nearly identical to os.DirEntry.
-        path = the path string
-        typ = the path type > 0:file, 1:dir, 2:empty dir
-        st = os.stat_result object
-        name = the path basename
+        """Represent a path entry, nearly identical to os.DirEntry.
+
+        :param path: Path string.
+        :param typ: Path type: 0 file, 1 dir, 2 empty dir.
+        :param st: os.stat_result object.
+        :param name: Path base name.
         """
         self.path = path
         self.typ = typ
@@ -853,21 +866,15 @@ class Info:
     def __init__(
         self, *roots, fp="*", dp="*", subdir=True, match_whole_path=True
     ):
-        """Represents a path Info object.
-        roots = top roots; environment variables are allowed in paths
-        fp = file pattern filter; an empty value means None
-             Can be:
-             - None
-             - Boolean value
-             - Shell pattern string
-             - List of shell pattern strings
-             - Regular expression object
-             - List of regular expression objects
-             - Instance of Filter() object.
-        dp = same as fp, but for directories
-        subdir = search through all founded sub-directories.
-        match_whole_path = if it True match the whole paths against the filter,
-                           otherwise match to the base name.
+        """Represent the path information of a set of roots.
+
+        :param roots: Top roots; environment variables are allowed.
+        :param fp: File pattern filter; an empty value means None. Accepts
+            the types of :class:`Filter` ``include``, or a Filter object.
+        :param dp: Same as fp, but for directories.
+        :param subdir: Search through all found subdirectories.
+        :param match_whole_path: Match the whole paths against the filter;
+            otherwise only the base names.
         """
         self.roots = [expand(r) for r in roots]
         self.file_filter = (isinstance(fp, Filter) and fp) or Filter(fp)
@@ -899,9 +906,9 @@ class Info:
     # ========== #
 
     def walk(self, onerror=None):
-        """Walk recursively through all the given roots and yield Entry()
-        objects.
-        onerror = same meaning as in os.walk()
+        """Walk recursively through all roots and yield Entry objects.
+
+        :param onerror: Same meaning as in os.walk().
         """
 
         def scantree(parent, level=0):
@@ -1043,9 +1050,9 @@ class FileCache:
         It helps to open network files faster by using cached files on a local
         directory. You can also check if a file is modified and has to be
         reloaded.
-        cachedir = the cache directory on a local root
-        auto_create = it True automatically create the cache dir if it
-                      doesn't exist
+
+        :param cachedir: Cache directory on a local root.
+        :param auto_create: Create the cache dir if it doesn't exist.
         """
         self.cachedir = cachedir
         self.auto_create = auto_create
@@ -1089,8 +1096,10 @@ class FileCache:
         return False
 
     def add(self, path):
-        """Add the given ``path`` to the cache directory if one is defined and
-        update the internal file state cache. OSErrors are silently ignored.
+        """Add ``path`` to the cache directory and update the file states.
+
+        Without a cache directory only the file states are updated. OSErrors
+        are silently ignored.
         """
         src = path
         try:
@@ -1116,9 +1125,7 @@ class FileCache:
             pass
 
     def get(self, path):
-        """Return the given ``path`` from cache if possible. Otherwise the path
-        itself is returned.
-        """
+        """Return ``path`` from the cache if possible, else ``path`` itself."""
         if not path or not self.cachedir:
             return path
         cachepath = self.__build_cached_path(path)

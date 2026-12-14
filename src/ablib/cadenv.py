@@ -1,5 +1,6 @@
-"""Contains specific classes and functions for handle CAD-environment things. It
-currently supports opening cadfiles in the Tebis-Cad-System.
+"""Classes and functions for the CAD environment.
+
+It currently supports opening CAD files in the Tebis CAD system.
 """
 
 import codecs
@@ -59,9 +60,7 @@ def detect_encoding(fname):
 
 
 def read_tebis_version_ini(appdir):
-    """Read and return the current Tebis version information, loaded from the
-    'version.ini' according the given application base dir.
-    """
+    """Return the Tebis version info from 'version.ini' in the app base dir."""
     tebis_ini = os.path.join(appdir, "version.ini")
     cfgfile = configparser.ConfigParser(strict=False, interpolation=None)
     cfgfile.read([tebis_ini], encoding=detect_encoding(tebis_ini))
@@ -69,9 +68,9 @@ def read_tebis_version_ini(appdir):
 
 
 def make_drive_logical(path, surrogate=None):
-    """Ensure the drive part of the given path is a logical drive letter. If not
-    convert it from the UNC share point part before returning the path. In case
-    of errors return the surrogate path.
+    """Return the path with its UNC share point replaced by a drive letter.
+
+    In case of errors, return the surrogate path.
     """
     sharepoint, tail = os.path.splitdrive(path)
     if len(sharepoint) == 2 and sharepoint.endswith(":"):
@@ -129,8 +128,9 @@ class TebisConfig(Mapping):
         self.config.update(copy.deepcopy(self.default))
 
     def add(self, *paths):
-        """Add the configuration from the given paths in its order. The
-        options from the subsequent files will overwrite previous options.
+        """Add the configuration from the given paths in their order.
+
+        Options of later files overwrite earlier ones.
         """
         # Reject empty and invalid paths
         paths = [p for p in paths if p and os.path.exists(p)]
@@ -189,13 +189,12 @@ class TebisConfig(Mapping):
 
 class TebisEnv:
     def __init__(self, cfgpath, cfgpath_user="", cachedir=None):
-        """Initialize the tebis environment for opening tebis cadfiles.
+        """Initialise the Tebis environment for opening Tebis CAD files.
 
-        cfgpath = the common configuration file
-        cfgpath_user = the user configuration file
-        cachedir = path to a directory which stores cached data of the loaded
-                   configuration files for the case that them aren't accessible
-                   while using in a environment.
+        :param cfgpath: Common configuration file.
+        :param cfgpath_user: User configuration file.
+        :param cachedir: Directory for cached copies of the loaded
+            configuration files, used when they aren't accessible.
         """
         self.cfgpath = cfgpath
         self.cfgpath_user = cfgpath_user
@@ -217,9 +216,7 @@ class TebisEnv:
         return self._configbuf
 
     def reset_config(self, cfgpath=None, cfgpath_user=None):
-        """Clear the current configuration buffer and optionally reset the
-        configuration files.
-        """
+        """Clear the configuration buffer; optionally reset the config files."""
         if cfgpath is not None:
             self.cfgpath = cfgpath
             self.filecache.add(self.cfgpath)
@@ -269,16 +266,14 @@ class TebisEnv:
 
         It returns the process id.
 
-        cadfile = the cadfile path. It can be any type of file which are
-                  possible to open with Tebis. If the file doesn't exist
-                  normally Tebis tries to create a new file.
-        cctfile = the cctfile path
-        cctgroup = the group where the cctfile belongs to
-        workdir = by default the workdir is the dir of the cadfile. You can
-                  set a specific one here.
-        wait = if True it will wait for child process to terminate
-        suppress_msg = suppress stdout and stderr messages from the child
-                       process
+        :param cadfile: CAD file path; any file type Tebis can open. If the
+            file doesn't exist, Tebis normally tries to create it.
+        :param cctfile: cct file path.
+        :param cctgroup: Group the cct file belongs to.
+        :param workdir: Working dir; by default the dir of the CAD file.
+        :param wait: Wait for the child process to terminate.
+        :param suppress_msg: Suppress stdout and stderr messages of the child
+            process.
         """
         # Without cfgfile the last loaded configuration is returned.
         # On this place it is always done previously.

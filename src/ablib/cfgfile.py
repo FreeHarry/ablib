@@ -30,11 +30,11 @@ _TransformTableValues = namedtuple(
 
 
 def getwritabledir(dirs, fname=""):
-    """Helper function, to find (and create) a writable dir for option file(s).
-    Returns the first potential usable one.
-    dirs = a list of dirs
-    fname = optional filename; when is given the writability of file will be
-            checked, if it exists
+    """Return the first writable dir for option files, creating it if needed.
+
+    :param dirs: List of dirs.
+    :param fname: Optional filename; if given and the file exists, its
+        writability is checked.
     """
     if isinstance(dirs, str):
         dirs = [dirs]
@@ -65,13 +65,15 @@ def getwritabledir(dirs, fname=""):
 
 
 def load_legacy(fname, sep="="):
-    """Helper function, to load an option file in the legacy text format of the
-    predecessor library hhlib (module hhConfigParser) and return its options
-    as dict. Every option is written as "repr(key) = repr(value)"; following
-    lines starting with "~" continue the value. It can be used to migrate old
-    option files once.
-    fname = file name of the legacy option file
-    sep = separator between key and value
+    """Load a legacy hhlib option file and return its options as dict.
+
+    The format is that of the predecessor library hhlib (module
+    hhConfigParser): every option is written as "repr(key) = repr(value)";
+    following lines starting with "~" continue the value. Use it to migrate
+    old option files once.
+
+    :param fname: File name of the legacy option file.
+    :param sep: Separator between key and value.
     """
     with open(fname, "rb") as fobj:
         data = fobj.read()
@@ -98,9 +100,10 @@ def load_legacy(fname, sep="="):
 
 
 def _split_legacy_option(line, sep):
-    """Return the key and the value string of a legacy option line. The key is
-    a Python literal, so it is split at the first separator after a valid
-    key (a key like 'a=b' contains the separator).
+    """Return the key and the value string of a legacy option line.
+
+    The key is a Python literal, so the line is split at the first separator
+    after a valid key (a key like 'a=b' contains the separator).
     """
     pos = line.find(sep)
     while pos >= 0:
@@ -145,9 +148,9 @@ class TransformTableError(ConfigFileError):
 
 class TransformTable:
     def __init__(self):
-        """The transform table is the mediator between a python structure
-        and a json-serializable python structure. It helps to serialize
-        python objects which are normally excluded at serializing.
+        """Mediate between Python structures and JSON-serialisable ones.
+
+        It helps to serialise Python objects that JSON normally excludes.
         """
         self._py2json_table = {}
         self._json2py_table = {}
@@ -177,14 +180,15 @@ class TransformTable:
 
     def register_transform_type(self, name, typ, py2json, json2py):
         """Register a transform type and its values.
-        name = The data name. It will appear inside the json stream and used
-               as loading recognition.
-        typ = The data type. It presents the exact data type which should be
-              supported or a subclass of it.
-        py2json = A function that transforms a python object to an object
-                  that is valid for json serializing.
-        json2py = A function that transforms designated data back into the
-                  desired python data.
+
+        :param name: Data name; it appears in the JSON stream and identifies
+            the type when loading.
+        :param typ: Data type to support, including its subclasses.
+        :param py2json: Function that turns a Python object into a
+            JSON-serialisable one.
+        :param json2py: Function that turns the JSON data back into the
+            Python object.
+        :raises TransformTableError: If typ or name is already registered.
         """
         values = _TransformTableValues(name, typ, py2json, json2py)
         if typ in self._py2json_table:
@@ -211,9 +215,7 @@ class TransformTable:
         return self._json2py_table[name]
 
     def get_supertype(self, typ):
-        """Return the typ of a registered superclass according to the given data
-        type. If none is found return `None`.
-        """
+        """Return the registered superclass of typ, or None."""
         for supertyp in self._py2json_table:
             if issubclass(typ, supertyp):
                 return supertyp
@@ -224,7 +226,8 @@ class DataTransformer:
         """Transform between the Python and the JSON format.
 
         The transformation follows the given transform table.
-        ttable = the transform table; if None the default table is used
+
+        :param ttable: Transform table; None uses the default table.
         """
         self.ttable = ttable or TransformTable()
 
@@ -301,14 +304,14 @@ class CfgFile(dict):
         ttable=None,
         grouping=True,
     ):
-        """Initialize the option file and inherit from dictionary.
-        fname = file name
-        title = the title of the option file header
-        save_at_system_exit = save the file at system exit
-        ttable = the transform table; if None the default table is used
-        grouping = if True, options are considered the categorator char within
-                   the option name and will be saved grouped. Default is True.
-                   Remark: At loading, groups never will be ignored!
+        """Initialise the option file, a dict.
+
+        :param fname: File name.
+        :param title: Title of the option file header.
+        :param save_at_system_exit: Save the file at system exit.
+        :param ttable: Transform table; None uses the default table.
+        :param grouping: Save the options grouped by the categorator char in
+            their names. Groups are always read when loading.
         """
         super().__init__()
 
@@ -338,9 +341,10 @@ class CfgFile(dict):
             atexit.register(self.save)
 
     def __check_fname_ext(self, fname):
-        """Ensure to have a file extension if file name has one and there exist
-        already the same file name without extension.
-        Maybe just temporary!?
+        """Rename an existing file without extension to fname.
+
+        Applies if fname has an extension and only the file without one
+        exists. Maybe just temporary!?
         """
         fname_wo_ext = os.path.splitext(fname)[0]
         if (
@@ -384,7 +388,8 @@ class CfgFile(dict):
 
     def rename(self, old2new):
         """Rename options.
-        old2new = a dict like {old_option_name:new_option_name}
+
+        :param old2new: Dict like {old_option_name: new_option_name}.
         """
         if self:
             for old, new in old2new.items():
@@ -392,10 +397,12 @@ class CfgFile(dict):
                     self[new] = self.pop(old)
 
     def tidy(self, default, sort=False):
-        """Tidy all options and discard all that not exist in default. Discarded
-        options will be saved to the instance buffer self.discarded'.
-        default = any iterable that presents default options
-        sort = if True, sort the options to the given default
+        """Discard all options not in default.
+
+        Discarded options go to the instance buffer self.discarded.
+
+        :param default: Any iterable of the default options.
+        :param sort: Sort the options to the given default.
         """
         for opt in list(self.keys()):
             if opt not in default:
@@ -404,9 +411,11 @@ class CfgFile(dict):
             self.sort(default)
 
     def sort(self, default):
-        """Sort all options to the given default. Overhanging options will be
-        attached at the end.
-        default = any iterable that presents default options
+        """Sort all options to the given default.
+
+        Other options are appended at the end.
+
+        :param default: Any iterable of the default options.
         """
         sorted_dict = {}
         for opt in default:
@@ -417,10 +426,10 @@ class CfgFile(dict):
         self.update(sorted_dict)
 
     def reset(self, default, *names):
-        """Reset all options from default dict.
-        default = a dict that presents default options
-        names = if no names are given, all options become reset, except the
-                given options names
+        """Reset the options from the default dict.
+
+        :param default: Dict of the default options.
+        :param names: Options to reset; without names, all are reset.
         """
         for opt in default:
             if not names or opt in names:
@@ -430,9 +439,10 @@ class CfgFile(dict):
         """Load data from the physical file.
 
         It returns None or an error object if the operation failed.
-        default = a dict that presents default options
-        tidy = if True and default exists, discard all options not in default
-        sort = if True and default exists, sort all options to default
+
+        :param default: Dict of the default options.
+        :param tidy: With default, discard all options not in default.
+        :param sort: With default, sort all options to default.
         """
         # Load options from file
         error = None

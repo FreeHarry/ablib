@@ -1,6 +1,4 @@
-"""A python packer extension to handle zipfiles with callback functionality and
-support the setting of the compress level.
-"""
+"""Zip files with progress callbacks and a settable compression level."""
 
 # Modules
 import contextlib
@@ -59,24 +57,26 @@ class IOAgent:
 
 class ZipFile(zipfile.ZipFile):
     """Extension to the default Python zipfile module.
-    Adds possibility to
-        - change compression level
-        - allow (de)compressing with a callback function
+
+    It adds a settable compression level and (de)compression with a callback
+    function.
     """
 
     def __init__(self, file, mode="r", compr_level=7, allow_zip64=True):
-        """file = the same as in module zipfile
-        mode = the same as in module zipfile
-        compr_level = 0-9 available -> 0=fast, 9=maximal
-        allow_zip64 = the same as in module zipfile
+        """Open the zip file.
+
+        :param file: Same as in module zipfile.
+        :param mode: Same as in module zipfile.
+        :param compr_level: 0-9; 0 is fast, 9 is maximal.
+        :param allow_zip64: Same as in module zipfile.
         """
         compr_method = self.__set_compression_level(compr_level)
         super().__init__(file, mode, compr_method, allow_zip64)
 
     def __set_compression_level(self, level):
         """Set the level for zip compression.
-        level = The level of compression (possible 0-9).
-                0 is low compression, 9 is high compression
+
+        :param level: Compression level 0-9; 0 is low, 9 is high.
         """
         zlib.Z_DEFAULT_COMPRESSION = level
         if level > 0 and level < 10:
@@ -89,15 +89,17 @@ class ZipFile(zipfile.ZipFile):
     # ========== #
 
     def get_archive_comment(self, encoding="utf-8"):
-        """Get the comment of ziparchive.
-        encoding = default is utf-8
+        """Return the comment of the zip archive.
+
+        :param encoding: Default is utf-8.
         """
         return self.comment.decode(encoding)
 
     def set_archive_comment(self, comment, encoding="utf-8"):
-        """Set the comment of ziparchive.
-        comment = The comment you want set
-        encoding = default is utf-8
+        """Set the comment of the zip archive.
+
+        :param comment: Comment to set.
+        :param encoding: Default is utf-8.
         """
         self.comment = comment.encode(encoding)
 
@@ -108,15 +110,14 @@ class ZipFile(zipfile.ZipFile):
         callback=None,
         store_winnt_file_attrs=False,
     ):
-        """Put the bytes from file to the archive.
-        filename = the filename or dirname
-        arcmember = name or zinfo object
-        callback = expects a callback function with one argument
-                   callback => callback(value=bufsize)
-                   Default is None
-        store_winnt_file_attrs = if True, store the file attributes for winnt
-                                 as external_attr inside the archive. It is
-                                 ignored on posix platforms.
+        """Put the bytes from a file into the archive.
+
+        :param filename: File or dir name.
+        :param arcmember: Name or zinfo object.
+        :param callback: Function with one argument, called as
+            callback(value=bufsize); default is None.
+        :param store_winnt_file_attrs: Store the Windows file attributes as
+            external_attr in the archive; ignored on POSIX platforms.
         """
         # Make sure we have an info object
         if isinstance(arcmember, zipfile.ZipInfo):
@@ -159,15 +160,15 @@ class ZipFile(zipfile.ZipFile):
     def unzip(
         self, arcmember, filename, callback=None, pwd=None, restore_mdate=False
     ):
-        """Unzip/extract the archive member.
-        arcmember = name or zinfo object
-        filename = the resulting filename or dirname if arcmember is a
-                   directory
-        callback = expects a callback function with one argument
-                   callback => callback(value=bufsize)
-                   Default is None
-        pwd = password used for encrypted files
-        restore_mdate = if True, restore the membes file date
+        """Extract the archive member.
+
+        :param arcmember: Name or zinfo object.
+        :param filename: Resulting file name, or dir name if arcmember is a
+            directory.
+        :param callback: Function with one argument, called as
+            callback(value=bufsize); default is None.
+        :param pwd: Password for encrypted files.
+        :param restore_mdate: Restore the member's file date.
         """
         # Make sure we have an info object
         if isinstance(arcmember, zipfile.ZipInfo):

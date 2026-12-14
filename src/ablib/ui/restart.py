@@ -1,5 +1,4 @@
-"""Restarts an application on the user's request, e.g. after the language or the
-theme was changed.
+"""Restart an application on request, e.g. after a language or theme change.
 
 The question is asked at a quiet moment only: not while a long process runs
 (it handles pending events by yielding) or a modal dialog is open. If the user
@@ -15,12 +14,14 @@ from ablib.etc import _  # init gettext translation
 
 
 def is_quiet(frame, is_busy=None):
-    """Returns True if the application is quiet: the main window is usable, no
-    process is running (yielding), no modal dialog or menu is open and no busy
-    cursor is shown.
-    frame = the main window
-    is_busy = an optional function, which returns True if the application is
-        busy in another way (e.g. a running thread)
+    """Return True if the application is quiet.
+
+    Quiet means: the main window is usable, no process is running (yielding),
+    no modal dialog or menu is open and no busy cursor is shown.
+
+    :param frame: Main window.
+    :param is_busy: Optional function returning True if the application is
+        busy in another way (e.g. a running thread).
     """
     app = wx.GetApp()
     if not frame or not frame.IsShown() or not frame.IsEnabled():
@@ -34,8 +35,9 @@ def is_quiet(frame, is_busy=None):
 
 
 def call_when_quiet(frame, func, is_busy=None):
-    """Call the function (without arguments) at the next quiet moment of the
-    application (see 'is_quiet').
+    """Call the function without arguments at the next quiet moment.
+
+    See 'is_quiet'.
     """
 
     def idle(evt):
@@ -62,14 +64,17 @@ def ask(parent, msg):
 
 
 def offer(frame, msg, restart_func, is_busy=None):
-    """Show the message at the next quiet moment and offer to restart now. Only
-    one message is pending at the same time.
-    frame = the main window
-    msg = the message, e.g. "The new theme is used after restarting the app."
-    restart_func = the function (without arguments), which closes the main
+    """Show the message at the next quiet moment and offer to restart now.
+
+    Only one message is pending at a time.
+
+    :param frame: Main window.
+    :param msg: Message, e.g. "The new theme is used after restarting the
+        app."
+    :param restart_func: Function without arguments that closes the main
         window and calls 'request' right before it is destroyed; if the user
-        cancels the closing (e.g. a query for saving), there is no restart
-    is_busy = see 'is_quiet'
+        cancels the closing (e.g. a query for saving), there is no restart.
+    :param is_busy: See 'is_quiet'.
     """
     if getattr(frame, "restart_offer_pending", False):
         return
@@ -84,16 +89,18 @@ def offer(frame, msg, restart_func, is_busy=None):
 
 
 def request():
-    """Request the restart. Call it while closing the main window, right before
-    it is destroyed.
+    """Request the restart.
+
+    Call it while closing the main window, right before it is destroyed.
     """
     # A flag attribute of the app, read by 'main_loop'
     wx.GetApp().restart = True  # ty: ignore[missing-attribute]
 
 
 def main_loop(app):
-    """Run the main loop of the application and restart it afterwards, if it was
-    requested (see 'request'). The application's attribute 'instance' (a
+    """Run the main loop, then restart the application if requested.
+
+    See 'request'. The application's attribute 'instance' (a
     wx.SingleInstanceChecker, if existing) is released before, so the
     restarted application doesn't see the old one still running.
     """

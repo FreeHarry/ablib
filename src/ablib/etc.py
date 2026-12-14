@@ -20,9 +20,10 @@ WIN_ENCODING = "cp1252"
 
 
 def _(s):
-    """Initialize gettext translation dynamically. It will use an installed
-    translation service properly, even if a module is loaded before it.
-    As long as there is no active service the string is returned unchanged.
+    """Translate the string with the gettext service installed at call time.
+
+    It uses an installed translation service even if a module is loaded
+    before it. Without an active service the string is returned unchanged.
     """
     return builtins.__dict__.get("_", str)(s)
 
@@ -58,10 +59,10 @@ def timeit_decorator(func):
 
 
 def rfunc(function, *args, **kwargs):
-    """Bind ``args`` on the right: ``function(*call_args, *args, **kwargs |
-    call_kwargs)``; calling kwargs win.
+    """Bind ``args`` on the right of the calling arguments.
 
-    E.g. a wx handler with trailing extras::
+    The call is ``function(*call_args, *args, **kwargs | call_kwargs)``;
+    calling kwargs win. E.g. a wx handler with trailing extras::
 
         self.Bind(wx.EVT_MENU, rfunc(self.on_open, 3), item)  # on_open(evt, 3)
     """
@@ -75,10 +76,10 @@ def rfunc(function, *args, **kwargs):
 
 
 def lfunc(function, *args, **kwargs):
-    """Bind ``args`` on the left: ``function(*args, *call_args, **kwargs |
-    call_kwargs)``; calling kwargs win.
+    """Bind ``args`` on the left of the calling arguments.
 
-    E.g. a wx handler with leading extras::
+    The call is ``function(*args, *call_args, **kwargs | call_kwargs)``;
+    calling kwargs win. E.g. a wx handler with leading extras::
 
         self.Bind(wx.EVT_MENU, lfunc(self.on_open, 3), item)  # on_open(3, evt)
     """
@@ -92,10 +93,9 @@ def lfunc(function, *args, **kwargs):
 
 
 def ffunc(function, *args, **kwargs):
-    """Freeze the call: ``function(*args, **kwargs)``; calling arguments are
-    ignored.
+    """Freeze the call to ``function(*args, **kwargs)``.
 
-    E.g. a wx handler without event::
+    Calling arguments are ignored. E.g. a wx handler without event::
 
         self.Bind(wx.EVT_MENU, ffunc(self.on_open, 3), item)  # on_open(3)
     """
@@ -119,12 +119,11 @@ class ProcessBreak(Exception):
 def insert_hash(s, index="", form="_{h}", inp=None):
     """Return the string combined with an md5 hash of itself or of ``inp``.
 
-    s = the string
-    index = can be a positive/negative digit or a character. If it is a
-            character it will search from right to left.
-    form = a format definition for the computed hash value.
-    inp = the input value for building the hash. If None the hash is built
-          from the string itself.
+    :param s: String.
+    :param index: Positive or negative digit, or a character searched from
+        right to left.
+    :param form: Format definition for the computed hash value.
+    :param inp: Input value for the hash; None hashes the string itself.
     """
     inpvalue = inp.encode() if inp is not None else s.encode()
     hashvalue = hashlib.md5(inpvalue, usedforsecurity=False).hexdigest()
@@ -136,13 +135,13 @@ def insert_hash(s, index="", form="_{h}", inp=None):
 
 
 def bracespan(s, braces="()", checker=(lambda pos: True)):
-    """Find the first founded span (start, end) inside braces and returns it.
-    s = the string
-    braces = the start and end brace
-    checker = a function, which will called, at every brace position.
-              The function gets one argument, the current index. If it returns
-              'False' the current brace will ignored, else not.
-              Default checker returns always 'True'.
+    """Return the first span (start, end) inside braces.
+
+    :param s: String.
+    :param braces: Start and end brace.
+    :param checker: Function called at every brace position with the current
+        index; a brace is ignored if it returns False. By default it always
+        returns True.
     """
     start = -1
     depth = 0
@@ -160,13 +159,13 @@ def bracespan(s, braces="()", checker=(lambda pos: True)):
 
 
 def splitcsv(s, delmiter=";", quotechar='"', fillchars=" "):
-    """Split a line in csv-format, and returns a value list
-    s = the line as string
-    delmiter = a one-character string used to separate fields; defaults is ','
-    quotechar = a one-character string used to quote fields containing special
-                characters; defaults is '"'
-    fillchars = leading and trailing characters, that should be removed.
-                defaults is ' '
+    """Split a line in csv format and return a list of values.
+
+    :param s: Line string.
+    :param delmiter: One-character string that separates fields.
+    :param quotechar: One-character string that quotes fields containing
+        special characters.
+    :param fillchars: Leading and trailing characters to remove.
     """
     pattern = f"[{quotechar}][{fillchars}]*[{delmiter}]"
     values = []
@@ -183,9 +182,10 @@ def splitcsv(s, delmiter=";", quotechar='"', fillchars=" "):
 
 
 def save_eval(expr_str, is_raw=False):
-    """Safely evaluate an expression string containing a Python literal or
-    container display. If ``is_raw`` is `False` casting it as a raw string. It
-    uses internally `ast.literal_eval`.
+    """Safely evaluate a Python literal or container display string.
+
+    If ``is_raw`` is False, the string is cast as a raw string first. It uses
+    `ast.literal_eval` internally.
     """
     if not is_raw:
         expr_str = expr_str.encode("unicode-escape").decode()
@@ -193,10 +193,10 @@ def save_eval(expr_str, is_raw=False):
 
 
 def getweekdays(y, w):
-    """Returns a list with timetuple's (like time.struct_time), for
-    every day of the specified week.
-    y = year
-    w = week
+    """Return a list of time tuples, one for each day of the week.
+
+    :param y: Year.
+    :param w: Week.
     """
     weekdays = []
     for day in range(-15, 15, 1):
@@ -209,10 +209,11 @@ def getweekdays(y, w):
 
 
 def dec2lat(number):
-    """Convert latin strings to decimal numbers and reverse.
-    If gets a number, convert from decimal number to latin string and
-    if a string convert from latin string to decimal number.
-    number = The latin or decimal number
+    """Convert between Roman numeral strings and decimal numbers.
+
+    A number is converted to a Roman numeral string, a string to a number.
+
+    :param number: Roman numeral or decimal number.
     """
     number = str(number)
     if number != "" and number.isalpha() == 1:
@@ -285,9 +286,7 @@ def encode_number(
     length=None,
     negative_number_sign="-",
 ):
-    """Encodes the ``number`` according the given ``basetable`` and return its
-    code representation with the given ``length``.
-    """
+    """Encode ``number`` in ``basetable``, padded to ``length``."""
     if negative_number_sign in basetable:
         raise ValueError("negative number sign may not be in basetable")
     elif len(basetable) < 2:
@@ -304,9 +303,7 @@ def encode_number(
 def decode_number(
     codestr, basetable=string.ascii_lowercase, negative_number_sign="-"
 ):
-    """Decodes the ``codestr`` according the given ``basetable`` and return its
-    equivalent number.
-    """
+    """Decode ``codestr`` in ``basetable`` and return its number."""
     if negative_number_sign in basetable:
         raise ValueError("negative number sign may not be in basetable")
     elif len(basetable) < 2:
@@ -324,9 +321,10 @@ def decode_number(
 
 
 def escape_replstr(replstr):
-    """Do escaping backslashes in the given replacement string but preserve
-    containing group definitions like \\g<number> or \\g<name>. Other group
-    definitions like \1 can't be used and will be ignored.
+    """Escape the backslashes in a replacement string, keeping \\g groups.
+
+    Group definitions like \\g<number> or \\g<name> are preserved; others
+    like \1 can't be used and are ignored.
     """
     # Regex for finding a group definition inside a escaped
     # replacement string
@@ -347,8 +345,10 @@ def escape_replstr(replstr):
 
 
 def read_text_compat(path):
-    """Read a text file as utf-8 and fall back to the Windows encoding for files
-    written before with the platform default encoding.
+    """Read a text file as utf-8, falling back to the Windows encoding.
+
+    The fallback reads files written before with the platform default
+    encoding.
     """
     try:
         return Path(path).read_text(encoding="utf-8")
@@ -438,15 +438,13 @@ class ArgparseHelpFormatter(argparse.RawTextHelpFormatter):
 
 
 class ConfigValueError(Exception):
-    """Special configfile exception, e.g if an option value is in a wrong
-    format."""
+    """Config file error, e.g. an option value in a wrong format."""
 
     pass
 
 
 class Config:
-    """Simplified configuration base, founded on the class
-    `configparser.ConfigParser`.
+    """Simplified configuration base on `configparser.ConfigParser`.
 
     It loads the configuration into a pure python dictionary, which can be
     modified with the method `self.convert`. This method takes the arguments
@@ -474,19 +472,16 @@ class Config:
     # ========== #
 
     def convert(self, section, option, value):
-        """Method does simply nothing here and return the arguments untouched.
-        But this can be overridden in a subclass (derived class).
-        """
+        """Return the arguments untouched; override it in a subclass."""
         return section, option, value
 
     def load(self, filenames, update=False, encoding=CFGFILE_ENCODING):
-        """Load the configuration from the given `list` of ``filenames`` with
-        the given ``encoding``. If ``encoding`` is `None` the default platform
-        encoding is used. The files will be loaded one after each other. E.g the
-        first can be the default configuration, while the others are specified
-        configurations, which may contain only the divergent options. The files
-        are read in the given order, with last value found taking precedence
-        over values read earlier.
+        """Load the configuration from a list of ``filenames``.
+
+        If ``encoding`` is None, the default platform encoding is used. The
+        files are loaded one after the other, e.g. first the default
+        configuration, then specific ones with only the divergent options; the
+        last value found takes precedence.
 
         The configuration format must be the same as it is needed for the class
         `configparser.ConfigParser`. Option values are interpreted as Python

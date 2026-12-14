@@ -1,6 +1,4 @@
-"""Print messages encoding save. It is also possible to printing during a time
-controlled output scheduler.
-"""
+"""Print messages encoding-safe, instantly or via a timed output scheduler."""
 
 import atexit
 import logging
@@ -77,9 +75,7 @@ class EchoingScheduler(threading.Thread):
 
 class FileWrapper:
     def __init__(self, file):
-        """Wraps the file writing inside a try-except clause for catching and
-        solving potential UnicodeEncodeErrors.
-        """
+        """Write to the file, resolving UnicodeEncodeErrors."""
         self.file = file
 
     def write(self, s):
@@ -97,8 +93,9 @@ class FileWrapper:
 
 def iecho(*objects, **kwargs):
     """Print the given objects instantly.
-    It uses python's standard print function, but encoded depending on the
-    stdout encoding. All arguments are equal to the standard print function.
+
+    It uses Python's print function, encoded for the stdout encoding. The
+    arguments are those of print.
     """
     kwargs["file"] = FileWrapper(kwargs.get("file", sys.stdout))
     print(*objects, **kwargs)
@@ -106,8 +103,9 @@ def iecho(*objects, **kwargs):
 
 def qecho(*objects, **kwargs):
     """Print the given objects queued.
-    It pipes the messages to the echoing scheduler and prints it combined and
-    scheduled. All arguments are equal to the standard print function.
+
+    It pipes the messages to the echoing scheduler, which prints them combined
+    and scheduled. The arguments are those of print.
     """
     global _echoingscheduler
     if _echoingscheduler is None:
@@ -117,9 +115,7 @@ def qecho(*objects, **kwargs):
 
 
 def join():
-    """Blocks until all unfinished messages in the echoing scheduler have been
-    processed.
-    """
+    """Block until the echoing scheduler has processed all messages."""
     if _echoingscheduler is None:
         return
     if not _echoingscheduler.echo_queue.empty():

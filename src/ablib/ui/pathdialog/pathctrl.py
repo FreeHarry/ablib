@@ -1,5 +1,6 @@
-"""Show and change paths in a scrolled button panel. Every part of the path is a
-button; the visited paths are kept in a path list.
+"""Show and change paths in a scrolled button panel.
+
+Every part of the path is a button; the visited paths are kept in a path list.
 
 Integrated from the predecessor library hhlib (module hhPathCtrl).
 """
@@ -34,9 +35,9 @@ def split_path(path):
 
 
 def is_part_of(parts, path):
-    """Return True if the path parts (see split_path) are the start of the path
-    or the same path. Unlike a string prefix '/home/a' isn't part of
-    '/home/ab'.
+    """Return True if the path parts (see split_path) start or equal the path.
+
+    Unlike a string prefix, '/home/a' isn't part of '/home/ab'.
     """
     if not path:
         return False
@@ -79,8 +80,9 @@ class PathEvent(wx.PyCommandEvent):
 class PopupPathlist(wx.Dialog):
     def __init__(self, parent, choices):
         """Popup path list to choose a path.
-        parent = parent window
-        choices = list of paths
+
+        :param parent: Parent window.
+        :param choices: List of paths.
         """
         super().__init__(parent, -1, style=wx.SIMPLE_BORDER)
         self.path = None
@@ -148,8 +150,9 @@ class PathPanel(wx.ScrolledWindow):
         style=wx.TAB_TRAVERSAL,
         name="scrolledpanel",
     ):
-        """A horizontal scrolled panel for the path buttons. Inspired from
-        'wx.lib.scrolledpanel.ScrolledPanel' and modified.
+        """A horizontally scrolled panel for the path buttons.
+
+        Modified from 'wx.lib.scrolledpanel.ScrolledPanel'.
         """
         super().__init__(parent, id, pos=pos, size=size, style=style, name=name)
         self.SetInitialSize(size)
@@ -157,9 +160,10 @@ class PathPanel(wx.ScrolledWindow):
     # ========== #
 
     def setup_scrolling(self, scroll_x=True, scroll_y=False):
-        """Set up the event handling necessary to handle scrolling properly. It
-        should be called, when the controls of the panel have been constructed
-        and thus the size of the scrolling area can be determined.
+        """Set up the event handling needed for proper scrolling.
+
+        Call it once the controls of the panel are constructed, so the size of
+        the scrolling area can be determined.
         """
         rate_x = 1 if scroll_x else 0
         rate_y = 1 if scroll_y else 0
@@ -214,17 +218,18 @@ class PathCtrl(wx.Panel):
         scrollmode=SCROLL_MODE_MOTION,
         num_of_paths=50,
     ):
-        """A control to allow the user to choose a path with the buttons of the
-        path panel. It saves the chosen paths in a path list.
-        parent = parent window
-        id = window id
-        path = the start path; None shows the drives
-        pathlist = list of last visited paths
-        highlight_colour = colour of the current path button; default is the
-                           system highlight colour. The text colour contrasts
-                           to it.
-        scrollmode = SCROLL_MODE_MOTION or SCROLL_MODE_LEFTRIGHT_DOWN
-        num_of_paths = max. number of paths in the path list
+        """A control to choose a path with the buttons of the path panel.
+
+        It saves the chosen paths in a path list.
+
+        :param parent: Parent window.
+        :param id: Window id.
+        :param path: Start path; None shows the drives.
+        :param pathlist: List of the last visited paths.
+        :param highlight_colour: Colour of the current path button; default is
+            the system highlight colour. The text colour contrasts with it.
+        :param scrollmode: SCROLL_MODE_MOTION or SCROLL_MODE_LEFTRIGHT_DOWN.
+        :param num_of_paths: Maximal number of paths in the path list.
         """
         super().__init__(parent, id, pos, size)
 
@@ -519,9 +524,10 @@ class PathCtrl(wx.Panel):
 
     def set_path(self, path, reset_last_index=True):
         """Set a new path.
-        path = the new path; None shows the drives
-        reset_last_index = reset the index of the last path. Important to go
-                           back in the path list.
+
+        :param path: New path; None shows the drives.
+        :param reset_last_index: Reset the index of the last path; needed to
+            go back in the path list.
         """
         if path is None:
             self.update_path(self.button_home, path)

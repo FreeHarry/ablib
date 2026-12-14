@@ -92,9 +92,9 @@ def get_line_format(indent=KEY_LENGTH):
 
 def update_header(headerlines, remove_tool_db_info=False):
     """Update the date and time in given header lines, if possible.
-    remove_tool_db_info = if True, ignores the keys for defining the tool db,
-                          shipped with the source txf-files
-                          (Tebis Version >= 4.0; TXF-Tool-Version >= 2.3)
+
+    :param remove_tool_db_info: Drop the keys that define the tool db shipped
+        with the source txf files (Tebis >= 4.0; TXF tool version >= 2.3).
     """
     newlines = []
     exp_file_keys = ("ExportFileUUID", "ExportFileName")
@@ -114,11 +114,12 @@ def update_header(headerlines, remove_tool_db_info=False):
 
 
 def get_part_start(obj, lform=None, multi_comment=False):
-    """Returns a buf of formatted STARTING lines of an object with lineend
-    obj = part or folder object
-    lform = line formatter
-    multi_comment = allow the adding of multiline comments to part start; else
-                    join all lines with an vertical bar (|)
+    """Return the formatted starting lines of an object, with line ends.
+
+    :param obj: Part or folder object.
+    :param lform: Line formatter.
+    :param multi_comment: Add multiline comments to the part start; otherwise
+        join all lines with a vertical bar (``|``).
     """
     if not lform:
         lform = obj.lformat
@@ -144,10 +145,11 @@ def get_part_start(obj, lform=None, multi_comment=False):
 
 
 def get_part_end(obj_or_name, close_part_typ, lform=None):
-    """Returns a buf of formatted ENDING lines of an object with lineend
-    obj_or_name = object or name string
-    close_part_typ = one of the close part id CLOSE_PART_TYP_*
-    lform = line formatter
+    """Return the formatted ending lines of an object, with line ends.
+
+    :param obj_or_name: Object or name string.
+    :param close_part_typ: One of the close part ids ``CLOSE_PART_TYP_*``.
+    :param lform: Line formatter.
     """
     if isinstance(obj_or_name, str):
         name = obj_or_name
@@ -165,15 +167,17 @@ def get_part_end(obj_or_name, close_part_typ, lform=None):
 
 
 def unquote_url_id(s, encoding=ENCODING):
-    """Replace "%xx" escapes by their single-character equivalent
-    encoding = encoding of the quoted string; default is cp1252 for txf-files
+    """Replace "%xx" escapes by their single-character equivalent.
+
+    :param encoding: Encoding of the quoted string; cp1252 for txf files.
     """
     return urllib.parse.unquote(s, encoding=encoding)
 
 
 def quote_url_id(s, encoding=ENCODING):
-    """Replace special characters in string using the "%xx" escape
-    encoding = encoding of the quoted string; default is cp1252 for txf-files
+    """Replace special characters in a string using the "%xx" escape.
+
+    :param encoding: Encoding of the quoted string; cp1252 for txf files.
     """
     return urllib.parse.quote(s, encoding=encoding)
 
@@ -253,10 +257,11 @@ class RenameChildError(Exception):
 
 class BaseData:
     def __init__(self, typ=None, name=None, desc=""):
-        """Represents the base structure for Part, Folder, Tree, etc. classes.
-        typ = the component typ
-        name = the component name
-        desc = the component description
+        """Represent the base structure of Part, Folder, Tree, etc.
+
+        :param typ: Component type.
+        :param name: Component name.
+        :param desc: Component description.
         """
         self.children = {}
 
@@ -287,10 +292,10 @@ class BaseData:
     # ========== #
 
     def iterate(self, recursive=False, path=()):
-        """Iterate over children and returns for each element a tuple
-        of (path, child).
-        recursive = if True, iterate recursive
-        path = prefix for path creation
+        """Iterate over the children; yield a (path, child) tuple per element.
+
+        :param recursive: Iterate recursively.
+        :param path: Prefix for the path creation.
         """
         for name, child in self.getchilditems():
             childpath = (*path, name)
@@ -340,8 +345,9 @@ class BaseData:
         return s
 
     def getdatadict(self, lowercase_keys=False):
-        """Returns the data, that holds vars and values, in an ordered dict.
-        Doubled vars gets an ascending id for each new key, like 'var-id'.
+        """Return the vars and values of the data as an ordered dict.
+
+        Doubled vars get an ascending id for each new key, like 'var-id'.
         """
         datadict = {}
         for var, value in self.getdata():
@@ -409,10 +415,11 @@ class BaseData:
         return self.children.pop(keyname)
 
     def setchild(self, name, child, update=True):
-        """Set a specific child
-        name = child name
-        child = the child object
-        update = if True, update exist child
+        """Set a specific child.
+
+        :param name: Child name.
+        :param child: Child object.
+        :param update: Update an existing child.
         """
         keyname = name.lower()
         if self.existchild(keyname):
@@ -440,8 +447,9 @@ class BaseData:
         return self.children.get(keyname, default)
 
     def updatechildren(self, child):
-        """Update children form other child object;
-        Note: Part and SupPart children will never updated!
+        """Update the children from another child object.
+
+        Children of a Part or SubPart are never updated.
         """
         if not isinstance(child, (Part, SubPart)):
             # Update children only if not part or subpart
@@ -464,10 +472,11 @@ class BaseData:
 
 class SubPart(BaseData):
     def __init__(self, typ=None, name=None, desc=""):
-        """Represents a subpart object, e.g. tool components
-        typ = the component typ
-        name = the component name
-        desc = the component description
+        """Represent a subpart object, e.g. tool components.
+
+        :param typ: Component type.
+        :param name: Component name.
+        :param desc: Component description.
         """
         super().__init__(typ, name, desc)
 
@@ -478,10 +487,11 @@ class SubPart(BaseData):
 
 class Part(BaseData):
     def __init__(self, typ=None, name=None, desc=""):
-        """Represents a part object, e.g. a tool, holder, set, etc.
-        typ = the component typ
-        name = the component name
-        desc = the component description
+        """Represent a part object, e.g. a tool, holder, set, etc.
+
+        :param typ: Component type.
+        :param name: Component name.
+        :param desc: Component description.
         """
         super().__init__(typ, name, desc)
         self.subparts = []
@@ -500,10 +510,11 @@ class Part(BaseData):
         return sorted(self.subparts, key=lambda x: x.getsortid())
 
     def appenddata(self, data, subpart=None):
-        """Append a data line to this object data or to a specific subpart data.
-        data = data line; a tuple like (key, value)
-        subpart = the subpart name; if a name was given and subpart exists, set
-                  new data line to this subpart
+        """Append a data line to this object or to a specific subpart.
+
+        :param data: Data line; a tuple like (key, value).
+        :param subpart: Subpart name; if given and the subpart exists, the
+            line goes to this subpart.
         """
         if self.subparts and subpart is not None:
             if USE_CACHE:
@@ -519,10 +530,11 @@ class Part(BaseData):
                 self.data.append(data)
 
     def appendcomment(self, desc, subpart=None):
-        """Append a comment to this object data or to a specific subpart data.
-        desc = comment string
-        subpart = the subpart name; if a name was given and subpart exists, set
-                  a comment to this subpart
+        """Append a comment to this object or to a specific subpart.
+
+        :param desc: Comment string.
+        :param subpart: Subpart name; if given and the subpart exists, the
+            comment goes to this subpart.
         """
         if self.subparts and subpart is not None:
             dataobj = self.subparts[subpart]
@@ -537,9 +549,10 @@ class Part(BaseData):
 
 class Folder(BaseData):
     def __init__(self, typ="Folder", name=None):
-        """Represents a folder object.
-        typ = the component typ; should normally always be 'Folder'
-        name = the component name
+        """Represent a folder object.
+
+        :param typ: Component type; normally always 'Folder'.
+        :param name: Component name.
         """
         super().__init__(typ, name)
 
@@ -552,10 +565,10 @@ class Tree(BaseData):
     # ========== #
 
     def __get_new_name(self, path, name):
-        """Returns a new non existing name to the given directory; add
-        contingently an index.
-        path = the directory path
-        name = the initial name; doubled names gets an ascending id
+        """Return a name not yet existing in the directory.
+
+        :param path: Directory path.
+        :param name: Initial name; doubled names get an ascending id.
         """
         newpath = (*path, name)
         if self.exist(newpath):
@@ -569,12 +582,12 @@ class Tree(BaseData):
         return newpath
 
     def __form_name(self, name, datadict, searchdict, pattern):
-        """Form a new name to the given pattern and replace variables to
-        corresponding values from datadict.
-        name = current name of object
-        datadict = holds vars and values from object
-        searchdict = holds the regular expressions to filter values
-        pattern = holds the name construction pattern
+        """Form a new name from the pattern, with variables from datadict.
+
+        :param name: Current name of the object.
+        :param datadict: Vars and values of the object.
+        :param searchdict: Regular expressions to filter values.
+        :param pattern: Name construction pattern.
         """
         if not pattern:
             return name
@@ -668,18 +681,18 @@ class Tree(BaseData):
             child.setsortid(i)
 
     def rename_parts(self, configp, path=(), log=False):
-        """Rename function for underlying Part names inside a specific path.
-        configp = a ConfigParser object. The structure must be like ...
-                  =============
-                  [Searcher]
-                  name = regular expression ('name' is the name of the searcher
-                                             and can be multi-used)
+        """Rename the underlying Part names inside a specific path.
 
-                  [Typ]
-                  pattern = string
-                  ...
-                  =============
-        log = ifTrue, prints the result
+        :param configp: ConfigParser object; see the structure below.
+        :param log: Print the result.
+
+        The ``name`` of a searcher can be used several times::
+
+            [Searcher]
+            name = regular expression
+
+            [Typ]
+            pattern = string
         """
         searchdict = {}
         for opt in configp.options("Searcher"):
@@ -719,8 +732,9 @@ class Tree(BaseData):
 
 class TxfFile:
     def __init__(self, fname):
-        """Initialize this class; it can read txf files.
-        fname = fname of txf-file
+        """Initialise a reader and writer for a txf file.
+
+        :param fname: Name of the txf file.
         """
         self.fname = fname
 
@@ -759,13 +773,13 @@ class TxfFile:
     def __is_end_obj(self, keypath, sep, key, values, lineno, line, bundle):
         """Return True if a line finishes a specific part.
 
-        keypath = current key path
-        sep = separator of line
-        key = key in line
-        values = values in line
-        lineno = line number of line
-        line = the current line
-        bundle = the current key, that signed a bundled object
+        :param keypath: Current key path.
+        :param sep: Separator of the line.
+        :param key: Key in the line.
+        :param values: Values in the line.
+        :param lineno: Line number of the line.
+        :param line: Current line.
+        :param bundle: Current key that marks a bundled object.
         """
         if key.startswith("End '"):
             if self.close_part_type == CLOSE_PART_TYP_T3_5:
@@ -793,9 +807,10 @@ class TxfFile:
         return key, values, orgkey, sep, orgvalues
 
     def __extract_value(self, lineno, line):
-        """Extract the value from current line
-        lineno = line number of line
-        line = the current line
+        """Extract the value from the current line.
+
+        :param lineno: Line number of the line.
+        :param line: Current line.
         """
         match = FIND_VALUE.search(line)
         if not match:
@@ -803,9 +818,10 @@ class TxfFile:
         return match.group(1)
 
     def __extract_value_and_desc(self, lineno, line):
-        """Extract the value and description from current line
-        lineno = line number of line
-        line = the current line
+        """Extract the value and description from the current line.
+
+        :param lineno: Line number of the line.
+        :param line: Current line.
         """
         match = FIND_NAME_AND_DESC.search(line)
         if not match:
@@ -817,8 +833,8 @@ class TxfFile:
     def iterate(self, recursive=False, path=()):
         """Iterate over the tree; yield a (path, child) tuple per element.
 
-        recursive = if True, iterate recursive
-        path = prefix for path creation
+        :param recursive: Iterate recursively.
+        :param path: Prefix for the path creation.
         """
         return self.lib.get(path).iterate(recursive, path)
 
@@ -830,8 +846,9 @@ class TxfFile:
             self.fname = fname  # set old fname; not reset by update
 
     def read(self, progressfunc=None):
-        """Read txf file.
-        progressfunc = see self.readfobj for more information
+        """Read the txf file.
+
+        :param progressfunc: See :meth:`readfobj`.
         """
         with open(self.fname, encoding=ENCODING) as fobj:
             self.readfobj(fobj, progressfunc)
@@ -839,8 +856,7 @@ class TxfFile:
     def readfobj(self, fobj, progressfunc=None):
         """Read the txf file object and save all parts in a Tree instance.
 
-        progressfunc = expects a function with one argument
-                       calling => progressfunc(buffer length)
+        :param progressfunc: Function called as ``progressfunc(buffer length)``.
         """
 
         # Set filename new, in case of fobj-name is unequal to initialized fname
@@ -1012,21 +1028,18 @@ class TxfFile:
     def write(self, fname=None, progressfunc=None, tool_db=TOOL_DB_AUTO):
         """Write this object to the txf file 'self.fname'.
 
-        fname = new txf filename; if given, it replaces 'self.fname'
-        progressfunc = see self.writefobj for more information
-        tool_db = tool db template: TOOL_DB_AUTO (search the local Tebis
-                  installation) or the path of an empty Tebis tool db
+        A txf file of type Tool also gets a tool db (same name, '.tool'): a
+        copy of the source tool db, if there is one, else of the template
+        'tool_db'. An existing tool db is overwritten, unless it is the source.
 
-        A txf file of type Tool also gets a tool db (same name, '.tool'):
-        - the source tool db is copied, if there is one
-        - otherwise the template 'tool_db' is copied
-        An existing tool db is overwritten, unless it is the source itself.
-
-        Returns the path of the tool db, if it couldn't be written because
-        TOOL_DB_AUTO found no template; otherwise None.
-
-        Raises ToolDbMissingError before writing anything, if the template
-        path 'tool_db' doesn't exist.
+        :param fname: New txf filename; if given, it replaces 'self.fname'.
+        :param progressfunc: See :meth:`writefobj`.
+        :param tool_db: Tool db template: TOOL_DB_AUTO (search the local Tebis
+            installation) or the path of an empty Tebis tool db.
+        :return: Path of the tool db, if it couldn't be written because
+            TOOL_DB_AUTO found no template; otherwise None.
+        :raises ToolDbMissingError: Before writing anything, if the template
+            path 'tool_db' doesn't exist.
         """
         if self.lib is None:
             return None
@@ -1091,10 +1104,10 @@ class TxfFile:
         return None
 
     def writefobj(self, fobj, progressfunc=None, remove_tool_db_info=False):
-        """Write this object to given file object.
-        progressfunc = expects a function with one argument
-                       calling => progressfunc(increment)
-        remove_tool_db_info = see function update_header()
+        """Write this object to the given file object.
+
+        :param progressfunc: Function called as ``progressfunc(increment)``.
+        :param remove_tool_db_info: See :func:`update_header`.
         """
         curdir: tuple = ()
 
@@ -1162,13 +1175,15 @@ class TxfFile:
 
     def update_header(self, remove_tool_db_info=False):
         """Update the date and time in the current header.
-        remove_tool_db_info = see function update_header()
+
+        :param remove_tool_db_info: See :func:`update_header`.
         """
         self.header = update_header(self.header, remove_tool_db_info)
 
     def setheader(self, header):
-        """Set the current header and detect type and version info from it. The
-        method can handle a header string or a list of header lines.
+        """Set the current header and detect its type and version.
+
+        Accepts a header string or a list of header lines.
         """
         if isinstance(header, str):
             header = header.splitlines()
@@ -1211,17 +1226,19 @@ class TxfFile:
                 return
 
     def get_part_start(self, obj, lform=None):
-        """Returns a buf of formatted starting lines of an object with lineend
-        obj = part or folder object
-        lform = line formatter
+        """Return the formatted starting lines of an object, with line ends.
+
+        :param obj: Part or folder object.
+        :param lform: Line formatter.
         """
         multi_comment = self.close_part_type == CLOSE_PART_TYP_T3_5
         return get_part_start(obj, lform, multi_comment)
 
     def get_part_end(self, obj_or_name, lform=None):
-        """Returns a buf of formatted ending lines of an object with lineend
-        obj_or_name = object or name string
-        lform = line formatter
+        """Return the formatted ending lines of an object, with line ends.
+
+        :param obj_or_name: Object or name string.
+        :param lform: Line formatter.
         """
         return get_part_end(obj_or_name, self.close_part_type, lform)
 
@@ -1254,13 +1271,13 @@ def find_tool_db_template():
 
 
 def get_tool_db_source(source=None, template=TOOL_DB_AUTO):
-    """Return the file to copy as tool db of a txf file of type Tool: 'source',
-    if it exists, otherwise the template.
-    source = the tool db of the source txf file, if any
-    template = path of an empty Tebis tool db, or TOOL_DB_AUTO (also an empty
-               value) to search it with find_tool_db_template(); the result
-               is None, if no source and no template is found
-    Raises ToolDbMissingError, if the given template path doesn't exist.
+    """Return the file to copy as tool db: 'source' if it exists, else template.
+
+    :param source: Tool db of the source txf file, if any.
+    :param template: Path of an empty Tebis tool db, or TOOL_DB_AUTO (also an
+        empty value) to search it with :func:`find_tool_db_template`.
+    :return: The file, or None if no source and no template is found.
+    :raises ToolDbMissingError: If the given template path doesn't exist.
     """
     if source and os.path.exists(source):
         return source
@@ -1272,11 +1289,13 @@ def get_tool_db_source(source=None, template=TOOL_DB_AUTO):
 
 
 def provide_tool_db(db_fname, source=None, template=TOOL_DB_AUTO):
-    """Write the tool db 'db_fname' of a txf file of type Tool, as a copy of the
-    file get_tool_db_source() returns. A source equal to 'db_fname' is kept.
-    Returns None, or 'db_fname' if it wasn't written, because no source and
-    no template is found.
-    Raises ToolDbMissingError, if the given template path doesn't exist.
+    """Write the tool db 'db_fname' as a copy of :func:`get_tool_db_source`.
+
+    A source equal to 'db_fname' is kept.
+
+    :return: None, or 'db_fname' if it wasn't written because no source and
+        no template is found.
+    :raises ToolDbMissingError: If the given template path doesn't exist.
     """
     src_name = get_tool_db_source(source, template)
     if not src_name:
@@ -1291,9 +1310,10 @@ def provide_tool_db(db_fname, source=None, template=TOOL_DB_AUTO):
 
 
 def missing_tool_db_lines(db_fname, hint):
-    """Return the warning lines, if the tool db 'db_fname' wasn't written,
-    because no template was found.
-    hint = how to set the template in the app, e.g. "set it in the options"
+    """Return the warning lines for a tool db not written for lack of template.
+
+    :param hint: How to set the template in the app, e.g. "set it in the
+        options".
     """
     return [
         "Couldn't write the tool db beside the txf file!",

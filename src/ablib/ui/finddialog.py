@@ -81,8 +81,9 @@ class PseudoFindEvent:
 
 class FindService:
     def __init__(self, backward_buf_len=1000):
-        """Initialize the find service instance and offer find methods.
-        backward_buf_len = the buffer len for up (back) searching
+        """Initialise the find service, which offers find methods.
+
+        :param backward_buf_len: Buffer length for searching up (back).
         """
         self.backward_buf_len = backward_buf_len
 
@@ -141,13 +142,13 @@ class FindService:
     def do_find(
         self, text, finddata, start_loc, show_msg=True, encoding="utf-8"
     ):
-        """Execute finding in text to the given finddata and return an instance
-        of FindObj().
-        text = the text for finding. If given as bytes encoding is used.
-        finddata = the finddata instance
-        start_loc = the start location
-        show_msg = if True shows a no reference message if finding fails
-        encoding = the encoding, only if text was given as bytes
+        """Search the text as set in finddata; return a FindObj instance.
+
+        :param text: Text to search; bytes are decoded with encoding.
+        :param finddata: The finddata instance.
+        :param start_loc: Start location.
+        :param show_msg: Show a 'not found' message if the search fails.
+        :param encoding: Encoding, only for text given as bytes.
         """
         if isinstance(text, bytes):
             regex = self.get_re_object(finddata, encoding=encoding)
@@ -236,12 +237,13 @@ class FindObj:
         finddata: Any = None,
         eof=False,
     ):
-        """Initialize the findobject instance.
-        match = the match object
-        sel = the current selection span
-        regex = the regular expression
-        finddata = the finddata
-        eof = if True, then top or end of the text were skipped
+        """Initialise the find object.
+
+        :param match: Match object.
+        :param sel: Current selection span.
+        :param regex: Regular expression.
+        :param finddata: The finddata.
+        :param eof: True if the top or end of the text was passed.
         """
         self.match = match
         self.sel = sel
@@ -250,8 +252,9 @@ class FindObj:
         self.eof = eof
 
     def expand(self, template, encoding="utf-8"):
-        """Similar to match.expand in python's re module. If the regular
-        expression pattern is bytes the given encoding is used at expanding.
+        """Expand like match.expand of Python's re module.
+
+        A bytes pattern is expanded with the given encoding.
         """
         if not self.finddata.match_regular_expr or not self.regex.groups:
             return template
@@ -289,8 +292,9 @@ class FindData:
     }
 
     def __init__(self, **kwargs):
-        """Initialize the finddata instance.
-        kwargs = allows to set existing arguments
+        """Initialise the finddata instance.
+
+        :param kwargs: Values for existing attributes.
         """
         self.__dict__.update(self._default)  # first set default
         self.set_data(kwargs)
@@ -334,9 +338,7 @@ class FindData:
         self.__dict__.update(data)
 
     def set_find_string(self, value, maxnum=30):
-        """Set/add the given value as findstring at the first position in the
-        find history and reduce the history to the value maxnum.
-        """
+        """Put the find string first in the history, trimmed to maxnum."""
         if value:
             value in self.find_strings and self.find_strings.remove(value)
             self.find_strings.insert(0, value)
@@ -347,9 +349,7 @@ class FindData:
         self.find_strings = values[:maxnum]
 
     def set_replace_string(self, value, maxnum=30):
-        """Set/add the given value as replacestring at the first position in the
-        replace history and reduce the history to the value maxnum.
-        """
+        """Put the replace string first in the history, trimmed to maxnum."""
         value in self.repl_strings and self.repl_strings.remove(value)
         self.repl_strings.insert(0, value)
         del self.repl_strings[maxnum:]
@@ -374,12 +374,13 @@ class FindReplaceDialog(wx.Dialog):
         insel=False,
         title="",
     ):
-        """Opens the find replace dialog.
-        parent = the parent window
-        finddata = the finddata instance
-        replace = if True opens the replace panel right away
-        insel = if True, show the 'count/replace in selection' option
-        title = the window title
+        """Open the find/replace dialog.
+
+        :param parent: Parent window.
+        :param finddata: The finddata instance.
+        :param replace: Open the replace panel right away.
+        :param insel: Show the 'count/replace in selection' option.
+        :param title: Window title.
         """
         super().__init__(
             parent, -1, style=wx.DEFAULT_DIALOG_STYLE | wx.RESIZE_BORDER
@@ -462,10 +463,11 @@ class FindReplaceDialog(wx.Dialog):
 
 class FindReplacePanel(wx.Panel):
     def __init__(self, parent, replace=False, insel=False):
-        """Initialize a find replace panel
-        parent = the parent window (normally a wx.Notebook window)
-        replace = if True show a replace panel instead of a find panel
-        insel = if True, show the 'replace in selection' option
+        """Initialise a find/replace panel.
+
+        :param parent: Parent window, normally a wx.Notebook.
+        :param replace: Show a replace panel instead of a find panel.
+        :param insel: Show the 'replace in selection' option.
         """
         super().__init__(parent, -1, size=scaling.dlu(parent, (225, -1)))
 

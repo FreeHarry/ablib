@@ -1,5 +1,6 @@
-"""A file dialog to select dirs and/or files with the interface of wx.FileDialog
-and many additional features. See module pathdialog.
+"""File dialog for dirs and/or files with the interface of wx.FileDialog.
+
+It has many additional features; see module pathdialog.
 
 Integrated from the predecessor library hhlib (package hhPathDialog).
 """

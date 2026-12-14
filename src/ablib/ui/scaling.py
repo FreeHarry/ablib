@@ -7,9 +7,12 @@ REF_CHAR_HEIGHT = 19
 
 
 def dlu(win, value):
-    """Convert dialog units to pixels. Dialog units grow with the font.
-    win = the related window
-    value = a number or a size like (width, height); -1 will be preserved
+    """Convert dialog units to pixels.
+
+    Dialog units grow with the font.
+
+    :param win: Related window.
+    :param value: A number or a size like (width, height); -1 is preserved.
     """
     if isinstance(value, (int, float)):
         if value == -1:
@@ -29,10 +32,12 @@ def icon_size():
 
 
 def fit_notebook_pages(win, notebook):
-    """Enlarge the window after showing, if a notebook page is smaller than its
-    best size. GTK underestimates the height of the tabs.
-    win = the window, which was fitted to its sizer
-    notebook = the notebook within the window
+    """Enlarge the shown window if a notebook page is below its best size.
+
+    GTK underestimates the height of the tabs.
+
+    :param win: Window fitted to its sizer.
+    :param notebook: Notebook within the window.
     """
 
     def grow_after_show(evt):

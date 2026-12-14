@@ -62,8 +62,9 @@ _MAGIC_CHECK = re.compile("[*?[]")
 
 
 def parse_link(link):
-    """Return the own link as [name, origin] or None, if it is invalid. The
-    origin is an absolute path or a path relative to the current dir. The
+    """Return the own link as [name, origin], or None if it is invalid.
+
+    The origin is an absolute path or a path relative to the current dir. The
     formats 'type|name|path' and [type, name, path] of older versions are
     converted.
     """
@@ -126,8 +127,9 @@ class TextDropTarget(wx.TextDropTarget):
     # ========== #
 
     def OnDropText(self, x, y, data):
-        """Overwrites original wx-method. Only links of the own list are moved;
-        the dropped link takes the place of the target link.
+        """Override the wx method to move only links of the own list.
+
+        The dropped link takes the place of the target link.
         """
         source = self.parent.drag_link_index
         # The link list is filled again, so the marked row is gone
@@ -209,18 +211,18 @@ class PathDialog(wx.Dialog):
         style=OPEN,
         config=None,
     ):
-        """The constructor has the same arguments as wx.FileDialog plus config.
-        parent = parent window
-        message = the dialog title
-        defaultDir = the start dir; if None the drives are shown
-        defaultFile = the default file name (only for the save style)
-        wildcard = a list of (name, pattern) tuples or a wildcard string like
-                   "All files|*|Text|*.txt"
-        style = the dialog style flags (see the constants of this module)
-        config = a dict like object to keep the settings (options, own links,
-                 last visited paths and files). It is changed in place,
-                 when the dialog is closed. If None, the settings are only
-                 kept for the current session.
+        """Take the arguments of wx.FileDialog plus config.
+
+        :param parent: Parent window.
+        :param message: Dialog title.
+        :param defaultDir: Start dir; None shows the drives.
+        :param defaultFile: Default file name (only for the save style).
+        :param wildcard: List of (name, pattern) tuples or a wildcard string
+            like "All files|*|Text|*.txt".
+        :param style: Dialog style flags (see the constants of this module).
+        :param config: Dict-like object keeping the settings (options, own
+            links, last visited paths and files), changed in place when the
+            dialog closes. With None, the settings last for the session only.
         """
         super().__init__(
             parent,
@@ -1078,9 +1080,11 @@ class PathDialog(wx.Dialog):
         self.main_list.EditLabel(index)
 
     def __remove_paths(self, paths, allowundo):
-        """Delete the paths. On windows the windows shell dialog is used,
-        otherwise the user is asked and the paths are moved to the trash (if
-        possible and allowundo is True) or deleted permanently.
+        """Delete the paths.
+
+        On Windows the shell dialog is used; otherwise the user is asked and
+        the paths are moved to the trash (if possible and allowundo is True)
+        or deleted permanently.
         """
         if ospath.IS_WIN32:
             winnt.del2recycler(*paths, allowundo=allowundo, window=self)
@@ -1141,8 +1145,9 @@ class PathDialog(wx.Dialog):
 
     def insert_paths(self, evt, objects=None, move=None):
         """Copy or move the paths into the current dir.
-        objects = list of paths
-        move = if None, the cut state of the clipboard is used
+
+        :param objects: List of paths.
+        :param move: Move the paths; None uses the cut state of the clipboard.
         """
         if self.cur_dir is None or not objects:
             return
@@ -1223,9 +1228,7 @@ class PathDialog(wx.Dialog):
             del self.links[i]
 
     def add_path_to_links(self, evt, index):
-        """Create a link to the current dir (index is None) or to the item with
-        the link dialog
-        """
+        """Create a link to the current dir (index None) or item via dialog."""
         if index is None:
             path = self.cur_dir
             base = os.path.basename(path) or path
@@ -1244,8 +1247,10 @@ class PathDialog(wx.Dialog):
         return f"{origin}\n{linkdialog.describe(origin)}"
 
     def open_link(self, index):
-        """Open the link. The origin is evaluated: an absolute path is opened
-        directly, a relative path is searched from the current dir.
+        """Open the link.
+
+        An absolute origin is opened directly; a relative one is searched from
+        the current dir.
         """
         origin = self.links[index][1]
         if not linkdialog.is_absolute(origin):
@@ -1301,7 +1306,8 @@ class PathDialog(wx.Dialog):
 
     def update_link_list(self, select=None):
         """Fill the link list.
-        select = index of the link to select and scroll to
+
+        :param select: Index of the link to select and scroll to.
         """
         self.list3.DeleteAllItems()
         for row, (name, origin) in enumerate(self.links):
@@ -1328,8 +1334,9 @@ class PathDialog(wx.Dialog):
         return pathdata.IMG_MISSING
 
     def update_file_list(self, path=None):
-        """Update only the file list, but not the path control. To change the
-        path control use self.set_current_dir instead.
+        """Update only the file list, not the path control.
+
+        To change the path control, use self.set_current_dir instead.
         """
         self.cur_dir = self.normalize_dir(path)
         with wx.BusyCursor():
@@ -1352,9 +1359,10 @@ class PathDialog(wx.Dialog):
 
     def set_current_dir(self, dname, selnames=None, reset_last_index=True):
         """Set the current dir in the path control and update the file list.
-        dname = the dir; None shows the drives
-        selnames = the names, that should be selected
-        reset_last_index = see pathctrl.PathCtrl.set_path
+
+        :param dname: The dir; None shows the drives.
+        :param selnames: Names to select.
+        :param reset_last_index: See pathctrl.PathCtrl.set_path.
         """
         self.labels2select = list(selnames or [])
         self.panel.set_path(dname, reset_last_index)

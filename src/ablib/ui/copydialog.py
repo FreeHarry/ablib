@@ -29,9 +29,11 @@ class CopyDialog(wx.Dialog):
     _last_copy_info = None
 
     def __init__(self, parent, title, message=""):
-        """parent = parent window
-        title = dialog title
-        message = message to shown by the copy icon
+        """Create the copy dialog.
+
+        :param parent: Parent window.
+        :param title: Dialog title.
+        :param message: Message shown next to the copy icon.
         """
 
         super().__init__(
@@ -109,11 +111,14 @@ class CopyDialog(wx.Dialog):
     # ========== #
 
     def __search_paths(self, objects, dst, move):
-        """Search paths (folder or files) and return a tuple of new names
-        of objects, all founded folder and files, total size of founded objects.
-        objects = objects to copy (list of folder and files)
-        dst = The destination folder, in which to copy the objects
-        move = If True, objects will be move, not copy
+        """Search the paths (folders or files) to copy.
+
+        Return a tuple of the new object names, all found folders and files
+        and the total size of the found objects.
+
+        :param objects: Objects to copy (list of folders and files).
+        :param dst: Destination folder to copy the objects into.
+        :param move: Move the objects instead of copying them.
         """
         srcobj = []
         dstobj = []
@@ -184,8 +189,9 @@ class CopyDialog(wx.Dialog):
         return srcobj, dstobj, size
 
     def __build_new_name(self, name):
-        """Build a new name of existing folder or file.
-        name = verifying object
+        """Build a new name for an existing folder or file.
+
+        :param name: Object to verify.
         """
         ext = ""
         if os.path.isfile(name):
@@ -199,8 +205,9 @@ class CopyDialog(wx.Dialog):
 
     def __del_old_file(self, name, ignore_error=False):
         """Delete a file.
-        name = the name of file
-        ignore_error = if True, error will be ignored, else error will be raised
+
+        :param name: Name of the file.
+        :param ignore_error: Ignore errors, else raise them.
         """
         if not ignore_error:
             if os.path.exists(name):
@@ -222,9 +229,10 @@ class CopyDialog(wx.Dialog):
         return True
 
     def __set_copy_info(self, src, dst):
-        """Set infos in copy dialog.
-        src = sourcefile
-        dst = destination file
+        """Set the info in the copy dialog.
+
+        :param src: Source file.
+        :param dst: Destination file.
         """
         src = os.path.dirname(src)
         dst, base = os.path.split(dst)
@@ -269,9 +277,10 @@ class CopyDialog(wx.Dialog):
                 self.text4.SetLabel(msg)
 
     def __check_overwrite(self, src, dst):
-        """Test, whether file is existing. Ask to overwrite.
-        src = sourcefile
-        dst = destination file
+        """Test whether the file exists; ask to overwrite it.
+
+        :param src: Source file.
+        :param dst: Destination file.
         """
         # Test, to show replace dialog
         if self.replstate == wx.ID_YESTOALL:
@@ -316,9 +325,10 @@ class CopyDialog(wx.Dialog):
 
     def __copy_file(self, src, dst, move=False):
         """Copy file src to dst.
-        src = sourcefile (filename)
-        dst = destination file (filename)
-        move = If True, src will be move, not copy
+
+        :param src: Source file name.
+        :param dst: Destination file name.
+        :param move: Move src instead of copying it.
         """
         # Copy file
         try:
@@ -372,17 +382,19 @@ class CopyDialog(wx.Dialog):
             self.close_dialog()
 
     def move(self, objects, folder):
-        """Start process and move all files in objects to folder.
-        objects = list of folder or file objects
-        folder = destination folder
+        """Start the process and move all objects to the folder.
+
+        :param objects: List of folder or file objects.
+        :param folder: Destination folder.
         """
         return self.copy(objects, folder, move=True)
 
     def copy(self, objects, folder, move=False):
-        """Start process and copy or move all files in objects to folder.
-        objects = list of folder or file objects
-        folder = destination folder
-        move = If True, objects will be move, not copy
+        """Start the process and copy or move all objects to the folder.
+
+        :param objects: List of folder or file objects.
+        :param folder: Destination folder.
+        :param move: Move the objects instead of copying them.
         """
         self.Update()
         self.replstate = wx.ID_NO

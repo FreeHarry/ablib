@@ -1,5 +1,6 @@
-"""Build controller for projects. Used to build a distribution collection (that
-contains the different os-specific packages).
+"""Build the distribution collection of a project.
+
+The collection contains the different OS-specific packages.
 
 It is expecting the following files in the project directory:
 
@@ -65,9 +66,10 @@ clean_zipped_dirs = False
 
 @functools.cache
 def read_pyproject_toml(project_path: Path) -> dict:
-    """Read and return the content of the 'pyproject.toml' as a python
-    dictionary. It does not resolve any dynamics nor does it any other special
-    transformation, but just read and return it via `tomllib.load`.
+    """Return the content of 'pyproject.toml' as a dict.
+
+    It is read as is via `tomllib.load`, without resolving dynamic fields or
+    any other transformation.
     """
     tomlfile = Path(project_path, PYPROJECT_TOML)
     with open(tomlfile, "rb") as f:
@@ -85,8 +87,9 @@ def read_doc_config(make_py: Path) -> types.ModuleType:
 
 
 def print_cp_op(src: Path, dst: Path, base: Path) -> None:
-    """Print ``src`` and ``dst`` paths of a copy operation relative to the given
-    ``base`` root if possible. Otherwise the path is printed as it is.
+    """Print the ``src`` and ``dst`` paths of a copy operation.
+
+    The paths are relative to ``base`` if possible, else printed as they are.
     """
     try:
         src_rel = src.relative_to(base)
@@ -100,9 +103,7 @@ def print_cp_op(src: Path, dst: Path, base: Path) -> None:
 
 
 def copy_path(src: Path, dst: Path, clean: bool = False) -> None:
-    """Copy the given ``src`` to ``dst``. If ``clean`` is `True`, the
-    destination path is deleted/cleaned before starting the copy-operation.
-    """
+    """Copy ``src`` to ``dst``; with ``clean``, delete ``dst`` first."""
     if clean:
         remove_path(dst)
     if src.is_dir():
@@ -112,9 +113,7 @@ def copy_path(src: Path, dst: Path, clean: bool = False) -> None:
 
 
 def move_path(src: Path, dst: Path, clean: bool = False) -> None:
-    """Move the given ``src`` to ``dst``. If ``clean`` is `True`, the
-    destination path is deleted/cleaned before starting the move-operation.
-    """
+    """Move ``src`` to ``dst``; with ``clean``, delete ``dst`` first."""
     if clean:
         remove_path(dst)
     if src.is_dir():
@@ -136,8 +135,10 @@ def remove_path(*paths: Path) -> None:
 
 
 def zip_dir(zip_fname: Path, root_dir) -> None:
-    """Zip given ``root_dir`` on zipfile. If the module variable
-    ``clean_zipped_dirs`` is `True`, the directory is removed after archiving.
+    """Zip ``root_dir`` into a zip file.
+
+    If the module variable ``clean_zipped_dirs`` is True, the directory is
+    removed after archiving.
     """
     shutil.make_archive(
         str(zip_fname.with_suffix("")), "zip", root_dir=root_dir
@@ -148,9 +149,7 @@ def zip_dir(zip_fname: Path, root_dir) -> None:
 
 @contextmanager
 def perform_dist(project_path: Path) -> t.Generator:
-    """Context manager for the building operations. It also takes care of the
-    correct pre-settings and post-clean-ups.
-    """
+    """Run the build operations in the project path and clean up afterwards."""
     # We will store the current 'cwd', set the new 'cwd' to the project path,
     # and after building the distribution, we reset 'cwd' back to the original
     # one.
@@ -222,9 +221,7 @@ def create_iss_duplicate(project_path: Path, iss_file_org: Path) -> Path:
 
 
 def build_source_pkg(project_path: Path, output_path: Path) -> None:
-    """Build the source distribution (``sdist``) and the built distribution
-    (``wheel``).
-    """
+    """Build the source (``sdist``) and built (``wheel``) distributions."""
     print("Build sdist and wheel packages...")
     tomlfile = Path(project_path, PYPROJECT_TOML)
     if not tomlfile.exists():
@@ -246,8 +243,9 @@ def build_source_pkg(project_path: Path, output_path: Path) -> None:
 def build_winnt_pkg(
     project_path: Path, output_path: Path, zip: bool = False
 ) -> None:
-    """Build windows executable package and the installer according given paths.
-    If ``zip`` is `True`, the resulting 'winnt' folder is zipped too.
+    """Build the Windows executable package and the installer.
+
+    If ``zip`` is True, the resulting 'winnt' folder is zipped too.
     """
     if not IS_WINNT:
         return
@@ -309,9 +307,9 @@ def build_winnt_pkg(
 
 
 def build_doc(project_path: Path, fresh: bool = False) -> None:
-    """Build project documentation according given path in auto-mode. If
-    ``fresh`` is `True`, the build path is cleaned before generating the
-    documentation.
+    """Build the project documentation in auto mode.
+
+    If ``fresh`` is True, the build path is cleaned first.
     """
     print("Build documentation...")
     make_py = Path(project_path, DOCS_MAKE_PY)
@@ -341,8 +339,9 @@ def copy_doc(
     doc_type_pattern: str = "html*",
     zip: bool = False,
 ) -> None:
-    """Copy the documentation according given paths and type pattern. If ``zip``
-    is `True`, the resulting 'docs' folder is zipped too.
+    """Copy the documentation matching the type pattern.
+
+    If ``zip`` is True, the resulting 'docs' folder is zipped too.
     """
     print(f"Copy documentation based on type pattern '{doc_type_pattern}'...")
     make_py = Path(project_path, DOCS_MAKE_PY)
@@ -385,8 +384,9 @@ def copy_doc(
 def build(
     project_path: str | Path, output_path: str | Path = OUTPUT_PATH
 ) -> None:
-    """Build the distribution collection for project on the ``project_path``
-    within a versioned subdir on the given ``output_path``.
+    """Build the distribution collection of the project at ``project_path``.
+
+    It goes into a versioned subdir of ``output_path``.
     """
     project_path = Path(project_path).resolve()
     output_path = Path(project_path, output_path).resolve()

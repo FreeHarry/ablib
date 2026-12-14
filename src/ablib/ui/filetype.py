@@ -45,9 +45,10 @@ def correct_invalid_icon(index, size=(-1, -1)):
 
 
 def get_shell_icon(index, size=(-1, -1)):
-    """Returns a shell icon.
-    index = icon index or complete path
-    size = wanted iconsize as tuple, default is (-1, -1)
+    """Return a shell icon.
+
+    :param index: Icon index or complete path.
+    :param size: Wanted icon size as tuple; default is (-1, -1).
     """
     key = (index, *size)
     if key not in _icon_buf:
@@ -90,9 +91,11 @@ class IconPathError(Exception):
 
 class FileTyp:
     def __init__(self, name, islink=False, buffered=False):
-        """name = Filename or file extension
-        islink = specified icon as link
-        buffered = load icons buffered; it is faster but needs more RAM
+        """Hold the file type of a file name or extension.
+
+        :param name: File name or file extension.
+        :param islink: Show the icon as link.
+        :param buffered: Buffer the loaded icons; faster but needs more RAM.
         """
         self.name = name
         self.buffered = buffered
@@ -118,9 +121,10 @@ class FileTyp:
 
     def __get_icon(self, path, w, h):
         """Return the icon from path.
-        path = path to icon (also can be => path;iconnumber)
-        w = width
-        h = height
+
+        :param path: Path to the icon; may also be 'path;iconnumber'.
+        :param w: Width.
+        :param h: Height.
         """
         testpath = os.path.expandvars(path.split(";")[0])
         if os.path.isabs(testpath) and not os.path.exists(testpath):
@@ -145,11 +149,12 @@ class FileTyp:
         return icon
 
     def __add_icon_to_icon(self, icon1, icon2, w, h):
-        """Add an icon to another icon; combine these.
-        icon1 = first icon
-        icon2 = second icon
-        w = width
-        h = height
+        """Combine two icons into one.
+
+        :param icon1: First icon.
+        :param icon2: Second icon.
+        :param w: Width.
+        :param h: Height.
         """
         # Convert icon1 to bitmap 1
         main_bmp = wx.Bitmap(w, h)
@@ -253,8 +258,9 @@ class FileTyp:
             return self.get_open_command()
 
     def get_icon_path(self, from_iconfile=False):
-        """Return the optimized and corrected icon path from icon command.
-        from_iconfile = Load icon from iconfile too
+        """Return the optimised and corrected icon path from the icon command.
+
+        :param from_iconfile: Load the icon from the icon file too.
         """
         icon_path = self.get_icon_command()
         if icon_path is None:
@@ -291,10 +297,11 @@ class FileTyp:
         return icon_path
 
     def get_bitmap_from_extension(self, size=(-1, -1), from_iconfile=False):
-        """Return the bitmap connected with the file extension
-        size = Wanted iconsize as tuple, default is (-1, -1).
-               If not exist DEFAULT_ICON_FILE is return
-        from_iconfile = Load icon from iconfile too
+        """Return the bitmap connected with the file extension.
+
+        :param size: Wanted icon size as tuple; default is (-1, -1). Without
+            an icon, DEFAULT_ICON_FILE is returned.
+        :param from_iconfile: Load the icon from the icon file too.
         """
         icon = self.get_icon_from_extension(size, from_iconfile)
         bitmap = wx.Bitmap(size[0], size[1])
@@ -302,10 +309,11 @@ class FileTyp:
         return bitmap
 
     def get_icon_from_extension(self, size=(-1, -1), from_iconfile=False):
-        """Return the icon connected with the file extension
-        size = Wanted iconsize as tuple, default is (-1, -1).
-               If not exist DEFAULT_ICON_FILE is return
-        from_iconfile = Load icon from iconfile too
+        """Return the icon connected with the file extension.
+
+        :param size: Wanted icon size as tuple; default is (-1, -1). Without
+            an icon, DEFAULT_ICON_FILE is returned.
+        :param from_iconfile: Load the icon from the icon file too.
         """
         self.set_size(size)
         w, h = size

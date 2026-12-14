@@ -11,11 +11,13 @@ class ReplDialog(wx.Dialog):
     def __init__(
         self, parent, title, size=wx.DefaultSize, msg="", buttontext=()
     ):
-        """parent = parent window
-        title = dialog title
-        size = size for the dialog
-        msg = message to show on the textbox
-        buttontext = list with four strings to set the button texts
+        """Create the replace dialog.
+
+        :param parent: Parent window.
+        :param title: Dialog title.
+        :param size: Size of the dialog.
+        :param msg: Message shown in the text box.
+        :param buttontext: List of four button texts.
         """
         super().__init__(
             parent,

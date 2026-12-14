@@ -1,6 +1,4 @@
-"""The g11n (globalization) implements simplified, easy to use and prepackaged
-internationalization (i18n) and localization (l10n) support.
-"""
+"""Prepackaged globalisation: simple i18n and l10n support."""
 
 import contextlib
 import gettext
@@ -72,8 +70,8 @@ def init_locale(lang="", category=locale.LC_ALL):
 
 
 def init_translation(domain, localedir=None, languages=None, fallback=True):
-    """Initialize translation and return True if the language is found and set
-    according the given arguments.
+    """Initialise the translation; return True if the language is found.
+
     It installs the functions `_(), ngettext(), pgettext(), npgettext()` into
     the builtin namespace.
     """
@@ -87,9 +85,9 @@ def init_translation(domain, localedir=None, languages=None, fallback=True):
 
 
 def get_languages_from_file(path, default=(), sep=";"):
-    """Read languages from a specific language file and return it as a list
-    of languages. Before returning the list is extended at minimum to the
-    given default languages.
+    """Return the list of languages read from a language file.
+
+    The list is extended at least by the given default languages.
     """
     try:
         with open(path, encoding="utf-8") as f:
@@ -123,10 +121,11 @@ def get_wx_language_info(lang):
 
 class Translation:
     def __init__(self, langfile, localedir, domain):
-        """Sets the translation object.
-        langfile = path to the language config file
-        localedir = the directory of the locale folder
-        domain = the domain
+        """Set the translation object.
+
+        :param langfile: Path to the language config file.
+        :param localedir: Directory of the locale folder.
+        :param domain: Domain.
         """
         self.langfile = langfile
         self.localedir = localedir

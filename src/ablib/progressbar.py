@@ -18,9 +18,10 @@ def std_printer(value):
 
 
 class Value(float):
-    """Standard value container for representing numbers of the progressbar. The
-    properties convert bytes to the decimal units of ablib.ospath.SIZE_UNITS,
-    e.g. use '{c.mb:.1f}' in a template.
+    """Standard value container for the numbers of the progress bar.
+
+    The properties convert bytes to the decimal units of
+    ablib.ospath.SIZE_UNITS, e.g. use '{c.mb:.1f}' in a template.
     """
 
     @property
@@ -64,31 +65,26 @@ class Bar:
         value_container=Value,
         printer=std_printer,
     ):
-        """Prints a progress bar to a command line.
-        maxval = the maximal value
-        curval = the current value; that represented the actually state.
-                 Normally zero at initializing.
-        scope = the update scope of the progress bar that defines the number
-                of increments/updates
-        width = the width of the progress bar; if0 all other arguments
-                after it (except 'printer') are ignored and only a numeric
-                value is given to the printer
-        bar = exactly three characters (right sign, pointer, left sign)
-        prefix = the prefix string
-        suffix = the suffix string
-        end = the end string, if the progress is finish
-        template = template, that representing the complete progress bar.
-                   Possible fields are:
-                    bar = the bar string
-                    p = the current percentage value (float)
-                    c = the current size value (float)
-                    m = the maximal size value (float)
-                   According to the given 'value_container', you can also
-                   accessing the argument attributes of it (eg. 'c.mb').
-        value_container = a container for representing the output numbers.
-                          Must inherit from float or int.
-        printer = the printer that prints the progressbar output; default
-                  is sys.stdout
+        """Print a progress bar to a command line.
+
+        :param maxval: Maximal value.
+        :param curval: Current value, the actual state; normally zero at
+            initialisation.
+        :param scope: Update scope; the number of increments/updates.
+        :param width: Width of the bar; if 0, all following arguments except
+            'printer' are ignored and the printer gets a numeric value.
+        :param bar: Exactly three characters (right sign, pointer, left sign).
+        :param prefix: Prefix string.
+        :param suffix: Suffix string.
+        :param end: End string when the progress is finished.
+        :param template: Template of the complete progress bar. Fields: bar
+            (the bar string), p (current percentage, float), c (current size,
+            float), m (maximal size, float). The attributes of the
+            'value_container' are accessible too (e.g. 'c.mb').
+        :param value_container: Container for the output numbers; must
+            inherit from float or int.
+        :param printer: Printer of the progress bar output; default is
+            sys.stdout.
         """
         self.scope = scope
         self.width = width
@@ -105,9 +101,7 @@ class Bar:
     # ========== #
 
     def __reset_values(self, maxval=0, curval=0, **kwargs):
-        """Reset the progress bar values.
-        For the argument definition see the initializing of the class.
-        """
+        """Reset the progress bar values; arguments as in the class."""
         self.finalized = False
         self.cval = float(curval)  # current progress value
         self.mval = float(maxval)  # maximal progress value
@@ -117,9 +111,7 @@ class Bar:
         self.__dict__.update(kwargs)  # update/reset remaining attributes
 
     def __calc_pval(self, cval, mval):
-        """Calculate the percent value (%) from given current value and given
-        maximal value.
-        """
+        """Return the percentage of the current to the maximal value."""
         if mval:
             pval = 100.0 * (cval / mval)
             if pval > 100:
@@ -134,10 +126,11 @@ class Bar:
         """Add the value to the current progress state.
 
         Return True if the progress bar was actually updated, else False.
-        value = the given value to update the progress bar
-        incremental = if True, add the given value to the current state, else
-                      set the value absolute.
-        enforce = if True, it enforce the value setting/printing in any case
+
+        :param value: Value to update the progress bar with.
+        :param incremental: Add the value to the current state, else set it
+            absolute.
+        :param enforce: Set and print the value in any case.
         """
         if incremental:
             self.cval += float(value)
@@ -214,11 +207,11 @@ class Bar:
         return self.cval
 
     def finalize(self, msg=None):
-        """Finalize the progress bar, if it is necessary.
-        msg = the finalize message, added to the progressbar. If None, the
-              standard 'end' string from the class initialization is used.
-              The message is only output if the progressbar wasn't finalized
-              already.
+        """Finalise the progress bar if necessary.
+
+        :param msg: Final message added to the progress bar; None uses the
+            'end' string of the class. It is only output if the bar wasn't
+            finalised already.
         """
         self.nlev = self.cval  # equalize, because next step can't be triggered!
         self.set(0)  # first, try to finalize in the 'normal' way
@@ -232,11 +225,11 @@ class Bar:
 
 class GuiBar(Bar):
     def __init__(self, maxval=0, curval=0, scope=100, wxgauge=None):
-        """Prints a progress to a gui progress bar. For the argument definition
-        see the class Bar.
+        """Print the progress to a GUI progress bar.
 
-        Additional arguments:
-        wxgauge = set and initialize a wx.Gauge bar at once.
+        For the other arguments see the class Bar.
+
+        :param wxgauge: wx.Gauge bar to set and initialise at once.
         """
         super().__init__(
             maxval, curval, scope, 0, end=maxval, printer=lambda x: str(x)
@@ -248,9 +241,10 @@ class GuiBar(Bar):
             self.set_wxgauge(wxgauge)
 
     def reset(self, *args, **kwargs):
-        """Reset the gui progress bar. Here the scope is used as range, because
-        of the probable limited integer size of gui range.
-        For the argument definition see the initializing of the class.
+        """Reset the GUI progress bar; arguments as in the class.
+
+        The scope is used as range, because a GUI range may have a limited
+        integer size.
         """
         super().reset(*args, **kwargs)
         try:
@@ -260,19 +254,22 @@ class GuiBar(Bar):
             self.rangesetter = None
 
     def set_guibar(self, guibar, printer, rangesetter):
-        """Set and initialize the gui bar.
-        guibar = the gui bar window, e.g. wx.Gauge
-        printer = the gui bar printer, e.g. wx.Gauge.SetValue
-        rangesetter = the gui bar range setter, e.g. wx.Gauge.SetRange
+        """Set and initialise the GUI bar.
+
+        :param guibar: GUI bar window, e.g. wx.Gauge.
+        :param printer: GUI bar printer, e.g. wx.Gauge.SetValue.
+        :param rangesetter: GUI bar range setter, e.g. wx.Gauge.SetRange.
         """
         self.guibar = guibar
         self.printer = printer
         self.rangesetter = rangesetter
 
     def set_wxgauge(self, guibar):
-        """Set and initialize a wx.Gauge bar at once. The wx module has to be
-        loaded in one of the parent modules!
-        guibar = the wx.Gauge window
+        """Set and initialise a wx.Gauge bar at once.
+
+        The wx module has to be loaded in one of the parent modules!
+
+        :param guibar: wx.Gauge window.
         """
         wxyield = sys.modules["wx"].GetApp().Yield
 

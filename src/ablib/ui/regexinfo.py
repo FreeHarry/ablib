@@ -12,8 +12,9 @@ from ablib.ui import scaling, scrollmsgdialog, theme
 
 class InfoDialog(scrollmsgdialog.ScrolledMessageDialog):
     def __init__(self, parent):
-        """Shows an info window about regular expression using.
-        parent = parent window
+        """Show an info window about using regular expressions.
+
+        :param parent: Parent window.
         """
         super().__init__(
             parent,
@@ -40,9 +41,10 @@ class InfoDialog(scrollmsgdialog.ScrolledMessageDialog):
 
 class InfoButton(wx.StaticBitmap):
     def __init__(self, parent, size=(-1, -1)):
-        """Shows an regular info button.
-        parent = parent window
-        size = button size
+        """Show a regular expression info button.
+
+        :param parent: Parent window.
+        :param size: Button size.
         """
         bmp = wx.ArtProvider.GetBitmap(
             wx.ART_TIP, size=wx.Window.FromDIP(scaling.icon_size(), parent)

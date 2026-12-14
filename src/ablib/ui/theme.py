@@ -50,8 +50,9 @@ INDIC_SMART_HIGHLIGHT = 0
 
 
 def add_colors(colors):
-    """Register colors of an application.
-    colors = a dict like {name: (light theme, dark theme)}
+    """Register colours of an application.
+
+    :param colors: A dict like {name: (light theme, dark theme)}.
     """
     COLORS.update(colors)
 
@@ -101,8 +102,9 @@ def get_state():
 
 
 def set_fg(win, name):
-    """Set the foreground color of the window.
-    name = a name in COLORS or None to reset it to the default color
+    """Set the foreground colour of the window.
+
+    :param name: A name in COLORS, or None to reset to the default colour.
     """
     win.SetForegroundColour(get_color(name) if name else wx.NullColour)
 
@@ -119,7 +121,9 @@ def set_stc_colors(ctrl, styles=None):
     stored in the attribute 'theme_stc' for setting them again (e.g. after a
     font change). The selection uses the system highlight colors, the caret
     the attribute 'caret_color' of the control or the text color.
-    styles = a dict like {style number: style spec}, defined for a light theme
+
+    :param styles: A dict like {style number: style spec}, defined for a light
+        theme.
     """
     ctrl.theme_stc = styles or {}
     dark = is_dark()
@@ -216,15 +220,16 @@ def watch_system_theme(
     while running isn't reliable (e.g. native controls on Windows keep their
     theme), so it isn't done. The message waits for a quiet moment (no running
     process or open modal dialog, see 'restart.is_quiet').
-    frame = the main window
-    app_name = the application name for the message
-    restart_func = an optional function, which closes the application for
-        restarting it (see 'restart.offer'); then the message offers to restart
-        now
-    is_busy = see 'restart.is_quiet'
-    option = the theme option of the application (see THEMES); the system
+
+    :param frame: Main window.
+    :param app_name: Application name for the message.
+    :param restart_func: Optional function that closes the application for
+        restarting it (see 'restart.offer'); then the message offers to
+        restart now.
+    :param is_busy: See 'restart.is_quiet'.
+    :param option: Theme option of the application (see THEMES); the system
         theme is watched only with "system", a fixed light or dark theme
-        doesn't change with it
+        doesn't change with it.
     """
     if option != "system" and option in THEMES:
         return

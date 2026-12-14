@@ -30,15 +30,17 @@ class MsgDlg(wx.Dialog):
         style=wx.OK | wx.CANCEL,
         bmp=None,
     ):
-        """parent = parent window
-        message = message text
-        caption = dialog caption title
-        checks = a list of tuples with (checkbox text, state) values
-        mutually_exclusive = given checkboxes are treated as mutually-exclusive
-        extra_buttons = a list of tuples like (wx.ID, button text); None can
-                        be used as a separator.
-        style =  like default wx.MessageDialog styles
-        bmp = a bitmap or a wx.ART_ style; if given it will be prioritized
+        """Create the message dialog.
+
+        :param parent: Parent window.
+        :param message: Message text.
+        :param caption: Dialog caption.
+        :param checks: List of (checkbox text, state) tuples.
+        :param mutually_exclusive: Treat the checkboxes as mutually exclusive.
+        :param extra_buttons: List of (wx.ID, button text) tuples; None is a
+            separator.
+        :param style: Like the wx.MessageDialog styles.
+        :param bmp: A bitmap or a wx.ART_ id; takes priority if given.
         """
         dlgstyle = wx.DEFAULT_DIALOG_STYLE | wx.RESIZE_BORDER
         if style & wx.STAY_ON_TOP:

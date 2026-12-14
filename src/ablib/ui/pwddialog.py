@@ -10,11 +10,12 @@ class PwdField(wx.Panel):
     def __init__(
         self, parent, password="", show_pwd=False, size=wx.DefaultSize
     ):
-        """Initialize a pwd field panel.
-        parent = parent window
-        password = password
-        show_pwd = if True initially shows the given password
-        size = size for the panel
+        """Initialise a password field panel.
+
+        :param parent: Parent window.
+        :param password: Password.
+        :param show_pwd: Show the password initially.
+        :param size: Size of the panel.
         """
         super().__init__(
             parent,
@@ -99,14 +100,15 @@ class PwdDialog(wx.Dialog):
         size=wx.DefaultSize,
         style=wx.DEFAULT_DIALOG_STYLE,
     ):
-        """Shows an password dialog.
-        parent = parent window
-        title = dialog title
-        password = password
-        message = message above the input control
-        pos = position for the dialog
-        size = size for the dialog
-        style = window styling flags
+        """Show a password dialog.
+
+        :param parent: Parent window.
+        :param title: Dialog title.
+        :param password: Password.
+        :param message: Message above the input control.
+        :param pos: Position of the dialog.
+        :param size: Size of the dialog.
+        :param style: Window style flags.
         """
 
         super().__init__(parent, -1, title, pos, size, style)

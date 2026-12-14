@@ -1,6 +1,4 @@
-"""A console implemented with a wx.TextCtrl; e.g. allows stdout and stderr
-output to text control and can also be made thread save.
-"""
+"""Console on a wx.TextCtrl, e.g. for stdout and stderr; can be thread-safe."""
 
 import logging
 import threading
@@ -19,9 +17,11 @@ def get_default_font(size=0, face_name="Consolas"):
 
 class Console(wx.TextCtrl):
     def __init__(self, parent, text, font=None, size=(-1, -1)):
-        """parent = parent class
-        text = default text of text control
-        font = default font of text control
+        """Create the console.
+
+        :param parent: Parent window.
+        :param text: Default text of the text control.
+        :param font: Default font of the text control.
         """
         super().__init__(
             parent,
@@ -85,10 +85,11 @@ class Console(wx.TextCtrl):
 
 class RedirectTextOut:
     def __init__(self, textctrl, thread_save=False):
-        """This class can redirect text to the given textctrl.
-        textctrl = the wx.TextCtrl
-        thread_save = if True, starts the redirect write-method wrapped in the
-                      wx.CallAfter() function.
+        """Redirect text to the given text control.
+
+        :param textctrl: The wx.TextCtrl.
+        :param thread_save: Wrap the redirecting write method in
+            wx.CallAfter().
         """
         self.textctrl = textctrl
         self.linebuffer = ""

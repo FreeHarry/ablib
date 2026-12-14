@@ -1,6 +1,7 @@
-"""Contains a specified wxPython listctrl implementation which is trimmed in
-principle to a virtual report list. It retrieves the data from a underlying
-data buffer, that is given when creating/updating the listctrl.
+"""A wx listctrl trimmed to a virtual report list.
+
+It retrieves the data from an underlying data buffer, given when creating or
+updating the listctrl.
 """
 
 import wx
@@ -14,9 +15,7 @@ EVT_LIST_ITEM_STATE_IMG_CHANGED = wx.PyEventBinder(wx.NewEventType(), 1)
 
 class StateImageChangedEvent(wx.PyCommandEvent):
     def __init__(self, win, item_id, state):
-        """This event class is used to process state image changes when the user
-        is clicking on it.
-        """
+        """Event for a state image change when the user clicks on it."""
         super().__init__(EVT_LIST_ITEM_STATE_IMG_CHANGED.typeId, win.GetId())
         self.win = win
         self.item_id = item_id
@@ -33,8 +32,9 @@ class StateImageChangedEvent(wx.PyCommandEvent):
 
 class DataAgent:
     def __init__(self, data, data_id):
-        """Agent between the user data and the listctrl item. This is mainly
-        used module-internally.
+        """Agent between the user data and the listctrl item.
+
+        This is mainly used module-internally.
         """
         self.data = data
 
@@ -51,9 +51,9 @@ class Column:
     def __init__(self, label, width, align, getter, sorter=None, image=None):
         """Contain column data and the item getter and sorter functions.
 
-        width = the initial width in dialog units (see 'scaling.dlu'), so it
+        :param width: Initial width in dialog units (see 'scaling.dlu'), so it
             follows the system font; negative values are wx flags (e.g.
-            wx.LIST_AUTOSIZE_USEHEADER)
+            wx.LIST_AUTOSIZE_USEHEADER).
         """
         self.label = label
         self.width = width
@@ -151,8 +151,9 @@ class VListCtrl(wx.ListCtrl):
     # ========== #
 
     def SetSmallImages(self, images):
-        """Overwrites original wx-method.
-        Sets a list of bitmap bundles, which is not visible in GetImageList.
+        """Set a list of bitmap bundles; overrides the wx method.
+
+        The bundles are not visible in GetImageList.
         """
         super().SetSmallImages(images)
         self.has_bundle_images = bool(images)
@@ -160,22 +161,16 @@ class VListCtrl(wx.ListCtrl):
 
     # The released parameter names differ from wx's
     def OnGetItemText(self, item_id, col):  # ty: ignore[lost-keyword-for-regular-parameter]
-        """Overwrites original wx-method.
-        Returns the item text on demand.
-        """
+        """Return the item text on demand; overrides the wx method."""
         data = self.get_data_from_index(item_id)
         return self.get_item_text_from_data(data, col)
 
     def OnGetItemAttr(self, item_id):  # ty: ignore[lost-keyword-for-regular-parameter]
-        """Overwrites original wx-method.
-        Returns the item attribute on demand.
-        """
+        """Return the item attribute on demand; overrides the wx method."""
         return self.get_item_attr(item_id)
 
     def OnGetItemImage(self, item_id):  # ty: ignore[lost-keyword-for-regular-parameter]
-        """Overwrites original wx-method.
-        Returns the item image on demand.
-        """
+        """Return the item image on demand; overrides the wx method."""
         if self.data_agent_state_images:
             itemdata = self.data_agents[item_id]
             return self.data_agent_state_images[itemdata.img_state]
@@ -291,8 +286,9 @@ class VListCtrl(wx.ListCtrl):
         self.Thaw()
 
     def set_auto_resize_columns(self, *cols):
-        """Set the columns for auto resizing. Negative values are allowed. If no
-        column is given auto resizing is disabled.
+        """Set the columns for auto resizing; negative values are allowed.
+
+        Without columns, auto resizing is disabled.
         """
         self.auto_resize_cols = []
         if cols:
@@ -307,11 +303,11 @@ class VListCtrl(wx.ListCtrl):
     # Sorting methods
 
     def column_sort_wrapper(self, dataagent, column_sorter):
-        """Represents a wrapper for the given column sorter. By default it calls
-        the column sorter with the data object of the data agent and if of type
-        string or bytes it does return the value in lowercase. Otherwise it
-        returns the pure value. This method allows additional sort key
-        manipulations on top of the given column sorter.
+        """Return the sort key of the column sorter for a data agent.
+
+        By default it calls the column sorter with the data object of the
+        data agent and lowercases a str or bytes value. Override it for
+        additional sort key manipulations on top of the column sorter.
         """
         data = dataagent.data
         value = column_sorter(data)
@@ -321,16 +317,17 @@ class VListCtrl(wx.ListCtrl):
             return value
 
     def set_sort_images(self, img_normal, img_reverse):
-        """Set the normal and reverse sort image. The images are numbers
-        representing the id in the associated imagelist.
+        """Set the normal and reverse sort image.
+
+        The images are ids in the associated imagelist.
         """
         self.sort_images = [img_normal, img_reverse]
 
     def set_sort_state(self, col, reverse=False):
-        """Set the sort state to the given column and reverse mode. If column
-        is None sorting will be disabled. The reverse mode can be True, False
-        or None. If it is None the column is sorted in natural order of the
-        referenced data objects.
+        """Set the sort state of the column and the reverse mode.
+
+        A column of None disables sorting. A reverse mode of None sorts the
+        column in the natural order of the referenced data objects.
         """
         if col is None:
             # Reset to default data order
@@ -406,14 +403,16 @@ class VListCtrl(wx.ListCtrl):
     # Image state methods used to set/get item specific check states
 
     def set_item_state_images(self, images):
-        """Set the item state images. This can be used to work with different
-        check states represented by these images.
+        """Set the item state images.
+
+        They can represent different check states.
         """
         self.data_agent_state_images = images
 
     def get_item_image_state(self, item_id):
-        """Return the image state to the given item_id. This is the position of
-        the current image within the initialized state images.
+        """Return the image state of the item_id.
+
+        This is the position of the current image within the state images.
         """
         return self.data_agents[item_id].img_state
 
@@ -644,8 +643,9 @@ class VListCtrl(wx.ListCtrl):
                 self.SetItemState(item_id, LIST_STATE_SELFOC, LIST_STATE_SELFOC)
 
     def ensure_selection_visible(self, ontop=True):
-        """Ensure the current selection is visible. If ontop is True the
-        selection is justified on top of the control.
+        """Ensure the current selection is visible.
+
+        If ontop is True, the selection is justified at the top of the control.
         """
         item_id = self.GetFirstSelected()
         if item_id != -1:
@@ -654,9 +654,9 @@ class VListCtrl(wx.ListCtrl):
             self.EnsureVisible(item_id)
 
     def post_item_selected_event(self, item_id=wx.NOT_FOUND):
-        """Generates a wx.EVT_LIST_ITEM_SELECTED event and post it directly.
-        If the given item_id == wx.NOT_FOUND it tries to find an already
-        selected item and post the first founded.
+        """Post a wx.EVT_LIST_ITEM_SELECTED event directly.
+
+        With item_id wx.NOT_FOUND it uses the first selected item.
         """
         evt = wx.ListEvent(wx.EVT_LIST_ITEM_SELECTED.typeId, self.GetId())
         evt.SetEventObject(self)
@@ -712,9 +712,9 @@ class VListCtrl(wx.ListCtrl):
         self.data_agents[item_id] = data_agent
 
     def get_item_attr(self, item_id, fgcolor=None, bgcolor=None, font=None):
-        """Return the item attribute to the given arguments. It stores the
-        attributes dynamically and avoids to create the same attribute always
-        again.
+        """Return the item attribute for the given arguments.
+
+        Attributes are cached, so the same one is never created twice.
         """
         if bgcolor is None and self.alternate_row_colors:
             # Show alternating row colors
@@ -775,9 +775,10 @@ class VListCtrl(wx.ListCtrl):
             self.ToggleWindowStyle(gridstyle)
 
     def get_default_zebra_color(self):
-        """Return the default alternating color according the current system
-        theme. It is (247, 247, 247) for black text on a white background, like
-        in wx.dataview.DataViewCtrl.
+        """Return the default alternating colour for the system theme.
+
+        It is (247, 247, 247) for black text on a white background, like in
+        wx.dataview.DataViewCtrl.
         """
         bg = wx.SystemSettings.GetColour(wx.SYS_COLOUR_LISTBOX)
         fg = wx.SystemSettings.GetColour(wx.SYS_COLOUR_LISTBOXTEXT)
@@ -787,8 +788,9 @@ class VListCtrl(wx.ListCtrl):
         )
 
     def enable_zebra_style(self, state=True, color1=None, color2=None):
-        """Show a zebra styled list if state is True. If no specific colors are
-        given default alternating colors are set.
+        """Show a zebra styled list if state is True.
+
+        Without colours, the default alternating colours are used.
         """
         if not state:
             self.alternate_row_colors = None
@@ -798,8 +800,9 @@ class VListCtrl(wx.ListCtrl):
     # ========== #
 
     def update_list(self, data=None, filter_func=None):
-        """Update the whole list and set the underlying data objects. The filter
-        function can be used to filter the given data before setting it.
+        """Update the whole list and set the underlying data objects.
+
+        The filter function can filter the data before it is set.
         """
         # Collect objects
         if data is not None:
@@ -822,9 +825,7 @@ class VListCtrl(wx.ListCtrl):
     # ========== #
 
     def append_virtual_item(self, dataobj, select=True):
-        """Append a new item referenced to the given data object and select it
-        if this flag is True.
-        """
+        """Append an item for the data object; select it if select is True."""
         data_id = 0
         if self.data_agents:
             data_id = max(d.id for d in self.data_agents) + 1
@@ -838,8 +839,9 @@ class VListCtrl(wx.ListCtrl):
         return item_id
 
     def insert_virtual_item(self, item_id, dataobj, select=True):
-        """Insert a new item at the given item index and referenced to the given
-        data object. Select it if this flag is True.
+        """Insert an item for the data object at the item index.
+
+        The item is selected if select is True.
         """
         data_id = 0
         if self.data_agents:
@@ -863,8 +865,6 @@ class VListCtrl(wx.ListCtrl):
         return item_id
 
     def delete_virtual_item(self, item_id):
-        """Delete the given item_id from the list and dereference the
-        data object.
-        """
+        """Delete the item_id from the list and dereference its data object."""
         self.DeleteItem(item_id)
         return self.data_agents.pop(item_id)

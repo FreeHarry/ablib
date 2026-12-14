@@ -1,6 +1,6 @@
-"""This is a python implementation of the default makefile that is built using
-sphinx-quickstart. It extends it with the additional builder ``auto`` and add
-the dependency of a python configuration file, named as ``make.py``.
+"""Python version of the sphinx-quickstart makefile, configured by make.py.
+
+It adds the builder ``auto`` and the Python configuration file ``make.py``.
 
 Build with ``auto`` builder using mode ``-b`` in ``sphinx-build``::
 
@@ -193,8 +193,9 @@ def auto_build(config):
 
 
 def build(make_py, *args):
-    """Build the documentation according the given ``make_py`` configuration
-    file and control the build process by the ``*args``.
+    """Build the documentation as configured in ``make_py``.
+
+    The ``*args`` control the build process.
 
     The builder ``auto`` is using the ``-b`` mode, while running sphinx-build.
     All other modes are using the ``-M`` mode (make-mode). For the differences,

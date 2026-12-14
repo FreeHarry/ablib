@@ -22,10 +22,11 @@ def conv_sec_to_time(sec, fmt="%a-%d-%b-%Y-%H:%M:%S", default="Unknown"):
 
 
 def get_dlg(parent, caption, pkg_info):
-    """Returns a message about dialog.
-    parent = the parent window.
-    caption = the caption of the dialog.
-    pkg_info = the package info dictionary as it is used in my own programs.
+    """Return an about dialog.
+
+    :param parent: Parent window.
+    :param caption: Caption of the dialog.
+    :param pkg_info: Package info dict, as used in the author's programs.
     """
     safe_pkg_info = _SafeDict(pkg_info)
     safe_pkg_info["buildtimestr"] = conv_sec_to_time(safe_pkg_info["build"])

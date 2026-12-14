@@ -84,9 +84,11 @@ def init_logging(
     logstream_fmt=None,
     title=None,
 ):
-    """Initialize logging to ``logstream`` (default: `sys.stdout`) and/or
-    ``logfile``. A value of `None` disables the one or the other; if both are
-    `None`, only the `log_collector` gets the messages.
+    """Initialise logging to ``logstream`` and/or ``logfile``.
+
+    ``logstream`` defaults to `sys.stdout`. A value of `None` disables the one
+    or the other; if both are `None`, only the `log_collector` gets the
+    messages.
 
     ``logstream_level`` and ``logfile_level`` set the loglevel separately,
     either as number or as level name (e.g. "info"). If ``level`` is given, it
@@ -180,16 +182,15 @@ def init_logging(
 
 
 def reset_log_collector():
-    """Remove all messages from the `log_collector`. The dict object stays the
-    same, so references to it remain valid.
+    """Remove all messages from the `log_collector`.
+
+    The dict object stays the same, so references to it remain valid.
     """
     log_collector.clear()
 
 
 def flatten_message(message):
-    """Return ``message`` without trailing whitespace and with all its newlines
-    replaced by `NEWLINE_SYMBOL`.
-    """
+    """Return ``message`` stripped at the end, newlines as `NEWLINE_SYMBOL`."""
     return REPLACE_NL_REGEX.sub(NEWLINE_SYMBOL, message.rstrip())
 
 
@@ -219,9 +220,10 @@ class RedirectStderrFileHandler:
 
     def __init__(self, header, caption, indent=0):
         """Special error logging IO agent acting as a file object.
-        header = The header line of the file.
-        caption = The caption of each logged error.
-        indent = A number; the indentation of each error message.
+
+        :param header: Header line of the file.
+        :param caption: Caption of each logged error.
+        :param indent: Indentation of each error message, a number.
         """
         self.header = header
         self.caption = caption
@@ -280,8 +282,9 @@ class RotatingFileHandlerWithHeader(logging.handlers.RotatingFileHandler):
         super().__init__(*args, **kwargs)
 
     def _open(self):
-        """Open the current base file with the (original) mode and encoding.
-        Return the resulting stream. Raise a `LogfileError` if that fails.
+        """Return the base file opened with the original mode and encoding.
+
+        :raises LogfileError: If opening fails.
         """
         try:
             f = super()._open()
@@ -293,9 +296,7 @@ class RotatingFileHandlerWithHeader(logging.handlers.RotatingFileHandler):
         return f
 
     def emit(self, record):
-        """Write the header again, if the file was cleared or deleted by another
-        program in between.
-        """
+        """Rewrite the header if another program cleared or deleted the file."""
         if self.stream:
             try:
                 if not os.stat(self.baseFilename).st_size:
@@ -309,8 +310,10 @@ class RotatingFileHandlerWithHeader(logging.handlers.RotatingFileHandler):
 
 
 class LogCollectorHandler(logging.Handler):
-    """Collect the flat messages of all records by level name in the module's
-    `log_collector`, e.g. to count errors at the end of a run.
+    """Collect the flat messages of all records by level name.
+
+    They go to the module's `log_collector`, e.g. to count errors at the end
+    of a run.
     """
 
     def emit(self, record):
@@ -335,13 +338,11 @@ class MultilineFormatter(logging.Formatter):
     ):
         """A multiline logging formatter based on logging.Formatter.
 
-        subsequent_indent = controls the subsequent indentation. It can be a
-                            number (int) that defines the indentation position
-                            or a regular expression pattern that measures
-                            the indentation length applying to the first line
-                            of the logging message.
-        multiline_marker = a marker string which should be added before each
-                           subsequent multi lines.
+        :param subsequent_indent: Indentation of subsequent lines: a number
+            (int) for the position, or a regex pattern that measures the
+            indentation on the first line of the message.
+        :param multiline_marker: Marker string added before each subsequent
+            line.
         """
         super().__init__(*args, **kwargs)
         self.set_subsequent_indent(subsequent_indent, multiline_marker)
@@ -363,9 +364,9 @@ class MultilineFormatter(logging.Formatter):
         self.multiline_marker = marker
 
     def format(self, record):
-        """This method extend the logging.Formatter.format. It process its
-        output and forms the multiline message according the options of this
-        formatter.
+        """Extend logging.Formatter.format to form the multiline message.
+
+        The output is shaped according to the options of this formatter.
         """
         output = super().format(record)
         if "\n" in output and (self.subsequent_indent or self.multiline_marker):
@@ -389,9 +390,10 @@ class MultilineFormatter(logging.Formatter):
 
 
 class LogfileFormatter(MultilineFormatter):
-    """Logfile formatter: a `MultilineFormatter`, which also adds the ``extra``
-    attributes ``insert_before`` and ``insert_after`` of a record around the
-    formatted output.
+    """Logfile formatter: a `MultilineFormatter` with text around the output.
+
+    It adds the ``extra`` attributes ``insert_before`` and ``insert_after`` of
+    a record around the formatted output.
     """
 
     def format(self, record):
@@ -410,8 +412,9 @@ class LogfileFormatter(MultilineFormatter):
 
 class _LogfileFormatterFilter(logging.Filter):
     def filter(self, record):
-        """Implement the attribute ``flat_message`` in the given ``record`` (see
-        `flatten_message`). Skip records with an empty message, unless they
+        """Set the attribute ``flat_message`` in ``record``.
+
+        See `flatten_message`. Skip records with an empty message, unless they
         carry an exception or stack info.
         """
         message = flatten_message(record.getMessage())

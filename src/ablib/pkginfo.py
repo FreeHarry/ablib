@@ -22,9 +22,10 @@ __all__ = [
 
 
 def find_pkg_data_files(data_map, subdir=""):
-    """Return the package data files as list of tuples where each of it contains
-    the complete source path of the data file and the relative destination
-    subpath within the package.
+    """Return the package data files as (source, destination subpath) tuples.
+
+    The source is the complete path of the data file; the destination subpath
+    is relative within the package.
 
     Given ``data_map`` is a dictionary like {root: [manifest-lines]}. The root
     can also be a tuple of (path, subdir). If subdir is empty or isn't given, no
@@ -60,9 +61,10 @@ def find_pkg_data_files(data_map, subdir=""):
 
 
 def find_pkg_data_files2(data_map, subdir=""):
-    """Return the package data files as list of tuples where each of it contains
-    the complete source path of the data file and the relative destination
-    subpath within the package.
+    """Return the package data files as (source, destination subpath) tuples.
+
+    The source is the complete path of the data file; the destination subpath
+    is relative within the package.
 
     Given ``data_map`` is a dictionary like {root: [pattern]}. The root can also
     be a tuple of (path, subdir). If subdir is empty or isn't given, no sub

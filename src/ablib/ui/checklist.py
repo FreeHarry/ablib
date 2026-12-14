@@ -1,5 +1,6 @@
-"""A check list with native checkboxes, which are scaled with the system. It
-offers the methods of wx.CheckListBox and sends wx.EVT_CHECKLISTBOX events.
+"""Check list with native checkboxes scaled with the system.
+
+It offers the methods of wx.CheckListBox and sends wx.EVT_CHECKLISTBOX events.
 """
 
 import wx

@@ -1,5 +1,6 @@
-"""The virtual list control of the path dialog, which shows the drives or the
-dirs and files of the current dir.
+"""Virtual list control of the path dialog.
+
+It shows the drives, or the dirs and files of the current dir.
 
 Integrated from the predecessor library hhlib (package hhPathDialog).
 """
@@ -28,8 +29,10 @@ _sortcols = {LABEL_MODE_DRIVE: (0, 1), LABEL_MODE_PATH: (0, 1)}
 
 
 def _sort_value(value):
-    """Return the sort key of a column value: None before numbers before other
-    values; text is compared case-insensitive
+    """Return the sort key of a column value.
+
+    None sorts before numbers, numbers before other values; text is compared
+    case-insensitively.
     """
     if value is None:
         return (0, 0)
@@ -63,11 +66,12 @@ def select_all(listctrl, mode=True):
 class _Column:
     def __init__(self, attr, label, width, align, sort_attr):
         """A column of the list control.
-        attr = the attribute of the shown value (see PathInfo.get)
-        label = the column label
-        width = the column width in DIP; it is updated by the user
-        align = the column alignment (wx.LIST_FORMAT_*)
-        sort_attr = the attribute of the sort value
+
+        :param attr: Attribute of the shown value (see PathInfo.get).
+        :param label: Column label.
+        :param width: Column width in DIP; updated by the user.
+        :param align: Column alignment (wx.LIST_FORMAT_*).
+        :param sort_attr: Attribute of the sort value.
         """
         self.attr = attr
         self.label = label
@@ -107,10 +111,11 @@ def _drive_columns():
 
 class PathListCtrl(wx.ListCtrl, listmix.ColumnSorterMixin):
     def __init__(self, parent, buf, style=0):
-        """A virtual list control to show drives or dirs and files.
-        parent = parent window
-        buf = the pathdata.DataBuffer
-        style = list control style; it contains the view (see VIEW_MASK)
+        """A virtual list control to show drives, or dirs and files.
+
+        :param parent: Parent window.
+        :param buf: The pathdata.DataBuffer.
+        :param style: List control style, including the view (see VIEW_MASK).
         """
         wx.ListCtrl.__init__(
             self, parent, -1, wx.DefaultPosition, wx.DefaultSize, style
@@ -152,15 +157,18 @@ class PathListCtrl(wx.ListCtrl, listmix.ColumnSorterMixin):
         return (pathdata.IMG_SORT_DOWN, pathdata.IMG_SORT_UP)
 
     def GetColumnSorter(self):
-        """Overwrites the method of wx.ColumnSorterMixin.
-        Returns the key function (not a compare function) to sort the items.
+        """Override wx.ColumnSorterMixin to return a sort key function.
+
+        It returns a key function, not a compare function.
         """
         return self.get_sort_key
 
     def SortItems(self, fnSortCallBack=None):
-        """Overwrites original wx-method. Sort the virtual items by the key
-        function 'fnSortCallBack' (default: get_sort_key) of the current sort
-        state. The selected and the focused objects are kept.
+        """Override the wx method to sort the virtual items.
+
+        The key function 'fnSortCallBack' (default: get_sort_key) of the
+        current sort state is used. The selected and the focused objects are
+        kept.
         """
         if self.cur_label_id is not None:
             self.sortcols[self.cur_label_id] = self.GetSortState()
@@ -240,8 +248,9 @@ class PathListCtrl(wx.ListCtrl, listmix.ColumnSorterMixin):
     # ========== #
 
     def get_sort_key(self, key):
-        """Return the sort key of the object with the given key for the current
-        sort column; dirs are before files (in ascending order)
+        """Return the sort key of the object for the current sort column.
+
+        Dirs come before files (in ascending order).
         """
         info = self.itemDataMap[key]
         sort_attr = self.columns[self._col].sort_attr
@@ -275,8 +284,9 @@ class PathListCtrl(wx.ListCtrl, listmix.ColumnSorterMixin):
 
     def update_list(self, objects, label_id):
         """Update the list with the given objects.
-        objects = list of PathInfo or DriveInfo objects
-        label_id = LABEL_MODE_DRIVE or LABEL_MODE_PATH
+
+        :param objects: List of PathInfo or DriveInfo objects.
+        :param label_id: LABEL_MODE_DRIVE or LABEL_MODE_PATH.
         """
         # Create maps
         self.itemDataMap = dict(enumerate(objects))

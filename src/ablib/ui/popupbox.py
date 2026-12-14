@@ -17,13 +17,13 @@ def get_screen_rect_to_windows(*windows):
 
 class ListBox(wx.Dialog):
     def __init__(self, parent, choices, rect=None, show_searchctrl=False):
-        """Shows a popup choice box.
-        parent = parent window
-        choices = a list of choices
-        rect = the rect of the popup window; -1 for width means, that the
-               window width is exactly like the width of parent window
-        show_searchctrl = if True, shows a search control at the bottom
-                          of the list
+        """Show a popup choice box.
+
+        :param parent: Parent window.
+        :param choices: List of choices.
+        :param rect: Rect of the popup window; a width of -1 takes the width
+            of the parent window.
+        :param show_searchctrl: Show a search control below the list.
         """
         super().__init__(parent, -1, style=wx.SIMPLE_BORDER)
 
@@ -114,9 +114,7 @@ class ListBox(wx.Dialog):
     # ========== #
 
     def idle(self, evt):
-        """Observe mouse clicks outside the popuplist and takes care to capture
-        these within the popuplist.
-        """
+        """Capture mouse clicks outside the popup list within the popup list."""
         ms = wx.GetMouseState()
         if (ms.LeftIsDown()) and self.IsShown():
             x1, y1 = ms.GetX(), ms.GetY()
@@ -155,15 +153,11 @@ class ListBox(wx.Dialog):
     # ========== #
 
     def get_selection(self):
-        """Returns the index of the selected item or wxNOT_FOUND if no item is
-        selected.
-        """
+        """Return the index of the selected item, or wxNOT_FOUND if none."""
         return self.index.get(self.choice, self.choice)
 
     def get_string_selection(self):
-        """Returns the label of the selected item or an empty string if no item
-        is selected.
-        """
+        """Return the label of the selected item, or an empty string if none."""
         if self.choice == wx.NOT_FOUND:
             return ""
         return self.choices[self.get_selection()]

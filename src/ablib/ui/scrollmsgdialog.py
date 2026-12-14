@@ -1,6 +1,4 @@
-"""Shows messages in a scrolled message dialog. Currently there are four types
-of text views possible: TEXT, STC, HTML, WEBVIEW
-"""
+"""Scrolled message dialog with the views TEXT, STC, HTML and WEBVIEW."""
 
 import os
 import sys
@@ -26,8 +24,9 @@ def set_clipbrd_text(text):
 
 class HtmlWindow(wx.html.HtmlWindow):
     def __init__(self, parent):
-        """HTML window for showing simple html text
-        parent = parent window
+        """HTML window for showing simple HTML text.
+
+        :param parent: Parent window.
         """
         super().__init__(parent, -1)
         self.SetBorders(5)
@@ -57,8 +56,9 @@ class HtmlWindow(wx.html.HtmlWindow):
 class StcTextCtrl(stc.StyledTextCtrl):
     def __init__(self, parent, size=wx.DefaultSize):
         """StyledTextCtrl window for showing code text.
-        parent = parent window
-        size = size for the dialog
+
+        :param parent: Parent window.
+        :param size: Size of the dialog.
         """
         super().__init__(parent, size=size, style=0)
         self.SetMarginWidth(1, 0)  # switch off margin typ 1
@@ -88,15 +88,16 @@ class ScrolledMessageDialog(wx.Dialog):
         size=None,
         style=wx.DEFAULT_DIALOG_STYLE | wx.RESIZE_BORDER,
     ):
-        """Shows an scrolled message dialog.
-        parent = parent window
-        title = dialog title
-        message = text to show on the textbox
-        msgmode = the message view mode (TEXT, STC, HTML, WEBVIEW)
-        readonly = True or False; default is True
-        pos = position for the dialog
-        size = size for the dialog; a default size is used if size is None
-        style = window styling flags
+        """Show a scrolled message dialog.
+
+        :param parent: Parent window.
+        :param title: Dialog title.
+        :param message: Text shown in the text box.
+        :param msgmode: Message view mode (TEXT, STC, HTML, WEBVIEW).
+        :param readonly: Make the text read-only; default is True.
+        :param pos: Position of the dialog.
+        :param size: Size of the dialog; None uses a default size.
+        :param style: Window style flags.
         """
 
         super().__init__(parent, -1, title, pos, style=style)
@@ -225,8 +226,9 @@ class ScrolledMessageDialog(wx.Dialog):
         self.Fit()
 
     def fit_to_html_page(self, max_part=2 / 3):
-        """Enlarge the dialog, so the html page fits without scrolling.
-        max_part = the maximal part of the screen size
+        """Enlarge the dialog so the HTML page fits without scrolling.
+
+        :param max_part: Maximal part of the screen size.
         """
         cell = self.textview.GetInternalRepresentation()
         if not cell:

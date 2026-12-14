@@ -34,8 +34,9 @@ def _retry(func):
 
 
 def set_data(data, flush=True):
-    """Set a wx.DataObject to the clipboard. Returns True if it was successful.
-    flush = if True, the data stays in the clipboard after the application exits
+    """Set a wx.DataObject to the clipboard; return True on success.
+
+    :param flush: Keep the data in the clipboard after the application exits.
     """
     clipboard = wx.TheClipboard
     if not _retry(clipboard.Open):
@@ -61,8 +62,9 @@ def get_data(data):
 
 
 def set_text(text, flush=True):
-    """Set the text to the clipboard. Returns True if it was successful.
-    flush = if True, the text stays in the clipboard after the application exits
+    """Set the text to the clipboard; return True on success.
+
+    :param flush: Keep the text in the clipboard after the application exits.
     """
     return set_data(wx.TextDataObject(text), flush)
 
@@ -107,8 +109,9 @@ def get_paths():
 
 def set_paths(paths, cut=False):
     """Set the paths to the clipboard.
-    paths = list of paths
-    cut = if True, the paths will be moved when inserted
+
+    :param paths: List of paths.
+    :param cut: Move the paths when they are inserted.
     """
     if ospath.IS_WIN32:
         winnt.set_paths_to_clipbrd(paths)

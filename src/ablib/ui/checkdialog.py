@@ -1,6 +1,6 @@
-"""Shows an dialog to show and check strings. Takes also int-objects or other
-types, that can be present as strings. CheckDialog.get_selection_objects returns
-the objects themselves.
+"""Dialog to show and check strings or objects shown as strings.
+
+CheckDialog.get_selection_objects returns the objects themselves.
 """
 
 import fnmatch
@@ -24,13 +24,15 @@ class CheckDialog(wx.Dialog):
         size=(-1, -1),
         style=0,
     ):
-        """parent = parent window
-        title = dialog title
-        text = text to show above the checkboxes
-        choices = list of strings or string representable objects
-        pos = position for the dialog
-        size = size for the dialog
-        style = dialog style
+        """Create the check dialog.
+
+        :param parent: Parent window.
+        :param title: Dialog title.
+        :param text: Text above the checkboxes.
+        :param choices: List of strings or objects representable as strings.
+        :param pos: Position of the dialog.
+        :param size: Size of the dialog.
+        :param style: Dialog style.
         """
         super().__init__(
             parent,

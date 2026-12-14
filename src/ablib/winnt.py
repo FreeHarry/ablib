@@ -33,10 +33,10 @@ logger = logging.getLogger(__name__)
 
 
 def get_drive_unc_map(swap=False):
-    """Return a dictionary, mapping the drive letters to their UNC share points.
-    swap = If is 'True' the mapping is done vice versa and the share points are
-           stored in lowercase. Is the same share point mapped to more than one
-           drive letter, the first one is taken.
+    """Return a dict mapping the drive letters to their UNC share points.
+
+    :param swap: Map vice versa, with the share points in lowercase; a share
+        point mapped to several drive letters takes the first one.
     """
     mapping = {}
     for drive in os.listdrives():
@@ -56,11 +56,11 @@ def get_drive_unc_map(swap=False):
 
 
 def unc_to_drive(path, surrogate=None):
-    """Ensure the drive part of the given path is a logical drive letter. If not
-    convert it from the UNC share point part before returning the path.
-    path = The path specified via an UNC share point
-    surrogate = The surrogate path which is returned in case of errors. If is
-                'None', the path is returned unchanged.
+    """Return the path with its UNC share point replaced by a drive letter.
+
+    :param path: Path specified via a UNC share point.
+    :param surrogate: Path returned in case of errors; with None, the path is
+        returned unchanged.
     """
     # Return it unchanged if path starts with a drive letter or is relative.
     if not os.path.normpath(path).startswith(r"\\"):
@@ -158,8 +158,9 @@ def get_link_target(path):
 
 
 def __open_clibbrd(flush=False):
-    """Open the clipboard. If it works, return True else False.
-    flush = if True, empties the clipboard after open it
+    """Open the clipboard; return True on success, else False.
+
+    :param flush: Empty the clipboard after opening it.
     """
     for _i in range(10):  # tries it 10 times to open if it failed!
         try:
@@ -188,8 +189,9 @@ def get_paths_from_clipbrd():
 
 
 def set_paths_to_clipbrd(paths, flush=True):
-    """Set the given list of pathnames to clipboard.
-    flush = if True, empties the clipboard before setting the paths
+    """Set the given list of pathnames to the clipboard.
+
+    :param flush: Empty the clipboard before setting the paths.
     """
     path_str = "\0".join(paths) + "\0\0"
     path_bytes = path_str.encode("utf_16_le")
@@ -204,8 +206,9 @@ def set_paths_to_clipbrd(paths, flush=True):
 
 
 def get_dropeffect_from_clipbrd():
-    """Get the current drag effect. Only successful on win32 platform!
-    Return values are (None=not found; 1|5=copy; 2=move)
+    """Return the current drag effect; only works on the win32 platform.
+
+    :return: None if not found, 1 or 5 for copy, 2 for move.
     """
     dropeffect = None
     if __open_clibbrd():
@@ -219,9 +222,10 @@ def get_dropeffect_from_clipbrd():
 
 
 def set_dropeffect_to_clipbrd(move=False, flush=False):
-    """Set the current drag effect. Only successful on win32 platform!
-    move = if True, set 'move' effect otherwise 'copy' effect
-    flush = if True, empties the clipboard before setting the dropeffect
+    """Set the current drag effect; only works on the win32 platform.
+
+    :param move: Set the 'move' effect, otherwise the 'copy' effect.
+    :param flush: Empty the clipboard before setting the drop effect.
     """
     dropeffect = (move and shellcon.DROPEFFECT_MOVE) or shellcon.DROPEFFECT_COPY
     if __open_clibbrd(flush=flush):
@@ -233,11 +237,12 @@ def set_dropeffect_to_clipbrd(move=False, flush=False):
 
 
 def del2recycler(*paths, **kwargs):
-    """Delete files/dirs to recycler with the win32 recycle method.
-    paths = pathnames as arguments
-    allowundo = allow undo; the paths are moved to the win32 recycler
-    silent = delete without user query
-    window = the current window or None
+    """Delete files/dirs with the win32 recycle method.
+
+    :param paths: Path names.
+    :param allowundo: Allow undo; the paths are moved to the recycle bin.
+    :param silent: Delete without user query.
+    :param window: Current window or None.
     """
     if not paths:
         return
@@ -272,11 +277,12 @@ def del2recycler(*paths, **kwargs):
 
 
 def insert2dir(*paths, **kwargs):
-    """Insert files/dirs to directory with the win32 copy method.
-    paths = pathnames as arguments
-    dir = the destination directory
-    do_move = if True move the paths, else copy it
-    window = the current window
+    """Insert files/dirs into a directory with the win32 copy method.
+
+    :param paths: Path names.
+    :param dir: Destination directory.
+    :param do_move: Move the paths, else copy them.
+    :param window: Current window.
     """
     if not paths:
         return
@@ -332,7 +338,8 @@ class Process:
         return os.getpid()
 
     def get_property_value(self, pid, property_name):
-        """Return the value to the given process id and property name.
+        """Return the value of the property name of the process id.
+
         See https://msdn.microsoft.com/en-us/library/aa394372(v=vs.85).aspx
         """
         process = self.proc2pid.get(pid)
@@ -378,9 +385,7 @@ class Process:
         return _collect(pid)
 
     def terminate(self, pid_or_name, exitcode=0):
-        """Terminate the given process with the given exitcode.
-        If something works wrong the error is returned.
-        """
+        """Terminate the process with the exit code; return any error."""
         try:
             if isinstance(pid_or_name, int):
                 pids = [pid_or_name]

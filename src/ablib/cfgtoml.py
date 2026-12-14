@@ -46,10 +46,10 @@ TABLE_OVERWRITE_PREFIX = "!"
 
 
 def expand_path(value):
-    """Converter for path values: return the `ConfigValue` data as `Path` with
-    the user and the environment variables expanded. A relative path is
-    resolved against the dir of its source file. An empty value results in
-    None.
+    """Convert a `ConfigValue` to a `Path`, user and variables expanded.
+
+    A relative path is resolved against the dir of its source file. An empty
+    value results in None.
     """
     if not value.data:
         return None
@@ -60,9 +60,11 @@ def expand_path(value):
 
 
 def create_user_config_template(fname, title):
-    """Create the configuration template ``fname`` with a comment header, if it
-    doesn't exist or is empty. Missing parent dirs are created.
-    title = the first header line, e.g. 'Myapp Configuration (User)'
+    """Create the template ``fname`` with a comment header if missing or empty.
+
+    Missing parent dirs are created.
+
+    :param title: First header line, e.g. 'Myapp Configuration (User)'.
     """
     fname = Path(fname)
     if fname.exists() and fname.stat().st_size:
@@ -117,11 +119,14 @@ class Config:
         converters=None,
         overwrite_prefix=TABLE_OVERWRITE_PREFIX,
     ):
-        """base_files = the default configuration file(s), which are always
-                     loaded before all others
-        converters = the converters; default is the class attribute CONVERTERS
-        overwrite_prefix = the prefix of table names, which overwrite a table
-                           as a unit
+        """Initialise the configuration.
+
+        :param base_files: Default configuration file(s), always loaded
+            before all others.
+        :param converters: Converters; default is the class attribute
+            CONVERTERS.
+        :param overwrite_prefix: Prefix of the table names that overwrite a
+            table as a unit.
         """
         self.base_files = list(base_files)
         self.converters = self.CONVERTERS if converters is None else converters
@@ -202,8 +207,9 @@ class Config:
 
     @property
     def org_map(self):
-        """The original config-values. If :meth:`load` didn't happen before, the
-        base configuration is loaded automatically.
+        """The original config values.
+
+        Without a previous :meth:`load`, the base configuration is loaded.
         """
         if not self._loaded:
             self.load()
@@ -211,9 +217,9 @@ class Config:
 
     @property
     def source_info(self):
-        """Maps each config-value to its source file (same structure as
-        ``org_map``). If :meth:`load` didn't happen before, the base
-        configuration is loaded automatically.
+        """Map each config value to its source file, structured as ``org_map``.
+
+        Without a previous :meth:`load`, the base configuration is loaded.
         """
         if not self._loaded:
             self.load()

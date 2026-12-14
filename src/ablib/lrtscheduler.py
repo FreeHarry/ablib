@@ -17,19 +17,19 @@ class TaskInterruption(Exception):
 
 
 class LrtScheduler(threading.Thread):
-    """This thread controls the scheduling of long running tasks. Each new task
-    is added to a queue. You can control if you want to execute all queueing
-    tasks one after the other or only the last of it within one loop interval.
+    """Thread scheduling long-running tasks.
+
+    Each new task is added to a queue. Either all queued tasks run one after
+    the other, or only the last one within one loop interval.
     """
 
     def __init__(self, skip_preceding=True, interval=0.1):
-        """Initialize the scheduler.
-        skip_preceding = if True all preceding tasks in the queue and within one
-                         loop interval will be skipped. Only the last task is
-                         executed. Otherwise all are executed one after the
-                         other.
-        interval = the schedule interval in seconds or fractions of it. If
-                   'skip_preceding' is False, it is ignored.
+        """Initialise the scheduler.
+
+        :param skip_preceding: Skip all preceding tasks queued within one loop
+            interval and run only the last; otherwise run all in order.
+        :param interval: Schedule interval in seconds or fractions of it;
+            ignored if 'skip_preceding' is False.
         """
         super().__init__()
 
@@ -95,9 +95,10 @@ class LrtScheduler(threading.Thread):
 
     def add(self, func, *args, **kwargs):
         """Add a new task to the scheduler queue.
-        func = the task function
-        args = task function arguments
-        kwargs = task function key arguments
+
+        :param func: Task function.
+        :param args: Task function arguments.
+        :param kwargs: Task function keyword arguments.
         """
         task = [func, False, args, kwargs]
         self.taskqueue.put(task)
@@ -107,9 +108,10 @@ class LrtScheduler(threading.Thread):
 
         It uses wx.CallAfter() internally. The wx module has to be loaded in
         one of the parent modules!
-        func = the task function
-        args = task function arguments
-        kwargs = task function key arguments
+
+        :param func: Task function.
+        :param args: Task function arguments.
+        :param kwargs: Task function keyword arguments.
         """
         task = [func, True, args, kwargs]
         self.taskqueue.put(task)
@@ -125,8 +127,9 @@ class LrtScheduler(threading.Thread):
         ``always`` is `True`. If the scheduler loop is already finished,
         nothing is done. Calling this function inside a long running task will
         break its execution.
-        always = if True, enforce to trigger an interruption
-        wx_yield = if True, call the equivalent wxPython function
+
+        :param always: Always trigger an interruption.
+        :param wx_yield: Call the equivalent wxPython function.
         """
         if not self.is_terminated:
             if wx_yield:
@@ -139,7 +142,8 @@ class LrtScheduler(threading.Thread):
 
     def terminate(self, timeout=0):
         """Terminate the task scheduler.
-        timeout = same meaning as in threading.Thread().join()
+
+        :param timeout: Same meaning as in threading.Thread().join().
         """
         # Put an empty task (None) on the queue to trigger the termination of
         # the scheduler loop.

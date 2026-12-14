@@ -152,16 +152,18 @@ add(
 
 class SourceNameScanner:
     def __init__(self, obj_start, obj_end, obj_arg_id=0, exclude=None):
-        """Scans python files for image names; its 'findall' method can be used
-        as filter function of 'find_imgnames'. The
-        filter should be defined to find complete objects, that represents
-        a python object structured in the ast tree!
+        """Scan Python files for image names.
 
-        obj_start = object start (str or regex); e.g. 'module.class.function('
-        obj_end = object end (str or regex); e.g. ')'
-        obj_arg_id = extracting argument; default is the first argument (0).
-                     Negative indices are allowed
-        exclude = excluding definition (str or regex); default is None
+        Its 'findall' method can be used as filter function of
+        'find_imgnames'. The filter should find complete objects, each a
+        Python object in the AST.
+
+        :param obj_start: Object start (str or regex); e.g.
+            'module.class.function('.
+        :param obj_end: Object end (str or regex); e.g. ')'.
+        :param obj_arg_id: Index of the argument to extract; default is the
+            first (0). Negative indices are allowed.
+        :param exclude: Exclusion definition (str or regex); default is None.
         """
         self.obj_start = obj_start
         self.obj_end = obj_end
@@ -241,12 +243,13 @@ class SourceNameScanner:
 
 
 def find_imgnames(dir_or_files, filtfuncs, add_fext="", ign_runscript=True):
-    """Returns a list with image names.
-    dir_or_files = dir with python files or python file names
-    filtfuncs = a list of filter functions; each must take as argument a file
-                object and have to return a list with image names
-    add_fext = set a file extension adding to founded image names
-    ign_runscript = ignore the running script for searching
+    """Return a list of image names.
+
+    :param dir_or_files: Dir with Python files, or Python file names.
+    :param filtfuncs: Filter functions; each takes a file object and returns
+        a list of image names.
+    :param add_fext: File extension to add to the found image names.
+    :param ign_runscript: Ignore the running script when searching.
     """
     pyfiles = []
     # Search python files
@@ -275,11 +278,12 @@ def find_imgnames(dir_or_files, filtfuncs, add_fext="", ign_runscript=True):
 
 
 def extract_images_from_zipfile(names, outputdir, zipsource, initialroot=""):
-    """Extract images from a zipfile.
-    names = list of image names
-    outputdir = name of the outputdir
-    zipsource = name of zipfile; get images from zip archive
-    initialroot = initial root for archive path names
+    """Extract images from a zip file.
+
+    :param names: List of image names.
+    :param outputdir: Name of the output dir.
+    :param zipsource: Name of the zip file the images come from.
+    :param initialroot: Initial root for archive path names.
     """
     with zipfile.ZipFile(os.path.expandvars(zipsource)) as fzip:
         for path in names:
@@ -299,9 +303,10 @@ def extract_images_from_zipfile(names, outputdir, zipsource, initialroot=""):
 
 def extract_images_from_path(names, outputdir, pathsource):
     """Extract images from a given path source.
-    names = list of image names
-    outputdir = name of the outputdir
-    pathsource = path to the source
+
+    :param names: List of image names.
+    :param outputdir: Name of the output dir.
+    :param pathsource: Path to the source.
     """
     pathsource = os.path.expandvars(pathsource)
     for path in names:
@@ -317,14 +322,15 @@ def extract_images_from_path(names, outputdir, pathsource):
 
 
 def build_image_db(paths, initialroot, outputfile, append=False, ign_fext=True):
-    """Creates a pyfile with embedded images.
-    paths = list of images
-    initialroot = image name will set relative to initialroot
-    outputfile = name of the python outputfile
-    append = ifTrue, append new images to (possibly) existing pyfile
-    ign_fext = ignore file extension in image names
+    """Create a Python file with embedded images.
 
-    The images can be svg files or other image types like png.
+    The images can be SVG files or other image types like PNG.
+
+    :param paths: List of images.
+    :param initialroot: Image names are set relative to it.
+    :param outputfile: Name of the Python output file.
+    :param append: Append new images to a possibly existing file.
+    :param ign_fext: Ignore the file extension in image names.
     """
     initialroot = initialroot or ""
     has_wildcard = re.compile(r"\*|\?|\[.+?\]")
@@ -390,8 +396,7 @@ def build_image_db(paths, initialroot, outputfile, append=False, ign_fext=True):
 
 
 def build_image_db_from_cfg(fname):
-    """Creates a pyfile with embedded images from the options in the given
-    config file ``fname``.
+    """Create a Python file with embedded images, as set in config ``fname``.
 
     Specification of the configfile::
 
@@ -445,9 +450,12 @@ def build_image_db_from_cfg(fname):
 
 
 def getimgdatastr(*names):
-    """Returns the image data as python source string: one base64 encoded tuple
-    of strings per image, named by the image base name.
-    names = file names as arguments or one list of files
+    """Return the image data as Python source string.
+
+    It holds one base64-encoded tuple of strings per image, named by the
+    image base name.
+
+    :param names: File names as arguments, or one list of files.
     """
     if len(names) == 1 and isinstance(names[0], (tuple, list)):
         names = names[0]

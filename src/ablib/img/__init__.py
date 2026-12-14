@@ -1,3 +1,4 @@
-"""Image handling: embedding images as python source (`embed`, no wx needed) and
-converting wx bitmaps, icons and art (`wxbmp`, needs wx).
+"""Image handling: embedding as Python source and converting wx bitmaps.
+
+`embed` needs no wx; `wxbmp` converts wx bitmaps, icons and art.
 """

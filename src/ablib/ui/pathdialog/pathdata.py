@@ -1,5 +1,7 @@
-"""Data objects of the path dialog: the information of a dir, a file or a drive
-and a buffer for the icons and file types.
+"""Data objects of the path dialog.
+
+The information of a dir, a file or a drive and a buffer for the icons and
+file types.
 
 Integrated from the predecessor library hhlib (package hhPathDialog).
 """
@@ -60,11 +62,13 @@ _ftypes = {}
 
 
 def get_attr_bits(name, st):
-    """Return the file attributes as bits (stat.FILE_ATTRIBUTE_*). On posix
-    they are built from the file mode: hidden (dot files), read only and
-    directory.
-    name = the file name
-    st = the os.stat_result of the file
+    """Return the file attributes as bits (stat.FILE_ATTRIBUTE_*).
+
+    On POSIX they are built from the file mode: hidden (dot files), read only
+    and directory.
+
+    :param name: File name.
+    :param st: The os.stat_result of the file.
     """
     if hasattr(st, "st_file_attributes"):
         return st.st_file_attributes
@@ -96,8 +100,9 @@ def get_time_str(sec):
 
 class DataBuffer:
     def __init__(self, size=(16, 16)):
-        """Hold the icon and file type data, as long as the module exists.
-        size = the current icon size
+        """Hold the icon and file type data as long as the module exists.
+
+        :param size: Current icon size.
         """
         self.size = tuple(size)
 
@@ -138,10 +143,11 @@ class DataBuffer:
 class PathInfo:
     def __init__(self, curdir, name, st, buf):
         """Present the path data of a dir or file.
-        curdir = the parent dir
-        name = the base name
-        st = the os.stat_result of the path
-        buf = the DataBuffer
+
+        :param curdir: Parent dir.
+        :param name: Base name.
+        :param st: The os.stat_result of the path.
+        :param buf: The DataBuffer.
         """
         self.buf = buf
         self.base = name
@@ -212,8 +218,9 @@ class PathInfo:
         return self.objType == OBJ_DIR
 
     def rename(self, newbase):
-        """Rename the path. Returns an error message if it failed.
-        newbase = the new base name
+        """Rename the path; return an error message if it fails.
+
+        :param newbase: New base name.
         """
         dname = os.path.dirname(self.path)
         if self.objType == OBJ_LINK:
@@ -241,8 +248,9 @@ class PathInfo:
 class DriveInfo:
     def __init__(self, path, kind):
         """Present the drive data.
-        path = the drive path (or mount point)
-        kind = the drive kind (see ablib.ospath.DRIVE_*)
+
+        :param path: Drive path or mount point.
+        :param kind: Drive kind (see ablib.ospath.DRIVE_*).
         """
         self.path = path
         self.objType = OBJ_DIR

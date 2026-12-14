@@ -1,6 +1,4 @@
-"""Shows a busy window with some extra functionality to the default from
-wxPython.
-"""
+"""Busy window with more features than the wxPython default."""
 
 import logging
 import threading
@@ -25,22 +23,23 @@ class BusyWindow(wx.Dialog):
         pos=None,
         transparency=None,
     ):
-        """Shows a busy window. If 'timeout' and 'no close_on_loosing_focus' not
-        given you must close/destroy the window for yourself!
+        """Show a busy window.
 
-        parent = parent window
-        msg = message to show in window
-        timeout = timeout in seconds to close the window. Is no timeout is
-                  given than the user itself must close the window.
-        show2mouse = is it True shows the window at current mouse position.
-                     Else center the window to parent or screen, if no parent
-                     was given
-        blocking = if blocking is True shows the window modal, else not
-        close_on_loosing_focus = close window immediately, if it loose her
-                                 focus
-        border = border size around the text
-        pos = shows the window at the given position
-        transparency = None or an alpha value between 0..255
+        Without 'timeout' and 'close_on_loosing_focus', the caller must close
+        or destroy the window!
+
+        :param parent: Parent window.
+        :param msg: Message to show in the window.
+        :param timeout: Timeout in seconds to close the window; without it,
+            the user must close the window.
+        :param show2mouse: Show the window at the mouse position, else centre
+            it on the parent, or on the screen without parent.
+        :param blocking: Show the window modal.
+        :param close_on_loosing_focus: Close the window as soon as it loses
+            focus.
+        :param border: Border size around the text.
+        :param pos: Position of the window.
+        :param transparency: None or an alpha value 0..255.
         """
         super().__init__(parent, -1, "", style=0)
 
@@ -106,9 +105,7 @@ class BusyWindow(wx.Dialog):
             logger.debug(err)
 
     def __close_window(self):
-        """Close the window at timeout, if that was given and not close on
-        losing focus
-        """
+        """Close the window at timeout, unless it closes on losing focus."""
         remain, interval = (self.timeout or float("inf")), 0.5
         while not self.__close and remain > 0:
             wx.CallAfter(self.SetFocus)
