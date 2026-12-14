@@ -1,40 +1,123 @@
-# ============================================================================ #
-# Author and Copyright © Harald Hanöfner
-# MIT License
-# ============================================================================ #
+"""Tests for ``ablib.ui.msgdialog``."""
 
-"""Contains tests to the designated module."""
-
-import unittest
-
+import pytest
 import wx
 
-from ablib.ui import msgdialog as msgdialog
-from tests.ui import wtc
+from ablib.ui import msgdialog
+from tests.ui.conftest import FakeEvent, click, gone, modal, pump
+
+EXTRA_ID = 7777
 
 
-class BaseTests(wtc.WidgetTestCase):
-    def test_msgdialog(self):
-        extra_buttons = [(wx.NewIdRef(), b) for b in ("Extra 1",)]
-        dlg = msgdialog.MsgDlg(
-            self.frame,
-            "Hello world! Juhu! Fine!",
-            "Info!",
-            checks=[("Save", 1), ("Delete", 0), ("Load", 1)],
-            extra_buttons=extra_buttons + [None],
-            style=wx.OK
-            | wx.YES_NO
-            | wx.CANCEL
-            | wx.CENTRE
-            | wx.ICON_INFORMATION,
-        )
-        dlg.set_buttons_style(wx.BU_EXACTFIT)
-        if wtc.SHOW_WIDGETS:
-            dlg.CenterOnScreen()
-            dlg.Show()
+def buttons(dlg):
+    return {
+        child.GetId(): child.GetLabel()
+        for child in dlg.GetChildren()
+        if isinstance(child, wx.Button)
+    }
 
 
-# ============================================================================ #
+def make(frame, **kwargs):
+    return msgdialog.MsgDlg(
+        frame,
+        "A fictional message",
+        "Info",
+        checks=[("Save", 1), ("Delete", 0), ("Load", 1)],
+        extra_buttons=[(EXTRA_ID, "Extra"), None, (1, None)],
+        **kwargs,
+    )
 
-if __name__ == "__main__":
-    unittest.main()
+
+def test_all_buttons(frame):
+    dlg = make(
+        frame,
+        style=wx.OK
+        | wx.YES_NO
+        | wx.CANCEL
+        | wx.HELP
+        | wx.CENTRE
+        | wx.STAY_ON_TOP
+        | wx.ICON_INFORMATION
+        | wx.NO_DEFAULT,
+    )
+    assert set(buttons(dlg)) == {
+        EXTRA_ID,
+        wx.ID_HELP,
+        wx.ID_OK,
+        wx.ID_YES,
+        wx.ID_NO,
+        wx.ID_CANCEL,
+    }
+    assert dlg.HasFlag(wx.STAY_ON_TOP)
+    dlg.set_buttons_style(wx.BU_EXACTFIT, wx.ALIGN_LEFT)
+    dlg.set_buttons_style()
+
+
+@pytest.mark.parametrize(
+    ("style", "bitmap"),
+    [
+        (wx.ICON_NONE, None),
+        (wx.ICON_ERROR | wx.OK_DEFAULT | wx.OK, wx.ART_ERROR),
+        (wx.ICON_QUESTION | wx.YES_NO | wx.YES_DEFAULT, wx.ART_QUESTION),
+        (wx.CANCEL | wx.CANCEL_DEFAULT, wx.ART_INFORMATION),
+    ],
+)
+def test_bitmaps(frame, style, bitmap):
+    dlg = msgdialog.MsgDlg(frame, "", style=style, bmp=bitmap)
+    panels = [c for c in dlg.GetChildren() if isinstance(c, wx.Panel)]
+    assert len(panels) == (bitmap is not None)
+    assert not [c for c in dlg.GetChildren() if isinstance(c, wx.StaticText)]
+
+
+def test_checkboxes(frame):
+    dlg = make(frame)
+    assert dlg.get_check_states() == [True, False, True]
+    assert dlg.get_check_box_state(1) is False
+    assert dlg.get_check_box(9) is None
+    with pytest.raises(AttributeError):
+        dlg.get_check_box_state(9)
+    dlg.get_check_box(1).SetValue(True)
+    dlg.check_box(
+        FakeEvent(IsChecked=True, GetEventObject=dlg.get_check_box(1))
+    )
+    assert dlg.get_check_states() == [True, True, True]
+
+
+def test_mutually_exclusive_checkboxes(frame):
+    dlg = make(frame, mutually_exclusive=True)
+    dlg.check_box(FakeEvent(IsChecked=False))
+    dlg.get_check_box(1).SetValue(True)
+    dlg.check_box(
+        FakeEvent(IsChecked=True, GetEventObject=dlg.get_check_box(1))
+    )
+    assert dlg.get_check_states() == [False, True, False]
+
+
+@pytest.mark.parametrize("button_id", [EXTRA_ID, wx.ID_OK, wx.ID_CANCEL])
+def test_modal_results(frame, button_id):
+    dlg = make(frame)
+    assert modal(dlg, lambda: click(dlg.FindWindowById(button_id, dlg))) == (
+        button_id
+    )
+
+
+def test_escape_closes(frame):
+    dlg = make(frame)
+
+    def escape():
+        evt = wx.KeyEvent(wx.wxEVT_CHAR_HOOK)
+        evt.SetKeyCode(wx.WXK_ESCAPE)
+        dlg.ProcessEvent(evt)
+
+    def other_key():
+        evt = FakeEvent(GetKeyCode=ord("a"))
+        dlg.keystroke_all(evt)
+        assert evt.skipped
+
+    assert modal(dlg, other_key, escape) == wx.ID_CANCEL
+
+
+def test_close_without_modal(frame):
+    dlg = make(frame)
+    click(dlg.FindWindowById(wx.ID_OK, dlg))
+    assert pump(lambda: gone(dlg))

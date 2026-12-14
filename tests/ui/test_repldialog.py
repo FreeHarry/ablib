@@ -1,26 +1,37 @@
-# ============================================================================ #
-# Author and Copyright © Harald Hanöfner
-# MIT License
-# ============================================================================ #
+"""Tests for ``ablib.ui.repldialog``."""
 
-"""Contains tests to the designated module."""
+import pytest
+import wx
 
-import unittest
-
-from ablib.ui import repldialog as repldialog
-from tests.ui import wtc
+from ablib.ui import repldialog
+from tests.ui.conftest import click, gone, modal, pump
 
 
-class BaseTests(wtc.WidgetTestCase):
-    def test_repldialog(self):
-        msg = ("WANT YOU REPLACE", "yourself", "WITH", "nothing?")
-        dlg = repldialog.ReplDialog(self.frame, "Replace?", msg="\n".join(msg))
-        if wtc.SHOW_WIDGETS:
-            dlg.CenterOnScreen()
-            dlg.Show()
+@pytest.mark.parametrize(
+    ("button", "result"),
+    [
+        ("btn1", wx.ID_YES),
+        ("btn2", wx.ID_YESTOALL),
+        ("btn3", wx.ID_NO),
+        ("btn4", wx.ID_NOTOALL),
+    ],
+)
+def test_buttons(frame, button, result):
+    dlg = repldialog.ReplDialog(frame, "Replace?", msg="Replace a with b?")
+    assert modal(dlg, lambda: click(getattr(dlg, button))) == result
 
 
-# ============================================================================ #
+def test_cancel_and_message(frame):
+    dlg = repldialog.ReplDialog(
+        frame, "Replace?", size=wx.Size(300, 200), buttontext="ABCD"
+    )
+    assert dlg.btn4.GetLabel() == "D"
+    dlg.set_message("New message")
+    assert dlg.st1.GetLabel() == "New message"
+    assert modal(dlg, lambda: dlg.Close()) == wx.ID_CANCEL
 
-if __name__ == "__main__":
-    unittest.main()
+
+def test_close_without_modal(frame):
+    dlg = repldialog.ReplDialog(frame, "Replace?")
+    click(dlg.btn1)
+    assert pump(lambda: gone(dlg))

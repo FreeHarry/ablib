@@ -1,69 +1,104 @@
-# ============================================================================ #
-# Author and Copyright © Harald Hanöfner
-# MIT License
-# ============================================================================ #
+"""Tests for ``ablib.ui.statusbar``."""
 
-"""Contains tests to the designated module."""
-
-import unittest
-
+import pytest
 import wx
 
-from ablib.ui import statusbar as statusbar
-from ablib.ui import theme
-from tests.ui import wtc
+from ablib.ui import statusbar, theme
+from tests.ui.conftest import FakeEvent, pump
 
 
-class BaseTests(wtc.WidgetTestCase):
-    def test_statusbar_with_state(self):
-        widths = [300, -1]
-        sb = statusbar.Statusbar(self.frame, 2, widths, state=True)
-        self.frame.SetStatusBar(sb)
-        self.assertEqual(widths, [300, -1])  # not changed
-        self.assertEqual(sb.GetFieldsCount(), 3)
+@pytest.fixture
+def bar(frame):
+    sb = statusbar.Statusbar(frame, 2, [300, -1], state=True)
+    frame.SetStatusBar(sb)
+    frame.SetSize(600, 200)
+    frame.Show()
+    pump(timeout=0.2)
+    return sb
 
-        sb.reposition()
-        panel = sb.get_state_panel()
-        rect = panel.GetRect()
-        self.assertEqual(rect.width, rect.height)  # circle
-        self.assertFalse(panel.AcceptsFocus())  # display only
-        field = sb.GetFieldRect(2)  # the state field
-        self.assertEqual(rect, field.Deflate(sb.FromDIP(2)))  # small gap
 
-        gauge = wx.Gauge(sb)
-        sb.set_child(1, gauge)
-        with self.assertRaises(statusbar.StatusbarError):
-            sb.set_child(2, wx.Gauge(sb))  # the state field
-        with self.assertRaises(statusbar.StatusbarError):
-            sb.set_child(3, wx.Gauge(sb))  # no field
+def test_state_field(bar):
+    assert bar.GetFieldsCount() == 3
+    bar.reposition()
+    panel = bar.get_state_panel()
+    rect = panel.GetRect()
+    assert rect.width == rect.height
+    assert not panel.AcceptsFocus()
+    assert not panel.AcceptsFocusFromKeyboard()
+    assert rect == bar.GetFieldRect(2).Deflate(bar.FromDIP(2))
+    panel.Refresh()
+    panel.Update()
 
-        sb.show_children(1, state=False)
-        sb.set_state(False)
-        self.assertEqual(panel.get_colour(), statusbar.default_state_colour(0))
+
+def test_states(bar):
+    panel = bar.get_state_panel()
+    bar.set_state(False)
+    assert panel.get_colour() == statusbar.default_state_colour(False)
+    bar.set_state(True)
+    assert panel.get_colour() == statusbar.default_state_colour(True)
+    bar.set_state(True, wx.BLUE)
+    assert panel.get_colour() == wx.BLUE
+
+
+@pytest.mark.parametrize("dark", [True, False])
+def test_default_state_colours(monkeypatch, wx_app, dark):
+    monkeypatch.setattr(theme, "is_dark", lambda: dark)
+    ready = statusbar.default_state_colour(True)
+    working = statusbar.default_state_colour(False)
+    if dark:
+        assert (ready, working) == (wx.Colour("#3CB371"), wx.Colour("#FF7373"))
+    else:
+        assert (ready, working) == (wx.GREEN, wx.RED)
+
+
+def test_children(bar):
+    gauge = bar.set_child(1, wx.Gauge(bar))
+    with pytest.raises(statusbar.StatusbarError, match="already a child"):
+        bar.set_child(1, wx.Gauge(bar))
+    for field in (2, -1):
+        with pytest.raises(statusbar.StatusbarError, match="invalid field"):
+            bar.set_child(field, wx.Gauge(bar))
+    sizer = wx.BoxSizer()
+    sizer.Add(wx.StaticText(bar, label="in sizer"))
+    bar.set_child(0, sizer)
+    assert bar.get_child(1) is gauge
+    bar.reposition()
+    assert gauge.GetRect() == bar.GetFieldRect(1)
+    point = bar.GetFieldRect(1).GetPosition() + wx.Point(1, 1)
+    assert bar.get_field_to_point(point) == 1
+    assert bar.get_child_to_point(point) is gauge
+    assert bar.get_field_to_point(wx.Point(-5, -5)) is None
+    bar.show_children(0, 1, state=False)
+    assert not gauge.IsShown()
+    bar.show_children(0, 1)
+    assert gauge.IsShown()
+
+
+def test_missing_child(frame):
+    sb = statusbar.Statusbar(frame)
+    with pytest.raises(statusbar.StatusbarError, match="hasn't a child"):
+        sb.get_child(0)
+    with pytest.raises(statusbar.StatusbarError, match="wasn't set"):
         sb.set_state(True)
-        self.assertEqual(panel.get_colour(), statusbar.default_state_colour(1))
-        sb.set_state(True, wx.BLUE)
-        self.assertEqual(panel.get_colour(), wx.BLUE)
-        if wtc.SHOW_WIDGETS:
-            self.frame.Show()
-
-    def test_default_state_colours(self):
-        ready = statusbar.default_state_colour(True)
-        working = statusbar.default_state_colour(False)
-        if theme.is_dark():
-            self.assertEqual(ready, wx.Colour("#3CB371"))
-            self.assertEqual(working, wx.Colour("#FF7373"))
-        else:
-            self.assertEqual(ready, wx.GREEN)
-            self.assertEqual(working, wx.RED)
-
-    def test_statusbar_without_state(self):
-        sb = statusbar.Statusbar(self.frame, 2)
-        with self.assertRaises(statusbar.StatusbarError):
-            sb.set_state(True)
 
 
-# ============================================================================ #
+def test_fit_fields(bar):
+    bar.SetStatusText("A fictional status", 0)
+    bar.set_child(1, wx.Gauge(bar, size=(50, 10)))
+    bar.fit_fields(0, 1, space=0)
+    assert bar.widths[0] == bar.GetTextExtent("A fictional status").Width
+    assert bar.widths[1] == 50
+    bar.fit_fields(0, minsize=400)
+    assert bar.widths[0] == 400
+    bar.fit_fields(0, maxsize=10)
+    assert bar.widths[0] == 10
 
-if __name__ == "__main__":
-    unittest.main()
+
+def test_size_events(bar):
+    evt = FakeEvent()
+    bar.size_change(evt)
+    assert bar.size_changed
+    assert evt.skipped
+    bar.idle(FakeEvent())
+    assert not bar.size_changed
+    bar.idle(FakeEvent())

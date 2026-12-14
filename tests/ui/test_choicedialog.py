@@ -1,29 +1,39 @@
-# ============================================================================ #
-# Author and Copyright © Harald Hanöfner
-# MIT License
-# ============================================================================ #
+"""Tests for ``ablib.ui.choicedialog``."""
 
-"""Contains tests to the designated module."""
+import pytest
+import wx
 
-import unittest
+from ablib.ui import choicedialog
+from tests.ui.conftest import click, gone, modal, pump
 
-from ablib.ui import choicedialog as choicedialog
-from tests.ui import wtc
+CHOICES = ["Africa", "Europe", "America", "Asia", 5]
 
 
-class BaseTests(wtc.WidgetTestCase):
-    def test_choicedialog(self):
-        choices = ["Africa", "Europe", "America", "Asia", "Australia"]
-        dlg = choicedialog.ChoiceDialog(
-            self.frame, "Hello world!", "Continents", choices
-        )
-        dlg.set_selection([1, 3])
-        if wtc.SHOW_WIDGETS:
-            dlg.CenterOnScreen()
-            dlg.Show()
+def test_selection(frame):
+    dlg = choicedialog.ChoiceDialog(frame, "Title", "Continents", CHOICES)
+    assert dlg.st1.GetLabel() == "Continents"
+    dlg.set_selection([1, 4])
+    assert list(dlg.get_selection()) == [1, 4]
+    assert dlg.get_selection_objects() == ["Europe", 5]
 
 
-# ============================================================================ #
+@pytest.mark.parametrize(
+    ("control", "event_type", "result"),
+    [
+        ("btn_ok", wx.wxEVT_BUTTON, wx.ID_OK),
+        ("lb1", wx.wxEVT_LISTBOX_DCLICK, wx.ID_OK),
+        ("btn_close", wx.wxEVT_BUTTON, wx.ID_CANCEL),
+    ],
+)
+def test_modal_results(frame, control, event_type, result):
+    dlg = choicedialog.ChoiceDialog(frame, "Title", size=(100, 50))
+    assert not hasattr(dlg, "st1")
+    assert modal(dlg, lambda: click(getattr(dlg, control), event_type)) == (
+        result
+    )
 
-if __name__ == "__main__":
-    unittest.main()
+
+def test_close_without_modal(frame):
+    dlg = choicedialog.ChoiceDialog(frame, "Title")
+    click(dlg.btn_close)
+    assert pump(lambda: gone(dlg))

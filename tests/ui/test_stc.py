@@ -1,25 +1,349 @@
+"""Tests for ``ablib.ui.stc``."""
+
+import pytest
+import wx
+from wx import stc as wxstc
+
+from ablib.ui import stc
+from tests.ui.conftest import FakeEvent, click, gone, modal, pump
+
+
+@pytest.fixture
+def editor(frame):
+    ctrl = stc.Stc(frame, size=(400, 300))
+    frame.SetSize(500, 400)
+    frame.Show()
+    pump(timeout=0.1)
+    return ctrl
+
+
+def key(code, ctrl=False, shift=False, alt=False):
+    return FakeEvent(
+        GetKeyCode=code, ControlDown=ctrl, ShiftDown=shift, AltDown=alt
+    )
+
+
+def test_words(editor):
+    editor.SetText("alpha beta_1 gamma.delta")
+    assert editor.is_word(0, 5)
+    assert not editor.is_word(0, 0)
+    assert not editor.is_word(1, 5)
+    assert not editor.is_word(0, 4)
+    assert editor.is_word(19, 24)
+    assert not editor.is_word(6, 12, checker=__import__("re").compile("x"))
+    editor.SetText("a\nb")
+    assert not editor.is_word(0, 3)
+    editor.SetText("alpha beta")
+    editor.GotoPos(8)
+    editor.select_word()
+    assert editor.GetSelectedText() == "beta"
+
+
+def test_selection_helpers(editor):
+    editor.SetText("one\ntwo\nthree\n")
+    editor.SetSelection(1, 6)
+    assert editor.get_selection_length() == 5
+    assert editor.get_select_lines() == [0, 1]
+    assert editor.get_select_text_lines(True) == ["one\n", "two\n"]
+    assert editor.GetSelection() == (0, 7)
+    editor.select_whole_line_to_pos(9)
+    assert editor.GetSelectedText() == "three"
+    assert editor.get_rect_selection_cols() is None
+    assert editor.get_visible_area()[0] == 0
+    editor.set_visible_area(0, 2)
+    editor.ensure_visible_intelligent()
+
+
+def test_rect_selection_cols(editor):
+    editor.SetText("abcd\nefgh\n")
+    editor.SetRectangularSelectionAnchor(1)
+    editor.SetRectangularSelectionCaret(8)
+    assert editor.get_rect_selection_cols() == (1, 3)
+    editor.SetRectangularSelectionAnchor(8)
+    editor.SetRectangularSelectionCaret(1)
+    assert editor.get_rect_selection_cols() == (1, 3)
+
+
+def test_smart_highlighting(editor):
+    editor.SetText("word other word\nwordy word\n")
+    editor.SetSelection(0, 4)
+    editor.visible_view_is_changed(True)
+    indic = editor.indicators[stc.INDIC_SMART_HIGHLIGHT]
+    assert indic[1:] == [(11, 4), (22, 4)]
+    editor.set_smart_highlighting(True, only_words=False)
+    indic = editor.indicators[stc.INDIC_SMART_HIGHLIGHT]
+    assert indic[1:] == [(11, 4), (16, 4), (22, 4)]
+    editor.AppendText("x")
+    editor.set_smart_highlighting(False)
+    assert editor.indicators == {}
+    editor.set_smart_highlighting(True)
+    editor.SetSelection(0, 20)
+    editor.visible_view_is_changed(True)
+    editor.SetSelection(1, 3)
+    editor.visible_view_is_changed(True)
+    assert editor.indicators == {}
+    editor.visible_view_is_changed()
+
+
+def test_smart_highlighting_breaks(editor, monkeypatch):
+    editor.SetText("word word word\n")
+    editor.SetSelection(0, 4)
+    original = editor.IndicatorFillRange
+
+    def fill_and_break(start, length):
+        original(start, length)
+        editor.break_smart_highlighting = True
+
+    monkeypatch.setattr(editor, "IndicatorFillRange", fill_and_break)
+    editor.set_smart_highlighting(True)
+    assert editor.indicators[stc.INDIC_SMART_HIGHLIGHT][1:] == [(5, 4)]
+
+
+def test_view_changes_later(editor):
+    editor.SetText("text")
+    editor.update_ui(FakeEvent())
+    editor.painted(FakeEvent())
+    assert editor.view_change_pending
+    assert pump(lambda: not editor.view_change_pending)
+    editor.set_show_matched_braces()
+    editor.update_ui(FakeEvent())
+
+
+def test_auto_margin_width(editor):
+    editor.SetText("x\n" * 2000)
+    editor.ScrollToLine(1990)
+    editor.set_line_num_margin_auto_width()
+    width = editor.GetMarginWidth(0)
+    editor.set_line_num_margin_auto_width()
+    assert editor.GetMarginWidth(0) == width
+
+
+def test_line_wrapping(editor):
+    editor.set_line_wrapping()
+    assert editor.GetWrapIndentMode() == wxstc.STC_WRAPINDENT_SAME
+    editor.set_line_wrapping(indentation=0)
+    assert editor.GetWrapIndentMode() == wxstc.STC_WRAPINDENT_FIXED
+    editor.set_line_wrapping(indentation=4)
+    assert editor.GetWrapStartIndent() == 4
+    editor.set_line_wrapping(False)
+    assert editor.GetWrapMode() == wxstc.STC_WRAP_NONE
+
+
+def test_bookmarks(editor):
+    editor.SetText("a\nb\nc\nd\n")
+    editor.jump_to_bookmark()
+    assert editor.GetCurrentLine() == 0
+    for line in (1, 3):
+        editor.margin_click(FakeEvent(GetMargin=1, GetPosition=line * 2))
+    editor.next_bookmark()
+    assert editor.GetCurrentLine() == 1
+    editor.keystroke_all(key(wx.WXK_F2))
+    assert editor.GetCurrentLine() == 3
+    editor.next_bookmark()
+    assert editor.GetCurrentLine() == 1
+    editor.keystroke_all(key(wx.WXK_F2, shift=True))
+    assert editor.GetCurrentLine() == 3
+    editor.margin_click(FakeEvent(GetMargin=1, GetPosition=2))
+    editor.previous_bookmark()
+    assert editor.GetCurrentLine() == 3
+    editor.delete_all_bookmarks()
+    assert editor.MarkerNext(0, 1) == -1
+
+
+def test_comment_block(editor):
+    editor.SetText("  a\n\nb\n")
+    editor.comment_block()
+    assert editor.GetText() == "  a\n\nb\n"
+    editor.set_comment_marker("# ")
+    editor.SetSelection(3, 6)
+    editor.keystroke_all(key(81, ctrl=True))
+    assert editor.GetText() == "  # a\n\n# b\n"
+    assert editor.GetSelection() == (5, 10)
+    editor.comment_block()
+    assert editor.GetText() == "  a\n\nb\n"
+
+
+def test_move_lines(editor):
+    editor.SetText("1\n2\n3\n")
+    editor.SetSelection(2, 2)
+    editor.keystroke_all(key(wx.WXK_DOWN, ctrl=True, shift=True))
+    assert editor.GetText() == "1\n3\n2\n"
+    assert editor.GetSelectedText() == "2"
+    editor.keystroke_all(key(wx.WXK_UP, ctrl=True, shift=True))
+    assert editor.GetText() == "1\n2\n3\n"
+    editor.SetSelection(0, 0)
+    editor.move_lines_up()
+    assert editor.GetText() == "1\n2\n3\n"
+    editor.SetSelection(6, 6)
+    editor.move_lines_down()
+    assert editor.GetText() == "1\n2\n3\n"
+    editor.keystroke_all(key(wx.WXK_F2, alt=True))
+
+
+def test_move_last_line_down_adds_newline(editor):
+    editor.SetText("1\n2\n3")
+    editor.SetSelection(2, 2)
+    editor.move_lines_down()
+    assert editor.GetText() == "1\n3\n2\n"
+
+
+def test_mark_next_and_previous(editor):
+    editor.SetText("foo bar foo bar")
+    editor.GotoPos(1)
+    assert editor.mark_next()
+    assert editor.GetSelection() == (8, 11)
+    assert editor.mark_next()
+    assert editor.GetSelection() == (0, 3)
+    assert editor.mark_prev()
+    assert editor.GetSelection() == (8, 11)
+    editor.SetSelection(4, 7)
+    assert editor.mark_prev()
+    assert editor.GetSelection() == (12, 15)
+    editor.SetSelection(12, 15)
+    assert not editor.mark_next(wrap=False)
+    editor.SetSelection(0, 3)
+    assert not editor.mark_prev(wrap=False)
+
+
+def test_matched_braces(editor):
+    for text, pos in [("(a)", 1), ("(a)", 0), ("(a", 0), ("ab", 1), ("", 0)]:
+        editor.SetText(text)
+        editor.GotoPos(pos)
+        editor.mark_matched_braces()
+
+
+def test_folding(editor):
+    editor.SetLexer(wxstc.STC_LEX_PYTHON)
+    editor.SetProperty("fold", "1")
+    editor.SetText("def a():\n    if x:\n        pass\n\ndef b():\n    pass\n")
+    editor.Colourise(0, -1)
+    editor.margin_click(
+        FakeEvent(GetMargin=2, GetPosition=0, GetShift=False, GetControl=False)
+    )
+    assert not editor.GetFoldExpanded(0)
+    editor.margin_click(
+        FakeEvent(GetMargin=2, GetPosition=0, GetShift=True, GetControl=False)
+    )
+    editor.fold_all()
+    editor.fold_all()
+    assert editor.expand_fold(0, True, force=True, vis_levels=2) > 0
+    assert editor.expand_fold(0, False, force=True) > 0
+    editor.margin_click(FakeEvent(GetMargin=0))
+
+
+def test_popup(editor, monkeypatch):
+    shown = []
+
+    def popup(menu, pos):
+        shown.append([item.GetItemLabelText() for item in menu.GetMenuItems()])
+        return True
+
+    monkeypatch.setattr(editor, "PopupMenu", popup)
+    editor.SetText("text")
+    editor.show_popup(FakeEvent(GetPosition=wx.Point(1, 1)))
+    editor.smart_highlighting = False
+    editor.SetSelection(0, 2)
+    editor.show_popup(FakeEvent(GetPosition=wx.Point(1, 1)))
+    assert "Smart highlighting only words" in shown[0]
+    assert "Smart highlighting only words" not in shown[1]
+    editor.extend_popup(None)
+
+
 # ============================================================================ #
-# Author and Copyright © Harald Hanöfner
-# MIT License
-# ============================================================================ #
-
-"""Contains tests to the designated module."""
-
-import unittest
-
-from ablib.ui import stc as stc
-from tests.ui import wtc
+# Modify digits
 
 
-class BaseTests(wtc.WidgetTestCase):
-    def test_stc_calc_dialog(self):
-        dlg = stc.CalcDlg(self.frame, "Modify Digits")
-        if wtc.SHOW_WIDGETS:
-            dlg.CenterOnScreen()
-            dlg.Show()
+class FakeCalcDlg:
+    operation = "+1"
+    ignore_minus = False
+    result = wx.ID_OK
+
+    def __init__(self, parent, title):
+        pass
+
+    def ShowModal(self):
+        return self.result
+
+    def get_operation(self):
+        return self.operation
+
+    def is_minus_ignore(self):
+        return self.ignore_minus
+
+    def Destroy(self):
+        pass
 
 
-# ============================================================================ #
+@pytest.mark.parametrize(
+    ("operation", "ignore_minus", "text", "expected"),
+    [
+        ("+1", False, "a1 b-2.50 c", "a2 b-1.50 c"),
+        ("*2", True, "a1 b-2.5", "a2 b-5.0"),
+        ("/2.00", False, "x4", "x2.00"),
+        # The counter fails after the first number: b"%s" % int raises
+        ("=5;2", False, "a1 b1 c1", "a5 b1 c1"),
+        ("=7", False, "a1 b1", "a7 b1"),
+        ("=", False, "a1", "a1"),
+        ("+x", False, "a1", "a1"),
+        ("+1", False, "none", "none"),
+    ],
+)
+def test_modify_digits(
+    editor, monkeypatch, operation, ignore_minus, text, expected
+):
+    monkeypatch.setattr(FakeCalcDlg, "operation", operation)
+    monkeypatch.setattr(FakeCalcDlg, "ignore_minus", ignore_minus)
+    monkeypatch.setattr(stc, "CalcDlg", FakeCalcDlg)
+    editor.SetText(text)
+    editor.modify_digits()
+    assert editor.GetText() == expected
 
-if __name__ == "__main__":
-    unittest.main()
+
+def test_modify_digits_in_selection(editor, monkeypatch):
+    monkeypatch.setattr(stc, "CalcDlg", FakeCalcDlg)
+    editor.SetText("1 1\n2 2\n3 3")
+    editor.SetSelection(6, 9)
+    editor.modify_digits()
+    assert editor.GetText() == "1 1\n2 3\n4 3"
+
+
+@pytest.mark.parametrize(
+    ("anchor", "caret", "expected"),
+    [
+        (2, 9, "1 2 1\n2 3 2\n3 3 3"),
+        # Selected upwards, the line below the rectangle changes too
+        (9, 2, "1 2 1\n2 3 2\n3 4 3"),
+    ],
+)
+def test_modify_digits_in_rectangle(
+    editor, monkeypatch, anchor, caret, expected
+):
+    monkeypatch.setattr(stc, "CalcDlg", FakeCalcDlg)
+    editor.SetText("1 1 1\n2 2 2\n3 3 3")
+    editor.SetRectangularSelectionAnchor(anchor)
+    editor.SetRectangularSelectionCaret(caret)
+    editor.modify_digits()
+    assert editor.GetText() == expected
+
+
+def test_modify_digits_cancelled(editor, monkeypatch):
+    monkeypatch.setattr(FakeCalcDlg, "result", wx.ID_CANCEL)
+    monkeypatch.setattr(stc, "CalcDlg", FakeCalcDlg)
+    editor.SetText("1")
+    editor.modify_digits()
+    assert editor.GetText() == "1"
+
+
+def test_calc_dialog(frame):
+    dlg = stc.CalcDlg(frame, "Modify digits")
+    dlg.textctrl1.SetValue(" 1,5 ")
+    dlg.cb1.SetValue(True)
+    assert dlg.get_operation() == "1.5"
+    assert dlg.is_minus_ignore()
+    assert dlg.get_help_str() is not None
+    ok = dlg.FindWindowById(wx.ID_OK, dlg)
+    assert modal(dlg, lambda: click(ok)) == wx.ID_OK
+    dlg = stc.CalcDlg(frame, "Modify digits")
+    assert dlg.get_operation() == "1.5"
+    dlg.Close()
+    assert pump(lambda: gone(dlg))

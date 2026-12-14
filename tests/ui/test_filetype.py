@@ -1,0 +1,230 @@
+"""Tests for ``ablib.ui.filetype`` with a fake registry."""
+
+import importlib
+import sys
+
+import pytest
+import wx
+
+from tests.conftest import module
+
+REGISTRY = {
+    ".txt": "txtfile",
+    "txtfile": "Text Document",
+    r"txtfile\shell\open\command": '"C:\\edit.exe" "%1"',
+    r"txtfile\shell\print\command": 'C:\\edit.exe /p "%1"',
+    r"txtfile\DefaultIcon": "%1",
+    ".doc": "docfile",
+    r".doc\DefaultIcon": '"c:\\winnt\\icons.dll",3',
+    ".bat": "batfile",
+    r"batfile\shell\open\command": "C:\\cmd.exe /c %1",
+    ".exe": "exefile",
+    r"exefile\DefaultIcon": "%1",
+    ".ico": "icofile",
+    r"icofile\DefaultIcon": "%1",
+    ".odd": "oddfile",
+    r"oddfile\DefaultIcon": "%1",
+    ".emp": "empfile",
+    "empfile": "",
+    ".bad": "badfile",
+    r"badfile\DefaultIcon": "C:\\bad.dll,1",
+    ".scl": "sclfile",
+    r"sclfile\DefaultIcon": "C:\\scaled.dll,1",
+}
+REAL_ICON = wx.Icon
+
+
+def query_value(root, key):
+    return REGISTRY[key]
+
+
+def open_key(root, path):
+    if path not in REGISTRY:
+        raise OSError(path)
+    return path
+
+
+def fake_icon(*args):
+    """Return a valid icon, unless the path says it is bad or scaled."""
+    if not args:
+        return REAL_ICON()
+    path, size = args[0], args[2:]
+    if "bad" in path or ("scaled" in path and size[:1] in [(), (16,)]):
+        return REAL_ICON()
+    icon = REAL_ICON()
+    icon.CopyFromBitmap(wx.ArtProvider.GetBitmap(wx.ART_NORMAL_FILE))
+    return icon
+
+
+EXTRACTED = {"result": 1}
+
+
+def extract_icon(hinst, name, index):
+    if EXTRACTED["result"] is None:
+        raise OSError(name)
+    return EXTRACTED["result"]
+
+
+class LenientDC(wx.MemoryDC):
+    """Skip ``Clear`` on a deselected DC, which asserts on GTK only."""
+
+    def Clear(self):
+        if self.IsOk():
+            super().Clear()
+
+
+class FakeLink:
+    location = ("", 0)
+    target = ("", (0,))
+
+    def __init__(self, name):
+        self.name = name
+
+    def get_icon_location(self):
+        return self.location
+
+    def get_path(self):
+        return self.target
+
+
+@pytest.fixture
+def filetype(monkeypatch, pywin32, wx_app):
+    winreg = module(
+        "winreg",
+        HKEY_CLASSES_ROOT="HKCR",
+        QueryValue=query_value,
+        OpenKey=open_key,
+        EnumValue=lambda key, index: ("", REGISTRY[key], 1),
+    )
+    EXTRACTED["result"] = 1
+    win32gui = module("win32gui", ExtractIcon=extract_icon)
+    monkeypatch.setitem(sys.modules, "winreg", winreg)
+    monkeypatch.setitem(sys.modules, "win32gui", win32gui)
+    mod = importlib.import_module("ablib.ui.filetype")
+    monkeypatch.setattr(mod, "_icon_buf", {})
+    monkeypatch.setattr(mod.winnt, "Link", FakeLink)
+    monkeypatch.setattr(wx, "Icon", fake_icon)
+    monkeypatch.setattr(wx, "MemoryDC", LenientDC)
+    yield mod
+    # Imported against the stubs; never reuse it
+    del sys.modules["ablib.ui.filetype"]
+
+
+def test_names(filetype):
+    assert filetype.FileTyp("txt").ext == ".txt"
+    assert filetype.FileTyp("*.TXT").ext == ".txt"
+    assert filetype.FileTyp("a.lnk").islink
+    assert filetype.FileTyp("a.txt", islink=True).islink
+    assert filetype.FileTyp("a.txt").mimetyp == "txtfile"
+    assert filetype.FileTyp("a.none").mimetyp is None
+
+
+def test_descriptions(filetype, tmp_path):
+    assert filetype.FileTyp("a.txt").get_description() == "Text Document"
+    assert filetype.FileTyp("a.emp").get_description() == "File"
+    assert filetype.FileTyp("a.none").get_description() == "File"
+    assert filetype.FileTyp(str(tmp_path)).get_description() == "Directory"
+
+
+def test_commands(filetype):
+    ft = filetype.FileTyp("a.txt")
+    assert ft.get_open_command() == '"C:\\edit.exe" "%1"'
+    assert ft.get_print_command() == 'C:\\edit.exe /p "%1"'
+    ft = filetype.FileTyp("a.none")
+    assert ft.get_open_command() is None
+    assert ft.get_print_command() is None
+    assert ft.get_icon_command() is None
+
+
+@pytest.mark.parametrize(
+    ("name", "expected"),
+    [
+        ("a.txt", "C:\\edit.exe;0"),
+        ("a.doc", "%SystemRoot%\\icons.dll;3"),
+        ("a.bat", "C:\\cmd.exe;0"),
+        ("a.exe", "a.exe;0"),
+        ("a.ico", "a.ico"),
+        ("a.odd", None),
+        ("a.none", None),
+    ],
+)
+def test_icon_path(filetype, name, expected):
+    assert filetype.FileTyp(name).get_icon_path(True) == expected
+
+
+@pytest.mark.parametrize("result", [0, None])
+def test_icon_path_of_exe_without_icon(filetype, result):
+    EXTRACTED["result"] = result
+    assert (
+        filetype.FileTyp("a.exe").get_icon_path() == filetype.DEFAULT_ICON_EXE
+    )
+
+
+def test_icon_path_of_ico_without_iconfile(filetype):
+    assert filetype.FileTyp("a.ico").get_icon_path() is None
+
+
+@pytest.mark.parametrize(
+    ("location", "target", "expected"),
+    [
+        (("C:\\a.dll", 4), None, "C:\\a.dll;4"),
+        (("C:\\a.ico", 0), None, "C:\\a.ico"),
+        (("", 0), ("C:\\dir", (16,)), "folder"),
+        (("", 0), ("C:\\f.txt", (0,)), "C:\\edit.exe;0"),
+    ],
+)
+def test_link_icon_command(filetype, location, target, expected):
+    FakeLink.location, FakeLink.target = location, target
+    if expected == "folder":
+        expected = filetype.DEFAULT_ICON_FOLDER
+    assert filetype.FileTyp("a.lnk").get_icon_command() == expected
+
+
+@pytest.mark.parametrize("buffered", [False, True])
+@pytest.mark.parametrize("name", ["a.txt", "a.exe", "a.scl", "a.bad", "a.none"])
+def test_icons(filetype, name, buffered):
+    ft = filetype.FileTyp(name, buffered=buffered)
+    assert ft.get_icon_from_extension((16, 16)).IsOk()
+    assert ft.size == (16, 16)
+    assert ft.get_bitmap_from_extension((16, 16)).IsOk()
+
+
+def test_icons_of_dirs_and_links(filetype, tmp_path):
+    assert filetype.FileTyp(str(tmp_path)).get_icon_from_extension().IsOk()
+    icon = filetype.FileTyp("a.txt", islink=True).get_icon_from_extension(
+        (16, 16)
+    )
+    assert icon.IsOk()
+
+
+def test_missing_icon_file(filetype, tmp_path):
+    REGISTRY[r".gone\DefaultIcon"] = str(tmp_path / "gone.dll")
+    try:
+        icon = filetype.FileTyp("a.gone").get_icon_from_extension((16, 16))
+    finally:
+        del REGISTRY[r".gone\DefaultIcon"]
+    assert icon.IsOk()
+
+
+def test_default_icons_fall_back_to_any_size(filetype, monkeypatch):
+    sizes = []
+
+    def shell_icon(index, size=(-1, -1)):
+        sizes.append(size)
+        return fake_icon("bad" if size != (-1, -1) else "ok")
+
+    monkeypatch.setattr(filetype, "get_shell_icon", shell_icon)
+    ft = filetype.FileTyp("a.none", islink=True)
+    assert ft.get_icon_from_extension((16, 16)).IsOk()
+    assert sizes == [(16, 16), (-1, -1), (16, 16), (-1, -1)]
+
+
+def test_shell_icons(filetype):
+    icon = filetype.get_shell_icon(3, (16, 16))
+    assert icon.IsOk()
+    assert filetype.get_shell_icon(3, (16, 16)) is icon
+    assert filetype.get_shell_icon("C:\\scaled.dll;1", (16, 16)).IsOk()
+    assert not filetype.get_shell_icon("C:\\bad.dll;1", (16, 16)).IsOk()
+    assert filetype.get_shell_bmp(3, (16, 16)).IsOk()
+    assert filetype.get_folder_icon((16, 16)).IsOk()
+    assert filetype.get_folder_bmp((16, 16)).IsOk()

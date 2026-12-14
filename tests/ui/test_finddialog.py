@@ -1,31 +1,323 @@
+"""Tests for ``ablib.ui.finddialog``."""
+
+import re
+
+import pytest
+import wx
+from hypothesis import given
+from hypothesis import strategies as st
+
+from ablib.ui import finddialog
+from tests.ui.conftest import FakeEvent, click, gone, modal, pump
+
+
+@pytest.fixture(autouse=True)
+def options(monkeypatch):
+    """Keep the module options and the regex cache per test."""
+    monkeypatch.setattr(finddialog, "OPTIONS", dict(finddialog.OPTIONS))
+    monkeypatch.setattr(finddialog, "_re_cache", {})
+    default = dict(
+        finddialog.FindData._default, find_strings=[], repl_strings=[]
+    )
+    monkeypatch.setattr(finddialog.FindData, "_default", default)
+    return finddialog.OPTIONS
+
+
+@pytest.fixture
+def messages(monkeypatch, wx_app):
+    shown = []
+    monkeypatch.setattr(
+        wx.MessageDialog,
+        "ShowModal",
+        lambda dlg: shown.append(dlg.GetMessage()),
+    )
+    return shown
+
+
+def data(find, **kwargs):
+    return finddialog.FindData(find_strings=[find], **kwargs)
+
+
 # ============================================================================ #
-# Author and Copyright © Harald Hanöfner
-# MIT License
+# Find data
+
+
+def test_find_data_history():
+    fd = finddialog.FindData()
+    assert fd.get_find_string("x") == "x"
+    assert fd.get_replace_string("y") == "y"
+    fd.set_find_string("")
+    for value in ["a", "b", "a"]:
+        fd.set_find_string(value, maxnum=2)
+        fd.set_replace_string(value, maxnum=2)
+    assert fd.get_find_strings() == ["a", "b"]
+    assert fd.get_replace_strings() == ["a", "b"]
+    fd.set_find_strings(["1", "2", "3"], maxnum=2)
+    fd.set_replace_strings(["1", "2", "3"], maxnum=1)
+    assert (fd.get_find_string(), fd.get_replace_strings()) == ("1", ["1"])
+    fd.set_data({"match_case": True})
+    assert fd.get_data()["match_case"]
+
+
+def test_find_data_shares_default_history():
+    first = finddialog.FindData()
+    first.set_find_string("a")
+    assert finddialog.FindData().get_find_strings() == ["a"]
+
+
+def test_regex_errors(messages):
+    fd = data("(", match_regular_expr=True, repl_strings=["\\9"])
+    assert finddialog.FindService().get_re_object(fd) is None
+    fd.show_reg_ex_err(re.error("bad"), show_repl_str=True)
+    assert messages[0].startswith("Missing )")
+    assert "Replace: '\\9'" in messages[1]
+
+
+def test_events():
+    fd = data("a")
+    evt = finddialog.FindEvent(finddialog.myEVT_FIND, fd)
+    assert evt.get_find_data() is not fd
+    assert evt.get_find_data().get_find_string() == "a"
+    pseudo = finddialog.PseudoFindEvent(fd)
+    assert pseudo.get_find_data().get_find_string() == "a"
+
+
 # ============================================================================ #
-
-"""Contains tests to the designated module."""
-
-import unittest
-
-from ablib.ui import finddialog as finddialog
-from tests.ui import wtc
+# Find service
 
 
-class BaseTests(wtc.WidgetTestCase):
-    def test_finddialog(self):
-        dlg = finddialog.FindReplaceDialog(self.frame, insel=True)
-        if wtc.SHOW_WIDGETS:
-            dlg.CenterOnScreen()
-            dlg.Show()
+def test_regex_options_and_cache():
+    service = finddialog.FindService()
+    fd = data("a.b", match_whole_word=True)
+    regex = service.get_re_object(fd)
+    assert regex.pattern == r"\ba\.b\b"
+    assert regex.flags & re.IGNORECASE
+    assert service.get_re_object(fd) is regex
+    fd = data("a.b", match_regular_expr=True, match_case=True)
+    assert service.get_re_object(fd, "utf-8").pattern == b"a.b"
 
-    def test_texteditdialog(self):
-        dlg = finddialog.TextEditDialog(self.frame, "Title", "Text...")
-        if wtc.SHOW_WIDGETS:
-            dlg.CenterOnScreen()
-            dlg.Show()
+
+@pytest.mark.parametrize(
+    ("text", "start", "kwargs", "sel", "eof"),
+    [
+        ("xax xa", 0, {}, (1, 2), False),
+        ("xax xa", 2, {}, (5, 6), False),
+        ("xax xa", 6, {}, (1, 2), True),
+        ("xax xa", 6, {"match_down": False}, (5, 6), False),
+        ("xax xa", 4, {"match_down": False}, (1, 2), False),
+        ("xax xa", 1, {"match_down": False}, (5, 6), True),
+        (b"xa\xc3\xa4a", 0, {}, (1, 2), False),
+    ],
+)
+def test_do_find(text, start, kwargs, sel, eof):
+    fd = data("a", **kwargs)
+    found = finddialog.FindService().do_find(text, fd, start)
+    assert (found.sel, found.eof) == (sel, eof)
+
+
+def test_do_find_empty_matches():
+    fd = data("x*", match_regular_expr=True)
+    service = finddialog.FindService()
+    assert service.do_find("ab xx", fd, 0).sel == (3, 5)
+    fd.match_down = False
+    assert service.do_find("xx ab", fd, 5).sel == (0, 2)
+    assert service.do_find("ab x", fd, 4, show_msg=False).sel == (3, 4)
+
+
+def test_do_find_backwards_in_parts():
+    fd = data("a", match_down=False)
+    service = finddialog.FindService(backward_buf_len=3)
+    assert service.do_find("a.......b", fd, 9).sel == (0, 1)
+
+
+@pytest.mark.parametrize(
+    ("kwargs", "message"),
+    [
+        ({}, "Search string not found!"),
+        ({"match_wrap": False}, "not found below"),
+        ({"match_wrap": False, "match_down": False}, "not found above"),
+    ],
+)
+def test_not_found(messages, kwargs, message):
+    found = finddialog.FindService().do_find("text", data("z", **kwargs), 2)
+    assert found.sel is None
+    assert found.eof
+    assert message in messages[0]
+    assert "Pattern: 'z'" in messages[0]
+
+
+def test_invalid_regex_finds_nothing(messages):
+    fd = data("(", match_regular_expr=True)
+    found = finddialog.FindService().do_find("text", fd, 0)
+    assert (found.sel, found.regex) == (None, None)
+
+
+@given(st.text("ab ", max_size=20), st.text("ab", min_size=1, max_size=3))
+def test_do_find_matches_str_find(text, word):
+    fd = data(word, match_case=True, match_wrap=False)
+    found = finddialog.FindService().do_find(text, fd, 0, show_msg=False)
+    index = text.find(word)
+    assert found.sel == (None if index < 0 else (index, index + len(word)))
+
+
+def test_expand(messages):
+    service = finddialog.FindService()
+    fd = data("(a)(b)", match_regular_expr=True)
+    found = service.do_find("xab", fd, 0)
+    assert found.expand(r"\2\1") == "ba"
+    found = service.do_find(b"xab", fd, 0)
+    assert found.expand(r"\2\1") == "ba"
+    assert found.expand(r"\3") is None
+    assert "Replace" in messages[0]
+    fd = data("ab")
+    assert service.do_find("xab", fd, 0).expand(r"\1") == r"\1"
 
 
 # ============================================================================ #
+# Dialog
 
-if __name__ == "__main__":
-    unittest.main()
+
+@pytest.fixture
+def received(frame):
+    events = []
+    for binder in [
+        finddialog.EVT_FIND,
+        finddialog.EVT_FIND_NEXT,
+        finddialog.EVT_COUNT,
+        finddialog.EVT_FIND_REPLACE,
+        finddialog.EVT_FIND_REPLACE_ALL,
+        finddialog.EVT_FIND_REPLACE_IN_ALL_OPEN_FILES,
+        finddialog.EVT_FIND_CLOSE,
+    ]:
+        frame.Bind(binder, lambda evt: events.append(record(evt)))
+    return events
+
+
+def record(evt):
+    """Return the event's type name and data; the event dies after."""
+    names = {
+        getattr(finddialog, name): name
+        for name in dir(finddialog)
+        if name.startswith("myEVT_")
+    }
+    return names[evt.GetEventType()], evt.get_find_data()
+
+
+def event_names(events):
+    return [name for name, _data in events]
+
+
+def test_find_panel_buttons(frame, received, options):
+    fd = data("x", match_down=False)
+    dlg = finddialog.FindReplaceDialog(frame, fd, insel=True, title="Find")
+    assert dlg.GetTitle() == "Find"
+    panel = dlg.win1
+    panel.find_ctrl.SetValue("word")
+    click(panel.find_btn_prev)
+    click(panel.find_btn_next)
+    click(panel.count_btn)
+    assert pump(lambda: len(received) == 3)
+    assert event_names(received) == [
+        "myEVT_FIND",
+        "myEVT_FIND_NEXT",
+        "myEVT_COUNT",
+    ]
+    first = received[0][1]
+    assert first.get_find_string() == "word"
+    assert not first.match_down
+    assert received[1][1].match_down
+    panel.find_ctrl.SetValue("")
+    assert not panel.count_btn.IsEnabled()
+    panel.slider.SetValue(100)
+    panel.slider_change(None)
+    panel.slider.SetValue(255)
+    panel.slider_change(None)
+    assert options["transparency"] == 255
+
+
+def test_replace_panel_buttons(frame, received):
+    dlg = finddialog.FindReplaceDialog(frame, data("x"), replace=True)
+    panel = dlg.win2
+    panel.repl_ctrl.SetValue("y")
+    for btn in [
+        "repl_btn_prev",
+        "repl_btn_next",
+        "repl_all_btn",
+        "repl_in_all_files_btn",
+    ]:
+        click(getattr(panel, btn))
+    assert pump(lambda: len(received) == 4)
+    assert event_names(received) == [
+        "myEVT_FIND_REPLACE",
+        "myEVT_FIND_REPLACE",
+        "myEVT_FIND_REPLACE_ALL",
+        "myEVT_FIND_REPLACE_IN_ALL_OPEN_FILES",
+    ]
+    assert received[0][1].get_replace_string() == "y"
+    assert not received[0][1].match_down
+
+
+def test_page_change_transfers_data(frame, options):
+    options["position"] = wx.Point(5, 5)
+    dlg = finddialog.FindReplaceDialog(frame, data("x"), insel=True)
+    dlg.win1.find_ctrl.SetValue("moved")
+    dlg.win1.sel_ctrl.SetValue(True)
+    dlg.page_changed(FakeEvent(GetSelection=1))
+    assert dlg.win2.find_ctrl.GetValue() == "moved"
+    assert dlg.win2.sel_ctrl.GetValue()
+    dlg.win2.find_ctrl.SetValue("back")
+    dlg.page_changed(FakeEvent(GetSelection=0))
+    assert dlg.get_find_data().get_find_string() == "back"
+
+
+@pytest.mark.parametrize("replace", [False, True])
+def test_cancel_closes(frame, received, options, replace):
+    dlg = finddialog.FindReplaceDialog(frame, data("x"), replace=replace)
+    panel = dlg.win2 if replace else dlg.win1
+    # The dialog ends with the id of the posted find event
+    assert modal(dlg, lambda: click(panel.cancel_btn)) == 0
+    assert options["position"] == dlg.GetPosition()
+    assert pump(lambda: received)
+    assert event_names(received) == ["myEVT_FIND_CLOSE"]
+
+
+@pytest.mark.parametrize("replace", [False, True])
+def test_close_window(frame, received, replace):
+    dlg = finddialog.FindReplaceDialog(frame, data("x"), replace=replace)
+    dlg.Close()
+    assert pump(lambda: gone(dlg))
+
+
+def test_multiline_editing(frame, monkeypatch):
+    dlg = finddialog.FindReplaceDialog(frame, data("one"), replace=True)
+    panel = dlg.win2
+
+    def edit(text_dlg):
+        text_dlg.textview.SetText(text_dlg.get_text() + "\ntwo")
+        return wx.ID_OK
+
+    monkeypatch.setattr(finddialog.TextEditDialog, "ShowModal", edit)
+    panel.edit_multiline_text(
+        FakeEvent(GetEventObject=panel.find_btn_multiline)
+    )
+    assert panel.find_ctrl.GetValue() == "one\ntwo"
+    panel.edit_multiline_text(
+        FakeEvent(GetEventObject=panel.repl_btn_multiline)
+    )
+    assert panel.repl_ctrl.GetValue() == "\ntwo"
+
+
+def test_text_edit_dialog(frame, options):
+    dlg = finddialog.TextEditDialog(frame, "Edit", "a\nb")
+    assert dlg.get_text() == "a\nb"
+    click(dlg.btn_wrap, wx.wxEVT_TOGGLEBUTTON, 0)
+    assert not options["wordWrap"]
+    click(dlg.btn_allchars, wx.wxEVT_TOGGLEBUTTON, 1)
+    assert options["viewAllChars"]
+    assert dlg.textview.GetViewEOL()
+    assert modal(dlg, lambda: click(dlg.btn_ok)) == wx.ID_OK
+    dlg = finddialog.TextEditDialog(frame, "Edit", "")
+    assert modal(dlg, lambda: click(dlg.btn_close)) == wx.ID_CANCEL
+    dlg = finddialog.TextEditDialog(frame, "Edit", "")
+    dlg.Close()
+    assert pump(lambda: gone(dlg))

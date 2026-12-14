@@ -1,31 +1,183 @@
-# ============================================================================ #
-# Author and Copyright © Harald Hanöfner
-# MIT License
-# ============================================================================ #
+"""Tests for ``ablib.ui.scrollmsgdialog``."""
 
-"""Contains tests to the designated module."""
+import os
+import sys
 
-import unittest
+import pytest
+import wx
+from wx import stc
 
-from ablib.ui import scrollmsgdialog as scrollmsgdialog
-from tests.ui import wtc
+from ablib.ui import scrollmsgdialog
+from tests.ui.conftest import FakeEvent, click, gone, modal, pump
 
-
-class BaseTests(wtc.WidgetTestCase):
-    def test_scrollmsgdialog(self):
-        with open(__file__, encoding="utf-8") as f:
-            msg = f.read()
-        for mode in ["TEXT", "STC", "HTML", "WEBVIEW"]:
-            dlg = scrollmsgdialog.ScrolledMessageDialog(
-                self.frame, "Title", msg, msgmode=mode
-            )
-            dlg.show_cancel_button()
-            if wtc.SHOW_WIDGETS:
-                dlg.CenterOnScreen()
-                dlg.Show()
+MODES = ["TEXT", "STC", "HTML", "WEBVIEW"]
+MESSAGE = "First line\nA much longer second line\n"
 
 
-# ============================================================================ #
+def make(frame, mode, **kwargs):
+    return scrollmsgdialog.ScrolledMessageDialog(
+        frame, "Title", MESSAGE, msgmode=mode, **kwargs
+    )
 
-if __name__ == "__main__":
-    unittest.main()
+
+@pytest.mark.parametrize("mode", MODES)
+def test_messages(frame, mode):
+    dlg = make(frame, mode.lower())
+    assert dlg.get_view_ctrl() is dlg.textview
+    dlg.append_message("Appended")
+    assert dlg.get_message() == MESSAGE + "Appended"
+    dlg.set_message("New")
+    assert dlg.get_message() == "New"
+    # The read-only STC view ignores changes after its creation
+    expected = MESSAGE if mode == "STC" else "New"
+    assert dlg.get_modified_message() == expected
+
+
+def test_editable_stc(frame):
+    dlg = make(frame, "STC", readonly=False)
+    dlg.append_message("Appended")
+    assert dlg.get_modified_message() == MESSAGE + "Appended"
+    dlg.set_message("New")
+    assert dlg.get_modified_message() == "New"
+
+
+@pytest.mark.parametrize("mode", MODES)
+def test_view_and_font(frame, mode):
+    dlg = make(frame, mode)
+    dlg.set_font(wx.Font(wx.FontInfo(10).Family(wx.FONTFAMILY_TELETYPE)))
+    click(dlg.toggle_view_pos_btn)
+    assert dlg.view_pos == 1
+    click(dlg.toggle_view_pos_btn)
+    assert dlg.view_pos == 0
+    assert dlg.get_best_width_to_text() > 0
+    dlg.set_best_size_to_text()
+    dlg.set_best_size_to_text(height=50)
+
+
+def test_empty_text_width(frame):
+    dlg = scrollmsgdialog.ScrolledMessageDialog(frame, "Title")
+    assert dlg.get_best_width_to_text(minwidth=120) >= 120
+
+
+def test_editable_text(frame):
+    dlg = make(frame, "TEXT", readonly=False, pos=wx.Point(5, 5))
+    dlg.textview.SetValue("edited")
+    assert dlg.get_modified_message() == "edited"
+    assert dlg.get_message() == MESSAGE
+
+
+def test_unknown_mode(frame):
+    with pytest.raises(Exception, match="'PDF' not supported"):
+        make(frame, "pdf")
+
+
+def test_buttons(frame):
+    dlg = make(frame, "TEXT")
+    dlg.show_all_buttons()
+    assert dlg.extrabut.IsShown()
+    assert dlg.cancelbut.IsShown()
+    for name, setter in [
+        ("extrabut", dlg.set_extra_button_text),
+        ("savebut", dlg.set_save_button_text),
+        ("cancelbut", dlg.set_cancel_button_text),
+        ("okbut", dlg.set_ok_button_text),
+    ]:
+        setter(name)
+        assert getattr(dlg, name).GetLabel() == name
+    dlg.show_all_buttons(False)
+    assert not dlg.okbut.IsShown()
+
+
+@pytest.mark.parametrize("button", ["extrabut", "okbut", "cancelbut"])
+def test_modal_results(frame, button):
+    dlg = make(frame, "TEXT")
+    btn = getattr(dlg, button)
+    assert modal(dlg, lambda: click(btn)) == btn.GetId()
+
+
+def test_close_without_modal(frame):
+    dlg = make(frame, "TEXT")
+    click(dlg.okbut)
+    assert pump(lambda: gone(dlg))
+
+
+@pytest.mark.parametrize(
+    ("mode", "storage", "name"),
+    [("TEXT", None, "message.txt"), ("HTML", "dir/page.htm", "page.htm")],
+)
+def test_save(frame, tmp_path, monkeypatch, mode, storage, name):
+    dlg = make(frame, mode)
+    if storage:
+        dlg.set_message_storage(str(tmp_path / storage))
+    asked = []
+
+    class FakeFileDialog:
+        def __init__(self, parent, title, dname, fname, **kwargs):
+            asked.append(fname)
+
+        def ShowModal(self):
+            return wx.ID_OK if len(asked) == 1 else wx.ID_CANCEL
+
+        def GetPath(self):
+            return str(tmp_path / "saved")
+
+    monkeypatch.setattr(wx, "FileDialog", FakeFileDialog)
+    click(dlg.savebut)
+    click(dlg.savebut)
+    assert asked == [name, name]
+    assert (tmp_path / "saved").read_text(encoding="utf-8") == MESSAGE
+
+
+def test_html_window(frame, monkeypatch):
+    dlg = make(frame, "HTML")
+    html = dlg.textview
+    copied, opened = [], []
+    monkeypatch.setattr(scrollmsgdialog, "set_clipbrd_text", copied.append)
+    monkeypatch.setattr(
+        scrollmsgdialog.ospath, "open_default_webbrowser", opened.append
+    )
+    html.key_stroke(FakeEvent(GetKeyCode=ord("C"), ControlDown=True))
+    html.key_stroke(FakeEvent(GetKeyCode=ord("V"), ControlDown=True))
+    assert copied == [""]
+    link = FakeEvent(GetHref="https://example.com")
+    html.html_link_clicked(FakeEvent(GetLinkInfo=link))
+    assert opened == ["https://example.com"]
+    monkeypatch.setattr(html, "HasFocus", lambda: True)
+    html.win_scroll(FakeEvent())
+    pump(timeout=0.1)
+
+
+def test_html_fits_page(frame):
+    page = "<p>" + "word " * 500 + "</p>"
+    dlg = scrollmsgdialog.ScrolledMessageDialog(
+        frame, "Title", page, msgmode="HTML", size=wx.Size(200, 100)
+    )
+    dlg.init_dialog(FakeEvent())
+    pump(timeout=0.1)
+    size = dlg.GetSize()
+    dlg.fit_to_html_page()
+    assert dlg.GetSize() == size
+    dlg.textview.SetPage("")
+    dlg.fit_to_html_page()
+    dlg.textview.GetInternalRepresentation = lambda: None
+    dlg.fit_to_html_page()
+
+
+def test_clipboard_text(monkeypatch):
+    texts = []
+    monkeypatch.setattr(scrollmsgdialog.clipboard, "set_text", texts.append)
+    scrollmsgdialog.set_clipbrd_text("abc")
+    assert texts == ["abc"]
+
+
+def test_stc_lexer(frame):
+    ctrl = scrollmsgdialog.StcTextCtrl(frame)
+    ctrl.set_lex_config()
+    assert ctrl.GetLexer() == stc.STC_LEX_PROPERTIES
+
+
+def test_webview_workaround(frame, monkeypatch):
+    monkeypatch.setattr(sys, "platform", "linux")
+    monkeypatch.delenv("WEBKIT_DISABLE_DMABUF_RENDERER", raising=False)
+    make(frame, "WEBVIEW")
+    assert os.environ["WEBKIT_DISABLE_DMABUF_RENDERER"] == "1"

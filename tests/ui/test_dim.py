@@ -1,0 +1,151 @@
+"""Tests for ``ablib.ui.dim``."""
+
+import pytest
+import wx
+from wx import aui
+
+from ablib.ui import dim
+
+
+@pytest.fixture
+def area(wx_app):
+    return wx.Display(0).GetClientArea()
+
+
+def test_ids(frame):
+    dims = dim.Dimension()
+    panel = wx.Panel(frame)
+    assert dims.get_id2win(frame) == dims.get_id2win(frame)
+    assert dims.get_id2win(panel) != dims.get_id2win(frame)
+    assert not dims.has_dim(frame)
+    assert dims.get_dim(frame) is None
+    with pytest.raises(TypeError, match="not supported"):
+        dims.save_dim(panel)
+
+
+def test_save_and_load_frame(frame, area):
+    frame.SetSize(area.x + 10, area.y + 20, 300, 200)
+    dims = dim.Dimension()
+    dims.save_dim(frame)
+    monitor, rect, maximized = dims.get_dim(frame)
+    assert (monitor, rect[2:], maximized) == (0, [300, 200], False)
+
+    copy = dim.Dimension(dims)
+    frame.SetSize(400, 300)
+    copy.load_dim(frame)
+    assert frame.GetSize() == wx.Size(300, 200)
+
+
+def test_load_limits_and_centres(frame, area):
+    dims = dim.Dimension()
+    idn = dims.get_id2win(frame)
+    # Old format without monitor, larger than the display and off screen
+    dims[idn] = [[-5000, -5000, area.width + 50, area.height + 50], False]
+    dims.load_dim(frame)
+    assert frame.GetSize() == area.GetSize()
+    # Unknown monitor: the primary one is used; too small: the minimum
+    frame.SetMinSize((120, 110))
+    dims[idn] = [9, [area.x + 1, area.y + 1, 50, 50], True]
+    dims.load_dim(frame)
+    assert frame.GetSize() == wx.Size(120, 110)
+
+
+def test_fit_if_not_exist(frame):
+    dims = dim.Dimension()
+    dims.load_dim(frame, fit_if_not_exist=True)
+    sizer = wx.BoxSizer()
+    sizer.Add(wx.Panel(frame, size=(150, 140)))
+    frame.SetSizer(sizer)
+    dims.load_dim(frame, fit_if_not_exist=True)
+    assert frame.GetClientSize() == wx.Size(150, 140)
+    assert not dims.has_dim(frame)
+
+
+def test_auto_save_on_close(frame):
+    dims = dim.Dimension()
+    dims.load_dim(frame, auto_save_with_close_event=True)
+    assert not dims.has_dim(frame)
+    frame.ProcessEvent(wx.CloseEvent(wx.wxEVT_CLOSE_WINDOW, frame.GetId()))
+    assert dims.has_dim(frame)
+
+
+def test_maximized_frame_is_restored(frame, monkeypatch):
+    calls = []
+    monkeypatch.setattr(frame, "IsIconized", lambda: True)
+    monkeypatch.setattr(frame, "Iconize", calls.append)
+    monkeypatch.setattr(frame, "IsMaximized", lambda: True)
+    monkeypatch.setattr(frame, "Maximize", calls.append)
+    dims = dim.Dimension()
+    dims.save_dim(frame)
+    assert calls == [False, False]
+    assert dims.get_dim(frame)[2] is True
+    dims.load_dim(frame)
+    assert calls[-1] is True
+
+
+@pytest.fixture
+def splitter(frame):
+    win = wx.SplitterWindow(frame)
+    win.SplitVertically(wx.Panel(win), wx.Panel(win), 50)
+    frame.SetSize(400, 300)
+    frame.Show()
+    return win
+
+
+def test_splitter(splitter):
+    dims = dim.Dimension()
+    dims.save_dim(splitter)
+    rect, mode, sashpos, is_split = dims.get_dim(splitter)
+    assert (mode, sashpos, is_split) == (wx.SPLIT_VERTICAL, 50, True)
+
+    # Unsplit keeps the last sash position
+    dims[dims.get_id2win(splitter)] = [rect, mode, 80, False]
+    dims.load_dim(splitter)
+    assert not splitter.IsSplit()
+    dims.save_dim(splitter)
+    assert dims.get_dim(splitter)[2:] == [80, False]
+
+    # Not split, stays single
+    dims.load_dim(splitter)
+    assert not splitter.IsSplit()
+
+    # Split again with the saved mode
+    pane2 = wx.Panel(splitter)
+    splitter.SplitHorizontally(splitter.GetWindow1(), pane2, 30)
+    dims[dims.get_id2win(splitter)] = [rect, wx.SPLIT_VERTICAL, 60, True]
+    dims.load_dim(splitter)
+    assert splitter.GetSplitMode() == wx.SPLIT_VERTICAL
+
+
+@pytest.fixture
+def manager(frame):
+    mgr = aui.AuiManager(frame)
+    mgr.AddPane(wx.Panel(frame), aui.AuiPaneInfo().Name("one").Caption("A;B"))
+    mgr.Update()
+    yield mgr
+    mgr.UnInit()
+
+
+def test_aui_manager(manager):
+    dims = dim.Dimension()
+    dims.save_dim(manager)
+    perspective = dims.get_dim(manager)
+    assert "name=one" in perspective
+    assert "caption=" in perspective
+
+    dims = dim.Dimension(cleaning_perspective_attr=["caption"])
+    dims.save_dim(manager)
+    assert "caption=" not in dims.get_dim(manager)
+    assert "name=one" in dims.get_dim(manager)
+    dims.load_dim(manager, upd_aui_perspective=True)
+
+
+def test_remove(frame, splitter):
+    dims = dim.Dimension()
+    dims.save_dim(frame)
+    dims.save_dim(splitter)
+    dims.remove_dim(exclude=[splitter])
+    assert not dims.has_dim(frame)
+    assert dims.has_dim(splitter)
+    dims.remove_dim(splitter)
+    assert not dims
