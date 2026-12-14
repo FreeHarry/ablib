@@ -35,9 +35,6 @@ docs/build/
 .hypothesis/
 .pytest_cache/
 
-# Test output
-/tests/cache/
-
 # Agent session handoff
 /dev/HANDOFF.md
 

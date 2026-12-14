@@ -95,7 +95,7 @@ testpaths = ["tests"]
 [tool.codespell]
 # Public keyword arguments; renaming would break callers.
 ignore-words-list = "ontop"
-skip ="./build,./dist,./docs/build,./uv.lock,*.egg-info,*.po,*.svg,./tests/cache,./tests/resources"
+skip ="./build,./dist,./docs/build,./uv.lock,*.egg-info,*.po,*.svg,./tests/resources"
 
 [tool.coverage.run]
 branch = true
