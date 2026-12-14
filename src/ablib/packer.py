@@ -127,7 +127,7 @@ class ZipFile(zipfile.ZipFile):
                 zinfo.compress_type = self.compression
             except OSError as err:
                 if err.errno == 22:
-                    err.strerror += " (probably file time)"
+                    err.strerror = f"{err.strerror} (probably file time)"
                     err.filename = filename
                     raise err
 

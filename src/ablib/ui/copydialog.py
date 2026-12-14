@@ -11,10 +11,10 @@ import wx
 from ablib import ospath, progressbar
 from ablib.etc import ProcessBreak, _  # init gettext translation
 from ablib.img.wxbmp import BitmapPanel
-from ablib.ui import repldialog, scaling
+from ablib.ui import repldialog, scaling, top_window
 
 if os.name == "nt":
-    import win32file
+    import win32file  # ty: ignore[import-not-found] - pywin32 has no stubs
 
     IS_WINNT = True
 else:
@@ -42,7 +42,7 @@ class CopyDialog(wx.Dialog):
             size=(-1, -1),
             style=wx.DEFAULT_DIALOG_STYLE | wx.RESIZE_BORDER | wx.STAY_ON_TOP,
         )
-        self.SetIcon(wx.GetApp().GetTopWindow().GetIcon())
+        self.SetIcon(top_window().GetIcon())
 
         # Variables
         self.parent = parent

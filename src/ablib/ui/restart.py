@@ -87,7 +87,8 @@ def request():
     """Request the restart. Call it while closing the main window, right before
     it is destroyed.
     """
-    wx.GetApp().restart = True
+    # A flag attribute of the app, read by 'main_loop'
+    wx.GetApp().restart = True  # ty: ignore[missing-attribute]
 
 
 def main_loop(app):

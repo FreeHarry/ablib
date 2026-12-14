@@ -9,7 +9,9 @@ import hashlib
 import re
 import string
 import time
+from collections.abc import Callable
 from pathlib import Path
+from typing import Any
 
 CFGFILE_ENCODING = "utf-8"
 WIN_ENCODING = "cp1252"
@@ -142,12 +144,12 @@ def bracespan(s, braces="()", checker=(lambda pos: True)):
               'False' the current brace will ignored, else not.
               Default checker returns always 'True'.
     """
-    start = None
+    start = -1
     depth = 0
     for pos, char in enumerate(s):
         if char == braces[0]:
             if checker(pos):
-                if start is None:
+                if start < 0:
                     start = pos
                 depth += 1
         elif char == braces[1] and checker(pos):
@@ -367,6 +369,9 @@ class Comparable:
     for original code, license and more details.
     """
 
+    # Implemented by the subclass
+    _cmpkey: Callable[[], Any]
+
     def _compare(self, other, method):
         try:
             return method(self._cmpkey(), other._cmpkey())
@@ -509,7 +514,7 @@ class Config:
 
         # Read the file(s)
         errors = []
-        self.parser.optionxform = lambda option: option
+        self.parser.optionxform = lambda optionstr: optionstr
         for fname in filenames:
             try:
                 self.parser.read(fname, encoding=encoding)

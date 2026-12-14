@@ -158,20 +158,21 @@ class VListCtrl(wx.ListCtrl):
         self.has_bundle_images = bool(images)
         self.__bundle_images = list(images)
 
-    def OnGetItemText(self, item_id, col):
+    # The released parameter names differ from wx's
+    def OnGetItemText(self, item_id, col):  # ty: ignore[lost-keyword-for-regular-parameter]
         """Overwrites original wx-method.
         Returns the item text on demand.
         """
         data = self.get_data_from_index(item_id)
         return self.get_item_text_from_data(data, col)
 
-    def OnGetItemAttr(self, item_id):
+    def OnGetItemAttr(self, item_id):  # ty: ignore[lost-keyword-for-regular-parameter]
         """Overwrites original wx-method.
         Returns the item attribute on demand.
         """
         return self.get_item_attr(item_id)
 
-    def OnGetItemImage(self, item_id):
+    def OnGetItemImage(self, item_id):  # ty: ignore[lost-keyword-for-regular-parameter]
         """Overwrites original wx-method.
         Returns the item image on demand.
         """
@@ -367,8 +368,8 @@ class VListCtrl(wx.ListCtrl):
 
             # Do sorting
             agents = self.data_agents
-            for keyfunc in key_functions:
-                agents = sorted(agents, key=keyfunc, reverse=reverse)
+            for key_function in key_functions:
+                agents = sorted(agents, key=key_function, reverse=reverse)
             self.data_agents = agents
 
             # Update selection

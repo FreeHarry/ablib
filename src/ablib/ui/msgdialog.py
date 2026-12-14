@@ -4,6 +4,7 @@ import wx
 
 from ablib.etc import _  # init gettext translation
 from ablib.img.wxbmp import BitmapPanel
+from ablib.ui import top_window
 
 # Message id's to art id's
 ICON_STYLES = {
@@ -43,7 +44,7 @@ class MsgDlg(wx.Dialog):
         if style & wx.STAY_ON_TOP:
             dlgstyle = dlgstyle | wx.STAY_ON_TOP
         super().__init__(parent, -1, caption, style=dlgstyle)
-        self.SetIcon(wx.GetApp().GetTopWindow().GetIcon())
+        self.SetIcon(top_window().GetIcon())
 
         #
         self.parent = parent
@@ -162,7 +163,8 @@ class MsgDlg(wx.Dialog):
         return self.checkboxes.get(idn, None)
 
     def get_check_box_state(self, idn):
-        return self.checkboxes.get(idn, None).GetValue()
+        # An unknown idn raises AttributeError, as it always did
+        return self.checkboxes.get(idn, None).GetValue()  # ty: ignore[missing-union-attribute]
 
     def get_check_states(self):
         return [cb.GetValue() for n, cb in sorted(self.checkboxes.items())]

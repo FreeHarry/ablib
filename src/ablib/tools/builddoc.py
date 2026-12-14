@@ -62,6 +62,12 @@ IS_WINNT = os.name == "nt"
 SPHINXBUILD = Path(os.getenv("SPHINXBUILD", "sphinx-build"))
 SPHINXINTL = Path(os.getenv("SPHINXINTL", "sphinx-intl"))
 
+# Set by 'main' from the configuration
+ENVIRONMENT: dict[str, str]
+SOURCEDIR: Path
+BUILDDIR: Path
+SPHINXOPTS: list[str]
+
 # This is the default configuration buffer. It designates all necessary
 # sections and options.
 DEFAULT_CONFIG = {
@@ -85,6 +91,8 @@ DEFAULT_CONFIG = {
 def load_config(path):
     """Load the configuration from the given python file."""
     spec = importlib.util.spec_from_file_location("builddoc_makepy", path)
+    if spec is None or spec.loader is None:
+        raise ImportError(f"Can't load the configuration {path}")
     config = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(config)
 
@@ -120,7 +128,7 @@ def run_process(command, **kwargs):
 
 def cli_build(builder, languages=""):
     """Build to command line options, using the ``-M`` mode (make-mode)."""
-    command = [SPHINXBUILD]
+    command: list[str | Path] = [SPHINXBUILD]
     if builder:
         command += ["-M", builder, SOURCEDIR, BUILDDIR, *SPHINXOPTS]
     else:

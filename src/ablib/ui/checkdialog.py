@@ -9,7 +9,7 @@ import wx
 
 from ablib.etc import _  # init gettext translation
 from ablib.ospath import get_optimize_filterstr
-from ablib.ui import scaling
+from ablib.ui import scaling, top_window
 from ablib.ui.checklist import CheckList
 
 
@@ -40,7 +40,7 @@ class CheckDialog(wx.Dialog):
             size,
             style=wx.DEFAULT_DIALOG_STYLE | wx.RESIZE_BORDER | style,
         )
-        self.SetIcon(wx.GetApp().GetTopWindow().GetIcon())
+        self.SetIcon(top_window().GetIcon())
 
         self.parent = parent
         self.choices = choices = [] if choices is None else choices

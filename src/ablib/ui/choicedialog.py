@@ -6,7 +6,7 @@ returns the objects themselves.
 import wx
 
 from ablib.etc import _  # init gettext translation
-from ablib.ui import scaling
+from ablib.ui import scaling, top_window
 
 
 class ChoiceDialog(wx.Dialog):
@@ -36,7 +36,7 @@ class ChoiceDialog(wx.Dialog):
             style=wx.DEFAULT_DIALOG_STYLE | wx.RESIZE_BORDER | style,
         )
         self.SetSize(scaling.dlu(self, size))
-        self.SetIcon(wx.GetApp().GetTopWindow().GetIcon())
+        self.SetIcon(top_window().GetIcon())
 
         self.parent = parent
         self.choices = [] if choices is None else choices

@@ -5,6 +5,7 @@ wxPython.
 import logging
 import threading
 import time
+from typing import cast
 
 import wx
 
@@ -98,7 +99,9 @@ class BusyWindow(wx.Dialog):
     def __yield(self):
         """Do safely control pending messages in the windowing system"""
         try:
-            wx.GetApp().SafeYield(None, onlyIfNeeded=True)
+            # wx accepts None as window; the stubs don't
+            app = cast("wx.App", wx.GetApp())
+            app.SafeYield(None, onlyIfNeeded=True)  # ty: ignore[invalid-argument-type]
         except Exception as err:
             logger.debug(err)
 

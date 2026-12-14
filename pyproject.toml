@@ -109,6 +109,7 @@ skip_covered = true
 
 [tool.ty.environment]
 python = ".venv"
+python-platform = "all"
 
 [tool.uv]
 required-version = ">=0.13"

@@ -5,7 +5,7 @@ import os
 import re
 import winreg
 
-import win32gui
+import win32gui  # ty: ignore[import-not-found] - pywin32 has no stubs
 import wx
 
 from ablib import ospath, winnt

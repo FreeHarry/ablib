@@ -4,6 +4,7 @@ of text views possible: TEXT, STC, HTML, WEBVIEW
 
 import os
 import sys
+from typing import Any
 
 import wx
 import wx.html
@@ -12,7 +13,7 @@ from wx import stc as stc
 
 from ablib import ospath
 from ablib.etc import _  # init gettext translation
-from ablib.ui import clipboard, imglib, scaling, theme
+from ablib.ui import clipboard, imglib, scaling, theme, top_window
 
 
 def set_clipbrd_text(text):
@@ -100,7 +101,7 @@ class ScrolledMessageDialog(wx.Dialog):
 
         super().__init__(parent, -1, title, pos, style=style)
         self.SetSize(size or scaling.dlu(self, (250, 125)))
-        self.SetIcon(wx.GetApp().GetTopWindow().GetIcon())
+        self.SetIcon(top_window().GetIcon())
 
         #
         self.parent = parent
@@ -116,6 +117,8 @@ class ScrolledMessageDialog(wx.Dialog):
         if x == -1 and y == -1:
             self.CenterOnScreen(wx.BOTH)
 
+        # Its type depends on msgmode; each use checks msgmode first
+        self.textview: Any
         if self.msgmode == "TEXT":
             style = wx.TE_MULTILINE | wx.TE_RICH | wx.HSCROLL
             if self.readonly:
@@ -237,7 +240,8 @@ class ScrolledMessageDialog(wx.Dialog):
             return
         display = wx.Display.GetFromWindow(self)
         area = wx.Display(max(display, 0)).GetClientArea()
-        size = self.GetSize() + missing
+        size = self.GetSize()
+        size += missing
         size.DecTo(
             wx.Size(int(area.width * max_part), int(area.height * max_part))
         )

@@ -11,6 +11,7 @@ import unittest
 import wx
 
 from ablib.ui import console as console
+from ablib.ui import top_window
 from tests.ui import wtc
 
 
@@ -24,7 +25,7 @@ class ConsoleDialog(wx.Dialog):
             (500, 300),
             style=wx.DEFAULT_DIALOG_STYLE | wx.RESIZE_BORDER,
         )
-        self.SetIcon(wx.GetApp().GetTopWindow().GetIcon())
+        self.SetIcon(top_window().GetIcon())
 
         self.Bind(wx.EVT_CLOSE, self.close_window)
 

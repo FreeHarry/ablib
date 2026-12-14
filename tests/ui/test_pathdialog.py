@@ -122,8 +122,10 @@ class BaseTests(wtc.WidgetTestCase):
         )
         # The link dialog is replaced by its result
         answers = []
-        dlg._PathDialog__link_dialog = lambda title, name="", origin="": (
-            answers.pop(0)
+        setattr(  # noqa: B010 - the mangled private name
+            dlg,
+            "_PathDialog__link_dialog",
+            lambda title, name="", origin="": answers.pop(0),
         )
 
         # Create: absolute and relative links in one way

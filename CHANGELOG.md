@@ -9,6 +9,7 @@ this file.
 - `ui.theme`: shared colors, styled text and aui dock art; apps add colors via
   `add_colors`; `watch_system_theme` offers a restart on a theme switch.
 - `ui.restart`: restarts the application at a quiet moment.
+- `ui.top_window`: the running application's top window, typed.
 - `ospath.restart_app`: restarts the application, a calling shell keeps waiting.
 - `ui.scaling`: `dlu`, `icon_size`, `fit_notebook_pages` (native wx).
 - `ui.checklist.CheckList`: check list with native checkboxes.

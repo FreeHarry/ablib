@@ -309,6 +309,7 @@ RE_INFO = r"""
 
 def get_re_info():
     """Returns the info page with colors suitable to the system theme"""
+    colors: dict[str, object]
     if theme.is_dark():
         colors = {
             "link": "#82AAFF",

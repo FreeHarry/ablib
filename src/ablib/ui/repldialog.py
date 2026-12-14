@@ -4,6 +4,7 @@ import wx
 
 from ablib.etc import _  # init gettext translation
 from ablib.img.wxbmp import BitmapPanel
+from ablib.ui import top_window
 
 
 class ReplDialog(wx.Dialog):
@@ -24,7 +25,7 @@ class ReplDialog(wx.Dialog):
             size,
             style=wx.DEFAULT_DIALOG_STYLE | wx.RESIZE_BORDER,
         )
-        self.SetIcon(wx.GetApp().GetTopWindow().GetIcon())
+        self.SetIcon(top_window().GetIcon())
 
         #
         self.parent = parent

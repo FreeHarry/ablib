@@ -12,6 +12,7 @@ import shutil
 import tempfile
 import time
 import urllib.parse
+from typing import Any
 
 # This buffer holds string portions, that can produce potential errors by
 # txf import. If any string from this buffer match in a possible part variable,
@@ -264,7 +265,7 @@ class BaseData:
         self.name = name
         self.desc = desc
 
-        self.lformat = None
+        self.lformat: Any = None  # set by setlineformat
         self.setlineformat(None)
 
         self.sortid = -1  # default sort index
@@ -724,8 +725,8 @@ class TxfFile:
         self.fname = fname
 
         # Following attributes are initialized at first self.read() call
-        self.lib = None  # instance of class Tree()
-        self.header = None  # list of lines (without line ends!)
+        self.lib: Any = None  # instance of class Tree()
+        self.header: Any = None  # list of lines (without line ends!)
         self.typ = None  # txt type string (e.g. Tool, NcSet, NcJob, ...)
         self.version = None  # txf version string
         self.sepindent = None  # key/value separator
@@ -887,8 +888,9 @@ class TxfFile:
                             "', *'", "", initvalue[len(value) :], count=1
                         )
                         path[-1] = value
-                        pdata.name = value
-                        pdata.desc = desc
+                        # The part line set pdata before its end line
+                        pdata.name = value  # ty: ignore[invalid-assignment]
+                        pdata.desc = desc  # ty: ignore[invalid-assignment]
 
                 if len(path) - 1 == pathindent:
                     # Add part object
@@ -983,7 +985,8 @@ class TxfFile:
                     if pdata:
                         pdata.appendcomment(comment, -1)
                     else:
-                        folder.appendcomment(comment)
+                        # Set, as checked above with 'pdata or folder'
+                        folder.appendcomment(comment)  # ty: ignore[missing-union-attribute]
 
                 elif pdata:
                     pdata.appenddata((key, values), -1)
@@ -1093,7 +1096,7 @@ class TxfFile:
                        calling => progressfunc(increment)
         remove_tool_db_info = see function update_header()
         """
-        curdir = ()
+        curdir: tuple = ()
 
         # Write head
         self.update_header(remove_tool_db_info)

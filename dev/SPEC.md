@@ -29,7 +29,7 @@ skill. Max 80 lines, one line per entry.
 | `vcard` | vCard reader |
 | `img.embed` | Embed images as Python source |
 | `img.wxbmp` | wx bitmap helpers, `BitmapPanel` |
-| `ui.*` | wx dialogs and controls; base: `scaling`, `theme`, `imglib`, `clipboard` |
+| `ui.*` | wx dialogs and controls; base: `ui.top_window`, `scaling`, `theme`, `imglib`, `clipboard` |
 | `ui.pathdialog` | File dialog: `pathdialog`, `pathctrl`, `pathlist`, `pathdata`, `linkdialog` |
 | `tools.builddoc` | CLI `builddoc`: Sphinx documentation build |
 | `tools.buildimglib` | CLI `buildimglib`: image library from `dev/buildimglib.cfg` |

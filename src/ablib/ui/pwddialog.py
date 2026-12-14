@@ -3,7 +3,7 @@
 import wx
 
 from ablib.etc import _  # init gettext translation
-from ablib.ui import imglib, scaling
+from ablib.ui import imglib, scaling, top_window
 
 
 class PwdField(wx.Panel):
@@ -110,7 +110,7 @@ class PwdDialog(wx.Dialog):
         """
 
         super().__init__(parent, -1, title, pos, size, style)
-        self.SetIcon(wx.GetApp().GetTopWindow().GetIcon())
+        self.SetIcon(top_window().GetIcon())
 
         #
         self.parent = parent

@@ -139,7 +139,9 @@ def zip_dir(zip_fname: Path, root_dir) -> None:
     """Zip given ``root_dir`` on zipfile. If the module variable
     ``clean_zipped_dirs`` is `True`, the directory is removed after archiving.
     """
-    shutil.make_archive(zip_fname.with_suffix(""), "zip", root_dir=root_dir)
+    shutil.make_archive(
+        str(zip_fname.with_suffix("")), "zip", root_dir=root_dir
+    )
     if clean_zipped_dirs:
         remove_path(root_dir)
 

@@ -11,6 +11,7 @@ import re
 import sys
 import time
 from collections import deque
+from typing import Any
 
 # Some variables
 HOSTNAME = platform.node()
@@ -44,7 +45,8 @@ REPLACE_NL_REGEX = re.compile(r"\r\n|\r|\n")
 # Nonpublic
 _stderr_org = sys.stderr
 _stderr_redirecting_initialized = False
-_STDOUT = object()  # default of `init_logging`: sys.stdout at call time
+# Default of `init_logging`: sys.stdout at call time
+_STDOUT: Any = object()
 
 # ============================================================================ #
 

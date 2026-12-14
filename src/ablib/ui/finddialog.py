@@ -2,13 +2,13 @@
 
 import copy
 import re
-from typing import ClassVar
+from typing import Any, ClassVar
 
 import wx
 from wx import stc as stc
 
 from ablib.etc import _  # init gettext translation
-from ablib.ui import imglib, regexinfo, scaling, theme
+from ablib.ui import imglib, regexinfo, scaling, theme, top_window
 
 # Space used for widgets sizing
 SPACE = 3
@@ -17,7 +17,7 @@ SPACE = 3
 _re_cache = {}
 
 # Store defaults and current instance options
-OPTIONS = {
+OPTIONS: dict[str, Any] = {
     "position": None,
     "transparency": 255,
     "wordWrap": True,
@@ -190,7 +190,7 @@ class FindService:
                     # Set previous search buffer
                     lpart, rpart = lpart[:-bbuflen], lpart[-bbuflen:]
 
-                    lastspan = ()
+                    lastspan: tuple[int, ...] = ()
                     match = regex.search(rpart)
                     while match:
                         i, j = match.span()
@@ -198,7 +198,8 @@ class FindService:
                         if i == j:
                             if j == len(rpart):
                                 # Return last matching sel
-                                i, j = lastspan
+                                # Without a previous span, ValueError as before
+                                i, j = lastspan  # ty: ignore[invalid-assignment]
                                 plength = start + len(lpart)
                                 sel = (plength + i, plength + j)
                                 return FindObj(match, sel, regex, finddata, eof)
@@ -228,7 +229,12 @@ class FindService:
 
 class FindObj:
     def __init__(
-        self, match=None, sel=None, regex=None, finddata=None, eof=False
+        self,
+        match: Any = None,
+        sel=None,
+        regex: Any = None,
+        finddata: Any = None,
+        eof=False,
     ):
         """Initialize the findobject instance.
         match = the match object
@@ -261,6 +267,16 @@ class FindObj:
 
 
 class FindData:
+    # Set from _default by __init__
+    find_strings: list
+    repl_strings: list
+    match_whole_word: bool
+    match_case: bool
+    match_regular_expr: bool
+    match_wrap: bool
+    match_down: bool
+    repl_all_in_sel: bool
+
     _default: ClassVar[dict] = {
         "find_strings": [],
         "repl_strings": [],
@@ -369,7 +385,7 @@ class FindReplaceDialog(wx.Dialog):
             parent, -1, style=wx.DEFAULT_DIALOG_STYLE | wx.RESIZE_BORDER
         )
 
-        self.SetIcon(wx.GetApp().GetTopWindow().GetIcon())
+        self.SetIcon(top_window().GetIcon())
         self.SetTitle(title or _("Find & Replace ..."))
 
         #
@@ -798,7 +814,7 @@ class TextEditDialog(wx.Dialog):
             style=wx.DEFAULT_DIALOG_STYLE | wx.RESIZE_BORDER,
         )
         self.SetSize(scaling.dlu(self, (175, 105)))
-        self.SetIcon(wx.GetApp().GetTopWindow().GetIcon())
+        self.SetIcon(top_window().GetIcon())
 
         self.parent = parent
 

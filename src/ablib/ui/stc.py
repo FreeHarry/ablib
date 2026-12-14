@@ -1,12 +1,13 @@
 """Editor, inherited and partially extend from wx.stc."""
 
 import re
+from typing import Any
 
 import wx
 from wx import stc as stc
 
 from ablib.etc import _, ffunc  # init gettext translation
-from ablib.ui import scaling, theme
+from ablib.ui import scaling, theme, top_window
 from ablib.ui.theme import INDIC_SMART_HIGHLIGHT
 
 # Some default settings
@@ -897,8 +898,8 @@ class Stc(stc.StyledTextCtrl):
 # ============================================================================ #
 
 
-_lastpos = [None, None]
-_lastvalues = ["", False]
+_lastpos: list[Any] = [None, None]
+_lastvalues: list[Any] = ["", False]
 
 
 class CalcDlg(wx.Dialog):
@@ -906,7 +907,7 @@ class CalcDlg(wx.Dialog):
         self, parent, title, style=wx.DEFAULT_DIALOG_STYLE | wx.RESIZE_BORDER
     ):
         super().__init__(parent, -1, title, size=(-1, -1), style=style)
-        self.SetIcon(wx.GetApp().GetTopWindow().GetIcon())
+        self.SetIcon(top_window().GetIcon())
 
         self.parent = parent
 

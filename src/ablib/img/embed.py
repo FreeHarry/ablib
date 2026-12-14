@@ -89,7 +89,10 @@ def bundle(name, disabled=False):
                 imgdata = imgdata.replace(OUTLINE_COLOR, OUTLINE_COLOR_DARK)
             bundle = wx.BitmapBundle.FromSVG(imgdata, size())
         else:
-            bundle = wx.BitmapBundle.FromImage(wx.Image(io.BytesIO(imgdata)))
+            # wx accepts a Python stream; the stubs only know wx.InputStream
+            stream = io.BytesIO(imgdata)
+            image = wx.Image(stream)  # ty: ignore[no-matching-overload]
+            bundle = wx.BitmapBundle.FromImage(image)
         if disabled:
             brightness = 90 if is_dark else 255
             bundle = wx.BitmapBundle.FromBitmaps(
@@ -425,7 +428,7 @@ def build_image_db_from_cfg(fname):
     # Read the config file.
     # Prepare and transform the options to a real dictionary.
     cfgfile = configparser.ConfigParser(interpolation=None)
-    cfgfile.optionxform = lambda option: option
+    cfgfile.optionxform = lambda optionstr: optionstr
     cfgfile.read(fname, encoding="utf-8")
     for section in cfgfile.sections():
         for pair in cfgfile.items(section):

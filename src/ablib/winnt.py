@@ -4,18 +4,19 @@ import logging
 import os
 import struct
 
-import pythoncom
-import win32api
-import win32clipboard
-import win32com.client
-import win32file
-import win32wnet
+# pywin32 ships no stubs; it's only installed on Windows
+import pythoncom  # ty: ignore[import-not-found]
+import win32api  # ty: ignore[import-not-found]
+import win32clipboard  # ty: ignore[import-not-found]
+import win32com.client  # ty: ignore[import-not-found]
+import win32file  # ty: ignore[import-not-found]
+import win32wnet  # ty: ignore[import-not-found]
 
 try:
     import wx
 except ImportError:
     wx = None
-from win32com.shell import shell, shellcon
+from win32com.shell import shell, shellcon  # ty: ignore[import-not-found]
 
 from ablib import ospath
 from ablib.etc import _  # init gettext translation
@@ -251,8 +252,9 @@ def del2recycler(*paths, **kwargs):
             | shellcon.FOF_NOERRORUI
         )
     else:
+        # Without wx or app, the AttributeError gives no parent window
         try:
-            win = kwargs.get("window") or wx.GetApp().GetTopWindow()
+            win = kwargs.get("window") or wx.GetApp().GetTopWindow()  # ty: ignore[missing-union-attribute, missing-attribute]
         except AttributeError:
             win = None
 
@@ -281,8 +283,9 @@ def insert2dir(*paths, **kwargs):
 
     dname = kwargs.get("dir")
     do_move = kwargs.get("do_move")
+    # Without wx or app, the AttributeError gives no parent window
     try:
-        win = kwargs.get("window") or wx.GetApp().GetTopWindow()
+        win = kwargs.get("window") or wx.GetApp().GetTopWindow()  # ty: ignore[missing-union-attribute, missing-attribute]
     except AttributeError:
         win = None
 

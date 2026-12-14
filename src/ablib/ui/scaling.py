@@ -22,7 +22,8 @@ def icon_size():
     """Return the icon size in DIP, which fits to the system font."""
     dc = wx.ScreenDC()
     dc.SetFont(wx.SystemSettings.GetFont(wx.SYS_DEFAULT_GUI_FONT))
-    height = wx.Window.ToDIP(wx.Size(0, dc.GetCharHeight()), None).height
+    # The static form (size, window) is missing in the wx stubs
+    height = wx.Window.ToDIP(wx.Size(0, dc.GetCharHeight()), None).height  # ty: ignore[no-matching-overload]
     edge = max(16, round(16 * height / REF_CHAR_HEIGHT / 4) * 4)
     return wx.Size(edge, edge)
 
@@ -52,7 +53,7 @@ def fit_notebook_pages(win, notebook):
             )
         if missing != wx.Size(0, 0):
             notebook.SetMinSize(notebook.GetSize() + missing)
-            minsize = wx.Size(win.GetMinSize())
+            minsize = win.GetMinSize()  # a copy
             if minsize.width > 0 and minsize.height > 0:
                 win.SetMinSize(minsize + missing)
             win.SetSize(win.GetSize() + missing)

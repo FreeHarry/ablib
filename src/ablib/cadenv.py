@@ -13,6 +13,7 @@ import re
 import shutil
 import subprocess
 from collections.abc import Mapping
+from typing import Any
 
 import ablib.etc
 import ablib.ospath
@@ -171,7 +172,8 @@ class TebisConfig(Mapping):
         """Return the list of sections"""
         return list(self.config.keys())
 
-    def items(self, section):
+    # Public API: per section, unlike Mapping.items
+    def items(self, section):  # ty: ignore[incompatible-method-override]
         """Return the list of items to the given section"""
         return list(self.config[section].items())
 
@@ -179,7 +181,8 @@ class TebisConfig(Mapping):
         """Return the list of options to the given section"""
         return list(self.config[section].keys())
 
-    def values(self, section):
+    # Public API: per section, unlike Mapping.values
+    def values(self, section):  # ty: ignore[incompatible-method-override]
         """Return the list of values to the given section"""
         return list(self.config[section].values())
 
@@ -368,7 +371,7 @@ class TebisEnv:
             )
 
         # Common, additional arguments for the following child processes
-        kwargs = {}
+        kwargs: dict[str, Any] = {}
         if suppress_msg:
             kwargs["stdout"] = subprocess.DEVNULL
             kwargs["stderr"] = subprocess.DEVNULL
