@@ -20,8 +20,6 @@ from ablib.etc import ProcessBreak
 from ablib.ospath import fnform  # noqa: F401
 
 IS_WINNT = os.name == "nt"
-if IS_WINNT:
-    import win32file
 
 
 # ============================================================================ #
@@ -148,7 +146,7 @@ class ZipFile(zipfile.ZipFile):
 
         # Store special file attributes for windows nt
         if store_winnt_file_attrs and IS_WINNT:
-            zinfo.external_attr = win32file.GetFileAttributesW(filename)
+            zinfo.external_attr = os.lstat(filename).st_file_attributes
 
         # If filename is a directory, add it and return
         if zinfo.is_dir():

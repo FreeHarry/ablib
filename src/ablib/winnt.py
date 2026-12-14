@@ -16,7 +16,6 @@ import win32api
 import win32clipboard
 import win32com.client
 import win32file
-import win32process
 import win32wnet
 
 try:
@@ -47,9 +46,7 @@ def get_drive_unc_map(swap=False):
            drive letter, the first one is taken.
     """
     mapping = {}
-    drives = win32api.GetLogicalDriveStrings().split("\x00")
-    drives = [d for d in drives if d]  # Remove empty entries
-    for drive in drives:
+    for drive in os.listdrives():
         drive_letter = drive[:2]  # e.g. 'Z:'
         try:
             unc_share = win32wnet.WNetGetConnection(drive_letter)
@@ -345,7 +342,7 @@ class Process:
 
     def get_current_pid(self):
         """Return the current process id"""
-        return win32process.GetCurrentProcessId()
+        return os.getpid()
 
     def get_property_value(self, pid, property_name):
         """

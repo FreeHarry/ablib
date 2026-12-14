@@ -19,8 +19,6 @@ import shutil
 import subprocess
 from collections.abc import Mapping
 
-import win32api
-
 import ablib.etc
 import ablib.ospath
 
@@ -84,8 +82,7 @@ def make_drive_logical(path, surrogate=None):
     sharepoint, tail = os.path.splitdrive(path)
     if len(sharepoint) == 2 and sharepoint.endswith(":"):
         return path
-    drives = win32api.GetLogicalDriveStrings().split("\0")[:-1]
-    for drive in drives:
+    for drive in os.listdrives():
         try:
             if os.path.samefile(drive, sharepoint):
                 return os.path.join(drive, tail)
