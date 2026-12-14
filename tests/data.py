@@ -3,9 +3,7 @@
 # MIT License
 # ============================================================================ #
 
-"""
-Shared test data.
-"""
+"""Shared test data."""
 
 from collections import OrderedDict
 from pathlib import Path

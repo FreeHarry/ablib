@@ -1,11 +1,4 @@
-# ============================================================================ #
-# Author and Copyright © Harald Hanöfner
-# MIT License
-# ============================================================================ #
-
-"""
-Show a popup box like in wxComboBox with optionally search control.
-"""
+"""Show a popup box like in wxComboBox with optionally search control."""
 
 import fnmatch
 
@@ -24,8 +17,7 @@ def get_screen_rect_to_windows(*windows):
 
 class ListBox(wx.Dialog):
     def __init__(self, parent, choices, rect=None, show_searchctrl=False):
-        """
-        Shows a popup choice box.
+        """Shows a popup choice box.
         parent = parent window
         choices = a list of choices
         rect = the rect of the popup window; -1 for width means, that the
@@ -122,8 +114,7 @@ class ListBox(wx.Dialog):
     # ========== #
 
     def idle(self, evt):
-        """
-        Observe mouse clicks outside the popuplist and takes care to capture
+        """Observe mouse clicks outside the popuplist and takes care to capture
         these within the popuplist.
         """
         ms = wx.GetMouseState()
@@ -164,15 +155,13 @@ class ListBox(wx.Dialog):
     # ========== #
 
     def get_selection(self):
-        """
-        Returns the index of the selected item or wxNOT_FOUND if no item is
+        """Returns the index of the selected item or wxNOT_FOUND if no item is
         selected.
         """
         return self.index.get(self.choice, self.choice)
 
     def get_string_selection(self):
-        """
-        Returns the label of the selected item or an empty string if no item
+        """Returns the label of the selected item or an empty string if no item
         is selected.
         """
         if self.choice == wx.NOT_FOUND:

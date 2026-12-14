@@ -1,11 +1,4 @@
-# ============================================================================ #
-# Author and Copyright © Harald Hanöfner
-# MIT License
-# ============================================================================ #
-
-"""
-Shows an password dialog.
-"""
+"""Shows an password dialog."""
 
 import wx
 
@@ -17,8 +10,7 @@ class PwdField(wx.Panel):
     def __init__(
         self, parent, password="", show_pwd=False, size=wx.DefaultSize
     ):
-        """
-        Initialize a pwd field panel.
+        """Initialize a pwd field panel.
         parent = parent window
         password = password
         show_pwd = if True initially shows the given password
@@ -107,8 +99,7 @@ class PwdDialog(wx.Dialog):
         size=wx.DefaultSize,
         style=wx.DEFAULT_DIALOG_STYLE,
     ):
-        """
-        Shows an password dialog.
+        """Shows an password dialog.
         parent = parent window
         title = dialog title
         password = password

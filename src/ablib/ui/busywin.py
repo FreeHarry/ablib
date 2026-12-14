@@ -1,10 +1,4 @@
-# ============================================================================ #
-# Author and Copyright © Harald Hanöfner
-# MIT License
-# ============================================================================ #
-
-"""
-Shows a busy window with some extra functionality to the default from
+"""Shows a busy window with some extra functionality to the default from
 wxPython.
 """
 
@@ -30,8 +24,7 @@ class BusyWindow(wx.Dialog):
         pos=None,
         transparency=None,
     ):
-        """
-        Shows a busy window. If 'timeout' and 'no close_on_loosing_focus' not
+        """Shows a busy window. If 'timeout' and 'no close_on_loosing_focus' not
         given you must close/destroy the window for yourself!
 
         parent = parent window
@@ -110,8 +103,7 @@ class BusyWindow(wx.Dialog):
             logger.debug(err)
 
     def __close_window(self):
-        """
-        Close the window at timeout, if that was given and not close on
+        """Close the window at timeout, if that was given and not close on
         losing focus
         """
         remain, interval = (self.timeout or float("inf")), 0.5

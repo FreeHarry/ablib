@@ -3,8 +3,7 @@
 # MIT License
 # ============================================================================ #
 
-"""
-Widget tests
+"""Widget tests
 
 If you want to configure the display time of the widgets while testing, change
 the constant ``DISPLAY_TIME`` in module `wtc` to a higher value.

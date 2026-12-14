@@ -1,10 +1,5 @@
-# ============================================================================ #
-# Author and Copyright © Harald Hanöfner
-# MIT License
-# ============================================================================ #
+"""A file dialog to select dirs and/or files, like wx.FileDialog.
 
-"""
-A file dialog to select dirs and/or files with the interface of wx.FileDialog.
 Additionally it shows the drives and special folders, own links (also relative
 ones) and the last visited paths and files. Files can be copied, moved,
 renamed and deleted inside the dialog.
@@ -66,8 +61,7 @@ _MAGIC_CHECK = re.compile("[*?[]")
 
 
 def parse_link(link):
-    """
-    Return the own link as [name, origin] or None, if it is invalid. The
+    """Return the own link as [name, origin] or None, if it is invalid. The
     origin is an absolute path or a path relative to the current dir. The
     formats 'type|name|path' and [type, name, path] of older versions are
     converted.
@@ -131,8 +125,7 @@ class TextDropTarget(wx.TextDropTarget):
     # ========== #
 
     def OnDropText(self, x, y, data):
-        """
-        Overwrites original wx-method. Only links of the own list are moved;
+        """Overwrites original wx-method. Only links of the own list are moved;
         the dropped link takes the place of the target link.
         """
         source = self.parent.drag_link_index
@@ -212,8 +205,7 @@ class PathDialog(wx.Dialog):
         style=OPEN,
         config=None,
     ):
-        """
-        The constructor has the same arguments as wx.FileDialog plus config.
+        """The constructor has the same arguments as wx.FileDialog plus config.
         parent = parent window
         message = the dialog title
         defaultDir = the start dir; if None the drives are shown
@@ -1084,8 +1076,7 @@ class PathDialog(wx.Dialog):
         self.main_list.EditLabel(index)
 
     def __remove_paths(self, paths, allowundo):
-        """
-        Delete the paths. On windows the windows shell dialog is used,
+        """Delete the paths. On windows the windows shell dialog is used,
         otherwise the user is asked and the paths are moved to the trash (if
         possible and allowundo is True) or deleted permanently.
         """
@@ -1147,8 +1138,7 @@ class PathDialog(wx.Dialog):
         self.__set_clipbrd_paths(cut=False)
 
     def insert_paths(self, evt, objects=None, move=None):
-        """
-        Copy or move the paths into the current dir.
+        """Copy or move the paths into the current dir.
         objects = list of paths
         move = if None, the cut state of the clipboard is used
         """
@@ -1231,8 +1221,7 @@ class PathDialog(wx.Dialog):
             del self.links[i]
 
     def add_path_to_links(self, evt, index):
-        """
-        Create a link to the current dir (index is None) or to the item with
+        """Create a link to the current dir (index is None) or to the item with
         the link dialog
         """
         if index is None:
@@ -1253,8 +1242,7 @@ class PathDialog(wx.Dialog):
         return f"{origin}\n{linkdialog.describe(origin)}"
 
     def open_link(self, index):
-        """
-        Open the link. The origin is evaluated: an absolute path is opened
+        """Open the link. The origin is evaluated: an absolute path is opened
         directly, a relative path is searched from the current dir.
         """
         origin = self.links[index][1]
@@ -1310,8 +1298,7 @@ class PathDialog(wx.Dialog):
         self.list2.SetColumnWidth(0, wx.LIST_AUTOSIZE_USEHEADER)
 
     def update_link_list(self, select=None):
-        """
-        Fill the link list.
+        """Fill the link list.
         select = index of the link to select and scroll to
         """
         self.list3.DeleteAllItems()
@@ -1339,8 +1326,7 @@ class PathDialog(wx.Dialog):
         return pathdata.IMG_MISSING
 
     def update_file_list(self, path=None):
-        """
-        Update only the file list, but not the path control. To change the
+        """Update only the file list, but not the path control. To change the
         path control use self.set_current_dir instead.
         """
         self.cur_dir = self.normalize_dir(path)
@@ -1363,8 +1349,7 @@ class PathDialog(wx.Dialog):
         self.main_list.SetFocus()
 
     def set_current_dir(self, dname, selnames=None, reset_last_index=True):
-        """
-        Set the current dir in the path control and update the file list.
+        """Set the current dir in the path control and update the file list.
         dname = the dir; None shows the drives
         selnames = the names, that should be selected
         reset_last_index = see pathctrl.PathCtrl.set_path

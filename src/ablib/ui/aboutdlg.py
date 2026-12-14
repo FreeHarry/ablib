@@ -1,11 +1,4 @@
-# ============================================================================ #
-# Author and Copyright © Harald Hanöfner
-# MIT License
-# ============================================================================ #
-
-"""
-Shows a simple, native message dialog as about information for applications.
-"""
+"""Show a simple, native message dialog as about information."""
 
 import textwrap
 import time
@@ -29,8 +22,7 @@ def conv_sec_to_time(sec, fmt="%a-%d-%b-%Y-%H:%M:%S", default="Unknown"):
 
 
 def get_dlg(parent, caption, pkg_info):
-    """
-    Returns a message about dialog.
+    """Returns a message about dialog.
     parent = the parent window.
     caption = the caption of the dialog.
     pkg_info = the package info dictionary as it is used in my own programs.
@@ -58,8 +50,6 @@ def get_dlg(parent, caption, pkg_info):
 
 
 def show(*args):
-    """
-    Show the message about dialog. The arguments are the same as for `get_dlg`.
-    """
+    """Show the about dialog; the arguments are those of `get_dlg`."""
     dlg = get_dlg(*args)
     dlg.ShowModal()

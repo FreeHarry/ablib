@@ -1,10 +1,4 @@
-# ============================================================================ #
-# Author and Copyright © Harald Hanöfner
-# MIT License
-# ============================================================================ #
-
-"""
-A file dialog to select dirs and/or files with the interface of wx.FileDialog
+"""A file dialog to select dirs and/or files with the interface of wx.FileDialog
 and many additional features. See module pathdialog.
 
 Integrated from the predecessor library hhlib (package hhPathDialog).

@@ -1,11 +1,4 @@
-# ============================================================================ #
-# Author and Copyright © Harald Hanöfner
-# MIT License
-# ============================================================================ #
-
-"""
-Sizes relative to the system font, using only native wx functions.
-"""
+"""Sizes relative to the system font, using only native wx functions."""
 
 import wx
 
@@ -14,8 +7,7 @@ REF_CHAR_HEIGHT = 19
 
 
 def dlu(win, value):
-    """
-    Convert dialog units to pixels. Dialog units grow with the font.
+    """Convert dialog units to pixels. Dialog units grow with the font.
     win = the related window
     value = a number or a size like (width, height); -1 will be preserved
     """
@@ -36,17 +28,16 @@ def icon_size():
 
 
 def fit_notebook_pages(win, notebook):
-    """
-    Enlarge the window after showing, if a notebook page is smaller than its
+    """Enlarge the window after showing, if a notebook page is smaller than its
     best size. GTK underestimates the height of the tabs.
     win = the window, which was fitted to its sizer
     notebook = the notebook within the window
     """
 
-    def on_show(evt):
+    def grow_after_show(evt):
         evt.Skip()
         if evt.IsShown():
-            win.Unbind(wx.EVT_SHOW, handler=on_show)
+            win.Unbind(wx.EVT_SHOW, handler=grow_after_show)
             wx.CallAfter(grow)
 
     def grow():
@@ -67,4 +58,4 @@ def fit_notebook_pages(win, notebook):
             win.SetSize(win.GetSize() + missing)
             win.Layout()
 
-    win.Bind(wx.EVT_SHOW, on_show)
+    win.Bind(wx.EVT_SHOW, grow_after_show)

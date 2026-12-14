@@ -3,8 +3,7 @@
 # MIT License
 # ============================================================================ #
 
-"""
-Tests
+"""Tests
 
 1. Change working directory to the parent of folder 'tests'
 2. Just call: ``python -m unittest``

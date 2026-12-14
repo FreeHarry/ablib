@@ -1,10 +1,4 @@
-# ============================================================================ #
-# Author and Copyright © Harald Hanöfner
-# MIT License
-# ============================================================================ #
-
-"""
-Shows an dialog to show and check strings. Takes also int-objects or other
+"""Shows an dialog to show and check strings. Takes also int-objects or other
 types, that can be present as strings. CheckDialog.get_selection_objects returns
 the objects themselves.
 """
@@ -30,8 +24,7 @@ class CheckDialog(wx.Dialog):
         size=(-1, -1),
         style=0,
     ):
-        """
-        parent = parent window
+        """parent = parent window
         title = dialog title
         text = text to show above the checkboxes
         choices = list of strings or string representable objects

@@ -1,11 +1,4 @@
-# ============================================================================ #
-# Author and Copyright © Harald Hanöfner
-# MIT License
-# ============================================================================ #
-
-"""
-A reader for vCard files.
-"""
+"""A reader for vCard files."""
 
 import base64
 import os
@@ -15,9 +8,9 @@ import re
 
 # Helper functions for vcard files
 def join_vcard_files(files, newname, delete_sources=False):
-    """
-    Join all vCard files in dir to one complete vCard file. But with no regard
-    to different version and file encodings!
+    """Join all vCard files in dir to one complete vCard file.
+
+    It disregards different versions and file encodings!
     files =  vCard files
     newname = new vCard name for summary
     delete_sources = if it True, remove all given vCard files and her
@@ -98,16 +91,14 @@ class Vcard:
     # ========== #
 
     def set_name(self, name):
-        """
-        Set name attributes.
+        """Set name attributes.
         name = a list like => [familyname, firstname, additionalname, prefix,
                 suffix]
         """
         self.name = name
 
     def set_familyname(self, key, familyname, update=True):
-        """
-        Set family name attributes.
+        """Set family name attributes.
         key = a tuple of type combinations. e.g. (HOME,)
         familyname = the family name
         update = if True add familyname to existing key, else overwrite that key
@@ -119,8 +110,7 @@ class Vcard:
             self.familyname[key] = [familyname]
 
     def set_nickname(self, key, nickname, update=True):
-        """
-        Set nickname attributes.
+        """Set nickname attributes.
         key = a tuple of type combinations. e.g. (HOME,)
         nickname = the nickname
         update = if True add nickname to existing key, else overwrite that key
@@ -132,8 +122,7 @@ class Vcard:
             self.nickname[key] = [nickname]
 
     def set_address(self, key, address, update=True):
-        """
-        Set address attributes.
+        """Set address attributes.
         key = a tuple of type combinations. e.g. (HOME,)
         address = a list like => [post_office_box, extended, street, locality,
                   region, postal_code, country_name]
@@ -146,8 +135,7 @@ class Vcard:
             self.address[key] = [address]
 
     def set_phone(self, key, number, update=True):
-        """
-        Set or add a number.
+        """Set or add a number.
         key = a tuple of type combinations. e.g. (HOME, VOICE)
         number = the phone number
         update = if True add number to existing key, else overwrite that key
@@ -159,8 +147,7 @@ class Vcard:
             self.phone[key] = [number]
 
     def set_email(self, key, email, update=True):
-        """
-        Set or add a email address.
+        """Set or add a email address.
         key = a tuple of type combinations. e.g. (HOME, INTERNET)
         email = the email address
         update = if True add email to existing key, else overwrite that key
@@ -172,8 +159,7 @@ class Vcard:
             self.email[key] = [email]
 
     def set_note(self, note):
-        """
-        Set note attribute.
+        """Set note attribute.
         note = a note string
         """
         self.note = note
@@ -181,8 +167,7 @@ class Vcard:
     # ========== #
 
     def get_name(self):
-        """
-        Returns the name data, a list like => [familyname, firstname,
+        """Returns the name data, a list like => [familyname, firstname,
         additionalname, prefix, suffix]
         """
         return self.name
@@ -205,8 +190,7 @@ class Vcard:
         return self.familyname
 
     def get_familyname_section(self, key):
-        """
-        Returns a list of family names to key.
+        """Returns a list of family names to key.
         key = a tuple of type combinations. e.g. (HOME, VOICE)
         """
         key = tuple(sorted(key))
@@ -221,8 +205,7 @@ class Vcard:
         return self.nickname
 
     def get_nickname_section(self, key):
-        """
-        Returns a list of nicknames to key.
+        """Returns a list of nicknames to key.
         key = a tuple of type combinations. e.g. (HOME, VOICE)
         """
         key = tuple(sorted(key))
@@ -237,8 +220,7 @@ class Vcard:
         return self.address
 
     def get_address_section(self, key):
-        """
-        Returns a list of address data to key, like => [post_office_box,
+        """Returns a list of address data to key, like => [post_office_box,
         extended, street, locality, region, postal_code, country_name]
         key = a tuple of type combinations. e.g. (HOME,)
         """
@@ -254,8 +236,7 @@ class Vcard:
         return self.phone
 
     def get_phone_section(self, key):
-        """
-        Returns a list of phone numbers to key.
+        """Returns a list of phone numbers to key.
         key = a tuple of type combinations. e.g. (HOME, VOICE)
         """
         key = tuple(sorted(key))
@@ -270,8 +251,7 @@ class Vcard:
         return self.email
 
     def get_email_section(self, key):
-        """
-        Returns a list of email addresses to key.
+        """Returns a list of email addresses to key.
         key = a tuple of type combinations. e.g. (HOME, INTERNET)
         """
         key = tuple(sorted(key))
@@ -288,8 +268,7 @@ class Vcard:
 
 class LimitedVcardReader:
     def __init__(self):
-        """
-        At the moment this reader import only follow properties:
+        """At the moment this reader import only follow properties:
         name, familyname, nickname, address, phone, email, note
         """
         self.files = []
@@ -298,8 +277,7 @@ class LimitedVcardReader:
         self.find_lb = re.compile(r"\r\n|\r|\n")
 
     def __estimate_enc(self, fname):
-        """
-        Estimate and return the file encoding to first version definition of
+        """Estimate and return the file encoding to first version definition of
         vcard file.
         fname = filename
         """
@@ -317,9 +295,8 @@ class LimitedVcardReader:
         return encoding
 
     def __read(self, fobj):
-        """
-        Read and import a vCard file from given file object and returns a list
-        of founded vcard objects.
+        """Read a vCard file object; return a list of the found vCard objects.
+
         For detailed information see => https://tools.ietf.org/html/rfc6350
         """
         vcards = []
@@ -438,8 +415,7 @@ class LimitedVcardReader:
                 self.vcards.extend(self.__read(fobj))
 
     def __decode(self, pparam, pvalue, version, encoding):
-        """
-        Decode encoded vcard text.
+        """Decode encoded vcard text.
         pparam = property parameter
         pvalue = property value
         version = version number
@@ -473,8 +449,7 @@ class LimitedVcardReader:
         return False
 
     def __get_charset(self, pparam, version, encoding):
-        """
-        Return the charset of vcard.
+        """Return the charset of vcard.
         pparam = property parameter
         version = version number
         encoding = estimate encoding
@@ -492,8 +467,7 @@ class LimitedVcardReader:
         return charset
 
     def __get_type_param(self, pparam, version):
-        """
-        Get type parameters as list.
+        """Get type parameters as list.
         pparam = property parameter
         version = version number
         """
@@ -506,8 +480,7 @@ class LimitedVcardReader:
         return type_pparam
 
     def __split_pvalue(self, pvalue, sections=None, sep=";"):
-        """
-        Split the property value
+        """Split the property value
         pvalue = property value
         sections = number of maximal sections
         sep = splitting separator
@@ -518,8 +491,7 @@ class LimitedVcardReader:
         return values
 
     def __get_groups(self, properties, version, encoding):
-        """
-        Search groups in properties and return them as a nested dict
+        """Search groups in properties and return them as a nested dict
         like {group:{pname:(typ, pvalue), ..}, ..}
         properties = a list of tuples like [(pname, pparam, pvalue), ..]
         version = version number
@@ -537,8 +509,7 @@ class LimitedVcardReader:
     # ========== #
 
     def set_phone_area_code_repl_map(self, map={}):
-        """
-        Set a `dict`, which maps an international area code to a replacement
+        """Set a `dict`, which maps an international area code to a replacement
         string, e.g. {"+49": "0"}.
 
         After changing the map, method :meth:`read_vcard_files` must be called
@@ -547,23 +518,20 @@ class LimitedVcardReader:
         self.phone_area_code_repl_map = map
 
     def read_vcard_files(self, files):
-        """
-        Read, import and initialize vCard files
+        """Read, import and initialize vCard files
         files = vCard filenames
         """
         self.files = files
         self.__read_files()
 
     def get_vcards(self):
-        """
-        Returns imported vCard files as Vcard objects
+        """Returns imported vCard files as Vcard objects
         (instances of class 'Vcard')
         """
         return self.vcards
 
     def get_sorted_vcards(self):
-        """
-        Returns imported vCard files as Vcard objects sorted to fullname
+        """Returns imported vCard files as Vcard objects sorted to fullname
         (instances of class 'Vcard')
         """
         sorted_vcards = sorted(

@@ -1,10 +1,4 @@
-# ============================================================================ #
-# Author and Copyright © Harald Hanöfner
-# MIT License
-# ============================================================================ #
-
-"""
-Print messages encoding save. It is also possible to printing during a time
+"""Print messages encoding save. It is also possible to printing during a time
 controlled output scheduler.
 """
 
@@ -31,9 +25,9 @@ _echoingscheduler = None
 
 
 class EchoingScheduler(threading.Thread):
-    """
-    This thread controls the output of messages, presented as a time controlled
-    echoing scheduler. It works during a queue and outputs only what is
+    """Control the output of messages as a time-controlled echoing scheduler.
+
+    It works during a queue and outputs only what is
     necessary within a time interval (messages printed with argument end='\r'
     will collected and reduced before printing). That minimizes the output
     and process time.
@@ -86,8 +80,7 @@ class EchoingScheduler(threading.Thread):
 
 class FileWrapper:
     def __init__(self, file):
-        """
-        Wraps the file writing inside a try-except clause for catching and
+        """Wraps the file writing inside a try-except clause for catching and
         solving potential UnicodeEncodeErrors.
         """
         self.file = file
@@ -106,8 +99,7 @@ class FileWrapper:
 
 
 def iecho(*objects, **kwargs):
-    """
-    Print the given objects instantly.
+    """Print the given objects instantly.
     It uses python's standard print function, but encoded depending on the
     stdout encoding. All arguments are equal to the standard print function.
     """
@@ -116,8 +108,7 @@ def iecho(*objects, **kwargs):
 
 
 def qecho(*objects, **kwargs):
-    """
-    Print the given objects queued.
+    """Print the given objects queued.
     It pipes the messages to the echoing scheduler and prints it combined and
     scheduled. All arguments are equal to the standard print function.
     """
@@ -129,8 +120,7 @@ def qecho(*objects, **kwargs):
 
 
 def join():
-    """
-    Blocks until all unfinished messages in the echoing scheduler have been
+    """Blocks until all unfinished messages in the echoing scheduler have been
     processed.
     """
     if _echoingscheduler is None:

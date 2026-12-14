@@ -1,11 +1,4 @@
-# ============================================================================ #
-# Author and Copyright © Harald Hanöfner
-# MIT License
-# ============================================================================ #
-
-"""
-Logging kit for simplifying the integration of logging inside an application.
-"""
+"""Logging kit that simplifies the logging setup of an application."""
 
 import atexit
 import getpass
@@ -56,9 +49,7 @@ _STDOUT = object()  # default of `init_logging`: sys.stdout at call time
 
 
 def init_sys_stderr_redirecting():
-    """
-    Initialize the redirecting from sys.stderr to a logfile stored next to the
-    application path.
+    """Redirect sys.stderr to a logfile next to the application path.
 
     You can use 'ERRORLOGFILE' as environment variable for defining the logfile
     path.
@@ -90,8 +81,7 @@ def init_logging(
     logstream_fmt=None,
     title=None,
 ):
-    """
-    Initialize logging to ``logstream`` (default: `sys.stdout`) and/or
+    """Initialize logging to ``logstream`` (default: `sys.stdout`) and/or
     ``logfile``. A value of `None` disables the one or the other; if both are
     `None`, only the `log_collector` gets the messages.
 
@@ -187,25 +177,23 @@ def init_logging(
 
 
 def reset_log_collector():
-    """
-    Remove all messages from the `log_collector`. The dict object stays the
+    """Remove all messages from the `log_collector`. The dict object stays the
     same, so references to it remain valid.
     """
     log_collector.clear()
 
 
 def flatten_message(message):
-    """
-    Return ``message`` without trailing whitespace and with all its newlines
+    """Return ``message`` without trailing whitespace and with all its newlines
     replaced by `NEWLINE_SYMBOL`.
     """
     return REPLACE_NL_REGEX.sub(NEWLINE_SYMBOL, message.rstrip())
 
 
 def _normalize_level(level):
-    """
-    Return ``level`` as accepted by ``Handler.setLevel``: a number stays as is,
-    a level name is upper-cased.
+    """Return ``level`` as accepted by ``Handler.setLevel``.
+
+    A number stays as it is, a level name is upper-cased.
     """
     if isinstance(level, str):
         return level.upper() or "NOTSET"
@@ -216,10 +204,10 @@ def _normalize_level(level):
 
 
 class LogfileError(OSError):
-    """
-    Raised if the logfile can't be opened, e.g. if its directory doesn't exist
-    or it isn't writable. It's an `OSError`, so existing handlers still catch
-    it.
+    """Raised if the logfile can't be opened.
+
+    For example, its directory doesn't exist or isn't writable. It's an
+    `OSError`, so existing handlers still catch it.
     """
 
 
@@ -227,8 +215,7 @@ class RedirectStderrFileHandler:
     _granularity = 1  # max-distance in seconds to glue error messages together
 
     def __init__(self, header, caption, indent=0):
-        """
-        Special error logging IO agent acting as a file object.
+        """Special error logging IO agent acting as a file object.
         header = The header line of the file.
         caption = The caption of each logged error.
         indent = A number; the indentation of each error message.
@@ -285,15 +272,12 @@ class RedirectStderrFileHandler:
 
 class RotatingFileHandlerWithHeader(logging.handlers.RotatingFileHandler):
     def __init__(self, header, *args, **kwargs):
-        """
-        Extend default base handler it with a file ``header`` functionality
-        """
+        """Extend the default handler with a file ``header``."""
         self.header = header
         super().__init__(*args, **kwargs)
 
     def _open(self):
-        """
-        Open the current base file with the (original) mode and encoding.
+        """Open the current base file with the (original) mode and encoding.
         Return the resulting stream. Raise a `LogfileError` if that fails.
         """
         try:
@@ -306,8 +290,7 @@ class RotatingFileHandlerWithHeader(logging.handlers.RotatingFileHandler):
         return f
 
     def emit(self, record):
-        """
-        Write the header again, if the file was cleared or deleted by another
+        """Write the header again, if the file was cleared or deleted by another
         program in between.
         """
         if self.stream:
@@ -323,8 +306,7 @@ class RotatingFileHandlerWithHeader(logging.handlers.RotatingFileHandler):
 
 
 class LogCollectorHandler(logging.Handler):
-    """
-    Collect the flat messages of all records by level name in the module's
+    """Collect the flat messages of all records by level name in the module's
     `log_collector`, e.g. to count errors at the end of a run.
     """
 
@@ -348,8 +330,7 @@ class MultilineFormatter(logging.Formatter):
     def __init__(
         self, *args, subsequent_indent=2, multiline_marker="", **kwargs
     ):
-        """
-        A multiline logging formatter based on logging.Formatter.
+        """A multiline logging formatter based on logging.Formatter.
 
         subsequent_indent = controls the subsequent indentation. It can be a
                             number (int) that defines the indentation position
@@ -374,15 +355,12 @@ class MultilineFormatter(logging.Formatter):
             self._subsequent_indent = re.compile(pos)
 
     def set_subsequent_indent(self, pos, marker=""):
-        """
-        Set the position and the marker of the subsequent indentation at once.
-        """
+        """Set position and marker of the subsequent indentation at once."""
         self.subsequent_indent = pos
         self.multiline_marker = marker
 
     def format(self, record):
-        """
-        This method extend the logging.Formatter.format. It process its
+        """This method extend the logging.Formatter.format. It process its
         output and forms the multiline message according the options of this
         formatter.
         """
@@ -411,8 +389,7 @@ class MultilineFormatter(logging.Formatter):
 
 
 class LogfileFormatter(MultilineFormatter):
-    """
-    Logfile formatter: a `MultilineFormatter`, which also adds the ``extra``
+    """Logfile formatter: a `MultilineFormatter`, which also adds the ``extra``
     attributes ``insert_before`` and ``insert_after`` of a record around the
     formatted output.
     """
@@ -433,8 +410,7 @@ class LogfileFormatter(MultilineFormatter):
 
 class _LogfileFormatterFilter(logging.Filter):
     def filter(self, record):
-        """
-        Implement the attribute ``flat_message`` in the given ``record`` (see
+        """Implement the attribute ``flat_message`` in the given ``record`` (see
         `flatten_message`). Skip records with an empty message, unless they
         carry an exception or stack info.
         """

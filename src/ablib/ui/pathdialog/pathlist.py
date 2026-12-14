@@ -1,10 +1,4 @@
-# ============================================================================ #
-# Author and Copyright © Harald Hanöfner
-# MIT License
-# ============================================================================ #
-
-"""
-The virtual list control of the path dialog, which shows the drives or the
+"""The virtual list control of the path dialog, which shows the drives or the
 dirs and files of the current dir.
 
 Integrated from the predecessor library hhlib (package hhPathDialog).
@@ -34,8 +28,7 @@ _sortcols = {LABEL_MODE_DRIVE: (0, 1), LABEL_MODE_PATH: (0, 1)}
 
 
 def _sort_value(value):
-    """
-    Return the sort key of a column value: None before numbers before other
+    """Return the sort key of a column value: None before numbers before other
     values; text is compared case-insensitive
     """
     if value is None:
@@ -69,8 +62,7 @@ def select_all(listctrl, mode=True):
 
 class _Column:
     def __init__(self, attr, label, width, align, sort_attr):
-        """
-        A column of the list control.
+        """A column of the list control.
         attr = the attribute of the shown value (see PathInfo.get)
         label = the column label
         width = the column width in DIP; it is updated by the user
@@ -115,8 +107,7 @@ def _drive_columns():
 
 class PathListCtrl(wx.ListCtrl, listmix.ColumnSorterMixin):
     def __init__(self, parent, buf, style=0):
-        """
-        A virtual list control to show drives or dirs and files.
+        """A virtual list control to show drives or dirs and files.
         parent = parent window
         buf = the pathdata.DataBuffer
         style = list control style; it contains the view (see VIEW_MASK)
@@ -161,15 +152,13 @@ class PathListCtrl(wx.ListCtrl, listmix.ColumnSorterMixin):
         return (pathdata.IMG_SORT_DOWN, pathdata.IMG_SORT_UP)
 
     def GetColumnSorter(self):
-        """
-        Overwrites the method of wx.ColumnSorterMixin.
+        """Overwrites the method of wx.ColumnSorterMixin.
         Returns the key function (not a compare function) to sort the items.
         """
         return self.get_sort_key
 
     def SortItems(self, fnSortCallBack=None):
-        """
-        Overwrites original wx-method. Sort the virtual items by the key
+        """Overwrites original wx-method. Sort the virtual items by the key
         function 'fnSortCallBack' (default: get_sort_key) of the current sort
         state. The selected and the focused objects are kept.
         """
@@ -251,8 +240,7 @@ class PathListCtrl(wx.ListCtrl, listmix.ColumnSorterMixin):
     # ========== #
 
     def get_sort_key(self, key):
-        """
-        Return the sort key of the object with the given key for the current
+        """Return the sort key of the object with the given key for the current
         sort column; dirs are before files (in ascending order)
         """
         info = self.itemDataMap[key]
@@ -286,8 +274,7 @@ class PathListCtrl(wx.ListCtrl, listmix.ColumnSorterMixin):
         self.SetItemCount(len(self.itemIndexMap))
 
     def update_list(self, objects, label_id):
-        """
-        Update the list with the given objects.
+        """Update the list with the given objects.
         objects = list of PathInfo or DriveInfo objects
         label_id = LABEL_MODE_DRIVE or LABEL_MODE_PATH
         """
@@ -314,9 +301,7 @@ class PathListCtrl(wx.ListCtrl, listmix.ColumnSorterMixin):
             self.set_best_col_size()
 
     def set_labels(self, label_id, force=False):
-        """
-        Set the columns of the label mode; with force they are created again
-        """
+        """Set the columns of the label mode; with force, recreate them."""
         if self.cur_label_id == label_id and not force:
             self.DeleteAllItems()
             return

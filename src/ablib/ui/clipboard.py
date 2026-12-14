@@ -1,10 +1,4 @@
-# ============================================================================ #
-# Author and Copyright © Harald Hanöfner
-# MIT License
-# ============================================================================ #
-
-"""
-Robust access to the system clipboard.
+"""Robust access to the system clipboard.
 
 Other programs (e.g. the clipboard history of Windows, clipboard managers or
 remote desktop sessions) open the clipboard shortly after its content changed.
@@ -40,8 +34,7 @@ def _retry(func):
 
 
 def set_data(data, flush=True):
-    """
-    Set a wx.DataObject to the clipboard. Returns True if it was successful.
+    """Set a wx.DataObject to the clipboard. Returns True if it was successful.
     flush = if True, the data stays in the clipboard after the application exits
     """
     clipboard = wx.TheClipboard
@@ -57,10 +50,7 @@ def set_data(data, flush=True):
 
 
 def get_data(data):
-    """
-    Fill the wx.DataObject with the clipboard data of its format. Returns True
-    if it was successful.
-    """
+    """Fill the wx.DataObject with the clipboard data; True on success."""
     clipboard = wx.TheClipboard
     if not _retry(clipboard.Open):
         return False
@@ -71,8 +61,7 @@ def get_data(data):
 
 
 def set_text(text, flush=True):
-    """
-    Set the text to the clipboard. Returns True if it was successful.
+    """Set the text to the clipboard. Returns True if it was successful.
     flush = if True, the text stays in the clipboard after the application exits
     """
     return set_data(wx.TextDataObject(text), flush)
@@ -87,12 +76,12 @@ def get_text():
 
 
 def flush_data():
-    """
-    Keep the current clipboard data after the application exits. The clipboard
-    must not be open, otherwise 'OleFlushClipboard' fails on Windows.
-    Skipped on wxGTK: there the clipboard manager keeps the data, and Flush
-    blocks for 10 seconds (until gtk_clipboard_store times out) if another
-    application owns the clipboard.
+    """Keep the current clipboard data after the application exits.
+
+    The clipboard must not be open, otherwise 'OleFlushClipboard' fails on
+    Windows. Skipped on wxGTK: there the clipboard manager keeps the data, and
+    Flush blocks for 10 seconds (until gtk_clipboard_store times out) if
+    another application owns the clipboard.
     """
     if wx.Platform == "__WXGTK__":
         return True
@@ -117,8 +106,7 @@ def get_paths():
 
 
 def set_paths(paths, cut=False):
-    """
-    Set the paths to the clipboard.
+    """Set the paths to the clipboard.
     paths = list of paths
     cut = if True, the paths will be moved when inserted
     """

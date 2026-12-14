@@ -1,10 +1,4 @@
-# ============================================================================ #
-# Author and Copyright © Harald Hanöfner
-# MIT License
-# ============================================================================ #
-
-"""
-Some useful trimming and manipulating functions for operating system paths.
+"""Some useful trimming and manipulating functions for operating system paths.
 Furthermore it contains classes and functions for retrieving path information.
 """
 
@@ -52,8 +46,7 @@ def trim_end(path):
 
 
 def trimname(name, maxlen=260, side="L", ellipsis="..."):
-    """
-    Return the name trimmed to given max length.
+    """Return the name trimmed to given max length.
     name = name string
     maxlen = the maximal length
     side = the trimming side (R=right, C=center, L=left)
@@ -78,8 +71,7 @@ def trimname(name, maxlen=260, side="L", ellipsis="..."):
 
 
 def trimpath(path, maxlen=50, sep=os.sep):
-    """
-    Return the path trimmed to given max length. The trimming is done after
+    """Return the path trimmed to given max length. The trimming is done after
     the drive (if exist) of the path and will be indicated with ellipsis. Note,
     the drive is always kept!
     path = the pathname string
@@ -94,8 +86,7 @@ def trimpath(path, maxlen=50, sep=os.sep):
 
 
 def validpath(name, *dirs):
-    """
-    Validate the given name. If the name exist return it unchanged. Otherwise
+    """Validate the given name. If the name exist return it unchanged. Otherwise
     try to combine the name successive with the given directories and return
     the first valid path combination. If all failed return None.
     """
@@ -110,9 +101,9 @@ def validpath(name, *dirs):
 
 
 def splitdir(path, dirpattern, tolerant=True):
-    """
-    Split the given ``path`` at the given specific ``dirpattern`` what can be a
-    string or a regular expression object and return a tuple of head and tail.
+    """Split ``path`` at ``dirpattern``; return a tuple of head and tail.
+
+    ``dirpattern`` can be a string or a regular expression object.
     Start searching from right side it will be split at the first matching
     directory. If ``tolerant`` is True splitting is allowed at dirpattern that
     doesn't represent the complete directory name.
@@ -170,8 +161,7 @@ def expand(path):
 
 
 def fnform(name, mode, dstdir="", repl=None):
-    """
-    Form a filename in relation to a second filename and/or directory
+    """Form a filename in relation to a second filename and/or directory
     name = filename
     mode = 0 => dstdir + basename of name
            1 => dstdir + name without drive
@@ -203,8 +193,7 @@ def fnform(name, mode, dstdir="", repl=None):
 
 
 def startfile(path, open_with_fallback=False):
-    """
-    Start a file system-independent with its associated application.
+    """Start a file system-independent with its associated application.
     open_with_fallback = if True and no application is associated on windows,
                          the 'Open with' dialog is shown instead of raising
                          an OSError
@@ -248,8 +237,7 @@ def can_trash():
 
 
 def trash(paths, allowundo=True):
-    """
-    Delete the paths without asking: move them to the recycle bin/trash, if
+    """Delete the paths without asking: move them to the recycle bin/trash, if
     allowundo is True and can_trash() is True, otherwise delete them
     permanently. Returns a list of error messages.
     paths = list of paths
@@ -326,8 +314,7 @@ _ARGV0 = os.path.abspath(sys.argv[0]) if sys.argv and sys.argv[0] else ""
 
 
 def restart_app(args=None):
-    """
-    Restart the application. Call it at the end, after the gui main loop has
+    """Restart the application. Call it at the end, after the gui main loop has
     ended and all resources are released (e.g. a wx.SingleInstanceChecker). It
     doesn't return.
 
@@ -383,9 +370,9 @@ def _get_xdg_user_dirs():
 
 
 def user_config_dir(appname=None, brand=None, move=False):
-    """
-    Return the user configuration directory dependent to the given appname and
-    brand. If move is True and appname and brand are given it will try to move
+    """Return the user configuration directory for the appname and brand.
+
+    If move is True and appname and brand are given it will try to move
     a possible existing application folder into its brand folder.
     """
     if sys.platform.startswith("linux"):
@@ -415,8 +402,7 @@ def user_config_dir(appname=None, brand=None, move=False):
 
 
 def site_config_dir(appname=None, brand=None):
-    """
-    Return the site configuration directory dependent to the given appname
+    """Return the site configuration directory dependent to the given appname
     and brand.
     """
     if sys.platform.startswith("linux"):
@@ -452,8 +438,7 @@ _CDROM_FS = ("iso9660", "udf")
 
 
 def get_drives():
-    """
-    Return a list of (path, kind) tuples of all drives (windows) or of the
+    """Return a list of (path, kind) tuples of all drives (windows) or of the
     root, home and mount points of removable and remote drives (posix).
     kind = one of the DRIVE_* constants
     """
@@ -531,8 +516,7 @@ SIZE_UNITS = {"B": 1, "KB": 10**3, "MB": 10**6, "GB": 10**9, "TB": 10**12}
 
 
 def __getfilesize(path_or_int):
-    """
-    Return usable size
+    """Return usable size
     path_or_int = file or filesize
     """
     if isinstance(path_or_int, str):
@@ -548,8 +532,7 @@ def __getfilesize(path_or_int):
 
 
 def _format_size(path_or_int, unit, precision=0):
-    """
-    Return size as string in the given unit (a key of SIZE_UNITS). A size
+    """Return size as string in the given unit (a key of SIZE_UNITS). A size
     between 0 and 1 unit shows at least the smallest value of the precision.
     path_or_int = file or filesize
     precision = a number indicating how many digits should be displayed
@@ -561,8 +544,7 @@ def _format_size(path_or_int, unit, precision=0):
 
 
 def b(path_or_int):
-    """
-    Return size as bytes string (B)
+    """Return size as bytes string (B)
     path_or_int = file or filesize
     """
     return f"{__getfilesize(path_or_int)} B"
@@ -589,8 +571,7 @@ def tb(path_or_int, precision=0):
 
 
 def ab(path_or_int, with_bytes=False):
-    """
-    Return size as string in auto format B, KB, MB, GB, TB
+    """Return size as string in auto format B, KB, MB, GB, TB
     path_or_int = file or filesize
     with_bytes = if True show the bytes value additional
     """
@@ -615,8 +596,7 @@ def ab(path_or_int, with_bytes=False):
 
 
 def get_optimize_filterstr(filterstr):
-    """
-    Return the filter string for fnmatch: a string without wildcards (*, ?)
+    """Return the filter string for fnmatch: a string without wildcards (*, ?)
     is enclosed in '*', so that it matches as substring.
     """
     if filterstr and not IS_WILDCARD.search(filterstr):
@@ -630,8 +610,7 @@ def _escape_brackets(pattern):
 
 
 def get_filter2pattern(pattern):
-    """
-    Returns a Filter() object from a filter pattern string.
+    """Returns a Filter() object from a filter pattern string.
     pattern = the filter pattern string; an empty string matches all
 
     File filter pattern conditions:
@@ -662,8 +641,7 @@ def get_filter2pattern(pattern):
 
 
 def get_dirs2pattern(pattern, normalize=False):
-    """
-    Returns all directory paths to a glob-style path pattern.
+    """Returns all directory paths to a glob-style path pattern.
     pattern = the shell-style path pattern; wildcards (*, ?) accepted,
               brackets match literally (e.g. a directory named '[old]')
     normalize = if True normalize the dirnames
@@ -708,8 +686,7 @@ def get_dirs2pattern(pattern, normalize=False):
 
 
 def get_info2pattern(pattern, normalize=False):
-    """
-    Search all paths recursive in roots from a given path pattern string and
+    """Search all paths recursive in roots from a given path pattern string and
     return a tuple like (a Info() object, is_excluded).
     pattern = the path pattern string
     normalize = if True normalize the pathnames
@@ -770,8 +747,7 @@ RE_TYPE = type(re.compile(""))
 
 class Filter:
     def __init__(self, include, exclude=None):
-        """
-        Represents a path Filter object.
+        """Represents a path Filter object.
         include = Can be:
                   - None
                   - Boolean value
@@ -836,8 +812,7 @@ class Filter:
 
 class Entry:
     def __init__(self, path, typ=0, st=None, name=None):
-        """
-        Represents a path Entry object nearly identical to os.DirEntry.
+        """Represents a path Entry object nearly identical to os.DirEntry.
         path = the path string
         typ = the path type > 0:file, 1:dir, 2:empty dir
         st = os.stat_result object
@@ -869,8 +844,7 @@ class Info:
     def __init__(
         self, *roots, fp="*", dp="*", subdir=True, match_whole_path=True
     ):
-        """
-        Represents a path Info object.
+        """Represents a path Info object.
         roots = top roots; environment variables are allowed in paths
         fp = file pattern filter; an empty value means None
              Can be:
@@ -916,8 +890,7 @@ class Info:
     # ========== #
 
     def walk(self, onerror=None):
-        """
-        Walk recursively through all the given roots and yield Entry()
+        """Walk recursively through all the given roots and yield Entry()
         objects.
         onerror = same meaning as in os.walk()
         """
@@ -1057,10 +1030,11 @@ class Info:
 
 class FileCache:
     def __init__(self, cachedir, auto_create=True):
-        """
-        Represents a file cache. It helps to open network files faster by using
-        cached files on a local directory. You can also check if a file is
-        modified and have to be reloaded.
+        """Represent a file cache.
+
+        It helps to open network files faster by using cached files on a local
+        directory. You can also check if a file is modified and has to be
+        reloaded.
         cachedir = the cache directory on a local root
         auto_create = it True automatically create the cache dir if it
                       doesn't exist
@@ -1071,10 +1045,7 @@ class FileCache:
         self.file_stats = {}
 
     def __file_stat(self, path):
-        """
-        Return a tuple of mtime and size of the given path or None if the path
-        is invalid.
-        """
+        """Return a tuple of mtime and size of the path, or None if invalid."""
         if not path:
             return
         try:
@@ -1092,9 +1063,9 @@ class FileCache:
         )
 
     def modified(self, *paths):
-        """
-        Checks and returns True if one of the given configfile ``paths`` is new
-        or modified. None-existing files are treated as False.
+        """Return True if one of the configfile ``paths`` is new or modified.
+
+        Non-existing files are treated as False.
         """
         for path in paths:
             try:
@@ -1110,8 +1081,7 @@ class FileCache:
         return False
 
     def add(self, path):
-        """
-        Add the given ``path`` to the cache directory if one is defined and
+        """Add the given ``path`` to the cache directory if one is defined and
         update the internal file state cache. OSErrors are silently ignored.
         """
         src = path
@@ -1138,8 +1108,7 @@ class FileCache:
             pass
 
     def get(self, path):
-        """
-        Return the given ``path`` from cache if possible. Otherwise the path
+        """Return the given ``path`` from cache if possible. Otherwise the path
         itself is returned.
         """
         if not path or not self.cachedir:

@@ -1,10 +1,4 @@
-# ============================================================================ #
-# Author and Copyright © Harald Hanöfner
-# MIT License
-# ============================================================================ #
-
-"""
-A console implemented with a wx.TextCtrl; e.g. allows stdout and stderr
+"""A console implemented with a wx.TextCtrl; e.g. allows stdout and stderr
 output to text control and can also be made thread save.
 """
 
@@ -25,8 +19,7 @@ def get_default_font(size=0, face_name="Consolas"):
 
 class Console(wx.TextCtrl):
     def __init__(self, parent, text, font=None, size=(-1, -1)):
-        """
-        parent = parent class
+        """parent = parent class
         text = default text of text control
         font = default font of text control
         """
@@ -92,8 +85,7 @@ class Console(wx.TextCtrl):
 
 class RedirectTextOut:
     def __init__(self, textctrl, thread_save=False):
-        """
-        This class can redirect text to the given textctrl.
+        """This class can redirect text to the given textctrl.
         textctrl = the wx.TextCtrl
         thread_save = if True, starts the redirect write-method wrapped in the
                       wx.CallAfter() function.

@@ -1,11 +1,4 @@
-# ============================================================================ #
-# Author and Copyright © Harald Hanöfner
-# MIT License
-# ============================================================================ #
-
-"""
-Shows a regular expression info dialog and info button.
-"""
+"""Shows a regular expression info dialog and info button."""
 
 import string
 
@@ -19,8 +12,7 @@ from ablib.ui import scaling, scrollmsgdialog, theme
 
 class InfoDialog(scrollmsgdialog.ScrolledMessageDialog):
     def __init__(self, parent):
-        """
-        Shows an info window about regular expression using.
+        """Shows an info window about regular expression using.
         parent = parent window
         """
         super().__init__(
@@ -48,8 +40,7 @@ class InfoDialog(scrollmsgdialog.ScrolledMessageDialog):
 
 class InfoButton(wx.StaticBitmap):
     def __init__(self, parent, size=(-1, -1)):
-        """
-        Shows an regular info button.
+        """Shows an regular info button.
         parent = parent window
         size = button size
         """

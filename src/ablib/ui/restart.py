@@ -1,10 +1,4 @@
-# ============================================================================ #
-# Author and Copyright © Harald Hanöfner
-# MIT License
-# ============================================================================ #
-
-"""
-Restarts an application on the user's request, e.g. after the language or the
+"""Restarts an application on the user's request, e.g. after the language or the
 theme was changed.
 
 The question is asked at a quiet moment only: not while a long process runs
@@ -21,8 +15,7 @@ from ablib.etc import _  # init gettext translation
 
 
 def is_quiet(frame, is_busy=None):
-    """
-    Returns True if the application is quiet: the main window is usable, no
+    """Returns True if the application is quiet: the main window is usable, no
     process is running (yielding), no modal dialog or menu is open and no busy
     cursor is shown.
     frame = the main window
@@ -43,8 +36,7 @@ def is_quiet(frame, is_busy=None):
 
 
 def call_when_quiet(frame, func, is_busy=None):
-    """
-    Call the function (without arguments) at the next quiet moment of the
+    """Call the function (without arguments) at the next quiet moment of the
     application (see 'is_quiet').
     """
 
@@ -72,8 +64,7 @@ def ask(parent, msg):
 
 
 def offer(frame, msg, restart_func, is_busy=None):
-    """
-    Show the message at the next quiet moment and offer to restart now. Only
+    """Show the message at the next quiet moment and offer to restart now. Only
     one message is pending at the same time.
     frame = the main window
     msg = the message, e.g. "The new theme is used after restarting the app."
@@ -95,16 +86,14 @@ def offer(frame, msg, restart_func, is_busy=None):
 
 
 def request():
-    """
-    Request the restart. Call it while closing the main window, right before
+    """Request the restart. Call it while closing the main window, right before
     it is destroyed.
     """
     wx.GetApp().restart = True
 
 
 def main_loop(app):
-    """
-    Run the main loop of the application and restart it afterwards, if it was
+    """Run the main loop of the application and restart it afterwards, if it was
     requested (see 'request'). The application's attribute 'instance' (a
     wx.SingleInstanceChecker, if existing) is released before, so the
     restarted application doesn't see the old one still running.

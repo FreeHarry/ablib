@@ -1,10 +1,4 @@
-# ============================================================================ #
-# Author and Copyright © Harald Hanöfner
-# MIT License
-# ============================================================================ #
-
-"""
-Show and change paths in a scrolled button panel. Every part of the path is a
+"""Show and change paths in a scrolled button panel. Every part of the path is a
 button; the visited paths are kept in a path list.
 
 Integrated from the predecessor library hhlib (module hhPathCtrl).
@@ -40,8 +34,7 @@ def split_path(path):
 
 
 def is_part_of(parts, path):
-    """
-    Return True if the path parts (see split_path) are the start of the path
+    """Return True if the path parts (see split_path) are the start of the path
     or the same path. Unlike a string prefix '/home/a' isn't part of
     '/home/ab'.
     """
@@ -85,8 +78,7 @@ class PathEvent(wx.PyCommandEvent):
 
 class PopupPathlist(wx.Dialog):
     def __init__(self, parent, choices):
-        """
-        Popup path list to choose a path.
+        """Popup path list to choose a path.
         parent = parent window
         choices = list of paths
         """
@@ -131,10 +123,7 @@ class PopupPathlist(wx.Dialog):
         self.EndModal(index > -1)
 
     def __idle(self, evt):
-        """
-        Observe a mouse click outside the popup list. If it is true, close the
-        popup list.
-        """
+        """Close the popup list on a mouse click outside of it."""
         ms = wx.GetMouseState()
         if ms.LeftIsDown() and self.IsShown():
             x1, y1 = ms.GetX(), ms.GetY()
@@ -157,8 +146,7 @@ class PathPanel(wx.ScrolledWindow):
         style=wx.TAB_TRAVERSAL,
         name="scrolledpanel",
     ):
-        """
-        A horizontal scrolled panel for the path buttons. Inspired from
+        """A horizontal scrolled panel for the path buttons. Inspired from
         'wx.lib.scrolledpanel.ScrolledPanel' and modified.
         """
         super().__init__(parent, id, pos=pos, size=size, style=style, name=name)
@@ -167,8 +155,7 @@ class PathPanel(wx.ScrolledWindow):
     # ========== #
 
     def setup_scrolling(self, scroll_x=True, scroll_y=False):
-        """
-        Set up the event handling necessary to handle scrolling properly. It
+        """Set up the event handling necessary to handle scrolling properly. It
         should be called, when the controls of the panel have been constructed
         and thus the size of the scrolling area can be determined.
         """
@@ -225,8 +212,7 @@ class PathCtrl(wx.Panel):
         scrollmode=SCROLL_MODE_MOTION,
         num_of_paths=50,
     ):
-        """
-        A control to allow the user to choose a path with the buttons of the
+        """A control to allow the user to choose a path with the buttons of the
         path panel. It saves the chosen paths in a path list.
         parent = parent window
         id = window id
@@ -314,9 +300,7 @@ class PathCtrl(wx.Panel):
         evt.Skip()
 
     def __check_button_visible(self, evt):
-        """
-        Make the active button visible, if the mouse is outside the panel
-        """
+        """Make the active button visible, if the mouse is outside the panel"""
         if self.scrollmode == SCROLL_MODE_MOTION and self.scrolled_by_motion:
             ms = wx.GetMouseState()
             rect = self.button_panel.GetScreenRect()
@@ -531,8 +515,7 @@ class PathCtrl(wx.Panel):
             self.set_path(path, False)
 
     def set_path(self, path, reset_last_index=True):
-        """
-        Set a new path.
+        """Set a new path.
         path = the new path; None shows the drives
         reset_last_index = reset the index of the last path. Important to go
                            back in the path list.

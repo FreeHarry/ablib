@@ -1,10 +1,4 @@
-# ============================================================================ #
-# Author and Copyright © Harald Hanöfner
-# MIT License
-# ============================================================================ #
-
-"""
-Configuration base founded on the TOML file format (https://toml.io).
+"""Configuration base founded on the TOML file format (https://toml.io).
 
 The configuration is loaded from one or more TOML files into a pure python
 dictionary: the base configuration (defaults) first, then the user or project
@@ -51,8 +45,7 @@ TABLE_OVERWRITE_PREFIX = "!"
 
 
 def expand_path(value):
-    """
-    Converter for path values: return the `ConfigValue` data as `Path` with
+    """Converter for path values: return the `ConfigValue` data as `Path` with
     the user and the environment variables expanded. A relative path is
     resolved against the dir of its source file. An empty value results in
     None.
@@ -66,8 +59,7 @@ def expand_path(value):
 
 
 def create_user_config_template(fname, title):
-    """
-    Create the configuration template ``fname`` with a comment header, if it
+    """Create the configuration template ``fname`` with a comment header, if it
     doesn't exist or is empty. Missing parent dirs are created.
     title = the first header line, e.g. 'Myapp Configuration (User)'
     """
@@ -104,8 +96,7 @@ class ConfigCustomizationError(ConfigError):
 
 
 class Config:
-    """
-    Configuration base, founded on the TOML file format (https://toml.io).
+    """Configuration base, founded on the TOML file format (https://toml.io).
 
     It loads the configuration into a pure python dictionary and customizes
     the values by converters. See method :meth:`load` for more info.
@@ -125,8 +116,7 @@ class Config:
         converters=None,
         overwrite_prefix=TABLE_OVERWRITE_PREFIX,
     ):
-        """
-        base_files = the default configuration file(s), which are always
+        """base_files = the default configuration file(s), which are always
                      loaded before all others
         converters = the converters; default is the class attribute CONVERTERS
         overwrite_prefix = the prefix of table names, which overwrite a table
@@ -144,10 +134,7 @@ class Config:
         self._loaded = False
 
     def _merge_file(self, fname):
-        """
-        Read and merge the configuration from file ``fname`` into the existing
-        configuration.
-        """
+        """Merge the configuration of file ``fname`` into the existing one."""
         prefix = self.overwrite_prefix
 
         def sources(value):
@@ -203,9 +190,10 @@ class Config:
 
     @property
     def map(self):
-        """
-        The customized config-values. If :meth:`load` didn't happen before, the
-        base configuration is loaded automatically.
+        """The customized config values.
+
+        If :meth:`load` didn't happen before, the base configuration is loaded
+        automatically.
         """
         if not self._loaded:
             self.load()
@@ -213,8 +201,7 @@ class Config:
 
     @property
     def org_map(self):
-        """
-        The original config-values. If :meth:`load` didn't happen before, the
+        """The original config-values. If :meth:`load` didn't happen before, the
         base configuration is loaded automatically.
         """
         if not self._loaded:
@@ -223,8 +210,7 @@ class Config:
 
     @property
     def source_info(self):
-        """
-        Maps each config-value to its source file (same structure as
+        """Maps each config-value to its source file (same structure as
         ``org_map``). If :meth:`load` didn't happen before, the base
         configuration is loaded automatically.
         """
@@ -241,8 +227,7 @@ class Config:
         self._loaded = False
 
     def load(self, filenames=(), update=False):
-        """
-        Load the configuration from the given ``filenames``.
+        """Load the configuration from the given ``filenames``.
 
         The files are read in the given order, with last value found taking
         precedence over values read earlier. Tables are merged consecutively:

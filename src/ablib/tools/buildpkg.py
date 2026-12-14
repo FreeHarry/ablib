@@ -1,10 +1,4 @@
-# ============================================================================ #
-# Author and Copyright © Harald Hanöfner
-# MIT License
-# ============================================================================ #
-
-"""
-Build controller for projects. Used to build a distribution collection (that
+"""Build controller for projects. Used to build a distribution collection (that
 contains the different os-specific packages).
 
 It is expecting the following files in the project directory:

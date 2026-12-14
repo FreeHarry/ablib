@@ -1,10 +1,4 @@
-# ============================================================================ #
-# Author and Copyright © Harald Hanöfner
-# MIT License
-# ============================================================================ #
-
-"""
-The dialog to create or edit an own link of the path dialog: its name and its
+"""The dialog to create or edit an own link of the path dialog: its name and its
 origin. The origin is an absolute path or a path relative to the current dir
 of the path dialog (wildcards are allowed); the kind is evaluated from the
 origin, when the link is resolved.
@@ -44,8 +38,7 @@ def describe(origin):
 
 class LinkDialog(wx.Dialog):
     def __init__(self, parent, title, name="", origin="", curdir=None):
-        """
-        Dialog to set the name and the origin of an own link.
+        """Dialog to set the name and the origin of an own link.
         parent = parent window
         title = the dialog title
         name = the link name

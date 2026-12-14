@@ -1,11 +1,4 @@
-# ============================================================================ #
-# Author and Copyright © Harald Hanöfner
-# MIT License
-# ============================================================================ #
-
-"""
-Helps to schedule and update long running tasks (LRT), based on threading.
-"""
+"""Helps to schedule and update long running tasks (LRT), based on threading."""
 
 import logging
 import queue
@@ -23,15 +16,13 @@ class TaskInterruption(Exception):
 
 
 class LrtScheduler(threading.Thread):
-    """
-    This thread controls the scheduling of long running tasks. Each new task
+    """This thread controls the scheduling of long running tasks. Each new task
     is added to a queue. You can control if you want to execute all queueing
     tasks one after the other or only the last of it within one loop interval.
     """
 
     def __init__(self, skip_preceding=True, interval=0.1):
-        """
-        Initialize the scheduler.
+        """Initialize the scheduler.
         skip_preceding = if True all preceding tasks in the queue and within one
                          loop interval will be skipped. Only the last task is
                          executed. Otherwise all are executed one after the
@@ -103,8 +94,7 @@ class LrtScheduler(threading.Thread):
         self.is_terminated = True
 
     def add(self, func, *args, **kwargs):
-        """
-        Add a new task to the scheduler queue.
+        """Add a new task to the scheduler queue.
         func = the task function
         args = task function arguments
         kwargs = task function key arguments
@@ -113,10 +103,10 @@ class LrtScheduler(threading.Thread):
         self.taskqueue.put(task)
 
     def add_wx(self, func, *args, **kwargs):
-        """
-        Add a new wxPython task to the scheduler queue. It uses wx.CallAfter()
-        internally. The wx module have to be loaded in one of the parent
-        modules!
+        """Add a new wxPython task to the scheduler queue.
+
+        It uses wx.CallAfter() internally. The wx module has to be loaded in
+        one of the parent modules!
         func = the task function
         args = task function arguments
         kwargs = task function key arguments
@@ -129,11 +119,12 @@ class LrtScheduler(threading.Thread):
         return self.taskqueue.empty()
 
     def interrupt(self, always=False, wx_yield=False):
-        """
-        Interrupts the current task within the scheduler loop if there is a new
-        task in the queue or argument ``always`` is `True`.  If the scheduler
-        loop is already finished, nothing is done. Calling this function inside
-        a long running task will break its execution.
+        """Interrupt the current task within the scheduler loop.
+
+        It interrupts if there is a new task in the queue or argument
+        ``always`` is `True`. If the scheduler loop is already finished,
+        nothing is done. Calling this function inside a long running task will
+        break its execution.
         always = if True, enforce to trigger an interruption
         wx_yield = if True, call the equivalent wxPython function
         """
@@ -147,8 +138,7 @@ class LrtScheduler(threading.Thread):
                 raise TaskInterruption
 
     def terminate(self, timeout=0):
-        """
-        Terminate the task scheduler.
+        """Terminate the task scheduler.
         timeout = same meaning as in threading.Thread().join()
         """
         # Put an empty task (None) on the queue to trigger the termination of

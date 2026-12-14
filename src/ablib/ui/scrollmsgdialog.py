@@ -1,10 +1,4 @@
-# ============================================================================ #
-# Author and Copyright © Harald Hanöfner
-# MIT License
-# ============================================================================ #
-
-"""
-Shows messages in a scrolled message dialog. Currently there are four types
+"""Shows messages in a scrolled message dialog. Currently there are four types
 of text views possible: TEXT, STC, HTML, WEBVIEW
 """
 
@@ -31,8 +25,7 @@ def set_clipbrd_text(text):
 
 class HtmlWindow(wx.html.HtmlWindow):
     def __init__(self, parent):
-        """
-        HTML window for showing simple html text
+        """HTML window for showing simple html text
         parent = parent window
         """
         super().__init__(parent, -1)
@@ -63,8 +56,7 @@ class HtmlWindow(wx.html.HtmlWindow):
 
 class StcTextCtrl(stc.StyledTextCtrl):
     def __init__(self, parent, size=wx.DefaultSize):
-        """
-        StyledTextCtrl window for showing code text.
+        """StyledTextCtrl window for showing code text.
         parent = parent window
         size = size for the dialog
         """
@@ -96,8 +88,7 @@ class ScrolledMessageDialog(wx.Dialog):
         size=None,
         style=wx.DEFAULT_DIALOG_STYLE | wx.RESIZE_BORDER,
     ):
-        """
-        Shows an scrolled message dialog.
+        """Shows an scrolled message dialog.
         parent = parent window
         title = dialog title
         message = text to show on the textbox
@@ -232,8 +223,7 @@ class ScrolledMessageDialog(wx.Dialog):
         self.Fit()
 
     def fit_to_html_page(self, max_part=2 / 3):
-        """
-        Enlarge the dialog, so the html page fits without scrolling.
+        """Enlarge the dialog, so the html page fits without scrolling.
         max_part = the maximal part of the screen size
         """
         cell = self.textview.GetInternalRepresentation()

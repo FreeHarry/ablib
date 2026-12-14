@@ -1,7 +1,4 @@
 # ============================================================================ #
-# Author and Copyright © Harald Hanöfner
-# MIT License
-#
 # Offer the ability to add new symbols to builtins by simply adding this type
 # stub file named __builtins__.pyi locally. See ...
 # - https://github.com/microsoft/pylance-release/issues/1383

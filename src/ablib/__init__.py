@@ -1,10 +1,4 @@
-# ============================================================================ #
-# Author and Copyright © Harald Hanöfner
-# MIT License
-# ============================================================================ #
-
-"""
-Initialize this package/project.
+"""Initialize this package/project.
 
 Pay attention to have this metadata not in contradiction to the information
 within ``pyproject.toml``.

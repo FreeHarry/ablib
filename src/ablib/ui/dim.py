@@ -1,10 +1,4 @@
-# ============================================================================ #
-# Author and Copyright © Harald Hanöfner
-# MIT License
-# ============================================================================ #
-
-"""
-Can be use to save and reload dimensions of windows, dialogs and even
+"""Can be use to save and reload dimensions of windows, dialogs and even
 perspective information from aui.AuiManager and wx.SplitterWindow.
 
 Notes:
@@ -30,8 +24,7 @@ TYP_SPLITTER_WINDOW = 2  # wx.SplitterWindow
 
 class Dimension(dict):
     def __init__(self, data=None, cleaning_perspective_attr=[]):
-        """
-        This class allow to load and save dimensions of windows and dialogs.
+        """This class allow to load and save dimensions of windows and dialogs.
         It supports especially loading and saving perspective information
         from aui.AuiManager and wx.SplitterWindow.
         data = dict like {id:dimension_info} or another Dimension object
@@ -46,8 +39,7 @@ class Dimension(dict):
         self.__id2win = {}
 
     def __load_dimension_directly(self, idn, upd_aui_perspective=False):
-        """
-        Load and set window dimensions directly from id.
+        """Load and set window dimensions directly from id.
         idn = see the doc of self.get_id2win
         upd_aui_perspective = is True, realizing the saved perspective on
                               screen
@@ -118,8 +110,7 @@ class Dimension(dict):
                     win.Maximize(is_maximized)
 
     def __save_dimension_directly(self, idn):
-        """
-        Save window dimensions directly to id.
+        """Save window dimensions directly to id.
         idn = see the doc of self.get_id2win
         """
         win, typ = self.__id2win[idn]
@@ -155,8 +146,7 @@ class Dimension(dict):
             self[idn] = [monitor, rect, is_maximized]
 
     def __bind_close_event(self, idn):
-        """
-        Bind close event to window; that is, to save dimensions automatically
+        """Bind close event to window; that is, to save dimensions automatically
         if window will be closed.
         idn = see the doc of self.get_id2win
         """
@@ -173,17 +163,16 @@ class Dimension(dict):
         win.Bind(wx.EVT_CLOSE, bypass(self.__win_close_event, idn))
 
     def __win_close_event(self, evt, idn):
-        """
-        Execute dimension saving to id, raised of close event.
+        """Execute dimension saving to id, raised of close event.
         idn = see the doc of self.get_id2win
         """
         self.__save_dimension_directly(idn)
         evt.Skip()
 
     def __get_monitor_area(self, monitor):
-        """
-        Returns the area rect to the given monitor. If given monitor not exist
-        returns the area from primary monitor.
+        """Return the area rect of the given monitor.
+
+        If the monitor doesn't exist, return the area of the primary monitor.
         monitor = the monitor number; starts from zero
         """
         for i in range(wx.Display.GetCount()):
@@ -192,8 +181,7 @@ class Dimension(dict):
         return wx.Display(0).GetClientArea()
 
     def __is_rect_visible_on_display(self, rect, area, ratio=1):
-        """
-        Returns True if rect is visible on physical screen, else False.
+        """Returns True if rect is visible on physical screen, else False.
         rect = the outside rectangle from a checking window
         area = the outside rectangle from monitor
         ratio = rectangle outside ratio in percent; range from 0 to 100.
@@ -213,8 +201,7 @@ class Dimension(dict):
         return True
 
     def __clean_perspective(self, data, *attr):
-        """
-        Clean given attributes from wxAuiManager perspective string
+        """Clean given attributes from wxAuiManager perspective string
         attr = attributes to clean from perspective string
         """
         if attr:
@@ -224,8 +211,7 @@ class Dimension(dict):
         return data
 
     def __register_win(self, win, idn, auto_save_with_close_event=False):
-        """
-        Register a window to its id.
+        """Register a window to its id.
         win = the registering window
         idn = see the doc of self.get_id2win
         auto_save_with_close_event = if True save dimensions automatically
@@ -249,8 +235,7 @@ class Dimension(dict):
     # ========== #
 
     def get_id2win(self, win):
-        """
-        Returns a special id for given window. The id is a hash value from
+        """Returns a special id for given window. The id is a hash value from
         the representation of window and all parent classnames, like a
         pseudo object path.
         win = the registering window
@@ -291,8 +276,7 @@ class Dimension(dict):
         auto_save_with_close_event=False,
         fit_if_not_exist=False,
     ):
-        """
-        Load and set window dimensions.
+        """Load and set window dimensions.
         win = the registering window
         upd_aui_perspective = is True, realizing the saved perspective on
                               screen
@@ -310,8 +294,7 @@ class Dimension(dict):
                 win.Fit()
 
     def save_dim(self, win):
-        """
-        Save window dimensions.
+        """Save window dimensions.
         win = the registering window
         """
         idn = self.get_id2win(win)
@@ -319,8 +302,7 @@ class Dimension(dict):
         self.__save_dimension_directly(idn)
 
     def remove_dim(self, *windows, exclude=[]):
-        """
-        Remove and unregister the given windows that aren't in exclude. If no
+        """Remove and unregister the given windows that aren't in exclude. If no
         window was given, all will be removed except those are in exclude!
         """
         if not windows:

@@ -1,12 +1,7 @@
-# ============================================================================ #
-# Author and Copyright © Harald Hanöfner
-# MIT License
-# ============================================================================ #
+"""Collect the images used in a Python package as an embedding module.
 
-"""
-Helps to collect all used images in a python package/dir and generates a python
-module that contains all founded images as base64 code. This written module
-offers additionally some functions for retrieving the embedded images.
+The generated module contains all found images as base64 code and offers
+functions for retrieving them.
 
 Todo: Improve finding of function arguments like function(... bmp="edone" ...)
 """
@@ -154,8 +149,7 @@ add(
 
 class SourceNameScanner:
     def __init__(self, obj_start, obj_end, obj_arg_id=0, exclude=None):
-        """
-        Scans python files for image names; its 'findall' method can be used
+        """Scans python files for image names; its 'findall' method can be used
         as filter function of 'find_imgnames'. The
         filter should be defined to find complete objects, that represents
         a python object structured in the ast tree!
@@ -244,8 +238,7 @@ class SourceNameScanner:
 
 
 def find_imgnames(dir_or_files, filtfuncs, add_fext="", ign_runscript=True):
-    """
-    Returns a list with image names.
+    """Returns a list with image names.
     dir_or_files = dir with python files or python file names
     filtfuncs = a list of filter functions; each must take as argument a file
                 object and have to return a list with image names
@@ -279,8 +272,7 @@ def find_imgnames(dir_or_files, filtfuncs, add_fext="", ign_runscript=True):
 
 
 def extract_images_from_zipfile(names, outputdir, zipsource, initialroot=""):
-    """
-    Extract images from a zipfile.
+    """Extract images from a zipfile.
     names = list of image names
     outputdir = name of the outputdir
     zipsource = name of zipfile; get images from zip archive
@@ -303,8 +295,7 @@ def extract_images_from_zipfile(names, outputdir, zipsource, initialroot=""):
 
 
 def extract_images_from_path(names, outputdir, pathsource):
-    """
-    Extract images from a given path source.
+    """Extract images from a given path source.
     names = list of image names
     outputdir = name of the outputdir
     pathsource = path to the source
@@ -323,8 +314,7 @@ def extract_images_from_path(names, outputdir, pathsource):
 
 
 def build_image_db(paths, initialroot, outputfile, append=False, ign_fext=True):
-    """
-    Creates a pyfile with embedded images.
+    """Creates a pyfile with embedded images.
     paths = list of images
     initialroot = image name will set relative to initialroot
     outputfile = name of the python outputfile
@@ -397,8 +387,7 @@ def build_image_db(paths, initialroot, outputfile, append=False, ign_fext=True):
 
 
 def build_image_db_from_cfg(fname):
-    """
-    Creates a pyfile with embedded images from the options in the given
+    """Creates a pyfile with embedded images from the options in the given
     config file ``fname``.
 
     Specification of the configfile::
@@ -453,8 +442,7 @@ def build_image_db_from_cfg(fname):
 
 
 def getimgdatastr(*names):
-    """
-    Returns the image data as python source string: one base64 encoded tuple
+    """Returns the image data as python source string: one base64 encoded tuple
     of strings per image, named by the image base name.
     names = file names as arguments or one list of files
     """

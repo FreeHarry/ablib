@@ -1,11 +1,4 @@
-# ============================================================================ #
-# Author and Copyright © Harald Hanöfner
-# MIT License
-# ============================================================================ #
-
-"""
-Prints a progress bar to the command line or to a gui.
-"""
+"""Prints a progress bar to the command line or to a gui."""
 
 import logging
 import sys
@@ -25,8 +18,7 @@ def std_printer(value):
 
 
 class Value(float):
-    """
-    Standard value container for representing numbers of the progressbar. The
+    """Standard value container for representing numbers of the progressbar. The
     properties convert bytes to the decimal units of ablib.ospath.SIZE_UNITS,
     e.g. use '{c.mb:.1f}' in a template.
     """
@@ -72,8 +64,7 @@ class Bar:
         value_container=Value,
         printer=std_printer,
     ):
-        """
-        Prints a progress bar to a command line.
+        """Prints a progress bar to a command line.
         maxval = the maximal value
         curval = the current value; that represented the actually state.
                  Normally zero at initializing.
@@ -114,8 +105,7 @@ class Bar:
     # ========== #
 
     def __reset_values(self, maxval=0, curval=0, **kwargs):
-        """
-        Reset the progress bar values.
+        """Reset the progress bar values.
         For the argument definition see the initializing of the class.
         """
         self.finalized = False
@@ -127,8 +117,7 @@ class Bar:
         self.__dict__.update(kwargs)  # update/reset remaining attributes
 
     def __calc_pval(self, cval, mval):
-        """
-        Calculate the percent value (%) from given current value and given
+        """Calculate the percent value (%) from given current value and given
         maximal value.
         """
         if mval:
@@ -142,9 +131,9 @@ class Bar:
     # ========== #
 
     def set(self, value, incremental=True, enforce=False):
-        """
-        Add the value to the progress actually state. Returns True if progress
-        bar was updated defacto and False otherwise.
+        """Add the value to the current progress state.
+
+        Return True if the progress bar was actually updated, else False.
         value = the given value to update the progress bar
         incremental = if True, add the given value to the current state, else
                       set the value absolute.
@@ -213,8 +202,8 @@ class Bar:
         return True
 
     def reset(self, *args, **kwargs):
-        """
-        Reset the progress bar values and set the printer to its initial state.
+        """Reset the progress bar values and the printer to its initial state.
+
         For the argument definition see the initializing of the class.
         """
         self.__reset_values(*args, **kwargs)
@@ -225,8 +214,7 @@ class Bar:
         return self.cval
 
     def finalize(self, msg=None):
-        """
-        Finalize the progress bar, if it is necessary.
+        """Finalize the progress bar, if it is necessary.
         msg = the finalize message, added to the progressbar. If None, the
               standard 'end' string from the class initialization is used.
               The message is only output if the progressbar wasn't finalized
@@ -244,8 +232,7 @@ class Bar:
 
 class GuiBar(Bar):
     def __init__(self, maxval=0, curval=0, scope=100, wxgauge=None):
-        """
-        Prints a progress to a gui progress bar. For the argument definition
+        """Prints a progress to a gui progress bar. For the argument definition
         see the class Bar.
 
         Additional arguments:
@@ -261,8 +248,7 @@ class GuiBar(Bar):
             self.set_wxgauge(wxgauge)
 
     def reset(self, *args, **kwargs):
-        """
-        Reset the gui progress bar. Here the scope is used as range, because
+        """Reset the gui progress bar. Here the scope is used as range, because
         of the probable limited integer size of gui range.
         For the argument definition see the initializing of the class.
         """
@@ -274,8 +260,7 @@ class GuiBar(Bar):
             self.rangesetter = None
 
     def set_guibar(self, guibar, printer, rangesetter):
-        """
-        Set and initialize the gui bar.
+        """Set and initialize the gui bar.
         guibar = the gui bar window, e.g. wx.Gauge
         printer = the gui bar printer, e.g. wx.Gauge.SetValue
         rangesetter = the gui bar range setter, e.g. wx.Gauge.SetRange
@@ -285,8 +270,7 @@ class GuiBar(Bar):
         self.rangesetter = rangesetter
 
     def set_wxgauge(self, guibar):
-        """
-        Set and initialize a wx.Gauge bar at once. The wx module has to be
+        """Set and initialize a wx.Gauge bar at once. The wx module has to be
         loaded in one of the parent modules!
         guibar = the wx.Gauge window
         """

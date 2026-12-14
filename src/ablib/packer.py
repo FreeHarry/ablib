@@ -1,10 +1,4 @@
-# ============================================================================ #
-# Author and Copyright © Harald Hanöfner
-# MIT License
-# ============================================================================ #
-
-"""
-A python packer extension to handle zipfiles with callback functionality and
+"""A python packer extension to handle zipfiles with callback functionality and
 support the setting of the compress level.
 """
 
@@ -26,9 +20,7 @@ IS_WINNT = os.name == "nt"
 
 
 class IOAgent:
-    """
-    Special IO agent, that acts as a file object with callback functionality.
-    """
+    """IO agent that acts as a file object with a callback."""
 
     def __init__(self, callback, *args, **kwargs):
         self.__callback = callback
@@ -65,16 +57,14 @@ class IOAgent:
 
 
 class ZipFile(zipfile.ZipFile):
-    """
-    Extension to the default Python zipfile module.
+    """Extension to the default Python zipfile module.
     Adds possibility to
         - change compression level
         - allow (de)compressing with a callback function
     """
 
     def __init__(self, file, mode="r", compr_level=7, allow_zip64=True):
-        """
-        file = the same as in module zipfile
+        """file = the same as in module zipfile
         mode = the same as in module zipfile
         compr_level = 0-9 available -> 0=fast, 9=maximal
         allow_zip64 = the same as in module zipfile
@@ -83,8 +73,7 @@ class ZipFile(zipfile.ZipFile):
         super().__init__(file, mode, compr_method, allow_zip64)
 
     def __set_compression_level(self, level):
-        """
-        Set the level for zip compression.
+        """Set the level for zip compression.
         level = The level of compression (possible 0-9).
                 0 is low compression, 9 is high compression
         """
@@ -99,15 +88,13 @@ class ZipFile(zipfile.ZipFile):
     # ========== #
 
     def get_archive_comment(self, encoding="utf-8"):
-        """
-        Get the comment of ziparchive.
+        """Get the comment of ziparchive.
         encoding = default is utf-8
         """
         return self.comment.decode(encoding)
 
     def set_archive_comment(self, comment, encoding="utf-8"):
-        """
-        Set the comment of ziparchive.
+        """Set the comment of ziparchive.
         comment = The comment you want set
         encoding = default is utf-8
         """
@@ -120,8 +107,7 @@ class ZipFile(zipfile.ZipFile):
         callback=None,
         store_winnt_file_attrs=False,
     ):
-        """
-        Put the bytes from file to the archive.
+        """Put the bytes from file to the archive.
         filename = the filename or dirname
         arcmember = name or zinfo object
         callback = expects a callback function with one argument
@@ -170,8 +156,7 @@ class ZipFile(zipfile.ZipFile):
     def unzip(
         self, arcmember, filename, callback=None, pwd=None, restore_mdate=False
     ):
-        """
-        Unzip/extract the archive member.
+        """Unzip/extract the archive member.
         arcmember = name or zinfo object
         filename = the resulting filename or dirname if arcmember is a
                    directory

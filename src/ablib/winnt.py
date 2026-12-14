@@ -1,11 +1,4 @@
-# ============================================================================ #
-# Author and Copyright © Harald Hanöfner
-# MIT License
-# ============================================================================ #
-
-"""
-Contains some windows nt specific classes and functions.
-"""
+"""Contains some windows nt specific classes and functions."""
 
 import logging
 import os
@@ -39,8 +32,7 @@ logger = logging.getLogger(__name__)
 
 
 def get_drive_unc_map(swap=False):
-    """
-    Return a dictionary, mapping the drive letters to their UNC share points.
+    """Return a dictionary, mapping the drive letters to their UNC share points.
     swap = If is 'True' the mapping is done vice versa and the share points are
            stored in lowercase. Is the same share point mapped to more than one
            drive letter, the first one is taken.
@@ -64,8 +56,7 @@ def get_drive_unc_map(swap=False):
 
 
 def unc_to_drive(path, surrogate=None):
-    """
-    Ensure the drive part of the given path is a logical drive letter. If not
+    """Ensure the drive part of the given path is a logical drive letter. If not
     convert it from the UNC share point part before returning the path.
     path = The path specified via an UNC share point
     surrogate = The surrogate path which is returned in case of errors. If is
@@ -167,8 +158,7 @@ def get_link_target(path):
 
 
 def __open_clibbrd(flush=False):
-    """
-    Open the clipboard. If it works, return True else False.
+    """Open the clipboard. If it works, return True else False.
     flush = if True, empties the clipboard after open it
     """
     for i in range(10):  # tries it 10 times to open if it failed!
@@ -198,8 +188,7 @@ def get_paths_from_clipbrd():
 
 
 def set_paths_to_clipbrd(paths, flush=True):
-    """
-    Set the given list of pathnames to clipboard.
+    """Set the given list of pathnames to clipboard.
     flush = if True, empties the clipboard before setting the paths
     """
     path_str = "\0".join(paths) + "\0\0"
@@ -215,8 +204,7 @@ def set_paths_to_clipbrd(paths, flush=True):
 
 
 def get_dropeffect_from_clipbrd():
-    """
-    Get the current drag effect. Only successful on win32 platform!
+    """Get the current drag effect. Only successful on win32 platform!
     Return values are (None=not found; 1|5=copy; 2=move)
     """
     dropeffect = None
@@ -231,8 +219,7 @@ def get_dropeffect_from_clipbrd():
 
 
 def set_dropeffect_to_clipbrd(move=False, flush=False):
-    """
-    Set the current drag effect. Only successful on win32 platform!
+    """Set the current drag effect. Only successful on win32 platform!
     move = if True, set 'move' effect otherwise 'copy' effect
     flush = if True, empties the clipboard before setting the dropeffect
     """
@@ -246,8 +233,7 @@ def set_dropeffect_to_clipbrd(move=False, flush=False):
 
 
 def del2recycler(*paths, **kwargs):
-    """
-    Delete files/dirs to recycler with the win32 recycle method.
+    """Delete files/dirs to recycler with the win32 recycle method.
     paths = pathnames as arguments
     allowundo = allow undo; the paths are moved to the win32 recycler
     silent = delete without user query
@@ -285,8 +271,7 @@ def del2recycler(*paths, **kwargs):
 
 
 def insert2dir(*paths, **kwargs):
-    """
-    Insert files/dirs to directory with the win32 copy method.
+    """Insert files/dirs to directory with the win32 copy method.
     paths = pathnames as arguments
     dir = the destination directory
     do_move = if True move the paths, else copy it
@@ -345,8 +330,7 @@ class Process:
         return os.getpid()
 
     def get_property_value(self, pid, property_name):
-        """
-        Return the value to the given process id and property name.
+        """Return the value to the given process id and property name.
         See https://msdn.microsoft.com/en-us/library/aa394372(v=vs.85).aspx
         """
         process = self.proc2pid.get(pid)
@@ -392,8 +376,7 @@ class Process:
         return _collect(pid)
 
     def terminate(self, pid_or_name, exitcode=0):
-        """
-        Terminate the given process with the given exitcode.
+        """Terminate the given process with the given exitcode.
         If something works wrong the error is returned.
         """
         try:

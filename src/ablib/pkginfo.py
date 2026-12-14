@@ -1,11 +1,4 @@
-# ============================================================================ #
-# Author and Copyright © Harald Hanöfner
-# MIT License
-# ============================================================================ #
-
-"""
-Can be used as a store for holding package information.
-"""
+"""Can be used as a store for holding package information."""
 
 import datetime
 import glob
@@ -29,8 +22,7 @@ __all__ = [
 
 
 def find_pkg_data_files(data_map, subdir=""):
-    """
-    Return the package data files as list of tuples where each of it contains
+    """Return the package data files as list of tuples where each of it contains
     the complete source path of the data file and the relative destination
     subpath within the package.
 
@@ -68,8 +60,7 @@ def find_pkg_data_files(data_map, subdir=""):
 
 
 def find_pkg_data_files2(data_map, subdir=""):
-    """
-    Return the package data files as list of tuples where each of it contains
+    """Return the package data files as list of tuples where each of it contains
     the complete source path of the data file and the relative destination
     subpath within the package.
 
@@ -98,8 +89,7 @@ def find_pkg_data_files2(data_map, subdir=""):
 
 class Date(datetime.date):
     def __new__(cls, datestr):
-        """
-        Stores the package date info.
+        """Stores the package date info.
 
         It takes a date string in form of 'YYYY-MM-DD'.
         """

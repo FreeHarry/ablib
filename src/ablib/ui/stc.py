@@ -1,11 +1,4 @@
-# ============================================================================ #
-# Author and Copyright © Harald Hanöfner
-# MIT License
-# ============================================================================ #
-
-"""
-Editor, inherited and partially extend from wx.stc.
-"""
+"""Editor, inherited and partially extend from wx.stc."""
 
 import re
 

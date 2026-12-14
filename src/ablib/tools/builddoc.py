@@ -1,10 +1,4 @@
-# ============================================================================ #
-# Author and Copyright © Harald Hanöfner
-# MIT License
-# ============================================================================ #
-
-"""
-This is a python implementation of the default makefile that is built using
+"""This is a python implementation of the default makefile that is built using
 sphinx-quickstart. It extends it with the additional builder ``auto`` and add
 the dependency of a python configuration file, named as ``make.py``.
 

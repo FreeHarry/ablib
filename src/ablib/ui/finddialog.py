@@ -1,11 +1,4 @@
-# ============================================================================ #
-# Author and Copyright © Harald Hanöfner
-# MIT License
-# ============================================================================ #
-
-"""
-Show a find & replace dialog and help to execute find and replace operations.
-"""
+"""Show a find & replace dialog and help to execute its operations."""
 
 import copy
 import re
@@ -87,8 +80,7 @@ class PseudoFindEvent:
 
 class FindService:
     def __init__(self, backward_buf_len=1000):
-        """
-        Initialize the find service instance and offer find methods.
+        """Initialize the find service instance and offer find methods.
         backward_buf_len = the buffer len for up (back) searching
         """
         self.backward_buf_len = backward_buf_len
@@ -148,8 +140,7 @@ class FindService:
     def do_find(
         self, text, finddata, start_loc, show_msg=True, encoding="utf-8"
     ):
-        """
-        Execute finding in text to the given finddata and return an instance
+        """Execute finding in text to the given finddata and return an instance
         of FindObj().
         text = the text for finding. If given as bytes encoding is used.
         finddata = the finddata instance
@@ -238,8 +229,7 @@ class FindObj:
     def __init__(
         self, match=None, sel=None, regex=None, finddata=None, eof=False
     ):
-        """
-        Initialize the findobject instance.
+        """Initialize the findobject instance.
         match = the match object
         sel = the current selection span
         regex = the regular expression
@@ -253,8 +243,7 @@ class FindObj:
         self.eof = eof
 
     def expand(self, template, encoding="utf-8"):
-        """
-        Similar to match.expand in python's re module. If the regular
+        """Similar to match.expand in python's re module. If the regular
         expression pattern is bytes the given encoding is used at expanding.
         """
         if not self.finddata.match_regular_expr or not self.regex.groups:
@@ -283,8 +272,7 @@ class FindData:
     }
 
     def __init__(self, **kwargs):
-        """
-        Initialize the finddata instance.
+        """Initialize the finddata instance.
         kwargs = allows to set existing arguments
         """
         self.__dict__.update(self._default)  # first set default
@@ -329,8 +317,7 @@ class FindData:
         self.__dict__.update(data)
 
     def set_find_string(self, value, maxnum=30):
-        """
-        Set/add the given value as findstring at the first position in the
+        """Set/add the given value as findstring at the first position in the
         find history and reduce the history to the value maxnum.
         """
         if value:
@@ -343,8 +330,7 @@ class FindData:
         self.find_strings = values[:maxnum]
 
     def set_replace_string(self, value, maxnum=30):
-        """
-        Set/add the given value as replacestring at the first position in the
+        """Set/add the given value as replacestring at the first position in the
         replace history and reduce the history to the value maxnum.
         """
         value in self.repl_strings and self.repl_strings.remove(value)
@@ -363,8 +349,7 @@ class FindReplaceDialog(wx.Dialog):
     def __init__(
         self, parent, finddata=FindData(), replace=False, insel=False, title=""
     ):
-        """
-        Opens the find replace dialog.
+        """Opens the find replace dialog.
         parent = the parent window
         finddata = the finddata instance
         replace = if True opens the replace panel right away
@@ -452,8 +437,7 @@ class FindReplaceDialog(wx.Dialog):
 
 class FindReplacePanel(wx.Panel):
     def __init__(self, parent, replace=False, insel=False):
-        """
-        Initialize a find replace panel
+        """Initialize a find replace panel
         parent = the parent window (normally a wx.Notebook window)
         replace = if True show a replace panel instead of a find panel
         insel = if True, show the 'replace in selection' option

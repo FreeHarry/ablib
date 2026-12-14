@@ -1,10 +1,4 @@
-# ============================================================================ #
-# Author and Copyright © Harald Hanöfner
-# MIT License
-# ============================================================================ #
-
-"""
-Contains specific classes and functions for handle CAD-environment things. It
+"""Contains specific classes and functions for handle CAD-environment things. It
 currently supports opening cadfiles in the Tebis-Cad-System.
 """
 
@@ -45,10 +39,10 @@ TEBIS_DEFAULT_CONFIG = {
 
 
 def detect_encoding(fname):
-    """
-    Detect and return the correct encoding for Tebis config files. It checks to
-    the encoding 'utf-8-sig' (uft-8 with BOM) and returns it. Otherwise the
-    Windows encoding is returned.
+    """Detect and return the correct encoding for Tebis config files.
+
+    It checks for the encoding 'utf-8-sig' (utf-8 with BOM) and returns it.
+    Otherwise the Windows encoding is returned.
 
     The reason is, because since Tebis V4.1 the used encoding for some Tebis
     config files seems to be 'utf-8-sig', whereas it is for previous versions
@@ -63,8 +57,7 @@ def detect_encoding(fname):
 
 
 def read_tebis_version_ini(appdir):
-    """
-    Read and return the current Tebis version information, loaded from the
+    """Read and return the current Tebis version information, loaded from the
     'version.ini' according the given application base dir.
     """
     tebis_ini = os.path.join(appdir, "version.ini")
@@ -74,8 +67,7 @@ def read_tebis_version_ini(appdir):
 
 
 def make_drive_logical(path, surrogate=None):
-    """
-    Ensure the drive part of the given path is a logical drive letter. If not
+    """Ensure the drive part of the given path is a logical drive letter. If not
     convert it from the UNC share point part before returning the path. In case
     of errors return the surrogate path.
     """
@@ -100,9 +92,7 @@ class ConfigError(Exception):
 
 class TebisConfig(Mapping):
     def __init__(self, default={}):
-        """
-        Contains the tebis configuration, loaded from one or more config files.
-        """
+        """Contain the Tebis configuration loaded from one or more files."""
         # Initialize the default structure; the hierarchy is the same as
         # in module configparser
         self.default = default
@@ -137,8 +127,7 @@ class TebisConfig(Mapping):
         self.config.update(copy.deepcopy(self.default))
 
     def add(self, *paths):
-        """
-        Add the configuration from the given paths in its order. The
+        """Add the configuration from the given paths in its order. The
         options from the subsequent files will overwrite previous options.
         """
         # Reject empty and invalid paths
@@ -196,8 +185,7 @@ class TebisConfig(Mapping):
 
 class TebisEnv:
     def __init__(self, cfgpath, cfgpath_user="", cachedir=None):
-        """
-        Initialize the tebis environment for opening tebis cadfiles.
+        """Initialize the tebis environment for opening tebis cadfiles.
 
         cfgpath = the common configuration file
         cfgpath_user = the user configuration file
@@ -214,9 +202,9 @@ class TebisEnv:
         self._configbuf = None
 
     def get_config(self):
-        """
-        Return the current configuration buffer. It will automatically updated
-        if the underlying config files are changed.
+        """Return the current configuration buffer.
+
+        It is updated automatically if the underlying config files change.
         """
         if self._configbuf is None or self.filecache.modified(
             self.cfgpath, self.cfgpath_user
@@ -225,8 +213,7 @@ class TebisEnv:
         return self._configbuf
 
     def reset_config(self, cfgpath=None, cfgpath_user=None):
-        """
-        Clear the current configuration buffer and optionally reset the
+        """Clear the current configuration buffer and optionally reset the
         configuration files.
         """
         if cfgpath is not None:
@@ -274,9 +261,9 @@ class TebisEnv:
         wait=False,
         suppress_msg=False,
     ):
-        """
-        Open the given cadfile in a new process and in accordance to the given
-        cct-templates. It returns the process id.
+        """Open the cadfile in a new process according to the cct-templates.
+
+        It returns the process id.
 
         cadfile = the cadfile path. It can be any type of file which are
                   possible to open with Tebis. If the file doesn't exist

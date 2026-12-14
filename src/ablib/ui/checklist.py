@@ -1,10 +1,4 @@
-# ============================================================================ #
-# Author and Copyright © Harald Hanöfner
-# MIT License
-# ============================================================================ #
-
-"""
-A check list with native checkboxes, which are scaled with the system. It
+"""A check list with native checkboxes, which are scaled with the system. It
 offers the methods of wx.CheckListBox and sends wx.EVT_CHECKLISTBOX events.
 """
 

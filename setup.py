@@ -1,10 +1,4 @@
-# ============================================================================ #
-# Author and Copyright © Harald Hanöfner
-# MIT License
-# ============================================================================ #
-
-"""
-The setup module for this project.
+"""The setup module for this project.
 
 For more info about packaging see:
 https://packaging.python.org/en/latest

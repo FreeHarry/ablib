@@ -1,10 +1,4 @@
-# ============================================================================ #
-# Author and Copyright © Harald Hanöfner
-# MIT License
-# ============================================================================ #
-
-"""
-Bitmap helpers for wxPython: art provider bitmaps and icons in exact sizes,
+"""Bitmap helpers for wxPython: art provider bitmaps and icons in exact sizes,
 the base and file bitmaps of path lists and a panel showing a bitmap.
 On windows the shell icons are used, on other platforms the wx art provider.
 """
@@ -24,8 +18,7 @@ if ospath.IS_WIN32:
 
 
 def to_bitmap(icon, size):
-    """
-    Return the icon or bitmap as bitmap in the exact size; it is scaled if
+    """Return the icon or bitmap as bitmap in the exact size; it is scaled if
     necessary. An invalid icon results in an empty bitmap.
     """
     if isinstance(icon, wx.Icon):
@@ -52,8 +45,7 @@ def art_bitmap(art_id, size):
 
 
 def get_base_bitmaps(size):
-    """
-    Return the base bitmaps of a path image list in this order: folder,
+    """Return the base bitmaps of a path image list in this order: folder,
     floppy, harddisk, cd, server, removable, missing drive, system folder,
     sort down, sort up, relative path.
     """
@@ -107,8 +99,7 @@ def get_file_bitmap_and_type(path, size):
 
 class BitmapPanel(wx.Panel):
     def __init__(self, parent, bmp=wx.ART_INFORMATION):
-        """
-        Panel showing a bitmap, e.g. the icon of a dialog.
+        """Panel showing a bitmap, e.g. the icon of a dialog.
         parent = parent window
         bmp = a wx.Bitmap or an art id (wx.ART_*), shown in 32x32 (dip)
         """

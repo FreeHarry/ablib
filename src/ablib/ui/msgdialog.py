@@ -1,11 +1,4 @@
-# ============================================================================ #
-# Author and Copyright © Harald Hanöfner
-# MIT License
-# ============================================================================ #
-
-"""
-Shows a optimized wxPython message dialog.
-"""
+"""Shows a optimized wxPython message dialog."""
 
 import wx
 
@@ -36,8 +29,7 @@ class MsgDlg(wx.Dialog):
         style=wx.OK | wx.CANCEL,
         bmp=None,
     ):
-        """
-        parent = parent window
+        """parent = parent window
         message = message text
         caption = dialog caption title
         checks = a list of tuples with (checkbox text, state) values

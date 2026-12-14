@@ -1,10 +1,4 @@
-# ============================================================================ #
-# Author and Copyright © Harald Hanöfner
-# MIT License
-# ============================================================================ #
-
-"""
-Creates a flexible statusbar with optional state button. Allow to add any
+"""Creates a flexible statusbar with optional state button. Allow to add any
 controls or sizer to statusbar fields.
 """
 
@@ -19,8 +13,7 @@ class StatusbarError(Exception):
 
 
 def default_state_colour(ready):
-    """
-    Return the default colour of the state indicator: green (ready) or red
+    """Return the default colour of the state indicator: green (ready) or red
     (working); lighter shades on dark themes
     """
     if theme.is_dark():
@@ -39,15 +32,13 @@ class StateIndicator(wx.Window):
         self.Bind(wx.EVT_PAINT, self.paint)
 
     def AcceptsFocus(self):
-        """
-        Overwrites original wx-method.
+        """Overwrites original wx-method.
         The indicator only shows a state, so it never takes the focus.
         """
         return False
 
     def AcceptsFocusFromKeyboard(self):
-        """
-        Overwrites original wx-method.
+        """Overwrites original wx-method.
         The indicator only shows a state, so it never takes the focus.
         """
         return False
@@ -94,8 +85,7 @@ class Statusbar(wx.StatusBar):
         | wx.STB_ELLIPSIZE_END
         | wx.FULL_REPAINT_ON_RESIZE,
     ):
-        """
-        parent = parent window
+        """parent = parent window
         fields = fields of the statusbar
         widths = a list of field widths
         state = if True, an additional last field shows a circle in the state
@@ -135,8 +125,7 @@ class Statusbar(wx.StatusBar):
     # ========== #
 
     def SetStatusWidths(self, widths):
-        """
-        Overwrites original wx-method.
+        """Overwrites original wx-method.
         Sets the widths of the fields in the status line.
         """
         self.widths = widths
@@ -145,8 +134,7 @@ class Statusbar(wx.StatusBar):
     # ========== #
 
     def __get_state_rect(self):
-        """
-        Return the rectangle of the state circle: the state field, a little
+        """Return the rectangle of the state circle: the state field, a little
         smaller on all sides. The field width is adapted to its height, so
         that the circle has the same small gap on all sides.
         """
@@ -190,8 +178,7 @@ class Statusbar(wx.StatusBar):
     # ========== #
 
     def set_child(self, field, child):
-        """
-        Set the given child window to the given statusbar field.
+        """Set the given child window to the given statusbar field.
         field = the statusbar field
         child = any control or sizer; its parent have to be the statusbar
         Returns the child itself.
@@ -213,8 +200,7 @@ class Statusbar(wx.StatusBar):
         return child
 
     def get_child_to_point(self, point):
-        """
-        Get the child from the given point within the statusbar or None if
+        """Get the child from the given point within the statusbar or None if
         there is no child
         """
         return self.children.get(self.get_field_to_point(point))
@@ -263,8 +249,7 @@ class Statusbar(wx.StatusBar):
         return self.state_panel
 
     def set_state(self, ready, colour=None):
-        """
-        Set the process state of the state circle. If not ready, the busy
+        """Set the process state of the state circle. If not ready, the busy
         cursor is shown at the parent window.
         ready = True if ready, False if working
         colour = an optional colour; default is green (ready) or red (working),

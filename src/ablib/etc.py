@@ -1,11 +1,4 @@
-# ============================================================================ #
-# Author and Copyright © Harald Hanöfner
-# MIT License
-# ============================================================================ #
-
-"""
-A collection of various more or less useful global functions and classes.
-"""
+"""A collection of various more or less useful global functions and classes."""
 
 import argparse
 import ast
@@ -25,8 +18,7 @@ WIN_ENCODING = "cp1252"
 
 
 def _(s):
-    """
-    Initialize gettext translation dynamically. It will use an installed
+    """Initialize gettext translation dynamically. It will use an installed
     translation service properly, even if a module is loaded before it.
     As long as there is no active service the string is returned unchanged.
     """
@@ -37,8 +29,7 @@ def _(s):
 
 
 def timeit_decorator(func):
-    """
-    This decorator provides a simple way to time a function.
+    """This decorator provides a simple way to time a function.
 
     You can use it like ...::
 
@@ -65,8 +56,7 @@ def timeit_decorator(func):
 
 
 def rfunc(function, *args, **kwargs):
-    """
-    Bind ``args`` on the right: ``function(*call_args, *args, **kwargs |
+    """Bind ``args`` on the right: ``function(*call_args, *args, **kwargs |
     call_kwargs)``; calling kwargs win.
 
     E.g. a wx handler with trailing extras::
@@ -83,8 +73,7 @@ def rfunc(function, *args, **kwargs):
 
 
 def lfunc(function, *args, **kwargs):
-    """
-    Bind ``args`` on the left: ``function(*args, *call_args, **kwargs |
+    """Bind ``args`` on the left: ``function(*args, *call_args, **kwargs |
     call_kwargs)``; calling kwargs win.
 
     E.g. a wx handler with leading extras::
@@ -101,8 +90,7 @@ def lfunc(function, *args, **kwargs):
 
 
 def ffunc(function, *args, **kwargs):
-    """
-    Freeze the call: ``function(*args, **kwargs)``; calling arguments are
+    """Freeze the call: ``function(*args, **kwargs)``; calling arguments are
     ignored.
 
     E.g. a wx handler without event::
@@ -127,9 +115,8 @@ class ProcessBreak(Exception):
 
 
 def insert_hash(s, index="", form="_{h}", inp=None):
-    """
-    Return the given string combined with a md5 hash built from itself or from
-    the given input value.
+    """Return the string combined with an md5 hash of itself or of ``inp``.
+
     s = the string
     index = can be a positive/negative digit or a character. If it is a
             character it will search from right to left.
@@ -147,8 +134,7 @@ def insert_hash(s, index="", form="_{h}", inp=None):
 
 
 def bracespan(s, braces="()", checker=(lambda pos: True)):
-    """
-    Find the first founded span (start, end) inside braces and returns it.
+    """Find the first founded span (start, end) inside braces and returns it.
     s = the string
     braces = the start and end brace
     checker = a function, which will called, at every brace position.
@@ -173,8 +159,7 @@ def bracespan(s, braces="()", checker=(lambda pos: True)):
 
 
 def splitcsv(s, delmiter=";", quotechar='"', fillchars=" "):
-    """
-    Split a line in csv-format, and returns a value list
+    """Split a line in csv-format, and returns a value list
     s = the line as string
     delmiter = a one-character string used to separate fields; defaults is ','
     quotechar = a one-character string used to quote fields containing special
@@ -197,8 +182,7 @@ def splitcsv(s, delmiter=";", quotechar='"', fillchars=" "):
 
 
 def save_eval(expr_str, is_raw=False):
-    """
-    Safely evaluate an expression string containing a Python literal or
+    """Safely evaluate an expression string containing a Python literal or
     container display. If ``is_raw`` is `False` casting it as a raw string. It
     uses internally `ast.literal_eval`.
     """
@@ -208,8 +192,7 @@ def save_eval(expr_str, is_raw=False):
 
 
 def getweekdays(y, w):
-    """
-    Returns a list with timetuple's (like time.struct_time), for
+    """Returns a list with timetuple's (like time.struct_time), for
     every day of the specified week.
     y = year
     w = week
@@ -225,8 +208,7 @@ def getweekdays(y, w):
 
 
 def dec2lat(number):
-    """
-    Convert latin strings to decimal numbers and reverse.
+    """Convert latin strings to decimal numbers and reverse.
     If gets a number, convert from decimal number to latin string and
     if a string convert from latin string to decimal number.
     number = The latin or decimal number
@@ -302,8 +284,7 @@ def encode_number(
     length=None,
     negative_number_sign="-",
 ):
-    """
-    Encodes the ``number`` according the given ``basetable`` and return its
+    """Encodes the ``number`` according the given ``basetable`` and return its
     code representation with the given ``length``.
     """
     if negative_number_sign in basetable:
@@ -322,8 +303,7 @@ def encode_number(
 def decode_number(
     codestr, basetable=string.ascii_lowercase, negative_number_sign="-"
 ):
-    """
-    Decodes the ``codestr`` according the given ``basetable`` and return its
+    """Decodes the ``codestr`` according the given ``basetable`` and return its
     equivalent number.
     """
     if negative_number_sign in basetable:
@@ -343,8 +323,7 @@ def decode_number(
 
 
 def escape_replstr(replstr):
-    """
-    Do escaping backslashes in the given replacement string but preserve
+    """Do escaping backslashes in the given replacement string but preserve
     containing group definitions like \\g<number> or \\g<name>. Other group
     definitions like \1 can't be used and will be ignored.
     """
@@ -367,8 +346,7 @@ def escape_replstr(replstr):
 
 
 def read_text_compat(path):
-    """
-    Read a text file as utf-8 and fall back to the Windows encoding for files
+    """Read a text file as utf-8 and fall back to the Windows encoding for files
     written before with the platform default encoding.
     """
     try:
@@ -381,8 +359,8 @@ def read_text_compat(path):
 
 
 class Comparable:
-    """
-    A set of rich comparison operators for implementing in comparable objects.
+    """A set of rich comparison operators for comparable objects.
+
     To use the mixin above you need to implement a _cmpkey() method that
     returns a key of objects that can be compared, similar to the key().
 
@@ -427,9 +405,9 @@ class ArgparseHelpFormatter(argparse.RawTextHelpFormatter):
     )
 
     def format_help(self):
-        """
-        Overwrite the original help formatting and output the section titles in
-        uppercase. A title is defined as the first word in the help text with a
+        """Format the help like the original, but with uppercase section titles.
+
+        A title is defined as the first word in the help text with a
         trailing colon or as a word group at the beginning of a line that ended
         with a colon.
 

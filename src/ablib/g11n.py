@@ -1,10 +1,4 @@
-# ============================================================================ #
-# Author and Copyright © Harald Hanöfner
-# MIT License
-# ============================================================================ #
-
-"""
-The g11n (globalization) implements simplified, easy to use and prepackaged
+"""The g11n (globalization) implements simplified, easy to use and prepackaged
 internationalization (i18n) and localization (l10n) support.
 """
 
@@ -37,9 +31,9 @@ for name in [
 
 
 def init_locale(lang="", category=locale.LC_ALL):
-    """
-    Initialize locale and return True if the language specific locale is found
-    and set - according the given arguments. If the corresponding locale name
+    """Initialize the locale; return True if the language's locale was set.
+
+    The locale follows the given arguments. If the corresponding locale name
     cannot be set, the function tries to set a similar locale for the given
     language.
     """
@@ -79,8 +73,7 @@ def init_locale(lang="", category=locale.LC_ALL):
 
 
 def init_translation(domain, localedir=None, languages=None, fallback=True):
-    """
-    Initialize translation and return True if the language is found and set
+    """Initialize translation and return True if the language is found and set
     according the given arguments.
     It installs the functions `_(), ngettext(), pgettext(), npgettext()` into
     the builtin namespace.
@@ -95,8 +88,7 @@ def init_translation(domain, localedir=None, languages=None, fallback=True):
 
 
 def get_languages_from_file(path, default=[], sep=";"):
-    """
-    Read languages from a specific language file and return it as a list
+    """Read languages from a specific language file and return it as a list
     of languages. Before returning the list is extended at minimum to the
     given default languages.
     """
@@ -132,8 +124,7 @@ def get_wx_language_info(lang):
 
 class Translation:
     def __init__(self, langfile, localedir, domain):
-        """
-        Sets the translation object.
+        """Sets the translation object.
         langfile = path to the language config file
         localedir = the directory of the locale folder
         domain = the domain

@@ -1,11 +1,4 @@
-# ============================================================================ #
-# Author and Copyright © Harald Hanöfner
-# MIT License
-# ============================================================================ #
-
-"""
-Copy or move files with a progress dialog.
-"""
+"""Copy or move files with a progress dialog."""
 
 import os
 import shutil
@@ -32,8 +25,7 @@ else:
 
 class CopyDialog(wx.Dialog):
     def __init__(self, parent, title, message=""):
-        """
-        parent = parent window
+        """parent = parent window
         title = dialog title
         message = message to shown by the copy icon
         """
@@ -113,8 +105,7 @@ class CopyDialog(wx.Dialog):
     # ========== #
 
     def __search_paths(self, objects, dst, move):
-        """
-        Search paths (folder or files) and return a tuple of new names
+        """Search paths (folder or files) and return a tuple of new names
         of objects, all founded folder and files, total size of founded objects.
         objects = objects to copy (list of folder and files)
         dst = The destination folder, in which to copy the objects
@@ -193,8 +184,7 @@ class CopyDialog(wx.Dialog):
         return srcobj, dstobj, size
 
     def __build_new_name(self, name):
-        """
-        Build a new name of existing folder or file.
+        """Build a new name of existing folder or file.
         name = verifying object
         """
         ext = ""
@@ -208,8 +198,7 @@ class CopyDialog(wx.Dialog):
                 return newname
 
     def __del_old_file(self, name, ignore_error=False):
-        """
-        Delete a file.
+        """Delete a file.
         name = the name of file
         ignore_error = if True, error will be ignored, else error will be raised
         """
@@ -233,8 +222,7 @@ class CopyDialog(wx.Dialog):
         return True
 
     def __set_copy_info(self, src, dst, old=[None]):
-        """
-        Set infos in copy dialog.
+        """Set infos in copy dialog.
         src = sourcefile
         dst = destination file
         """
@@ -281,8 +269,7 @@ class CopyDialog(wx.Dialog):
                 self.text4.SetLabel(msg)
 
     def __check_overwrite(self, src, dst):
-        """
-        Test, whether file is existing. Ask to overwrite.
+        """Test, whether file is existing. Ask to overwrite.
         src = sourcefile
         dst = destination file
         """
@@ -328,8 +315,7 @@ class CopyDialog(wx.Dialog):
         return True
 
     def __copy_file(self, src, dst, move=False):
-        """
-        Copy file src to dst.
+        """Copy file src to dst.
         src = sourcefile (filename)
         dst = destination file (filename)
         move = If True, src will be move, not copy
@@ -387,16 +373,14 @@ class CopyDialog(wx.Dialog):
             self.close_dialog()
 
     def move(self, objects, folder):
-        """
-        Start process and move all files in objects to folder.
+        """Start process and move all files in objects to folder.
         objects = list of folder or file objects
         folder = destination folder
         """
         return self.copy(objects, folder, move=True)
 
     def copy(self, objects, folder, move=False):
-        """
-        Start process and copy or move all files in objects to folder.
+        """Start process and copy or move all files in objects to folder.
         objects = list of folder or file objects
         folder = destination folder
         move = If True, objects will be move, not copy

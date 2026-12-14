@@ -3,8 +3,7 @@
 # MIT License
 # ============================================================================ #
 
-"""
-A testcase that will create an app and frame for various widget test
+"""A testcase that will create an app and frame for various widget test
 modules to use. They can inherit from this class to save some work. This
 is also good for test cases that just need to have an application object
 created.

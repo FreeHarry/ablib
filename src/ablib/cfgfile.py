@@ -1,10 +1,4 @@
-# ============================================================================ #
-# Author and Copyright © Harald Hanöfner
-# MIT License
-# ============================================================================ #
-
-"""
-Write option files for saving and loading app settings.
+"""Write option files for saving and loading app settings.
 
 The structure is very similar to a config file structure, with the difference
 of having single options before any sections. The values are always
@@ -35,8 +29,7 @@ _TransformTableValues = namedtuple(
 
 
 def getwritabledir(dirs, fname=""):
-    """
-    Helper function, to find (and create) a writable dir for option file(s).
+    """Helper function, to find (and create) a writable dir for option file(s).
     Returns the first potential usable one.
     dirs = a list of dirs
     fname = optional filename; when is given the writability of file will be
@@ -71,8 +64,7 @@ def getwritabledir(dirs, fname=""):
 
 
 def load_legacy(fname, sep="="):
-    """
-    Helper function, to load an option file in the legacy text format of the
+    """Helper function, to load an option file in the legacy text format of the
     predecessor library hhlib (module hhConfigParser) and return its options
     as dict. Every option is written as "repr(key) = repr(value)"; following
     lines starting with "~" continue the value. It can be used to migrate old
@@ -105,8 +97,7 @@ def load_legacy(fname, sep="="):
 
 
 def _split_legacy_option(line, sep):
-    """
-    Return the key and the value string of a legacy option line. The key is
+    """Return the key and the value string of a legacy option line. The key is
     a Python literal, so it is split at the first separator after a valid
     key (a key like 'a=b' contains the separator).
     """
@@ -153,8 +144,7 @@ class TransformTableError(ConfigFileError):
 
 class TransformTable:
     def __init__(self):
-        """
-        The transform table is the mediator between a python structure
+        """The transform table is the mediator between a python structure
         and a json-serializable python structure. It helps to serialize
         python objects which are normally excluded at serializing.
         """
@@ -185,8 +175,7 @@ class TransformTable:
         ]
 
     def register_transform_type(self, name, typ, py2json, json2py):
-        """
-        Register a transform type and its values.
+        """Register a transform type and its values.
         name = The data name. It will appear inside the json stream and used
                as loading recognition.
         typ = The data type. It presents the exact data type which should be
@@ -221,8 +210,7 @@ class TransformTable:
         return self._json2py_table[name]
 
     def get_supertype(self, typ):
-        """
-        Return the typ of a registered superclass according to the given data
+        """Return the typ of a registered superclass according to the given data
         type. If none is found return `None`.
         """
         for supertyp in self._py2json_table:
@@ -232,9 +220,9 @@ class TransformTable:
 
 class DataTransformer:
     def __init__(self, ttable=None):
-        """
-        This class manages the transformation between the python and json format
-        regarding to the given transform table.
+        """Transform between the Python and the JSON format.
+
+        The transformation follows the given transform table.
         ttable = the transform table; if None the default table is used
         """
         self.ttable = ttable or TransformTable()
@@ -312,8 +300,7 @@ class CfgFile(dict):
         ttable=None,
         grouping=True,
     ):
-        """
-        Initialize the option file and inherit from dictionary.
+        """Initialize the option file and inherit from dictionary.
         fname = file name
         title = the title of the option file header
         save_at_system_exit = save the file at system exit
@@ -350,8 +337,7 @@ class CfgFile(dict):
             atexit.register(self.save)
 
     def __check_fname_ext(self, fname):
-        """
-        Ensure to have a file extension if file name has one and there exist
+        """Ensure to have a file extension if file name has one and there exist
         already the same file name without extension.
         Maybe just temporary!?
         """
@@ -396,8 +382,7 @@ class CfgFile(dict):
     # ========== #
 
     def rename(self, old2new):
-        """
-        Rename options.
+        """Rename options.
         old2new = a dict like {old_option_name:new_option_name}
         """
         if self:
@@ -406,8 +391,7 @@ class CfgFile(dict):
                     self[new] = self.pop(old)
 
     def tidy(self, default, sort=False):
-        """
-        Tidy all options and discard all that not exist in default. Discarded
+        """Tidy all options and discard all that not exist in default. Discarded
         options will be saved to the instance buffer self.discarded'.
         default = any iterable that presents default options
         sort = if True, sort the options to the given default
@@ -419,8 +403,7 @@ class CfgFile(dict):
             self.sort(default)
 
     def sort(self, default):
-        """
-        Sort all options to the given default. Overhanging options will be
+        """Sort all options to the given default. Overhanging options will be
         attached at the end.
         default = any iterable that presents default options
         """
@@ -433,8 +416,7 @@ class CfgFile(dict):
         self.update(sorted_dict)
 
     def reset(self, default, *names):
-        """
-        Reset all options from default dict.
+        """Reset all options from default dict.
         default = a dict that presents default options
         names = if no names are given, all options become reset, except the
                 given options names
@@ -444,9 +426,9 @@ class CfgFile(dict):
                 self[opt] = default[opt]
 
     def load(self, default=None, tidy=False, sort=False):
-        """
-        Load data from the physical file. It returns None or an error object if
-        the operation failed.
+        """Load data from the physical file.
+
+        It returns None or an error object if the operation failed.
         default = a dict that presents default options
         tidy = if True and default exists, discard all options not in default
         sort = if True and default exists, sort all options to default
@@ -510,9 +492,9 @@ class CfgFile(dict):
         return error
 
     def save(self):
-        """
-        Save the data back to the physical file. It returns `None` or an error
-        object if the operation failed.
+        """Save the data back to the physical file.
+
+        It returns `None` or an error object if the operation failed.
         """
         error = None
         temp_fname = None

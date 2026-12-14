@@ -3,9 +3,7 @@
 # MIT License
 # ============================================================================ #
 
-"""
-Contains tests to the designated module.
-"""
+"""Contains tests to the designated module."""
 
 import os
 import tempfile

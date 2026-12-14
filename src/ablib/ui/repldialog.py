@@ -1,11 +1,4 @@
-# ============================================================================ #
-# Author and Copyright © Harald Hanöfner
-# MIT License
-# ============================================================================ #
-
-"""
-Shows a replace dialog with four buttons.
-"""
+"""Shows a replace dialog with four buttons."""
 
 import wx
 
@@ -17,8 +10,7 @@ class ReplDialog(wx.Dialog):
     def __init__(
         self, parent, title, size=wx.DefaultSize, msg="", buttontext=[]
     ):
-        """
-        parent = parent window
+        """parent = parent window
         title = dialog title
         size = size for the dialog
         msg = message to show on the textbox

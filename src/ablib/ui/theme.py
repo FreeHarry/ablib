@@ -1,10 +1,4 @@
-# ============================================================================ #
-# Author and Copyright © Harald Hanöfner
-# MIT License
-# ============================================================================ #
-
-"""
-Handles the system theme (light or dark) and the gui colors according to it.
+"""Handles the system theme (light or dark) and the gui colors according to it.
 
 An application registers its own colors with 'add_colors'. The theme is set at
 the start of the application; if the user switches the system theme while the
@@ -56,8 +50,7 @@ INDIC_SMART_HIGHLIGHT = 0
 
 
 def add_colors(colors):
-    """
-    Register colors of an application.
+    """Register colors of an application.
     colors = a dict like {name: (light theme, dark theme)}
     """
     COLORS.update(colors)
@@ -84,9 +77,9 @@ def get_contrast_color(bgcolor):
 
 
 def get_stc_color(color):
-    """
-    Returns the given text color of a StyledTextCtrl like it is shown with the
-    current theme (see 'set_stc_colors').
+    """Return the StyledTextCtrl text color as shown with the current theme.
+
+    See 'set_stc_colors'.
     """
     color = wx.Colour(color)
     if is_dark():
@@ -96,7 +89,7 @@ def get_stc_color(color):
 
 
 def get_state():
-    """Returns a comparable value that changes if the system theme is switched"""
+    """Return a comparable value that changes when the system theme does."""
     return (
         is_dark(),
         wx.SystemSettings.GetColour(wx.SYS_COLOUR_WINDOW).GetRGBA(),
@@ -108,8 +101,7 @@ def get_state():
 
 
 def set_fg(win, name):
-    """
-    Set the foreground color of the window.
+    """Set the foreground color of the window.
     name = a name in COLORS or None to reset it to the default color
     """
     win.SetForegroundColour(get_color(name) if name else wx.NullColour)
@@ -121,12 +113,12 @@ def set_bg(win, name):
 
 
 def set_stc_colors(ctrl, styles=None):
-    """
-    Set the colors of a StyledTextCtrl according to the system theme. The font
-    of the default style is used for all styles; the styles are stored in the
-    attribute 'theme_stc' for setting them again (e.g. after a font change).
-    The selection uses the system highlight colors, the caret the attribute
-    'caret_color' of the control or the text color.
+    """Set the colors of a StyledTextCtrl according to the system theme.
+
+    The font of the default style is used for all styles; the styles are
+    stored in the attribute 'theme_stc' for setting them again (e.g. after a
+    font change). The selection uses the system highlight colors, the caret
+    the attribute 'caret_color' of the control or the text color.
     styles = a dict like {style number: style spec}, defined for a light theme
     """
     ctrl.theme_stc = styles or {}
@@ -190,11 +182,11 @@ def adapt_html(html):
 
 
 def get_dock_art(win):
-    """
-    Returns a new art provider for an AuiManager of the given window. The pane
-    captions get enough space for an icon (see 'scaling.icon_size') and the
-    text. Their text colors contrast to the caption colors; some GTK themes
-    give text colors, which don't fit to these.
+    """Return a new art provider for an AuiManager of the given window.
+
+    The pane captions get enough space for an icon (see 'scaling.icon_size')
+    and the text. Their text colors contrast to the caption colors; some GTK
+    themes give text colors, which don't fit to these.
     """
     art = aui.AuiDefaultDockArt()
     art.SetMetric(
@@ -218,9 +210,9 @@ def get_dock_art(win):
 def watch_system_theme(
     frame, app_name, restart_func=None, is_busy=None, option="system"
 ):
-    """
-    Show a message if the user switches the system theme while the application
-    is running: the new theme is used after a restart. Adapting all windows
+    """Show a message if the user switches the system theme while running.
+
+    The new theme is used after a restart. Adapting all windows
     while running isn't reliable (e.g. native controls on Windows keep their
     theme), so it isn't done. The message waits for a quiet moment (no running
     process or open modal dialog, see 'restart.is_quiet').

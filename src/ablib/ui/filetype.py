@@ -1,11 +1,4 @@
-# ============================================================================ #
-# Author and Copyright © Harald Hanöfner
-# MIT License
-# ============================================================================ #
-
-"""
-Return info to the file types on windows.
-"""
+"""Return info to the file types on windows."""
 
 import os
 import re
@@ -51,8 +44,7 @@ def correct_invalid_icon(index, size=(-1, -1)):
 
 
 def get_shell_icon(index, size=(-1, -1)):
-    """
-    Returns a shell icon.
+    """Returns a shell icon.
     index = icon index or complete path
     size = wanted iconsize as tuple, default is (-1, -1)
     """
@@ -97,8 +89,7 @@ class IconPathError(Exception):
 
 class FileTyp:
     def __init__(self, name, islink=False, buffered=False):
-        """
-        name = Filename or file extension
+        """name = Filename or file extension
         islink = specified icon as link
         buffered = load icons buffered; it is faster but needs more RAM
         """
@@ -125,8 +116,7 @@ class FileTyp:
             return None
 
     def __get_icon(self, path, w, h):
-        """
-        Return the icon from path.
+        """Return the icon from path.
         path = path to icon (also can be => path;iconnumber)
         w = width
         h = height
@@ -154,8 +144,7 @@ class FileTyp:
         return icon
 
     def __add_icon_to_icon(self, icon1, icon2, w, h):
-        """
-        Add an icon to another icon; combine these.
+        """Add an icon to another icon; combine these.
         icon1 = first icon
         icon2 = second icon
         w = width
@@ -264,8 +253,7 @@ class FileTyp:
             return self.get_open_command()
 
     def get_icon_path(self, from_iconfile=False):
-        """
-        Return the optimized and corrected icon path from icon command.
+        """Return the optimized and corrected icon path from icon command.
         from_iconfile = Load icon from iconfile too
         """
         icon_path = self.get_icon_command()
@@ -303,8 +291,7 @@ class FileTyp:
         return icon_path
 
     def get_bitmap_from_extension(self, size=(-1, -1), from_iconfile=False):
-        """
-        Return the bitmap connected with the file extension
+        """Return the bitmap connected with the file extension
         size = Wanted iconsize as tuple, default is (-1, -1).
                If not exist DEFAULT_ICON_FILE is return
         from_iconfile = Load icon from iconfile too
@@ -315,8 +302,7 @@ class FileTyp:
         return bitmap
 
     def get_icon_from_extension(self, size=(-1, -1), from_iconfile=False):
-        """
-        Return the icon connected with the file extension
+        """Return the icon connected with the file extension
         size = Wanted iconsize as tuple, default is (-1, -1).
                If not exist DEFAULT_ICON_FILE is return
         from_iconfile = Load icon from iconfile too

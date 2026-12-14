@@ -1,10 +1,4 @@
-# ============================================================================ #
-# Author and Copyright © Harald Hanöfner
-# MIT License
-# ============================================================================ #
-
-"""
-Image library builder.
+"""Image library builder.
 
 This script collects the images inside a project and builds an image library
 stored in a python file.
