@@ -1,0 +1,178 @@
+"""Tests for ``ablib.img.embed``."""
+
+import base64
+import re
+import sys
+import zipfile
+
+import pytest
+
+from ablib.img import embed
+
+SOURCE = """\
+a = bmp("edit")
+b = bmp("save", "x")
+c = bmp("")
+d = bmp("skip_me")
+e = bmp(1, "num")
+f = bmp(
+    "multi"
+)
+g = bmp("bad" !)
+h = bmp("last")
+i = other("edit")
+"""
+
+
+def write(path, data):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    if isinstance(data, str):
+        path.write_text(data, encoding="utf-8")
+    else:
+        path.write_bytes(data)
+    return path
+
+
+# ============================================================================ #
+# Finding image names
+
+
+def test_scanner_finds_first_string_arguments(tmp_path):
+    pyfile = write(tmp_path / "app.py", SOURCE)
+    scanner = embed.SourceNameScanner("bmp(", ")", exclude="skip")
+    assert scanner.findall(pyfile) == ["edit", "save", "num", "multi", "last"]
+    assert scanner.is_exclude("skip_it")
+    assert not scanner.is_exclude("edit")
+
+
+def test_scanner_with_regex_and_last_argument(tmp_path):
+    pyfile = write(tmp_path / "app.py", SOURCE)
+    scanner = embed.SourceNameScanner(
+        re.compile(r"\bbmp\("), re.compile(r"\)"), obj_arg_id=-1
+    )
+    assert scanner.findall(pyfile) == [
+        "edit",
+        "x",
+        "skip_me",
+        "num",
+        "multi",
+        "last",
+    ]
+    assert not scanner.is_exclude("x")
+
+
+def test_scanner_without_end(tmp_path):
+    pyfile = write(tmp_path / "app.py", 'bmp("open"')
+    assert embed.SourceNameScanner("bmp(", ")").findall(pyfile) == []
+
+
+def test_find_imgnames(tmp_path, monkeypatch):
+    first = write(tmp_path / "pkg" / "a.py", 'bmp("edit")\nbmp("save")\n')
+    write(tmp_path / "pkg" / "sub" / "b.py", 'bmp("edit")\nbmp("open")\n')
+    write(tmp_path / "pkg" / "notes.txt", 'bmp("never")\n')
+    run = write(tmp_path / "run.py", 'bmp("run")\n')
+    other = write(tmp_path / "other.txt", 'bmp("never")\n')
+    monkeypatch.setattr(sys, "argv", [str(run)])
+    scanner = embed.SourceNameScanner("bmp(", ")")
+    names = embed.find_imgnames(
+        [str(tmp_path / "pkg"), str(run), str(other)], [scanner.findall], ".svg"
+    )
+    assert sorted(names) == ["edit.svg", "open.svg", "save.svg"]
+    names = embed.find_imgnames(
+        [str(first), str(run)], [scanner.findall], ign_runscript=False
+    )
+    assert names == ["edit", "save", "run"]
+
+
+# ============================================================================ #
+# Extracting images
+
+
+def test_extract_images_from_zipfile(tmp_path, capsys):
+    source = tmp_path / "icons.zip"
+    with zipfile.ZipFile(source, "w") as fzip:
+        fzip.writestr("img/a.svg", "<svg/>")
+        fzip.writestr("img/sub/b.svg", "<svg/>")
+    out = tmp_path / "out"
+    embed.extract_images_from_zipfile(
+        ["a.svg", "sub\\b.svg", "missing.svg"], str(out), str(source), "img"
+    )
+    assert (out / "img" / "a.svg").exists()
+    assert (out / "sub\\b.svg").parent.exists()
+    assert "Error finding 'missing.svg' in source." in capsys.readouterr().out
+
+
+def test_extract_images_from_path(tmp_path, monkeypatch, capsys):
+    write(tmp_path / "src" / "sub" / "a.svg", "<svg/>")
+    monkeypatch.setenv("ABLIB_ICONS", str(tmp_path / "src"))
+    out = tmp_path / "out"
+    embed.extract_images_from_path(
+        ["sub/a.svg", "missing.svg"], str(out), "$ABLIB_ICONS"
+    )
+    assert (out / "sub" / "a.svg").read_text(encoding="utf-8") == "<svg/>"
+    assert "Error finding 'missing.svg' in source." in capsys.readouterr().out
+
+
+# ============================================================================ #
+# Building the image module
+
+
+def module_names(path):
+    """Return the image names added by the generated module."""
+    text = path.read_text(encoding="utf-8")
+    return re.findall(r'^    r"(.+)",$', text, re.M)
+
+
+def test_build_image_db(tmp_path, capsys):
+    images = tmp_path / "images"
+    write(images / "a.svg", "<svg/>")
+    write(images / "b.png", b"\x89PNG" * 30)
+    write(images / "sub" / "c.svg", "<svg/>")
+    out = tmp_path / "imglib.py"
+    embed.build_image_db(
+        [str(images / "a.svg"), str(images / "sub"), str(images / "*.png")],
+        str(images),
+        str(out),
+    )
+    text = out.read_text(encoding="utf-8")
+    compile(text, str(out), "exec")
+    assert text.startswith(embed.IMGLIB_CAPTION.split("{")[0])
+    assert module_names(out) == ["a", "sub/c", "b"]
+    encoded = base64.b64encode(b"\x89PNG" * 30).decode()
+    assert f'    b"{encoded[:72]}"' in text
+    assert "Add -> a.svg" in capsys.readouterr().out
+
+    embed.build_image_db(
+        [str(images / "a.svg")], None, str(out), append=True, ign_fext=False
+    )
+    assert module_names(out)[-1].endswith("a.svg")
+    assert out.read_text(encoding="utf-8").count("# fmt: off") == 1
+
+
+def test_build_image_db_from_cfg(tmp_path):
+    write(tmp_path / "images" / "a.svg", "<svg/>")
+    write(tmp_path / "images" / "b.png", b"png")
+    write(tmp_path / "images" / "c.txt", "x")
+    cfg = write(
+        tmp_path / "dev" / "images.cfg",
+        "[Base]\nimagedir=../images\nimagepattern=*.svg;*.png\n"
+        "outputfile=../imglib.py\n[Other]\nx=1\n",
+    )
+    embed.build_image_db_from_cfg(str(cfg))
+    assert module_names(tmp_path / "imglib.py") == ["a", "b"]
+
+
+def test_build_image_db_from_cfg_errors(tmp_path):
+    with pytest.raises(Exception, match="doesn't exists"):
+        embed.build_image_db_from_cfg(str(tmp_path / "missing.cfg"))
+    cfg = write(tmp_path / "images.cfg", "[Base]\nimagedir=\n")
+    with pytest.raises(Exception, match="'imagedir' is empty"):
+        embed.build_image_db_from_cfg(str(cfg))
+
+
+def test_getimgdatastr(tmp_path):
+    path = write(tmp_path / "image.bin", b"\x00\x01\x02")
+    assert embed.getimgdatastr(str(path)) == "image = (\n'AAEC')\n\n"
+    expected = "image = (\n'AAEC')\n\n" * 2
+    assert embed.getimgdatastr([path, path]) == expected
+    assert embed.getimgdatastr(path, path) == expected

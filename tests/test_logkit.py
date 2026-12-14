@@ -1,181 +1,319 @@
-# ============================================================================ #
-# Author and Copyright © Harald Hanöfner
-# MIT License
-# ============================================================================ #
-
-"""Contains tests to the designated module."""
+"""Tests for ``ablib.logkit``."""
 
 import io
 import logging
 import sys
-import tempfile
-import unittest
-from pathlib import Path
 
-from ablib import logkit as logkit
+import pytest
 
+from ablib import logkit
 
-class InitLoggingTests(unittest.TestCase):
-    def setUp(self):
-        self.tmpdir = tempfile.TemporaryDirectory()
-        self.logfile = Path(self.tmpdir.name) / "test.log"
-        self.stream = io.StringIO()
-        self.logger = logging.getLogger("ablib.tests.logkit")
-
-    def tearDown(self):
-        # Close the file handler before the directory is removed.
-        logging.basicConfig(handlers=[logging.NullHandler()], force=True)
-        self.tmpdir.cleanup()
-
-    def _logfile_text(self):
-        return self.logfile.read_text(encoding="utf-8")
-
-    def test_separate_levels(self):
-        logkit.init_logging(
-            self.stream,
-            self.logfile,
-            logstream_level=logging.INFO,
-            logfile_level=logging.DEBUG,
-        )
-        self.logger.debug("debug-message")
-        self.logger.info("info-message")
-        self.assertNotIn("debug-message", self.stream.getvalue())
-        self.assertIn("info-message", self.stream.getvalue())
-        self.assertIn("debug-message", self._logfile_text())
-        self.assertIn("info-message", self._logfile_text())
-
-    def test_legacy_level_overrides_both(self):
-        logkit.init_logging(
-            self.stream,
-            self.logfile,
-            level=logging.WARNING,
-            logstream_level=logging.DEBUG,
-        )
-        self.logger.info("info-message")
-        self.logger.warning("warning-message")
-        for text in (self.stream.getvalue(), self._logfile_text()):
-            self.assertNotIn("info-message", text)
-            self.assertIn("warning-message", text)
-
-    def test_level_names(self):
-        logkit.init_logging(self.stream, logstream_level="info")
-        self.logger.debug("debug-message")
-        self.logger.info("info-message")
-        self.assertNotIn("debug-message", self.stream.getvalue())
-        self.assertIn("info-message", self.stream.getvalue())
-
-    def test_default_logs_debug(self):
-        logkit.init_logging(self.stream)
-        self.logger.debug("debug-message")
-        self.assertIn("debug-message", self.stream.getvalue())
-
-    def test_default_stream_is_stdout_at_call_time(self):
-        stdout = sys.stdout
-        sys.stdout = self.stream
-        try:
-            logkit.init_logging()
-            self.logger.info("info-message")
-        finally:
-            sys.stdout = stdout
-        self.assertIn("info-message", self.stream.getvalue())
-
-    def test_initialized_flag(self):
-        logkit.init_logging(None)
-        self.assertTrue(logkit.LOGGING_IS_INITIALIZED)
-
-    def test_logstream_fmt(self):
-        logkit.init_logging(self.stream, logstream_fmt="%(message)s")
-        self.logger.info("plain")
-        self.assertEqual(self.stream.getvalue(), "plain\n")
-
-    def test_title(self):
-        logkit.init_logging(None, self.logfile, title="MY TITLE")
-        self.assertTrue(self._logfile_text().startswith("━━━━━━━━\nMY TITLE\n"))
-
-    def test_flat_message(self):
-        logkit.init_logging(None, self.logfile)
-        self.logger.info("line1\r\nline2\rline3\nline4  \n")
-        self.assertIn("line1⮐line2⮐line3⮐line4 <--> ", self._logfile_text())
-
-    def test_empty_message_skipped(self):
-        logkit.init_logging(None, self.logfile)
-        size = self.logfile.stat().st_size
-        self.logger.info("  \n")
-        self.assertEqual(self.logfile.stat().st_size, size)
-
-    def test_empty_message_with_exception_kept(self):
-        logkit.init_logging(None, self.logfile)
-        try:
-            raise ValueError("boom")
-        except ValueError:
-            self.logger.exception("")
-        self.assertIn("ValueError: boom", self._logfile_text())
-
-    def test_exception_indentation(self):
-        logkit.init_logging(None, self.logfile)
-        try:
-            raise ValueError("boom")
-        except ValueError:
-            self.logger.exception("failed")
-        lines = self._logfile_text().splitlines()
-        first = next(i for i, line in enumerate(lines) if "failed" in line)
-        indent = logkit.EXCEPTION_INDENTATION * " "
-        self.assertTrue(lines[first + 1].startswith(indent + "Traceback"))
-        self.assertEqual(lines[first].index("failed"), len(indent))
-
-    def test_insert_before_after(self):
-        logkit.init_logging(None, self.logfile)
-        extra = {"insert_before": "\n", "insert_after": "\n---"}
-        self.logger.info("message", extra=extra)
-        text = self._logfile_text()
-        self.assertIn("\n\n2", text)
-        self.assertIn("\n---", text)
-
-    def test_logfile_error(self):
-        logfile = Path(self.tmpdir.name) / "missing" / "test.log"
-        with self.assertRaises(logkit.LogfileError):
-            logkit.init_logging(None, logfile)
-        with self.assertRaises(OSError):
-            logkit.init_logging(None, logfile)
+LOGGER = logging.getLogger("ablib.tests.logkit")
 
 
-class LogCollectorTests(unittest.TestCase):
-    def setUp(self):
-        logkit.reset_log_collector()
-        self.stream = io.StringIO()
-        self.logger = logging.getLogger("ablib.tests.logkit")
+@pytest.fixture(autouse=True)
+def clean_logging():
+    """Close all handlers and empty the collector after each test."""
+    logkit.reset_log_collector()
+    yield
+    logging.basicConfig(handlers=[logging.NullHandler()], force=True)
+    logkit.reset_log_collector()
 
-    def tearDown(self):
-        logging.basicConfig(handlers=[logging.NullHandler()], force=True)
-        logkit.reset_log_collector()
 
-    def test_collected_once_with_two_handlers(self):
-        with tempfile.TemporaryDirectory() as tmpdir:
-            logkit.init_logging(self.stream, Path(tmpdir) / "test.log")
-            self.logger.error("error-message")
-            logging.basicConfig(handlers=[logging.NullHandler()], force=True)
-        self.assertEqual(list(logkit.log_collector["ERROR"]), ["error-message"])
+@pytest.fixture
+def stream():
+    return io.StringIO()
 
-    def test_collects_without_handlers(self):
-        logkit.init_logging(None)
-        self.logger.warning("a\nb")
-        self.assertEqual(list(logkit.log_collector["WARNING"]), ["a⮐b"])
 
-    def test_collects_below_handler_level(self):
-        logkit.init_logging(self.stream, logstream_level="error")
-        self.logger.debug("debug-message")
-        self.assertEqual(list(logkit.log_collector["DEBUG"]), ["debug-message"])
+@pytest.fixture
+def logfile(tmp_path):
+    return tmp_path / "test.log"
 
-    def test_reset_keeps_object(self):
-        collector = logkit.log_collector
-        logkit.init_logging(None)
-        self.logger.error("error-message")
-        logkit.reset_log_collector()
-        self.assertIs(logkit.log_collector, collector)
-        self.assertEqual(collector, {})
+
+def read(path):
+    return path.read_text(encoding="utf-8")
 
 
 # ============================================================================ #
+# init_logging
 
-if __name__ == "__main__":
-    unittest.main()
+
+def test_separate_levels(stream, logfile):
+    logkit.init_logging(
+        stream, logfile, logstream_level=logging.INFO, logfile_level="debug"
+    )
+    LOGGER.debug("debug-message")
+    LOGGER.info("info-message")
+    assert "debug-message" not in stream.getvalue()
+    assert "info-message" in stream.getvalue()
+    assert "debug-message" in read(logfile)
+    assert "info-message" in read(logfile)
+
+
+def test_level_overrides_both(stream, logfile):
+    logkit.init_logging(
+        stream, logfile, level=logging.WARNING, logstream_level=logging.DEBUG
+    )
+    LOGGER.info("info-message")
+    LOGGER.warning("warning-message")
+    for text in (stream.getvalue(), read(logfile)):
+        assert "info-message" not in text
+        assert "warning-message" in text
+
+
+def test_empty_level_name_lets_all_pass(stream):
+    logkit.init_logging(stream, logstream_level="")
+    LOGGER.debug("debug-message")
+    assert "debug-message" in stream.getvalue()
+
+
+def test_default_stream_is_stdout_at_call_time(stream, monkeypatch):
+    monkeypatch.setattr(sys, "stdout", stream)
+    logkit.init_logging()
+    LOGGER.info("info-message")
+    assert "[INFO | " in stream.getvalue()
+    assert "info-message" in stream.getvalue()
+
+
+def test_initialized_flag(monkeypatch):
+    monkeypatch.setattr(logkit, "LOGGING_IS_INITIALIZED", False)
+    logkit.init_logging(None)
+    assert logkit.LOGGING_IS_INITIALIZED
+
+
+def test_logstream_fmt(stream):
+    logkit.init_logging(stream, logstream_fmt="%(message)s")
+    LOGGER.info("plain")
+    assert stream.getvalue() == "plain\n"
+
+
+def test_logfile_header(logfile):
+    logkit.init_logging(None, logfile, title="MY TITLE")
+    lines = read(logfile).splitlines()
+    assert lines[:3] == ["━━━━━━━━", "MY TITLE", "━━━━━━━━"]
+    assert lines[5].startswith("DATE/TIME           | LEVEL    | MESSAGE <--> ")
+    logging.basicConfig(handlers=[logging.NullHandler()], force=True)
+    logfile.unlink()
+    logkit.init_logging(None, logfile)
+    assert logkit.TITLE in read(logfile)
+
+
+def test_flat_message(logfile):
+    logkit.init_logging(None, logfile)
+    LOGGER.info("line1\r\nline2\rline3\nline4  \n")
+    assert "line1⮐line2⮐line3⮐line4 <--> " in read(logfile)
+
+
+def test_empty_message_skipped(logfile):
+    logkit.init_logging(None, logfile)
+    size = logfile.stat().st_size
+    LOGGER.info("  \n")
+    assert logfile.stat().st_size == size
+
+
+def test_empty_message_with_exception_kept(logfile):
+    logkit.init_logging(None, logfile)
+    try:
+        raise ValueError("boom")
+    except ValueError:
+        LOGGER.exception("")
+    assert "ValueError: boom" in read(logfile)
+
+
+def test_exception_indentation(logfile):
+    logkit.init_logging(None, logfile)
+    try:
+        raise ValueError("boom")
+    except ValueError:
+        LOGGER.exception("failed")
+    lines = read(logfile).splitlines()
+    first = next(i for i, line in enumerate(lines) if "failed" in line)
+    indent = logkit.EXCEPTION_INDENTATION * " "
+    assert lines[first + 1].startswith(indent + "Traceback")
+    assert lines[first].index("failed") == len(indent)
+
+
+def test_insert_before_after(logfile):
+    logkit.init_logging(None, logfile)
+    LOGGER.info("message", extra={"insert_before": "\n", "insert_after": "\n-"})
+    text = read(logfile)
+    assert "\n\n2" in text
+    assert "\n-" in text
+
+
+def test_logfile_error(tmp_path):
+    logfile = tmp_path / "missing" / "test.log"
+    with pytest.raises(logkit.LogfileError):
+        logkit.init_logging(None, logfile)
+    with pytest.raises(OSError, match=r"test\.log"):
+        logkit.init_logging(None, logfile)
+
+
+def test_header_rewritten_after_clearing(logfile):
+    logkit.init_logging(None, logfile, title="T")
+    logfile.write_text("", encoding="utf-8")
+    LOGGER.info("after clearing")
+    assert read(logfile).startswith("━\nT\n━\n")
+    logfile.unlink()
+    LOGGER.info("after deleting")
+    text = read(logfile)
+    assert text.startswith("━\nT\n━\n")
+    assert "after deleting" in text
+
+
+def test_header_check_ignores_other_os_errors(logfile, monkeypatch):
+    logkit.init_logging(None, logfile)
+    handler = logging.getLogger().handlers[-1]
+
+    def failing_stat(path):
+        raise PermissionError(path)
+
+    monkeypatch.setattr(logkit.os, "stat", failing_stat)
+    handler.handle(make_record("msg"))
+    monkeypatch.undo()
+    assert "msg" in read(logfile)
+
+
+# ============================================================================ #
+# Log collector
+
+
+def test_collected_once_with_two_handlers(stream, logfile):
+    logkit.init_logging(stream, logfile)
+    LOGGER.error("error-message")
+    assert list(logkit.log_collector["ERROR"]) == ["error-message"]
+
+
+def test_collects_without_handlers():
+    logkit.init_logging(None)
+    LOGGER.warning("a\nb")
+    assert list(logkit.log_collector["WARNING"]) == ["a⮐b"]
+
+
+def test_collects_below_handler_level(stream):
+    logkit.init_logging(stream, logstream_level="error")
+    LOGGER.debug("debug-message")
+    assert list(logkit.log_collector["DEBUG"]) == ["debug-message"]
+
+
+def test_collector_keeps_last_messages(monkeypatch):
+    monkeypatch.setattr(logkit, "LOG_COLLECTOR_MAXLEN", 2)
+    logkit.init_logging(None)
+    for number in range(3):
+        LOGGER.info("%d", number)
+    assert list(logkit.log_collector["INFO"]) == ["1", "2"]
+
+
+def test_collector_handles_bad_records(monkeypatch):
+    logkit.init_logging(None)
+    errors = []
+    handler = logging.getLogger().handlers[0]
+    monkeypatch.setattr(handler, "handleError", errors.append)
+    LOGGER.info("%d", "not a number")
+    assert len(errors) == 1
+    assert "INFO" not in logkit.log_collector
+
+
+def test_reset_keeps_object():
+    collector = logkit.log_collector
+    logkit.init_logging(None)
+    LOGGER.error("error-message")
+    logkit.reset_log_collector()
+    assert logkit.log_collector is collector
+    assert collector == {}
+
+
+# ============================================================================ #
+# Formatters
+
+
+def make_record(msg):
+    return logging.LogRecord("x", logging.INFO, "f", 1, msg, (), None)
+
+
+def test_multiline_formatter_number_and_marker():
+    formatter = logkit.MultilineFormatter(
+        "> %(message)s", subsequent_indent=2, multiline_marker="| "
+    )
+    assert formatter.format(make_record("a\nb\n")) == "> a\n  | b"
+    assert formatter.format(make_record("single")) == "> single"
+    formatter.set_subsequent_indent(0)
+    assert formatter.format(make_record("a\nb")) == "> a\nb"
+
+
+def test_multiline_formatter_regex():
+    formatter = logkit.MultilineFormatter(
+        "%(levelname)s: %(message)s", subsequent_indent=r"^\w+: "
+    )
+    assert formatter.subsequent_indent.pattern == r"^\w+: "
+    assert formatter.format(make_record("a\nb")) == "INFO: a\n      b"
+    formatter.subsequent_indent = "nomatch"
+    assert formatter.format(make_record("a\nb")) == "INFO: a\nb"
+
+
+def test_flatten_message():
+    assert logkit.flatten_message("a\r\nb\rc\n \n") == "a⮐b⮐c"
+
+
+# ============================================================================ #
+# Stderr redirecting
+
+
+@pytest.fixture
+def errorlog(tmp_path, monkeypatch):
+    path = tmp_path / "errors.log"
+    monkeypatch.setenv("ERRORLOGFILE", str(path))
+    monkeypatch.setattr(logkit, "_stderr_org", io.StringIO())
+    return path
+
+
+def test_redirect_stderr_file_handler(errorlog, monkeypatch):
+    stderr = io.StringIO()
+    monkeypatch.setattr(logkit, "_stderr_org", stderr)
+    times = iter([100.0, 100.5, 200.0])
+    monkeypatch.setattr(logkit.time, "time", lambda: next(times))
+    handler = logkit.RedirectStderrFileHandler("HEAD", "- {}", indent=2)
+    handler.write("first\nsecond")
+    handler.write("\nglued")
+    handler.flush()
+    lines = read(errorlog).splitlines()
+    assert lines[:3] == ["HEAD", "", lines[2]]
+    assert lines[2].startswith("- ")
+    assert lines[3:] == ["  first", "  second  ", "  glued"]
+    errorlog.unlink()
+    handler.write("again")
+    handler.close()
+    assert read(errorlog).startswith("HEAD\n\n- ")
+    assert stderr.getvalue() == "first\nsecond\ngluedagain"
+
+
+def test_redirect_stderr_never_raises(tmp_path, monkeypatch):
+    monkeypatch.setenv("ERRORLOGFILE", str(tmp_path / "missing" / "e.log"))
+    monkeypatch.setattr(logkit, "_stderr_org", None)
+    handler = logkit.RedirectStderrFileHandler("HEAD", "{}")
+    handler.write("lost")
+    handler.flush()
+    handler.close()
+
+
+def test_redirect_stderr_close_errors(errorlog):
+    handler = logkit.RedirectStderrFileHandler("HEAD", "{}")
+    handler.write("x")
+    file = handler._file
+    assert file is not None
+    file.close()
+    handler.close()
+
+
+def test_init_sys_stderr_redirecting(errorlog, monkeypatch):
+    registered = []
+    monkeypatch.setattr(logkit.atexit, "register", registered.append)
+    monkeypatch.setattr(logkit, "_stderr_redirecting_initialized", False)
+    monkeypatch.setattr(sys, "stderr", sys.stderr)
+    logkit.init_sys_stderr_redirecting()
+    handler = sys.stderr
+    assert isinstance(handler, logkit.RedirectStderrFileHandler)
+    assert registered == [handler.close]
+    assert handler.header.splitlines()[1] == logkit.TITLE
+    logkit.init_sys_stderr_redirecting()
+    assert sys.stderr is handler

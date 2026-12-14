@@ -1,51 +1,271 @@
+"""Tests for ``ablib.etc``."""
+
+import argparse
+import builtins
+import configparser
+import re
+import string
+
+import pytest
+from hypothesis import given
+from hypothesis import strategies as st
+
+from ablib import etc
+
 # ============================================================================ #
-# Author and Copyright © Harald Hanöfner
-# MIT License
-# ============================================================================ #
-
-"""Contains tests to the designated module."""
-
-import unittest
-
-from ablib import etc as etc
-from ablib.img import embed
-from tests import CACHE_DIR
+# Translation and decorators
 
 
-class BaseTests(unittest.TestCase):
-    def test_getimgdatastr(self):
-        path = CACHE_DIR / "image.bin"
-        path.write_bytes(b"\x00\x01\x02")
-        self.assertEqual(
-            embed.getimgdatastr(str(path)), "image = (\n'AAEC')\n\n"
-        )
-        expected = "image = (\n'AAEC')\n\n" * 2
-        self.assertEqual(embed.getimgdatastr([path, path]), expected)
-        self.assertEqual(embed.getimgdatastr(path, path), expected)
+def test_translate_without_service_returns_string(monkeypatch):
+    monkeypatch.delattr(builtins, "_", raising=False)
+    assert etc._("Hello") == "Hello"
 
-    def test_rfunc(self):
-        func = etc.rfunc(lambda *a, **kw: (a, kw), 1, x=1)
-        self.assertEqual(func("evt"), (("evt", 1), {"x": 1}))
-        self.assertEqual(func("evt", x=2), (("evt", 1), {"x": 2}))
 
-    def test_lfunc(self):
-        func = etc.lfunc(lambda *a, **kw: (a, kw), 1, x=1)
-        self.assertEqual(func("evt"), ((1, "evt"), {"x": 1}))
-        self.assertEqual(func("evt", x=2), ((1, "evt"), {"x": 2}))
+def test_translate_uses_installed_service(monkeypatch):
+    monkeypatch.setattr(builtins, "_", str.upper, raising=False)
+    assert etc._("Hello") == "HELLO"
 
-    def test_ffunc(self):
-        func = etc.ffunc(lambda *a, **kw: (a, kw), 1, x=1)
-        self.assertEqual(func("evt", x=2), ((1,), {"x": 1}))
 
-    def test_read_text_compat(self):
-        path = CACHE_DIR / "compat.txt"
-        path.write_text("Größe", encoding="utf-8")
-        self.assertEqual(etc.read_text_compat(path), "Größe")
-        path.write_text("Größe", encoding=etc.WIN_ENCODING)
-        self.assertEqual(etc.read_text_compat(path), "Größe")
+def test_timeit_decorator_prints_runtime(capsys):
+    decorated = etc.timeit_decorator(lambda a, b=0: a + b)
+    assert decorated(1, b=2) == 3
+    assert re.fullmatch(r"\d+\.\d{10}\n", capsys.readouterr().out)
 
 
 # ============================================================================ #
+# Partial application
 
-if __name__ == "__main__":
-    unittest.main()
+
+def collect(*args, **kwargs):
+    return args, kwargs
+
+
+def test_rfunc_binds_args_right_and_call_kwargs_win():
+    func = etc.rfunc(collect, 1, x=1)
+    assert func("evt") == (("evt", 1), {"x": 1})
+    assert func("evt", x=2) == (("evt", 1), {"x": 2})
+
+
+def test_lfunc_binds_args_left_and_call_kwargs_win():
+    func = etc.lfunc(collect, 1, x=1)
+    assert func("evt") == ((1, "evt"), {"x": 1})
+    assert func("evt", x=2) == ((1, "evt"), {"x": 2})
+
+
+def test_ffunc_ignores_call_arguments():
+    func = etc.ffunc(collect, 1, x=1)
+    assert func("evt", x=2) == ((1,), {"x": 1})
+
+
+# ============================================================================ #
+# String helpers
+
+
+def test_insert_hash_before_last_index_char():
+    result = etc.insert_hash("file.txt", ".")
+    assert re.fullmatch(r"file_[0-9a-f]{32}\.txt", result)
+
+
+def test_insert_hash_appends_without_index_char():
+    assert re.fullmatch(r"name_[0-9a-f]{32}", etc.insert_hash("name", "#"))
+
+
+def test_insert_hash_at_position_with_format_and_input():
+    same = etc.insert_hash("ab", 1, "[{h}]", inp="x")
+    assert same == etc.insert_hash("ab", 1, "[{h}]", inp="x")
+    assert same != etc.insert_hash("ab", 1, "[{h}]")
+    assert re.fullmatch(r"a\[[0-9a-f]{32}\]b", same)
+
+
+def test_bracespan_returns_outer_span():
+    assert etc.bracespan("a(b(c)d)e") == (2, 7)
+
+
+def test_bracespan_without_braces():
+    assert etc.bracespan("abc") == (0, 0)
+
+
+def test_bracespan_checker_and_own_braces():
+    assert etc.bracespan("(a)(b)", checker=lambda pos: pos > 2) == (4, 5)
+    assert etc.bracespan("[x]", braces="[]") == (1, 2)
+
+
+def test_splitcsv_with_quotes_and_fill_chars():
+    assert etc.splitcsv('a; "b;c" ; d') == ["a", "b;c", "d"]
+    assert etc.splitcsv("1,2", delmiter=",") == ["1", "2"]
+
+
+def test_save_eval_keeps_backslashes():
+    assert etc.save_eval(r"'C:\temp'") == "C:\\temp"
+    assert etc.save_eval("[1, 'ä']") == [1, "ä"]
+
+
+def test_save_eval_raw_interprets_escapes():
+    assert etc.save_eval(r"'C:\temp'", is_raw=True) == "C:\temp"
+
+
+def test_save_eval_rejects_code():
+    with pytest.raises(ValueError, match="malformed"):
+        etc.save_eval("print(1)")
+
+
+def test_getweekdays_returns_iso_week():
+    days = etc.getweekdays(2024, 1)
+    assert [(d.tm_mon, d.tm_mday) for d in days] == [
+        (1, n) for n in range(1, 8)
+    ]
+    assert [d.tm_wday for d in days] == list(range(7))
+
+
+@given(st.integers(min_value=1, max_value=4999))
+def test_dec2lat_round_trip(number):
+    latin = etc.dec2lat(number)
+    assert latin.isalpha()
+    assert etc.dec2lat(latin) == number
+    assert etc.dec2lat(latin.lower()) == number
+
+
+def test_dec2lat_known_values():
+    assert etc.dec2lat(1994) == "MCMXCIV"
+    assert etc.dec2lat("XIV") == 14
+
+
+@pytest.mark.parametrize("value", ["", 0, 5000, "ABC", "MMMMM", "1.5"])
+def test_dec2lat_invalid(value):
+    with pytest.raises(ValueError, match="not possible"):
+        etc.dec2lat(value)
+
+
+@given(st.integers(), st.integers(min_value=0, max_value=8))
+def test_encode_decode_number_round_trip(number, length):
+    code = etc.encode_number(number, length=length)
+    assert len(code.lstrip("-")) >= max(length, 1)
+    assert etc.decode_number(code) == number
+
+
+def test_encode_number_with_own_table():
+    assert etc.encode_number(5, "01") == "101"
+    assert etc.encode_number(0) == "a"
+    assert etc.decode_number("101", "01") == 5
+
+
+def test_encode_number_rejects_invalid_tables():
+    with pytest.raises(ValueError, match="sign"):
+        etc.encode_number(1, "a-b")
+    with pytest.raises(ArithmeticError):
+        etc.encode_number(1, "a")
+
+
+def test_decode_number_rejects_invalid_tables():
+    with pytest.raises(ValueError, match="sign"):
+        etc.decode_number("b", "a-b")
+    with pytest.raises(ArithmeticError):
+        etc.decode_number("a", "a")
+
+
+def test_escape_replstr_keeps_named_and_numbered_groups():
+    repl = etc.escape_replstr(r"a\b\g<1>\g<name>\1")
+    assert re.sub(r"(?P<name>x)", repl, "x") == r"a\bxx\1"
+
+
+@given(st.text(alphabet=string.ascii_letters + "\\<>"))
+def test_escape_replstr_is_literal_without_groups(text):
+    assert re.sub("x", etc.escape_replstr(text), "x") == text
+
+
+def test_read_text_compat_reads_both_encodings(tmp_path):
+    path = tmp_path / "compat.txt"
+    path.write_text("Größe", encoding="utf-8")
+    assert etc.read_text_compat(path) == "Größe"
+    path.write_text("Größe", encoding=etc.WIN_ENCODING)
+    assert etc.read_text_compat(path) == "Größe"
+
+
+# ============================================================================ #
+# Classes
+
+
+class Version(etc.Comparable):
+    def __init__(self, *parts):
+        self.parts = parts
+
+    def _cmpkey(self):
+        return self.parts
+
+
+def test_comparable_operators():
+    low, high = Version(1, 2), Version(1, 10)
+    assert low < high
+    assert low <= high
+    assert high > low
+    assert high >= low
+    assert low != high
+    assert low == Version(1, 2)
+
+
+def test_comparable_with_foreign_object():
+    assert Version(1) != object()
+    with pytest.raises(TypeError):
+        assert Version(1) < object()
+
+
+def test_argparse_help_formatter_uppercases_titles():
+    parser = argparse.ArgumentParser(
+        prog="demo", formatter_class=etc.ArgparseHelpFormatter
+    )
+    parser.add_argument("--version", action="version", version="1")
+    text = parser.format_help()
+    assert text.startswith("USAGE:")
+    assert "OPTIONS:" in text
+    assert "Show this help message and exit" in text
+    assert "Show program's version number and exit" in text
+
+
+def test_argparse_help_formatter_renames_optional_arguments():
+    formatter = etc.ArgparseHelpFormatter("demo")
+    formatter.add_text("optional arguments:\nkeep")
+    assert formatter.format_help().strip() == "OPTIONS:\nkeep"
+
+
+class UpperConfig(etc.Config):
+    def convert(self, section, option, value):
+        return section.upper(), option, value
+
+
+def write_ini(path, text):
+    path.write_text(text, encoding="utf-8")
+    return path
+
+
+def test_config_loads_literals_and_later_files_win(tmp_path):
+    base = write_ini(
+        tmp_path / "base.ini",
+        "[main]\nnumber = 1\npath = 'C:\\temp'\nempty =\nItems = [1, 2]\n",
+    )
+    user = write_ini(tmp_path / "user.ini", "[main]\nnumber = 2\n")
+    cfg = etc.Config()
+    assert cfg.load([base, user, user, ""]) == []
+    assert cfg.modified == {
+        "main": {"number": 2, "path": "C:\\temp", "empty": "", "Items": [1, 2]}
+    }
+    assert cfg.raw["main"]["number"] == "2"
+
+
+def test_config_convert_and_update(tmp_path):
+    first = write_ini(tmp_path / "a.ini", "[a]\nx = 1\n")
+    second = write_ini(tmp_path / "b.ini", "[b]\ny = 2\n")
+    cfg = UpperConfig()
+    cfg.load([first])
+    cfg.load([second], update=True)
+    assert cfg.modified == {"A": {"x": 1}, "B": {"y": 2}}
+    cfg.load([second])
+    assert cfg.modified == {"B": {"y": 2}}
+
+
+def test_config_collects_errors(tmp_path):
+    invalid = write_ini(tmp_path / "invalid.ini", "[a]\nx = not literal\n")
+    broken = write_ini(tmp_path / "broken.ini", "no section\n")
+    errors = etc.Config().load([invalid, broken])
+    assert isinstance(errors[0], configparser.Error)
+    assert isinstance(errors[1], etc.ConfigValueError)
+    assert "a.x" in str(errors[1])

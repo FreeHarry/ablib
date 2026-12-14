@@ -1,52 +1,137 @@
-# ============================================================================ #
-# Author and Copyright © Harald Hanöfner
-# MIT License
-# ============================================================================ #
+"""Tests for ``ablib.packer``."""
 
-"""Contains tests to the designated module."""
-
-import logging
+import errno
+import os
 import time
-import unittest
-from pathlib import Path
+import zipfile
 
-from ablib import packer as packer
-from tests import CACHE_DIR
+import pytest
+from hypothesis import HealthCheck, given, settings
+from hypothesis import strategies as st
 
-logger = logging.getLogger(__name__)
-
-
-class BaseTests(unittest.TestCase):
-    def test_zip_unzip(self):
-        fname = CACHE_DIR / "archive_test.zip"
-        archive_fname = "archive_test_member"
-        archive_comment = "Hello world!"
-        member1 = Path(__file__)
-        member2 = CACHE_DIR / archive_fname
-
-        starttime = time.perf_counter()
-
-        fzip = packer.ZipFile(fname, "w", 7)
-        fzip.zip(member1, archive_fname, lambda x: None)
-        fzip.set_archive_comment(archive_comment)
-        fzip.close()
-
-        funzip = packer.ZipFile(fname, "r", 7)
-        funzip.unzip(archive_fname, member2, lambda x: None)
-        archive_comment_inp = funzip.get_archive_comment()
-        funzip.close()
-
-        runtime = time.perf_counter() - starttime
-
-        logger.debug(
-            f"Packing and unpacking of '{member1}' needs {runtime:f} seconds."
-        )
-
-        self.assertEqual(archive_comment, archive_comment_inp)
-        self.assertEqual(member1.read_text("utf-8"), member2.read_text("utf-8"))
+from ablib import packer
+from ablib.etc import ProcessBreak
 
 
-# ============================================================================ #
+@pytest.fixture
+def source(tmp_path):
+    path = tmp_path / "source.txt"
+    path.write_bytes(b"fictional content\n" * 5000)
+    return path
 
-if __name__ == "__main__":
-    unittest.main()
+
+def test_zip_unzip_round_trip(tmp_path, source):
+    archive = tmp_path / "archive.zip"
+    zipped, unzipped = [], []
+    with packer.ZipFile(archive, "w", 7) as fzip:
+        assert fzip.zip(source, "member", zipped.append)
+        assert fzip.zip(tmp_path, "folder/")
+        fzip.set_archive_comment("Grüße")
+    assert sum(zipped) == source.stat().st_size
+
+    target = tmp_path / "out" / "sub" / "member"
+    with packer.ZipFile(archive) as fzip:
+        assert fzip.compression == zipfile.ZIP_DEFLATED
+        assert fzip.get_archive_comment() == "Grüße"
+        assert fzip.unzip("member", target, unzipped.append)
+        assert fzip.unzip(fzip.getinfo("folder/"), tmp_path / "out" / "dir")
+        assert fzip.unzip("folder/", tmp_path / "out" / "dir")
+    assert target.read_bytes() == source.read_bytes()
+    assert sum(unzipped) == source.stat().st_size
+    assert (tmp_path / "out" / "dir").is_dir()
+
+
+@settings(suppress_health_check=[HealthCheck.function_scoped_fixture])
+@given(st.binary(), st.integers(0, 9))
+def test_round_trip_of_any_data(tmp_path, data, level):
+    path = tmp_path / "data.bin"
+    path.write_bytes(data)
+    archive = tmp_path / "data.zip"
+    with packer.ZipFile(archive, "w", level) as fzip:
+        assert fzip.zip(path, "data.bin")
+    target = tmp_path / "data.out"
+    with packer.ZipFile(archive) as fzip:
+        assert fzip.unzip("data.bin", target)
+    assert target.read_bytes() == data
+
+
+@pytest.mark.parametrize("level", [-1, 10])
+def test_invalid_compression_level(tmp_path, level):
+    with pytest.raises(ValueError, match="between 0-9"):
+        packer.ZipFile(tmp_path / "a.zip", "w", level)
+
+
+def test_zip_with_zipinfo_and_stored(tmp_path, source):
+    archive = tmp_path / "archive.zip"
+    with packer.ZipFile(archive, "w", 0) as fzip:
+        zinfo = zipfile.ZipInfo("named.txt", (2020, 1, 2, 3, 4, 6))
+        assert fzip.zip(source, zinfo, store_winnt_file_attrs=True)
+    with packer.ZipFile(archive) as fzip:
+        assert fzip.getinfo("named.txt").compress_type == zipfile.ZIP_STORED
+
+
+def test_unzip_replaces_file_and_restores_date(tmp_path, source):
+    archive = tmp_path / "archive.zip"
+    with packer.ZipFile(archive, "w") as fzip:
+        fzip.zip(source, zipfile.ZipInfo("m.txt", (2020, 1, 2, 3, 4, 6)))
+    target = tmp_path / "m.txt"
+    target.write_text("old", encoding="utf-8")
+    with packer.ZipFile(archive) as fzip:
+        assert fzip.unzip("m.txt", target, restore_mdate=True)
+    expected = time.mktime((2020, 1, 2, 3, 4, 6, -1, -1, -1))
+    assert target.stat().st_mtime == expected
+    assert target.read_bytes() == source.read_bytes()
+
+
+def breaking_callback(size):
+    raise ProcessBreak
+
+
+def test_zip_break(tmp_path, source):
+    with packer.ZipFile(tmp_path / "a.zip", "w") as fzip:
+        assert fzip.zip(source, "member", breaking_callback) is None
+
+
+def test_unzip_break_removes_partial_file(tmp_path, source):
+    archive = tmp_path / "a.zip"
+    with packer.ZipFile(archive, "w") as fzip:
+        fzip.zip(source, "member")
+    target = tmp_path / "member"
+    with packer.ZipFile(archive) as fzip:
+        assert fzip.unzip("member", target, breaking_callback) is None
+    assert not target.exists()
+
+
+def test_zip_invalid_file_time(tmp_path, source, monkeypatch):
+    def invalid(filename, arcname=None):
+        raise OSError(errno.EINVAL, "Invalid argument")
+
+    monkeypatch.setattr(zipfile.ZipInfo, "from_file", invalid)
+    with (
+        packer.ZipFile(tmp_path / "a.zip", "w") as fzip,
+        pytest.raises(OSError, match=r"probably file time") as excinfo,
+    ):
+        fzip.zip(source)
+    assert excinfo.value.filename == source
+
+
+def test_io_agent(tmp_path):
+    path = tmp_path / "agent.txt"
+    sizes = []
+    with packer.IOAgent(sizes.append, path, "w", encoding="utf-8") as agent:
+        agent.write("ab\n")
+        agent.write("")
+        assert agent.writable()
+    with packer.IOAgent(None, path, "r", encoding="utf-8") as agent:
+        assert list(agent) == ["ab\n"]
+        agent.seek(0)
+        assert agent.read() == "ab\n"
+    with packer.IOAgent(None, path, "a", encoding="utf-8") as agent:
+        agent.write("c")
+    assert sizes == [3]
+    assert path.read_text(encoding="utf-8") == "ab\nc"
+
+
+def test_fnform_is_offered():
+    assert packer.fnform is not None
+    assert (os.name == "nt") == packer.IS_WINNT

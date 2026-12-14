@@ -1,46 +1,158 @@
+"""Tests for ``ablib.vcard``."""
+
+import pytest
+
+from ablib import vcard
+from tests.conftest import RESOURCES_DIR
+
+CARDS = """\
+BEGIN:VCARD
+VERSION:2.1
+N:Doe;Jane;Q;Dr.;PhD
+FN;CHARSET=ISO-8859-1;QUOTED-PRINTABLE:J=E4ne Doe
+NICKNAME;HOME:Janie
+NICKNAME;HOME:JD
+ADR;WORK:;;Main St 1;Town;;12345;Land
+TEL;HOME;VOICE:+49 (0) 123
+TEL;CELL:+1 555
+EMAIL;INTERNET:very.long@exa
+ mple.com
+NOTE;QUOTED-PRINTABLE:Line one=0D=0A=
+line two
+item1.EMAIL:jane2@example.com
+item1.X-ABLABEL:Private
+item1.EMAIL:skipped@example.com
+END:VCARD
+begin:vcard
+version:3.0
+n:Roe;Rick
+fn;encoding=base64:UmljayBSb2U=
+tel;type=work,voice:0049 89 1
+item2.tel:777
+END:VCARD
+"""
+
+
+def write(path, text):
+    path.write_text(text, encoding="utf-8")
+    return path
+
+
+@pytest.fixture
+def cards(tmp_path):
+    reader = vcard.LimitedVcardReader()
+    reader.set_phone_area_code_repl_map({"+49": "0", "0049": "0"})
+    reader.read_vcard_files([write(tmp_path / "cards.vcf", CARDS)])
+    return reader.get_vcards()
+
+
+def test_read_names_and_encodings(cards):
+    jane, rick = cards
+    assert jane.get_name() == ["Doe", "Jane", "Q", "Dr.", "PhD"]
+    assert jane.get_familyname() == {("QUOTED-PRINTABLE",): ["Jäne Doe"]}
+    assert jane.get_note() == "Line one\r\nline two"
+    assert rick.get_name() == ["Roe", "Rick", "", "", ""]
+    assert rick.get_familyname_str() == "Rick Roe"
+
+
+def test_read_typed_properties(cards):
+    jane, rick = cards
+    assert jane.get_nickname_section(("HOME",)) == ["Janie", "JD"]
+    assert jane.get_address_section(("WORK",)) == [
+        ["", "", "Main St 1", "Town", "", "12345", "Land"]
+    ]
+    assert jane.get_phone() == {
+        ("HOME", "VOICE"): ["0(0) 123"],
+        ("CELL",): ["+1 555"],
+    }
+    assert jane.get_email() == {
+        ("INTERNET",): ["very.long@example.com"],
+        ("Private",): ["jane2@example.com"],
+    }
+    assert rick.get_phone_section(("VOICE", "WORK")) == ["089 1"]
+    assert rick.get_phone_section(()) == ["777"]
+
+
+def test_read_unsupported_versions(tmp_path):
+    reader = vcard.LimitedVcardReader()
+    newer = write(tmp_path / "v4.vcf", "BEGIN:VCARD\nVERSION:4.0\nEND:VCARD\n")
+    none = write(tmp_path / "none.vcf", "BEGIN:VCARD\nEND:VCARD\n")
+    mixed = write(
+        tmp_path / "mixed.vcf",
+        "BEGIN:VCARD\nVERSION:3.0\nEND:VCARD\nBEGIN:VCARD\nEND:VCARD\n",
+    )
+    for path in (newer, none, mixed):
+        with pytest.raises(Exception, match="not supported"):
+            reader.read_vcard_files([path])
+
+
+@pytest.mark.parametrize("name", ["test_v2-1.vcf", "test_v3-0.vcf"])
+def test_read_resource_files(name):
+    path = RESOURCES_DIR / name
+    count = path.read_text(encoding="utf-8").upper().count("BEGIN:VCARD")
+    reader = vcard.LimitedVcardReader()
+    reader.set_phone_area_code_repl_map()
+    reader.read_vcard_files([path])
+    cards = reader.get_sorted_vcards()
+    assert len(cards) == count
+    names = [card.get_name_str().lower() for card in cards]
+    assert names == sorted(names)
+
+
 # ============================================================================ #
-# Author and Copyright © Harald Hanöfner
-# MIT License
+# Cards
+
+
+def test_vcard_values():
+    card = vcard.Vcard()
+    card.set_name(["Doe", "Jane", "", "Dr.", ""])
+    card.set_familyname(("B", "A"), "Jane Doe")
+    card.set_familyname(("A", "B"), "J. Doe")
+    card.set_nickname((), "JD")
+    card.set_nickname((), "Janie", update=False)
+    card.set_address(("HOME",), ["", "", "Main St"])
+    card.set_address(("HOME",), ["x"], update=False)
+    card.set_phone(("HOME",), "1")
+    card.set_phone(("HOME",), "2")
+    card.set_phone(("HOME",), "3", update=False)
+    card.set_email(("WORK",), "a@example.com")
+    card.set_email(("WORK",), "b@example.com")
+    card.set_email(("WORK",), "c@example.com", update=False)
+    card.set_note("note")
+    assert card.get_name_str() == "Doe Jane, Dr."
+    assert card.get_stdname_str() == "Doe Jane"
+    assert card.get_familyname_section(("B", "A")) == ["Jane Doe", "J. Doe"]
+    assert card.get_familyname_str(" | ") == "Jane Doe | J. Doe"
+    assert card.get_nickname() == {(): ["Janie"]}
+    assert card.get_nickname_str() == "Janie"
+    assert card.get_address() == {("HOME",): [["x"]]}
+    assert card.get_phone_str() == "3"
+    assert card.get_email_section(("WORK",)) == ["c@example.com"]
+    assert card.get_email_str() == "c@example.com"
+    assert card.get_email_section(("HOME",)) == []
+    assert "name: '['Doe', 'Jane', '', 'Dr.', '']'" in repr(card)
+    assert "note: 'note'" in repr(card)
+
+
+def test_vcard_address_string():
+    card = vcard.Vcard()
+    card.set_address(("HOME",), "Main St 1")
+    card.set_address(("WORK",), "Market 2")
+    assert card.get_address_str() == "Main St 1, Market 2"
+
+
 # ============================================================================ #
-
-"""Contains tests to the designated module."""
-
-import logging
-import unittest
-
-from ablib import vcard as vcard
-from tests import RESOURCES_DIR
-
-logger = logging.getLogger(__name__)
+# Joining files
 
 
-class BaseTests(unittest.TestCase):
-    def test_read_vcard(self):
-        path_v2_1 = RESOURCES_DIR / r"test_v2-1.vcf"
-        path_v3_0 = RESOURCES_DIR / r"test_v3-0.vcf"
-
-        reader = vcard.LimitedVcardReader()
-        reader.read_vcard_files([path_v2_1])
-        cards = reader.get_sorted_vcards()
-        logger.debug(f"Read {len(cards)} cards in '{path_v2_1}'.")
-        for card in cards:
-            for line in str(card).splitlines():
-                logger.debug(line)
-            logger.debug("...")
-            break
-
-        reader = vcard.LimitedVcardReader()
-        reader.read_vcard_files([path_v3_0])
-        cards = reader.get_sorted_vcards()
-        logger.debug(f"Read {len(cards)} cards in '{path_v3_0}'.")
-        for card in cards:
-            for line in str(card).splitlines():
-                logger.debug(line)
-            logger.debug("...")
-            break
-
-
-# ============================================================================ #
-
-if __name__ == "__main__":
-    unittest.main()
+def test_join_vcard_files(tmp_path):
+    (tmp_path / "a").mkdir()
+    first = write(tmp_path / "a" / "1.vcf", "A\n")
+    second = write(tmp_path / "b.vcf", "B\n")
+    target = write(tmp_path / "all.vcf", "old\n")
+    vcard.join_vcard_files([first, second], target)
+    assert target.read_text(encoding="utf-8") == "A\nB\n"
+    vcard.join_vcard_files([target, first], target, delete_sources=True)
+    assert target.read_text(encoding="utf-8") == "A\nB\nA\n"
+    assert not (tmp_path / "a").exists()
+    assert second.exists()

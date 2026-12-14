@@ -1,0 +1,398 @@
+"""Tests for the CLI tools in ``ablib.tools``; external commands are faked."""
+
+import os
+import subprocess
+import sys
+import zipfile
+from pathlib import Path
+
+import pytest
+
+import ablib
+from ablib.tools import builddoc, buildimglib, buildpkg
+
+
+class Runs(list):
+    """Fake ``subprocess.run``: record the commands, return fixed results."""
+
+    def __init__(self):
+        super().__init__()
+        self.returncodes = []
+        self.action = None
+
+    def __call__(self, command, **kwargs):
+        self.append([str(part) for part in command])
+        if self.action:
+            self.action(command, kwargs)
+        code = self.returncodes.pop(0) if self.returncodes else 0
+        return subprocess.CompletedProcess(command, code, stdout="out")
+
+
+@pytest.fixture
+def runs(monkeypatch):
+    fake = Runs()
+    monkeypatch.setattr(subprocess, "run", fake)
+    return fake
+
+
+def write(path, text=""):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(text, encoding="utf-8")
+    return path
+
+
+# ============================================================================ #
+# builddoc
+
+
+MAKE_PY = """\
+from pathlib import Path
+
+sphinxopts = ["-q"]
+translations = ["de"]
+builders = ["html", "htmlhelp"]
+hhc = "hhc.exe"
+
+
+def log(*args):
+    with Path("calls.txt").open("a", encoding="utf-8") as fobj:
+        fobj.write(" ".join(map(str, args)) + "\\n")
+
+
+preprocess = lambda *args: log("pre", *args)
+postprocess = lambda *args: log("post", *args)
+"""
+
+
+@pytest.fixture
+def make_py(tmp_path, monkeypatch):
+    monkeypatch.setattr(builddoc, "SPHINXBUILD", Path("sphinx-build"))
+    monkeypatch.setattr(builddoc, "SPHINXINTL", Path("sphinx-intl"))
+    return write(tmp_path / "docs" / "make.py", MAKE_PY)
+
+
+def test_load_config_adds_defaults(make_py):
+    config = builddoc.load_config(make_py)
+    assert config.sourcedir == "source"
+    assert config.builders == ["html", "htmlhelp"]
+
+
+def test_load_config_rejects_other_files(tmp_path):
+    with pytest.raises(ImportError, match="Can't load"):
+        builddoc.load_config(write(tmp_path / "make.txt"))
+
+
+def test_default_sphinx_env(monkeypatch):
+    path = builddoc.get_default_sphinx_env()["PATH"]
+    assert path.startswith(str(Path(sys.exec_prefix, "bin")) + os.pathsep)
+    monkeypatch.setattr(builddoc, "IS_WINNT", True)
+    path = builddoc.get_default_sphinx_env()["PATH"]
+    assert path.startswith(str(Path(sys.exec_prefix, "Scripts")))
+
+
+def test_full_builddir(monkeypatch):
+    monkeypatch.setattr(builddoc, "BUILDDIR", Path("b"), raising=False)
+    assert builddoc.get_full_builddir("html") == Path("b", "html")
+    assert builddoc.get_full_builddir("html", "en") == Path("b", "html")
+    assert builddoc.get_full_builddir("html", "de") == Path("b", "html-de")
+
+
+def test_build_rejects_invalid_make_py(tmp_path):
+    with pytest.raises(ValueError, match=r"valid make\.py"):
+        builddoc.build(write(tmp_path / "other.py"))
+
+
+def test_build_make_mode(make_py, runs):
+    cwd = os.getcwd()
+    builddoc.build(make_py)
+    builddoc.build(make_py, "-a")
+    builddoc.build(make_py, "gettext", "-E")
+    assert runs == [
+        ["sphinx-build", "-M", "help", "source", "build", "-q"],
+        ["sphinx-build", "-q", "-a"],
+        ["sphinx-build", "-M", "gettext", "source", "build", "-q", "-E"],
+        ["sphinx-intl", "update", "-p", "build/gettext", "-l", "de"],
+    ]
+    assert os.getcwd() == cwd
+
+
+def test_build_auto(make_py, runs, monkeypatch, capsys):
+    monkeypatch.setattr(builddoc, "IS_WINNT", True)
+    runs.returncodes = [0, 0, 0, 0, 0, 1]
+    docs = make_py.parent
+    write(docs / "build" / "htmlhelp" / "htmlhelp" / "a.hhp")
+    write(docs / "build" / "htmlhelp-de" / "htmlhelp" / "a.hhp")
+    builddoc.build(make_py, "auto")
+    assert [cmd[:3] for cmd in runs] == [
+        ["sphinx-build", "-b", "html"],
+        ["sphinx-build", "-b", "htmlhelp"],
+        ["hhc.exe", "build/htmlhelp/htmlhelp/a.hhp"],
+        ["sphinx-build", "-b", "html"],
+        ["sphinx-build", "-b", "htmlhelp"],
+        ["hhc.exe", "build/htmlhelp-de/htmlhelp/a.hhp"],
+    ]
+    assert runs[3][-3:] == ["-q", "source", "build/html-de"]
+    output = capsys.readouterr().out
+    assert "Error: out" in output
+    assert "build succeeded." in output
+    calls = (docs / "calls.txt").read_text(encoding="utf-8").splitlines()
+    assert calls[0] == "pre en html build/html"
+    assert calls[-1] == "post de htmlhelp build/htmlhelp-de"
+    assert len(calls) == 8
+
+
+def test_builddoc_launch(monkeypatch, capsys):
+    built = []
+    monkeypatch.setattr(builddoc, "build", lambda *args: built.append(args))
+    monkeypatch.setattr(sys, "argv", ["builddoc"])
+    builddoc.launch()
+    assert "Give me a make.py" in capsys.readouterr().out
+    monkeypatch.setattr(sys, "argv", ["builddoc", "make.py", "html"])
+    builddoc.launch()
+    assert built == [("make.py", "html")]
+
+
+# ============================================================================ #
+# buildimglib
+
+
+def test_buildimglib(monkeypatch, capsys):
+    built = []
+    monkeypatch.setattr(
+        buildimglib.embed, "build_image_db_from_cfg", built.append
+    )
+    monkeypatch.setattr(sys, "argv", ["buildimglib"])
+    buildimglib.launch()
+    assert "Give me a single config file" in capsys.readouterr().out
+    monkeypatch.setattr(sys, "argv", ["buildimglib", "images.cfg"])
+    buildimglib.launch()
+    assert built == ["images.cfg"]
+
+
+# ============================================================================ #
+# buildpkg
+
+
+PYPROJECT = """\
+[project]
+name = "demo"
+version = "1.0"
+dependencies = ["ablib"]
+"""
+
+ISS = """\
+#define MyAppName "Demo"
+#define MyAppVersion "0.0"
+#define MyAppSourceDir "x"
+#define MyAppInstallerMarker "y"
+"""
+
+
+@pytest.fixture
+def project(tmp_path, monkeypatch):
+    """A fictional project; the documentation builds are recorded."""
+    root = tmp_path / "demo"
+    write(root / "pyproject.toml", PYPROJECT)
+    write(root / "docs" / "make.py", 'builddir = "out"\n')
+    write(root / "docs" / "out" / "html" / "index.html", "<html>")
+    write(root / "src" / "demo.egg-info" / "PKG-INFO")
+    write(root / "setup.iss", ISS)
+    other = tmp_path / "ablib"
+    write(other / "pyproject.toml", PYPROJECT.replace("demo", "ablib"))
+    monkeypatch.setattr(ablib, "PROJDIR", other)
+    buildpkg.read_pyproject_toml.cache_clear()
+    buildpkg.read_doc_config.cache_clear()
+    yield root
+    buildpkg.read_pyproject_toml.cache_clear()
+    buildpkg.read_doc_config.cache_clear()
+
+
+@pytest.fixture
+def doc_builds(monkeypatch):
+    """Record the documentation builds instead of running Sphinx."""
+    builds = []
+    monkeypatch.setattr(
+        buildpkg.builddoc, "build", lambda *args: builds.append(args[1])
+    )
+    return builds
+
+
+def test_read_pyproject_toml(project):
+    assert buildpkg.read_pyproject_toml(project)["project"]["name"] == "demo"
+
+
+def test_print_cp_op(tmp_path, capsys):
+    buildpkg.print_cp_op(tmp_path / "a", tmp_path / "b", tmp_path)
+    buildpkg.print_cp_op(Path("/x"), Path("/y"), tmp_path)
+    assert capsys.readouterr().out == "a => b\n/x => /y\n"
+
+
+def test_copy_move_and_remove_paths(tmp_path):
+    src = write(tmp_path / "src" / "file", "1")
+    buildpkg.copy_path(src, tmp_path / "copy")
+    buildpkg.copy_path(src.parent, tmp_path / "dircopy")
+    write(tmp_path / "dircopy" / "old")
+    buildpkg.copy_path(src.parent, tmp_path / "dircopy", clean=True)
+    assert sorted(p.name for p in (tmp_path / "dircopy").iterdir()) == ["file"]
+    buildpkg.move_path(tmp_path / "copy", tmp_path / "moved", clean=True)
+    buildpkg.move_path(tmp_path / "dircopy", tmp_path / "dirmoved")
+    assert (tmp_path / "moved").read_text(encoding="utf-8") == "1"
+    assert (tmp_path / "dirmoved" / "file").exists()
+    assert not (tmp_path / "dircopy").exists()
+    buildpkg.remove_path(tmp_path / "moved", tmp_path / "src", tmp_path / "x")
+    assert sorted(p.name for p in tmp_path.iterdir()) == ["dirmoved"]
+
+
+def test_zip_dir(tmp_path, monkeypatch):
+    write(tmp_path / "dir" / "file", "1")
+    buildpkg.zip_dir(tmp_path / "a.zip", tmp_path / "dir")
+    assert zipfile.ZipFile(tmp_path / "a.zip").namelist() == ["file"]
+    monkeypatch.setattr(buildpkg, "clean_zipped_dirs", True)
+    buildpkg.zip_dir(tmp_path / "b.zip", tmp_path / "dir")
+    assert not (tmp_path / "dir").exists()
+
+
+def fail_in_dist(project, cwds):
+    with buildpkg.perform_dist(project):
+        cwds.append(os.getcwd())
+        write(project / "build" / "x")
+        write(project / "dist" / "y")
+        raise RuntimeError("stop")
+
+
+def test_perform_dist_restores_cwd_and_cleans(project):
+    cwd, cwds = os.getcwd(), []
+    with pytest.raises(RuntimeError, match="stop"):
+        fail_in_dist(project, cwds)
+    assert cwds == [str(project)]
+    assert os.getcwd() == cwd
+    assert not (project / "build").exists()
+    assert not (project / "dist").exists()
+
+
+def test_create_iss_duplicate(project):
+    duplicate = buildpkg.create_iss_duplicate(project, project / "setup.iss")
+    assert duplicate.read_text(encoding="utf-8-sig").splitlines() == [
+        '#define MyAppName "Demo"',
+        '#define MyAppVersion "1.0"',
+        f'#define MyAppSourceDir "{project / "build"}"',
+        f'#define MyAppInstallerMarker "{buildpkg.INSTALLER_MARKER}"',
+    ]
+    assert duplicate.parent == project
+
+
+def test_build_source_pkg(project, runs, tmp_path, capsys):
+    buildpkg.build_source_pkg(project, tmp_path / "out")
+    assert runs == [
+        [sys.executable, "-m", "build", "-o", str(tmp_path / "out")]
+    ]
+    assert not (project / "src" / "demo.egg-info").exists()
+    buildpkg.build_source_pkg(tmp_path, tmp_path / "out")
+    assert "No 'pyproject.toml' found!" in capsys.readouterr().out
+    assert len(runs) == 1
+
+
+class FakeProjectBuilder:
+    def __init__(self, path, python):
+        self.path = path
+
+    def metadata_path(self, path):
+        path.mkdir(parents=True)
+
+
+def test_build_winnt_pkg_only_on_windows(project, runs, tmp_path, capsys):
+    buildpkg.build_winnt_pkg(project, tmp_path / "out")
+    assert runs == []
+    assert capsys.readouterr().out == ""
+
+
+def test_build_winnt_pkg(project, runs, tmp_path, monkeypatch, capsys):
+    monkeypatch.setattr(buildpkg, "IS_WINNT", True)
+    monkeypatch.setattr(buildpkg, "ProjectBuilder", FakeProjectBuilder)
+    output = tmp_path / "out" / "demo-1.0"
+    buildpkg.build_winnt_pkg(project, output)
+    assert "No 'setup_nt.py' found!" in capsys.readouterr().out
+
+    write(project / "setup_nt.py")
+    monkeypatch.setenv("PYTHONPATH", "old")
+
+    def cx_freeze(command, kwargs):
+        assert kwargs["env"]["PYTHONPATH"].endswith(os.pathsep + "old")
+        write(project / "build" / "app.exe")
+        write(project / f"build{buildpkg.INSTALLER_MARKER}" / "setup.exe")
+
+    runs.action = cx_freeze
+    buildpkg.build_winnt_pkg(project, output, zip=True)
+    assert runs == [[sys.executable, str(project / "setup_nt.py"), "build"]]
+    assert sorted(p.name for p in output.iterdir()) == [
+        "demo-1.0-winnt.zip",
+        "setup.exe",
+        "winnt",
+    ]
+    assert (output / "winnt" / "app.exe").exists()
+
+
+def test_build_winnt_pkg_without_installer(
+    project, runs, tmp_path, monkeypatch
+):
+    monkeypatch.setattr(buildpkg, "IS_WINNT", True)
+    monkeypatch.setattr(buildpkg, "ProjectBuilder", FakeProjectBuilder)
+    monkeypatch.delenv("PYTHONPATH", raising=False)
+    write(project / "setup_nt.py")
+    runs.action = lambda command, kwargs: write(project / "build" / "app.exe")
+    buildpkg.build_winnt_pkg(project, tmp_path / "out")
+    assert sorted(p.name for p in (tmp_path / "out").iterdir()) == ["winnt"]
+
+
+def test_build_and_clean_doc(project, doc_builds, tmp_path, capsys):
+    buildpkg.build_doc(project, fresh=True)
+    buildpkg.build_doc(project)
+    buildpkg.clean_doc(project)
+    assert doc_builds == ["clean", "auto", "auto", "clean"]
+    buildpkg.build_doc(tmp_path)
+    buildpkg.clean_doc(tmp_path)
+    buildpkg.copy_doc(tmp_path, tmp_path / "x")
+    assert capsys.readouterr().out.count("No 'docs/make.py' found!") == 3
+
+
+def test_copy_doc(project, tmp_path):
+    out = tmp_path / "dist" / "demo-1.0"
+    buildpkg.copy_doc(project, out / "docs", zip=True)
+    assert (out / "docs" / "index.html").exists()
+    assert (out / "demo-1.0-docs.zip").exists()
+    write(project / "docs" / "out" / "htmlhelp" / "a.chm")
+    buildpkg.copy_doc(project, tmp_path / "many")
+    assert sorted(p.name for p in (tmp_path / "many").iterdir()) == [
+        "html",
+        "htmlhelp",
+    ]
+
+
+def test_copy_doc_without_documentation(project, tmp_path):
+    with pytest.raises(FileNotFoundError, match="pdf"):
+        buildpkg.copy_doc(project, tmp_path / "x", "pdf")
+
+
+def test_build(project, doc_builds, runs):
+    buildpkg.build(project, project)
+    versioned = project / "dist-pkg" / "demo-1.0"
+    assert (versioned / "docs" / "index.html").exists()
+    assert (versioned / "demo-1.0-docs.zip").exists()
+    assert doc_builds == ["clean", "auto", "clean"]
+    assert [cmd[-1] for cmd in runs] == [str(versioned)] * 2
+
+
+def test_build_without_project(tmp_path):
+    with pytest.raises(FileNotFoundError, match="doesn't exist"):
+        buildpkg.build(tmp_path / "missing")
+
+
+def test_buildpkg_launch(monkeypatch, capsys):
+    built = []
+    monkeypatch.setattr(buildpkg, "build", lambda *args: built.append(args))
+    monkeypatch.setattr(sys, "argv", ["buildpkg"])
+    buildpkg.launch()
+    assert "Give me a project directory" in capsys.readouterr().out
+    monkeypatch.setattr(sys, "argv", ["buildpkg", "proj", "out"])
+    buildpkg.launch()
+    assert built == [("proj", "out")]
