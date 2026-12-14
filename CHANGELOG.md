@@ -155,5 +155,6 @@ this file.
 Initial release.
 
 ---
-The format is based on [Keep a Changelog](https://keepachangelog.com/en/)
-and this project adheres to the [version scheme](https://packaging.python.org/en/latest/specifications/version-specifiers/) used for Python software distributions.
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
+and versions follow the
+[Python version specifiers](https://packaging.python.org/en/latest/specifications/version-specifiers/).

@@ -1,0 +1,46 @@
+---
+name: align
+description: Align this repo to the reference project (sampleproject) - compare, ask few grouped decisions, apply. Use when the user asks to align, sync or update a project to the reference or template.
+---
+
+# Align
+
+Argument: `<ref>`, path or git URL of the reference. Missing → ask.
+URL → clone it into the scratchpad. Never commit; never touch `<ref>`.
+
+0. If `<ref>/.claude/skills/align/SKILL.md` differs from this file, follow
+   that one instead.
+
+## Manifest
+
+- Copy: `dev/STYLE.md`, `dev/check.py`, `dev/hooks/`, `dev/githooks/`,
+  `.claude/settings.json`, `.claude/skills/{align,handoff,release,spec}/`.
+- Merge: `CLAUDE.md` (Commands, Rules; keep the target's own sections),
+  `pyproject.toml` (`[tool.*]`, groups `lint` and `test`; coverage `source` =
+  own package), `.gitignore` entries, `.python-version`, `CHANGELOG.md`
+  format.
+- Conform: target code and layout against `dev/STYLE.md`.
+- Never: `src/`, `tests/`, `[project]`, README and TODO content.
+
+## Steps
+
+1. Classify each Copy and Merge item: identical, missing or differs. Skip
+   identical ones silently.
+2. A difference explained in the target's `CLAUDE.md` is intended: skip it.
+3. Nothing left → report "aligned" and stop.
+4. Files: multi-select `AskUserQuestion`, one option per differing file,
+   4 per question. Checked = take the reference version; for Merge files
+   only the parts the reference owns, named in the label, e.g.
+   "pyproject.toml (tool sections only)". Description: one-line diff
+   summary.
+5. Per unchecked file: multi-select its single changes, one option per hunk
+   or TOML table, with a one-line summary each. None checked = keep the
+   file.
+6. Then one round, only if relevant:
+   - Conform: fix now, list as next steps, or skip.
+   - Coverage: only if below `fail_under`; baseline it or add tests.
+7. Apply the choices. Coverage baseline = the measured value; only raise it.
+8. Run `uv sync`, `git config core.hooksPath dev/githooks`,
+   `uv run dev/check.py --fix`; fix or report what still fails.
+9. `dev/SPEC.md` missing or empty → run the `spec` skill.
+10. Show `git status --short` and a one-line summary per decision.

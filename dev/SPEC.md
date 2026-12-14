@@ -1,0 +1,49 @@
+# Spec
+
+Purpose, modules and decisions of this project. Maintained with the `spec`
+skill. Max 80 lines, one line per entry.
+
+## Purpose
+
+- Shared base library for the author's Python desktop apps and tools.
+- Core modules work without wx; GUI parts need the `gui` extra.
+
+## Modules
+
+| Module | Role |
+|---|---|
+| `etc` | Global helpers; lazy gettext `_` imported by most modules |
+| `g11n` | Prepackaged globalization (language setup) |
+| `logkit` | Logging setup for applications |
+| `cfgfile` | Option files for app settings; legacy `hhConfigParser` |
+| `cfgtoml` | TOML configuration with merged tables and converters |
+| `ospath` | Path helpers, drives, special folders, trash, links |
+| `winnt` | Windows-only helpers (drives, volumes, folders) |
+| `echo` | Encoding-safe console printing |
+| `progressbar` | Progress bar for console or GUI |
+| `lrtscheduler` | Threaded scheduling of long-running tasks |
+| `packer` | Zip files with progress callbacks |
+| `pkginfo` | Store for package information |
+| `cadenv` | CAD environment helpers |
+| `txfile` | Read and write Tebis txf files |
+| `vcard` | vCard reader |
+| `img.embed` | Embed images as Python source |
+| `img.wxbmp` | wx bitmap helpers, `BitmapPanel` |
+| `ui.*` | wx dialogs and controls; base: `scaling`, `theme`, `imglib`, `clipboard` |
+| `ui.pathdialog` | File dialog: `pathdialog`, `pathctrl`, `pathlist`, `pathdata`, `linkdialog` |
+| `tools.builddoc` | CLI `builddoc`: Sphinx documentation build |
+| `tools.buildimglib` | CLI `buildimglib`: image library from `dev/buildimglib.cfg` |
+| `tools.buildpkg` | CLI `buildpkg`: build distribution packages |
+
+## Data flow
+
+- Apps import modules directly; `ablib.etc._` provides translation everywhere.
+- `ui.*` builds on `ospath`, `img.wxbmp`, `ui.scaling` and `ui.theme`.
+- `buildimglib` → `img.embed` → generated image module read by `ui.imglib`.
+- `buildpkg` → `builddoc` → `dist/` artefacts.
+
+## Decisions
+
+- wx is optional (`gui` extra); `pywin32` only on Windows.
+- Translation via a gettext `_` builtin; log messages stay untranslated.
+- SVG icons are embedded via `imglib`.

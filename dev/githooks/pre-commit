@@ -1,0 +1,4 @@
+#!/bin/sh
+# Quality gate before every commit.
+# Enable once: git config core.hooksPath dev/githooks
+exec uv run dev/check.py

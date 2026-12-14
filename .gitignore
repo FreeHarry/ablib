@@ -19,11 +19,27 @@ docs/build/
 # Environments
 .venv
 
+# Secrets
+.env
+.env.*
+*.pem
+
 # Temporary dev-stuff
 /dev/temp/
 
 # Ruff cache
 .ruff_cache/
 
+# Test and type-check caches
+.coverage
+.hypothesis/
+.pytest_cache/
+
 # Test output
 /tests/cache/
+
+# Agent session handoff
+/dev/HANDOFF.md
+
+# Personal Claude overrides
+/.claude/settings.local.json

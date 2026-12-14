@@ -1,0 +1,41 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(uv sync)",
+      "Bash(uv lock)",
+      "Bash(uv version *)",
+      "Bash(uv run dev/check.py *)",
+      "Bash(./dev/check.py *)",
+      "Bash(uv run pytest *)",
+      "Bash(ruff *)",
+      "Bash(ty check *)"
+    ]
+  },
+  "hooks": {
+    "PostToolUse": [
+      {
+        "matcher": "Edit|MultiEdit|Write",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "uv run --no-sync --project \"${CLAUDE_PROJECT_DIR:-.}\" \"${CLAUDE_PROJECT_DIR:-.}/dev/hooks/post_edit.py\"",
+            "timeout": 60,
+            "statusMessage": "Formatting and linting"
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "uv run --no-sync --project \"${CLAUDE_PROJECT_DIR:-.}\" \"${CLAUDE_PROJECT_DIR:-.}/dev/hooks/stop_check.py\"",
+            "timeout": 300,
+            "statusMessage": "Running the quality gate"
+          }
+        ]
+      }
+    ]
+  }
+}

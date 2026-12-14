@@ -42,11 +42,11 @@ dev = [
   "build",
   "cx_freeze; sys_platform=='win32'",
   "pip",
-  "pytest>=9.2.0",
   "setuptools",
   "wheel",
   {include-group = "docs"},
   {include-group = "lint"},
+  {include-group = "test"},
 ]
 docs = [
   "furo",
@@ -56,7 +56,14 @@ docs = [
   "sphinx",
 ]
 lint = [
+  "codespell>=2.4.3",
   "ruff",
+  "ty",
+]
+test = [
+  "hypothesis",
+  "pytest>=9.2.0",
+  "pytest-cov",
 ]
 
 [tool.setuptools]
@@ -71,8 +78,36 @@ line-length = 80
 show-fixes = true
 
 [tool.ruff.lint]
-fixable = ["I", "W605", "W291"]
-select = ["I", "E4", "E7", "E9", "F", "W605", "W291"]
+select = [
+    "A004", "A005", "B", "C4", "E", "F", "G", "I", "LOG",
+    "PGH", "PLC0415", "PT", "RUF", "S", "SIM", "UP", "W",
+]
+
+[tool.ruff.lint.per-file-ignores]
+"dev/**" = ["S603", "S607"]
+"tests/**" = ["S101", "S603"]
+
+[tool.pytest.ini_options]
+addopts = "-q --strict-markers"
+testpaths = ["tests"]
+
+[tool.codespell]
+skip = "./build,./dist,./docs/build,./uv.lock,*.egg-info,*.po,*.svg,./tests/cache,./tests/resources"
+
+[tool.coverage.run]
+branch = true
+patch = ["subprocess"]
+source = ["ablib"]
+
+[tool.coverage.report]
+exclude_also = ['if hasattr\(sys, "frozen"\):']
+fail_under = 85
+show_missing = true
+skip_covered = true
+
+[tool.ty.environment]
+python = ".venv"
 
 [tool.uv]
-preview-features = ["centralized-project-envs"]
+required-version = ">=0.13"
+preview-features = ["audit-command", "centralized-project-envs"]
