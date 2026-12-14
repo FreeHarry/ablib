@@ -23,9 +23,9 @@ class MsgDlg(wx.Dialog):
         parent,
         message,
         caption="Message box",
-        checks=[],
+        checks=(),
         mutually_exclusive=False,
-        extra_buttons=[],
+        extra_buttons=(),
         style=wx.OK | wx.CANCEL,
         bmp=None,
     ):

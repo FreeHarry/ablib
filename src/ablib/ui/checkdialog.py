@@ -19,7 +19,7 @@ class CheckDialog(wx.Dialog):
         parent,
         title,
         text,
-        choices=[],
+        choices=None,
         pos=(-1, -1),
         size=(-1, -1),
         style=0,
@@ -43,7 +43,7 @@ class CheckDialog(wx.Dialog):
         self.SetIcon(wx.GetApp().GetTopWindow().GetIcon())
 
         self.parent = parent
-        self.choices = choices
+        self.choices = choices = [] if choices is None else choices
         self.choices_len = len(choices)
 
         # Create widgets

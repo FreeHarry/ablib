@@ -23,7 +23,7 @@ TYP_SPLITTER_WINDOW = 2  # wx.SplitterWindow
 
 
 class Dimension(dict):
-    def __init__(self, data=None, cleaning_perspective_attr=[]):
+    def __init__(self, data=None, cleaning_perspective_attr=None):
         """This class allow to load and save dimensions of windows and dialogs.
         It supports especially loading and saving perspective information
         from aui.AuiManager and wx.SplitterWindow.
@@ -35,7 +35,11 @@ class Dimension(dict):
         if data is not None:
             self.update(data)
 
-        self.cleaning_perspective_attr = cleaning_perspective_attr
+        self.cleaning_perspective_attr = (
+            []
+            if cleaning_perspective_attr is None
+            else cleaning_perspective_attr
+        )
         self.__id2win = {}
 
     def __load_dimension_directly(self, idn, upd_aui_perspective=False):
@@ -150,7 +154,7 @@ class Dimension(dict):
         if window will be closed.
         idn = see the doc of self.get_id2win
         """
-        win, typ = self.__id2win[idn]
+        win, _typ = self.__id2win[idn]
 
         def bypass(*args):
             func, args = args[0], args[1:]
@@ -191,14 +195,12 @@ class Dimension(dict):
 
         rw = rect.width * ratio * 0.01
         rh = rect.height * ratio * 0.01
-        if (
+        return not (
             rect.x + rw < area.x
             or rect.y < area.y
             or rect.x + rect.width - rw > area.x + area.width
             or rect.y + rect.height - rh > area.y + area.height
-        ):
-            return False
-        return True
+        )
 
     def __clean_perspective(self, data, *attr):
         """Clean given attributes from wxAuiManager perspective string
@@ -255,7 +257,7 @@ class Dimension(dict):
         if win_id in _id_cache:
             return _id_cache[win_id]
 
-        m = hashlib.md5()
+        m = hashlib.md5(usedforsecurity=False)
         m.update(win_id.encode())
         return _id_cache.setdefault(win_id, m.hexdigest())
 
@@ -301,7 +303,7 @@ class Dimension(dict):
         self.__register_win(win, idn)
         self.__save_dimension_directly(idn)
 
-    def remove_dim(self, *windows, exclude=[]):
+    def remove_dim(self, *windows, exclude=()):
         """Remove and unregister the given windows that aren't in exclude. If no
         window was given, all will be removed except those are in exclude!
         """

@@ -4,6 +4,7 @@ and a buffer for the icons and file types.
 Integrated from the predecessor library hhlib (package hhPathDialog).
 """
 
+import contextlib
 import os
 import shutil
 import stat
@@ -256,10 +257,8 @@ class DriveInfo:
 
         usage = None
         if kind != ospath.DRIVE_FLOPPY and os.path.exists(self.path):
-            try:
+            with contextlib.suppress(OSError):
                 usage = shutil.disk_usage(self.path)
-            except OSError:
-                pass
         if usage:
             self.tsize_i, self.fsize_i = usage.total, usage.free
             self.asize_i = self.tsize_i - self.fsize_i

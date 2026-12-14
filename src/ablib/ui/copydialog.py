@@ -1,5 +1,6 @@
 """Copy or move files with a progress dialog."""
 
+import contextlib
 import os
 import shutil
 import stat
@@ -24,6 +25,9 @@ else:
 
 
 class CopyDialog(wx.Dialog):
+    # Shared by all dialogs, like the former mutable default argument
+    _last_copy_info = None
+
     def __init__(self, parent, title, message=""):
         """parent = parent window
         title = dialog title
@@ -114,10 +118,8 @@ class CopyDialog(wx.Dialog):
         srcobj = []
         dstobj = []
         size = 0
-        if IS_WINNT:
-            repl = (":", "")  # replace colons in src names on windows!
-        else:
-            repl = None
+        # Replace colons in src names on Windows
+        repl = (":", "") if IS_WINNT else None
         for obj in objects:
             src = os.path.dirname(obj)
             newobj = False
@@ -159,10 +161,8 @@ class CopyDialog(wx.Dialog):
                     # Search files
                     for f in files:
                         f = os.path.join(root, f)
-                        try:
+                        with contextlib.suppress(Exception):
                             size += os.path.getsize(f)
-                        except Exception:
-                            pass
                         newf = ospath.fnform(f, src, dst, repl)
                         # Create new name, if obj exists and srcdir is dstdir
                         if os.path.exists(newf) and newobj:
@@ -221,7 +221,7 @@ class CopyDialog(wx.Dialog):
                 return
         return True
 
-    def __set_copy_info(self, src, dst, old=[None]):
+    def __set_copy_info(self, src, dst):
         """Set infos in copy dialog.
         src = sourcefile
         dst = destination file
@@ -229,12 +229,12 @@ class CopyDialog(wx.Dialog):
         src = os.path.dirname(src)
         dst, base = os.path.split(dst)
         self.text2.SetLabel(base)
-        if old[0] != (src, dst):
+        if CopyDialog._last_copy_info != (src, dst):
             folder1 = os.path.basename(src) or src
             folder2 = os.path.basename(dst) or dst
             msg = _('From "{src}" to "{dst}"').format(src=folder1, dst=folder2)
             self.text3.SetLabel(msg)
-            old[0] = (src, dst)
+            CopyDialog._last_copy_info = (src, dst)
 
     def __set_progress(self, curval=0, maxval=0, reset=False):
         if maxval:
@@ -326,11 +326,10 @@ class CopyDialog(wx.Dialog):
             self.__del_old_file(dst)
 
             # Move files, if src and dst has same drive
-            if move:
-                if src[0].lower() == dst[0].lower():
-                    os.rename(src, dst)
-                    self.__set_progress(os.path.getsize(dst))
-                    return True
+            if move and src[0].lower() == dst[0].lower():
+                os.rename(src, dst)
+                self.__set_progress(os.path.getsize(dst))
+                return True
 
             # Open files to copy
             with open(src, "rb") as fsrc, open(dst, "wb") as fdst:
@@ -423,10 +422,8 @@ class CopyDialog(wx.Dialog):
         if move and dirs:
             dirs.reverse()
             for dname in dirs:
-                try:
+                with contextlib.suppress(Exception):
                     os.rmdir(dname)
-                except Exception:
-                    pass
         self.__set_progress(reset=True)
         return newobjects
 

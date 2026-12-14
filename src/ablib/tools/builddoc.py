@@ -113,7 +113,8 @@ def get_full_builddir(builder, lang=""):
 def run_process(command, **kwargs):
     """Run the specified command in a subprocess"""
     sys.stdout.flush()  # Do flushing possible pending messages!
-    p = subprocess.run(command, env=ENVIRONMENT, **kwargs)
+    # Build tools of the project's own configuration
+    p = subprocess.run(command, env=ENVIRONMENT, **kwargs)  # noqa: S603
     return p
 
 
@@ -121,7 +122,7 @@ def cli_build(builder, languages=""):
     """Build to command line options, using the ``-M`` mode (make-mode)."""
     command = [SPHINXBUILD]
     if builder:
-        command += ["-M", builder, SOURCEDIR, BUILDDIR] + SPHINXOPTS
+        command += ["-M", builder, SOURCEDIR, BUILDDIR, *SPHINXOPTS]
     else:
         command += SPHINXOPTS
     run_process(command)
@@ -135,7 +136,7 @@ def cli_build(builder, languages=""):
 
 def auto_build(config):
     """Build with builder ``auto``, using the ``-b`` mode."""
-    translations = ["en"] + config.translations
+    translations = ["en", *config.translations]
     for lang in translations:
         for builder in config.builders:
             builddir = get_full_builddir(builder, lang)
@@ -146,25 +147,25 @@ def auto_build(config):
                 config.preprocess(lang, builder, builddir)
 
             # Do building
-            command = (
-                [
-                    SPHINXBUILD,
-                    "-b",
-                    builder,
-                    "-d",
-                    Path(BUILDDIR, "doctrees"),
-                    "-D",
-                    f"language={lang}",
-                ]
-                + SPHINXOPTS
-                + [SOURCEDIR, builddir]
-            )
+            command = [
+                SPHINXBUILD,
+                "-b",
+                builder,
+                "-d",
+                Path(BUILDDIR, "doctrees"),
+                "-D",
+                f"language={lang}",
+                *SPHINXOPTS,
+                SOURCEDIR,
+                builddir,
+            ]
             run_process(command)
 
             # Compile htmlhelp
             if builder == "htmlhelp" and config.hhc and IS_WINNT:
                 print("Running HTML Help Workshop")
-                hhp = list(Path(builddir, builder).glob("*.hhp"))[0]
+                hhps = list(Path(builddir, builder).glob("*.hhp"))
+                hhp = hhps[0]
                 command = [config.hhc, hhp]
                 p = run_process(command, capture_output=True, text=True)
                 if not p.returncode:

@@ -42,8 +42,7 @@ def get_drive_unc_map(swap=False):
         drive_letter = drive[:2]  # e.g. 'Z:'
         try:
             unc_share = win32wnet.WNetGetConnection(drive_letter)
-        except Exception:
-            # Ignore local drives or drives without UNC mapping.
+        except Exception:  # noqa: S112 - local drive or no UNC mapping
             continue
         if swap:
             if drive_letter not in mapping:
@@ -137,7 +136,7 @@ def get_special_folders():
                 path = shell.SHGetSpecialFolderPath(-1, key, 0)
             else:
                 path = os.environ[key]
-        except Exception:
+        except Exception:  # noqa: S112 - folder not available on this system
             continue
         folders.append((name, path))
     return folders
@@ -161,7 +160,7 @@ def __open_clibbrd(flush=False):
     """Open the clipboard. If it works, return True else False.
     flush = if True, empties the clipboard after open it
     """
-    for i in range(10):  # tries it 10 times to open if it failed!
+    for _i in range(10):  # tries it 10 times to open if it failed!
         try:
             win32clipboard.OpenClipboard()
             if flush:
@@ -320,7 +319,7 @@ class Process:
     def update(self):
         """Do updating the internal process buffers"""
         plist = list(self.wmi.ExecQuery("SELECT * FROM Win32_Process"))
-        self.proc2pid = dict((p.ProcessId, p) for p in plist)
+        self.proc2pid = {p.ProcessId: p for p in plist}
         self.proc2name = {}
         for p in plist:
             self.proc2name.setdefault(p.Name, []).append(p)

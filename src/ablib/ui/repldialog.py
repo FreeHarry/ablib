@@ -8,7 +8,7 @@ from ablib.img.wxbmp import BitmapPanel
 
 class ReplDialog(wx.Dialog):
     def __init__(
-        self, parent, title, size=wx.DefaultSize, msg="", buttontext=[]
+        self, parent, title, size=wx.DefaultSize, msg="", buttontext=()
     ):
         """parent = parent window
         title = dialog title

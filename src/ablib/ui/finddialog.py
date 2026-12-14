@@ -2,6 +2,7 @@
 
 import copy
 import re
+from typing import ClassVar
 
 import wx
 from wx import stc as stc
@@ -189,7 +190,7 @@ class FindService:
                     # Set previous search buffer
                     lpart, rpart = lpart[:-bbuflen], lpart[-bbuflen:]
 
-                    lastspan = tuple()
+                    lastspan = ()
                     match = regex.search(rpart)
                     while match:
                         i, j = match.span()
@@ -260,7 +261,7 @@ class FindObj:
 
 
 class FindData:
-    _default = {
+    _default: ClassVar[dict] = {
         "find_strings": [],
         "repl_strings": [],
         "match_whole_word": False,
@@ -342,12 +343,20 @@ class FindData:
         self.repl_strings = values[:maxnum]
 
 
+# Shared by all dialogs without own finddata, like the former inline default
+_DEFAULT_FINDDATA = FindData()
+
 # ============================================================================ #
 
 
 class FindReplaceDialog(wx.Dialog):
     def __init__(
-        self, parent, finddata=FindData(), replace=False, insel=False, title=""
+        self,
+        parent,
+        finddata=_DEFAULT_FINDDATA,
+        replace=False,
+        insel=False,
+        title="",
     ):
         """Opens the find replace dialog.
         parent = the parent window

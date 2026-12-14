@@ -1,6 +1,7 @@
 """Logging kit that simplifies the logging setup of an application."""
 
 import atexit
+import contextlib
 import getpass
 import logging
 import logging.handlers
@@ -232,13 +233,15 @@ class RedirectStderrFileHandler:
             _stderr_org.write(s)
 
         lines = []
-        try:
+        # Writing to stderr must never raise
+        with contextlib.suppress(Exception):
             filename = os.getenv("ERRORLOGFILE", APPNAME + ".log")
             if self._file is not None and not os.path.exists(filename):
                 self._file.close()  # deleted by another program
                 self._file = None
             if self._file is None:
-                self._file = open(filename, "a", encoding="utf-8")
+                # Kept open for later writes; closed by 'close'
+                self._file = open(filename, "a", encoding="utf-8")  # noqa: SIM115
             # Also if the content was cleared by another program in between
             if not os.stat(filename).st_size:
                 lines.append(self.header)
@@ -254,8 +257,6 @@ class RedirectStderrFileHandler:
 
             self._file.write("\n".join(lines).rstrip(" "))
             self._file.flush()
-        except Exception:
-            pass
 
     def flush(self):
         if self._file:
@@ -375,10 +376,7 @@ class MultilineFormatter(logging.Formatter):
                 # If indentation is a regex use it to find the right indentation
                 # position (the end of the search match).
                 match = self._subsequent_indent.search(firstline)
-                if match:
-                    pos = match.end()
-                else:
-                    pos = 0
+                pos = match.end() if match else 0
             indent = " " * pos + self.multiline_marker
 
             lines = [indent + line for line in lines]

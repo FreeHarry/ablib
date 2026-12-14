@@ -1,6 +1,7 @@
 """A reader for vCard files."""
 
 import base64
+import contextlib
 import os
 import quopri
 import re
@@ -43,10 +44,8 @@ def join_vcard_files(files, newname, delete_sources=False):
 
         # Delete dirs
         for d in dirs:
-            try:
+            with contextlib.suppress(OSError):
                 os.rmdir(d)
-            except OSError:
-                pass
 
 
 # ============================================================================ #
@@ -443,10 +442,7 @@ class LimitedVcardReader:
 
     def __is_base64(self, pparam):
         """Returns True if BASE64 is active"""
-        for spec in ("ENCODING=BASE64", "BASE64"):
-            if spec in pparam:
-                return True
-        return False
+        return any(spec in pparam for spec in ("ENCODING=BASE64", "BASE64"))
 
     def __get_charset(self, pparam, version, encoding):
         """Return the charset of vcard.
@@ -508,14 +504,14 @@ class LimitedVcardReader:
 
     # ========== #
 
-    def set_phone_area_code_repl_map(self, map={}):
+    def set_phone_area_code_repl_map(self, map=None):
         """Set a `dict`, which maps an international area code to a replacement
         string, e.g. {"+49": "0"}.
 
         After changing the map, method :meth:`read_vcard_files` must be called
         again.
         """
-        self.phone_area_code_repl_map = map
+        self.phone_area_code_repl_map = {} if map is None else map
 
     def read_vcard_files(self, files):
         """Read, import and initialize vCard files

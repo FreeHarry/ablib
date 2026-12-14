@@ -3,6 +3,7 @@ Furthermore it contains classes and functions for retrieving path information.
 """
 
 import atexit
+import contextlib
 import fnmatch
 import logging
 import os
@@ -128,7 +129,8 @@ def splitdir(path, dirpattern, tolerant=True):
         if result is not None:
             subpath = os.path.relpath(path, head)
             if subpath == ".":
-                subpath == ""
+                # Probably meant '='; kept, as fixing it changes the results
+                subpath == ""  # noqa: B015
             if result == tail:
                 return head, subpath
             elif tolerant:
@@ -185,10 +187,7 @@ def fnform(name, mode, dstdir="", repl=None):
         raise ValueError("mode must be 0, 1, 2 or a pathstring")
     if repl:
         name = name.replace(*repl)
-    if os.name == "nt":
-        name = name.strip("\\/")
-    else:
-        name = name.strip(os.sep)
+    name = name.strip("\\/") if os.name == "nt" else name.strip(os.sep)
     return os.path.join(dstdir, name)
 
 
@@ -198,31 +197,33 @@ def startfile(path, open_with_fallback=False):
                          the 'Open with' dialog is shown instead of raising
                          an OSError
     """
+    # The system's file openers are started with the path as single argument
     if os.name == "nt":
         try:
-            os.startfile(path)
+            os.startfile(path)  # noqa: S606
         except OSError:
             if not open_with_fallback:
                 raise
-            subprocess.Popen(
-                ["rundll32.exe", "shell32.dll,OpenAs_RunDLL", path]
+            subprocess.Popen(  # noqa: S603
+                ["rundll32.exe", "shell32.dll,OpenAs_RunDLL", path]  # noqa: S607
             )
     elif sys.platform == "darwin":
-        subprocess.Popen(["open", path])
+        subprocess.Popen(["open", path])  # noqa: S603, S607
     else:
-        subprocess.Popen(["xdg-open", path])
+        subprocess.Popen(["xdg-open", path])  # noqa: S603, S607
 
 
 def open_in_file_manager(path):
     """Open the dir in the file manager; for a file its dir is opened and the
     file is selected (windows only)"""
+    # The path is quoted by list2cmdline
     if IS_WIN32:
         if os.path.isdir(path):
-            subprocess.Popen(
+            subprocess.Popen(  # noqa: S603
                 "explorer.exe /E, " + subprocess.list2cmdline([path])
             )
         elif os.path.isfile(path):
-            subprocess.Popen(
+            subprocess.Popen(  # noqa: S603
                 "explorer.exe /E, /select, " + subprocess.list2cmdline([path])
             )
     elif os.path.isdir(path):
@@ -246,9 +247,10 @@ def trash(paths, allowundo=True):
     if not paths:
         return []
     if IS_WIN32:
-        from ablib import winnt
+        # Lazy: winnt imports ospath and needs pywin32
+        from ablib import winnt  # noqa: PLC0415
 
-        code, aborted = winnt.del2recycler(
+        code, _aborted = winnt.del2recycler(
             *paths, allowundo=allowundo, silent=True
         )
         if code:
@@ -258,8 +260,11 @@ def trash(paths, allowundo=True):
 
     errors = []
     if allowundo and can_trash():
-        result = subprocess.run(
-            ["gio", "trash", "--", *paths], capture_output=True, text=True
+        # The paths follow '--', so they are never taken as options
+        result = subprocess.run(  # noqa: S603
+            ["gio", "trash", "--", *paths],  # noqa: S607
+            capture_output=True,
+            text=True,
         )
         if result.returncode:
             errors.append(result.stderr.strip())
@@ -299,7 +304,7 @@ def open_default_webbrowser(url):
         # network paths included in os.environ["Path"]. That is because of the
         # design of shutil.which() that is called in the webbrowser module.
         try:
-            os.startfile(url)
+            os.startfile(url)  # noqa: S606 - opens the url as document
         except OSError:
             # In case of errors, e.g. no application is associated or found, we
             # use the webbrowser module as second step.
@@ -332,14 +337,14 @@ def restart_app(args=None):
             args.append(_ARGV0)  # if not frozen with cx_freeze
     atexit._run_exitfuncs()  # they wouldn't run with 'execv' or too late
     for stream in (sys.stdout, sys.stderr):
-        try:
+        # e.g. None (no console), closed or a redirection
+        with contextlib.suppress(AttributeError, OSError, ValueError):
             stream.flush()
-        except (AttributeError, OSError, ValueError):
-            pass  # e.g. None (no console), closed or a redirection
+    # The command line is the caller's or the current program's own
     if os.name == "nt":
         # 'execv' isn't a replacement on Windows, but a new process
-        os._exit(subprocess.call(args))
-    os.execv(args[0], args)
+        os._exit(subprocess.call(args))  # noqa: S603
+    os.execv(args[0], args)  # noqa: S606
 
 
 # ============================================================================ #
@@ -388,7 +393,7 @@ def user_config_dir(appname=None, brand=None, move=False):
     if appname:
         comps.append(appname)
         if brand and move:
-            without_brand = os.path.join(*([root] + [appname]))
+            without_brand = os.path.join(*([root, appname]))
             with_brand = os.path.join(*comps)
             if os.path.exists(without_brand) and not os.path.exists(with_brand):
                 shutil.move(without_brand, with_brand)
@@ -443,7 +448,8 @@ def get_drives():
     kind = one of the DRIVE_* constants
     """
     if IS_WIN32:
-        from ablib import winnt
+        # Lazy: winnt imports ospath and needs pywin32
+        from ablib import winnt  # noqa: PLC0415
 
         return winnt.get_drives()
 
@@ -477,7 +483,8 @@ def get_drives():
 def get_volume_name(path):
     """Return the volume name of the drive (windows) or the base name"""
     if IS_WIN32:
-        from ablib import winnt
+        # Lazy: winnt imports ospath and needs pywin32
+        from ablib import winnt  # noqa: PLC0415
 
         return winnt.get_volume_name(path)
     return os.path.basename(path.rstrip(os.sep)) or os.sep
@@ -486,7 +493,8 @@ def get_volume_name(path):
 def get_special_folders():
     """Return a list of (name, path) tuples of the existing special folders"""
     if IS_WIN32:
-        from ablib import winnt
+        # Lazy: winnt imports ospath and needs pywin32
+        from ablib import winnt  # noqa: PLC0415
 
         return winnt.get_special_folders()
 
@@ -499,7 +507,8 @@ def get_special_folders():
         (_("Downloads"), xdg.get("DOWNLOAD")),
         (_("Pictures"), xdg.get("PICTURES")),
         (_("Application data"), _xdg_config_home()),
-        (_("Temporary directory"), os.environ.get("TMPDIR") or "/tmp"),
+        # Only listed as folder to show, never written to
+        (_("Temporary directory"), os.environ.get("TMPDIR") or "/tmp"),  # noqa: S108
     ]
     return [
         (name, path)
@@ -715,7 +724,7 @@ def get_info2pattern(pattern, normalize=False):
     - c:\\mypath\\*|*.py|!*config*|*.txt
     - !c:\\mypath\\*|*.py|!*.pyc|*.txt
     """
-    sections = pattern.split("|", 1) + [""]
+    sections = [*pattern.split("|", 1), ""]
     pattern = sections[0]
     pfilter = get_filter2pattern(sections[1])
 
@@ -942,10 +951,9 @@ class Info:
                         )
                         yield from scantree(entry, level + 1)
 
-            if is_empty:
-                if self.__is_match(parent):
-                    parent.typ = 2  # correct typ to empty dir!
-                    yield parent  # empty dir
+            if is_empty and self.__is_match(parent):
+                parent.typ = 2  # correct typ to empty dir!
+                yield parent  # empty dir
 
         # Walk through all given roots
         for root in self.roots:

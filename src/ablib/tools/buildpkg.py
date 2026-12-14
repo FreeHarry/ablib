@@ -237,7 +237,7 @@ def build_source_pkg(project_path: Path, output_path: Path) -> None:
 
     with perform_dist(project_path):
         argv = [sys.executable, "-m", "build", "-o", output_path]
-        proc = subprocess.run(argv)
+        proc = subprocess.run(argv)  # noqa: S603 - the running Python
         proc.check_returncode()
 
 
@@ -273,7 +273,7 @@ def build_winnt_pkg(
 
         print("Run build...")
         argv = [sys.executable, setup_nt_path, "build"]
-        proc = subprocess.run(argv, env=env)
+        proc = subprocess.run(argv, env=env)  # noqa: S603 - the running Python
         proc.check_returncode()
 
         # Remove the metadata path, since we just need it temporary.

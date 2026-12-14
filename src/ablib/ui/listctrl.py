@@ -184,13 +184,15 @@ class VListCtrl(wx.ListCtrl):
     def __key_down(self, evt):
         """Handles the default keyboard shortcuts"""
         key = evt.GetKeyCode()
-        if evt.ControlDown():
-            if key == ord("A"):
-                if not self.HasFlag(wx.LC_SINGLE_SEL):
-                    if evt.ShiftDown():
-                        self.select_all(False)
-                    else:
-                        self.select_all()
+        if (
+            evt.ControlDown()
+            and key == ord("A")
+            and not self.HasFlag(wx.LC_SINGLE_SEL)
+        ):
+            if evt.ShiftDown():
+                self.select_all(False)
+            else:
+                self.select_all()
         evt.Skip()
 
     def __mouse_wheel(self, evt):
@@ -780,7 +782,7 @@ class VListCtrl(wx.ListCtrl):
         fg = wx.SystemSettings.GetColour(wx.SYS_COLOUR_LISTBOXTEXT)
         return tuple(
             int(b + (f - b) * 0.03)
-            for b, f in zip(bg.Get(False), fg.Get(False))
+            for b, f in zip(bg.Get(False), fg.Get(False), strict=False)
         )
 
     def enable_zebra_style(self, state=True, color1=None, color2=None):

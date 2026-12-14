@@ -54,26 +54,26 @@ class Console(wx.TextCtrl):
 
     def get_correct_width(self, charsnum=79):
         """Returns the correct with of window from max charwidht"""
-        x, y = self.GetTextExtent(charsnum * "=")
+        x, _y = self.GetTextExtent(charsnum * "=")
         return x
 
     def get_cur_line(self):
         """Returns the current line"""
         caretpos = self.GetInsertionPoint()
-        isok, col, row = self.PositionToXY(caretpos)
+        _isok, col, row = self.PositionToXY(caretpos)
         linetext = self.GetLineText(row)
         return linetext, col
 
     def get_cur_line_end_pos(self):
         """Returns the zero based index of the last position of current line"""
         cur = self.GetInsertionPoint()
-        isok, col, row = self.PositionToXY(cur)
+        _isok, col, row = self.PositionToXY(cur)
         return cur - col + self.GetLineLength(row)
 
     def get_cur_line_start_pos(self):
         """Returns the zero based index of the first position of current line"""
         cur = self.GetInsertionPoint()
-        isok, col, row = self.PositionToXY(cur)
+        _isok, col, _row = self.PositionToXY(cur)
         return cur - col
 
     def show_last_line(self):

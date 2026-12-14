@@ -121,11 +121,11 @@ class ListBox(wx.Dialog):
         if (ms.LeftIsDown()) and self.IsShown():
             x1, y1 = ms.GetX(), ms.GetY()
             x2, y2, w2, h2 = self.GetScreenRect()
-            if x1 < x2 or y1 < y2 or x1 > x2 + w2 or y1 > y2 + h2:
-                if not self.capturemouse:
-                    if not self.lb.HasCapture():
-                        self.lb.CaptureMouse()
-                    self.capturemouse = True
+            outside = x1 < x2 or y1 < y2 or x1 > x2 + w2 or y1 > y2 + h2
+            if outside and not self.capturemouse:
+                if not self.lb.HasCapture():
+                    self.lb.CaptureMouse()
+                self.capturemouse = True
         evt.Skip()
 
     def mouse_wheel_event(self, evt):

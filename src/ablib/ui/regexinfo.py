@@ -141,13 +141,15 @@ RE_INFO = r"""
             will match the entire string, and not just '&lt;h1&gt;'. Adding '?'
             after the qualifier makes it perform the match in non-greedy or
             minimal fashion; as few characters as possible will be matched.
-            Using .*? in the previous expression will match only '&lt;h1&gt;'.</td>
+            Using .*? in the previous expression will match only
+            '&lt;h1&gt;'.</td>
         </tr>
         <tr>
           <td><font color="$mark">{m}</font> </td>
           <td>Specifies that exactly m copies of the previous RE should be
             matched; fewer matches cause the entire RE not to match. For
-            example, a{6} will match exactly six 'a' characters, but not five. </td>
+            example, a{6} will match exactly six 'a' characters, but not
+            five. </td>
         </tr>
         <tr>
           <td><font color="$mark">{m,n}</font> </td>
@@ -249,7 +251,8 @@ RE_INFO = r"""
         </tr>
         <tr>
           <td><font color="$mark">\d</font> </td>
-          <td>Matches any decimal digit; this is equivalent to the set [0-9]. </td>
+          <td>Matches any decimal digit; this is equivalent to the set
+            [0-9]. </td>
         </tr>
         <tr>
           <td><font color="$mark">\D</font> </td>
@@ -258,7 +261,8 @@ RE_INFO = r"""
         </tr>
         <tr>
           <td><font color="$mark">\s</font></td>
-          <td>Matches any whitespace character, this is equivalent to the set [\t\n\r\f\v].
+          <td>Matches any whitespace character, this is equivalent to the set
+            [\t\n\r\f\v].
           </td>
         </tr>
         <tr>

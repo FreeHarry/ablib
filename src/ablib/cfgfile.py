@@ -7,6 +7,7 @@ serialized json strings.
 
 import ast
 import atexit
+import contextlib
 import json
 import os
 import shutil
@@ -259,7 +260,7 @@ class DataTransformer:
             if data is None or isinstance(data, (str, int, float, bool)):
                 return data
             elif isinstance(data, list):
-                return list(transform(item) for item in data)
+                return [transform(item) for item in data]
             elif isinstance(data, dict):
                 return {"dict": transform([[k, v] for k, v in data.items()])}
             else:
@@ -271,7 +272,7 @@ class DataTransformer:
     def __transform2py(self, dic):
         """Json object hook for transform back to the python format"""
         if len(dic) == 1:
-            name, value = list(dic.items())[0]
+            name, value = next(iter(dic.items()))
             if name == "dict":
                 return dict(value)
             elif not self.ttable.has_name(name):
@@ -342,13 +343,13 @@ class CfgFile(dict):
         Maybe just temporary!?
         """
         fname_wo_ext = os.path.splitext(fname)[0]
-        if fname != fname_wo_ext:
-            if os.path.exists(fname_wo_ext):
-                if not os.path.exists(fname):
-                    try:
-                        os.rename(fname_wo_ext, fname)
-                    except OSError:
-                        pass
+        if (
+            fname != fname_wo_ext
+            and os.path.exists(fname_wo_ext)
+            and not os.path.exists(fname)
+        ):
+            with contextlib.suppress(OSError):
+                os.rename(fname_wo_ext, fname)
 
     def __remove_file(self, fname):
         """Remove the given file silently and suppress exceptions"""
@@ -455,7 +456,7 @@ class CfgFile(dict):
                                     (self.categorator, gm1)
                                 ):
                                     continue  # invalid lines are ignored
-                            except Exception:
+                            except Exception:  # noqa: S112 - invalid line
                                 continue
 
                             if active_group:
@@ -469,8 +470,10 @@ class CfgFile(dict):
                                 self.__warning(
                                     err,
                                     category="loading",
-                                    details=f"Problem in line {lineno!r} at option "
-                                    f"{opt!r}. Set to default.",
+                                    details=(
+                                        f"Problem in line {lineno!r} at "
+                                        f"option {opt!r}. Set to default."
+                                    ),
                                 )
 
         except Exception as err:

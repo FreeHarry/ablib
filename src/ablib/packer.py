@@ -3,6 +3,7 @@ support the setting of the compress level.
 """
 
 # Modules
+import contextlib
 import os
 import time
 import zipfile
@@ -142,13 +143,15 @@ class ZipFile(zipfile.ZipFile):
 
         # Write data from filesystem to zipfile
         try:
-            with self.open(zinfo, mode="w") as zwf:
-                with IOAgent(callback, filename, "rb") as f:
-                    while True:
-                        buf = f.read(64 * 1024)
-                        if not buf:
-                            break
-                        zwf.write(buf)
+            with (
+                self.open(zinfo, mode="w") as zwf,
+                IOAgent(callback, filename, "rb") as f,
+            ):
+                while True:
+                    buf = f.read(64 * 1024)
+                    if not buf:
+                        break
+                    zwf.write(buf)
         except ProcessBreak:
             return
         return True
@@ -189,22 +192,22 @@ class ZipFile(zipfile.ZipFile):
 
         # Write data from zipfile to filesystem
         try:
-            with self.open(zinfo, mode="r", pwd=pwd) as zef:
-                with IOAgent(callback, filename, "wb") as f:
-                    while True:
-                        buf = zef.read(64 * 1024)
-                        if not buf:
-                            break
-                        f.write(buf)
+            with (
+                self.open(zinfo, mode="r", pwd=pwd) as zef,
+                IOAgent(callback, filename, "wb") as f,
+            ):
+                while True:
+                    buf = zef.read(64 * 1024)
+                    if not buf:
+                        break
+                    f.write(buf)
         except ProcessBreak:
-            try:
+            with contextlib.suppress(Exception):
                 os.remove(filename)
-            except Exception:
-                pass
             return
 
         # Restore the original file date
         if restore_mdate:
-            mtime = time.mktime(zinfo.date_time + (-1, -1, -1))
+            mtime = time.mktime((*zinfo.date_time, -1, -1, -1))
             os.utime(filename, (time.time(), mtime))
         return True

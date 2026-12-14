@@ -125,7 +125,7 @@ def insert_hash(s, index="", form="_{h}", inp=None):
           from the string itself.
     """
     inpvalue = inp.encode() if inp is not None else s.encode()
-    hashvalue = hashlib.md5(inpvalue).hexdigest()
+    hashvalue = hashlib.md5(inpvalue, usedforsecurity=False).hexdigest()
     if isinstance(index, str):
         index = s.rfind(index)
         if index == -1:
@@ -150,11 +150,10 @@ def bracespan(s, braces="()", checker=(lambda pos: True)):
                 if start is None:
                     start = pos
                 depth += 1
-        elif char == braces[1]:
-            if checker(pos):
-                depth -= 1
-                if not depth:
-                    return start + 1, pos
+        elif char == braces[1] and checker(pos):
+            depth -= 1
+            if not depth:
+                return start + 1, pos
     return 0, 0
 
 
@@ -233,7 +232,7 @@ def dec2lat(number):
         ]
         dez = [900, 1000, 400, 500, 90, 100, 40, 50, 9, 10, 4, 5, 1]
         convertnumber = 0
-        for l_char, d_num in zip(lat, dez):
+        for l_char, d_num in zip(lat, dez, strict=False):
             convertnumber += number.count(l_char) * d_num
             number = number.replace(l_char, "")
         if number == "" and int(convertnumber) < 5000:
@@ -264,8 +263,8 @@ def dec2lat(number):
         ]
         dez = [1000, 900, 500, 400, 100, 90, 50, 40, 10, 9, 5, 4, 1]
         convertnumber = ""
-        for i in range(100):
-            for l_char, d_num in zip(lat, dez):
+        for _i in range(100):
+            for l_char, d_num in zip(lat, dez, strict=False):
                 if int(number) - d_num >= 0:
                     number = int(number) - d_num
                     convertnumber += l_char

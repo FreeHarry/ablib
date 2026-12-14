@@ -30,9 +30,7 @@ def is_quiet(frame, is_busy=None):
         return False  # e.g. a modal dialog runs its own event loop
     if mainloop.IsYielding() or wx.IsBusy():
         return False  # e.g. a long process handles pending events
-    if is_busy and is_busy():
-        return False
-    return True
+    return not (is_busy and is_busy())
 
 
 def call_when_quiet(frame, func, is_busy=None):

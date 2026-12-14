@@ -26,7 +26,7 @@ _cut_paths = []
 def _retry(func):
     """Call func until it returns True. Returns False if it never did."""
     nolog = wx.LogNull()  # noqa: F841 - suppress wx error messages meanwhile
-    for i in range(RETRIES):
+    for _i in range(RETRIES):
         if func():
             return True
         time.sleep(DELAY)

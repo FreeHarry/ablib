@@ -24,10 +24,7 @@ def add(name, data):
     # Contained images will be collected to the catalog in the order of
     # definition. Additional images can be added later. Existing entries are
     # overwritten!
-    if name in catalog:
-        pos = catalog[name][0]
-    else:
-        pos = len(catalog)
+    pos = catalog[name][0] if name in catalog else len(catalog)
     catalog[name] = [pos, data]
 
 

@@ -102,9 +102,8 @@ class Stc(stc.StyledTextCtrl):
             return
 
         # Is selection a word?
-        if self.smart_highlighting_word:
-            if not self.is_word(selstart, selend):
-                return
+        if self.smart_highlighting_word and not self.is_word(selstart, selend):
+            return
 
         # Set regular expression; wx.stc use utf-8 internally, so we have to
         # work with the raw data to get a correct selection
@@ -128,9 +127,10 @@ class Stc(stc.StyledTextCtrl):
                 if linepos + i == selstart and linepos + j == selend:
                     continue  # exclude current selection
 
-                if self.smart_highlighting_word:
-                    if not self.is_word(linepos + i, linepos + j):
-                        continue
+                if self.smart_highlighting_word and not self.is_word(
+                    linepos + i, linepos + j
+                ):
+                    continue
 
                 # Set styling
                 self.SetIndicatorCurrent(INDIC_SMART_HIGHLIGHT)
@@ -352,14 +352,18 @@ class Stc(stc.StyledTextCtrl):
             return
 
         # Check char before selection
-        if self.PositionFromLine(curline) < start:
-            if self.GetTextRange(start - 1, start) not in NONE_WORD_CHARS:
-                return
+        if (
+            self.PositionFromLine(curline) < start
+            and self.GetTextRange(start - 1, start) not in NONE_WORD_CHARS
+        ):
+            return
 
         # Check char after selection
-        if self.GetLineEndPosition(curline) > end:
-            if self.GetTextRange(end, end + 1) not in NONE_WORD_CHARS:
-                return
+        if (
+            self.GetLineEndPosition(curline) > end
+            and self.GetTextRange(end, end + 1) not in NONE_WORD_CHARS
+        ):
+            return
 
         # Check selected text
         if not checker:
@@ -770,7 +774,9 @@ class Stc(stc.StyledTextCtrl):
                     elif counter[0] is None:
                         counter[0] = int(initial)
                     else:
-                        counter[0] = eval(
+                        # Arithmetic of the user's own input; literal_eval
+                        # would reject it
+                        counter[0] = eval(  # noqa: S307
                             b"%s+%s" % (counter[0], (inc or b"0"))
                         )
                     return b"%i" % counter[0]
@@ -787,7 +793,8 @@ class Stc(stc.StyledTextCtrl):
                             fmt = b"%%.%if" % (len(op) - dpos - 1)
                         else:
                             fmt = b"%%.%if" % (len(bytstr) - dpos - 1)
-                    return fmt % float(eval(bytstr + op))
+                    # Arithmetic of the user's own input
+                    return fmt % float(eval(bytstr + op))  # noqa: S307
             except Exception:
                 # Do nothing if any error occurred
                 return bytstr

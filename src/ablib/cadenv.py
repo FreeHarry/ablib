@@ -4,6 +4,7 @@ currently supports opening cadfiles in the Tebis-Cad-System.
 
 import codecs
 import configparser
+import contextlib
 import copy
 import glob
 import logging
@@ -91,11 +92,11 @@ class ConfigError(Exception):
 
 
 class TebisConfig(Mapping):
-    def __init__(self, default={}):
+    def __init__(self, default=None):
         """Contain the Tebis configuration loaded from one or more files."""
         # Initialize the default structure; the hierarchy is the same as
         # in module configparser
-        self.default = default
+        self.default = {} if default is None else default
         self.config = {}
         self.clear()
 
@@ -311,12 +312,10 @@ class TebisEnv:
         local_dirs = re.findall(
             "^ *PATH/(LIBRARIES|TEMPLATES) *: *(.+) *$", cctfile_buf, re.M
         )
-        for name, path in local_dirs:
+        for _name, path in local_dirs:
             if not os.path.exists(path):
-                try:
+                with contextlib.suppress(OSError):
                     os.makedirs(path)
-                except OSError:
-                    pass
 
         # Correct and initialize workdir
         if workdir is not None:
@@ -343,10 +342,9 @@ class TebisEnv:
             )
             if not os.path.exists(userconfigtebis):
                 if os.path.exists(userconfigtebis_prev):
-                    try:
+                    # Copy errors are ignored
+                    with contextlib.suppress(shutil.Error):
                         shutil.copytree(userconfigtebis_prev, userconfigtebis)
-                    except shutil.Error:
-                        pass  # We ignore errors here
                 else:
                     raise FileNotFoundError(
                         "The Tebis user configuration directory '{}' doesn't "
@@ -388,7 +386,8 @@ class TebisEnv:
             "-cfg",
             usertebiscfg,
         ]
-        p = subprocess.Popen(command, startupinfo=startupinfo, **kwargs)
+        # Tebis' own tool, from its installation directory
+        p = subprocess.Popen(command, startupinfo=startupinfo, **kwargs)  # noqa: S603
         p.wait()
 
         # Do replacing in user configuration file based on the replace table.
@@ -407,7 +406,8 @@ class TebisEnv:
         app_path = os.path.join(general["appdir"], app)
         command = [app_path, cadfile]
         environment = dict(os.environ, tebis_src_workdir=general["workdir"])
-        p = subprocess.Popen(command, env=environment, **kwargs)
+        # Tebis' main app, from its installation directory
+        p = subprocess.Popen(command, env=environment, **kwargs)  # noqa: S603
         if wait:
             p.wait()
         return p.pid

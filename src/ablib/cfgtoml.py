@@ -24,6 +24,7 @@ import logging
 import tomllib
 from collections import namedtuple
 from pathlib import Path
+from typing import ClassVar
 
 from ablib import ospath
 
@@ -108,7 +109,7 @@ class Config:
     ``CONVERTERS`` of a subclass or give them as argument.
     """
 
-    CONVERTERS = {}
+    CONVERTERS: ClassVar[dict] = {}
 
     def __init__(
         self,

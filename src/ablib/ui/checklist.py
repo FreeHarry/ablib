@@ -6,7 +6,7 @@ import wx
 
 
 class CheckList(wx.ListCtrl):
-    def __init__(self, parent, id=-1, choices=[], style=0):
+    def __init__(self, parent, id=-1, choices=(), style=0):
         super().__init__(
             parent,
             id,

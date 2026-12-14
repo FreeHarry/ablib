@@ -1,5 +1,6 @@
 """Return info to the file types on windows."""
 
+import contextlib
 import os
 import re
 import winreg
@@ -48,7 +49,7 @@ def get_shell_icon(index, size=(-1, -1)):
     index = icon index or complete path
     size = wanted iconsize as tuple, default is (-1, -1)
     """
-    key = (index,) + size
+    key = (index, *size)
     if key not in _icon_buf:
         if not isinstance(index, str):
             index = f"{SHELL_PATH};{index}"
@@ -97,7 +98,7 @@ class FileTyp:
         self.buffered = buffered
 
         # Specify filetyp
-        base, ext = os.path.splitext(name)
+        _base, ext = os.path.splitext(name)
         if not ext and ":" not in name:
             ext = ".{}".format(name.lstrip("*."))
 
@@ -201,7 +202,7 @@ class FileTyp:
                 winreg.HKEY_CLASSES_ROOT,
                 rf"{self.mimetyp}\shell\open\command",
             )
-            key_name, key_data, key_type = winreg.EnumValue(key, 0)
+            _key_name, key_data, _key_type = winreg.EnumValue(key, 0)
             return key_data
         except Exception:
             return
@@ -213,7 +214,7 @@ class FileTyp:
                 winreg.HKEY_CLASSES_ROOT,
                 rf"{self.mimetyp}\shell\print\command",
             )
-            key_name, key_data, key_type = winreg.EnumValue(key, 0)
+            _key_name, key_data, _key_type = winreg.EnumValue(key, 0)
             return key_data
         except Exception:
             return
@@ -240,15 +241,14 @@ class FileTyp:
 
         # First search to file extension and than to mimetyp
         for hkeyclass in [self.ext, self.mimetyp]:
-            try:
+            # A missing registry key just means: try the next one
+            with contextlib.suppress(Exception):
                 key = winreg.OpenKey(
                     winreg.HKEY_CLASSES_ROOT,
                     rf"{hkeyclass}\DefaultIcon",
                 )
-                key_name, key_data, key_type = winreg.EnumValue(key, 0)
+                _key_name, key_data, _key_type = winreg.EnumValue(key, 0)
                 return key_data
-            except Exception:
-                pass
         else:
             return self.get_open_command()
 

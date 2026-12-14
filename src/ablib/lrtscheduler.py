@@ -1,5 +1,6 @@
 """Helps to schedule and update long running tasks (LRT), based on threading."""
 
+import contextlib
 import logging
 import queue
 import threading
@@ -83,10 +84,9 @@ class LrtScheduler(threading.Thread):
                     self.stop.wait()  # implement waiting for wx.CallAfter
                     self.stop.clear()
                 else:
-                    try:
+                    # An interrupted task just ends; the loop continues
+                    with contextlib.suppress(TaskInterruption):
                         func(*args, **kwargs)
-                    except TaskInterruption:
-                        pass  # catch a task interruption and continue
 
             except Exception as err:
                 logger.debug(err)

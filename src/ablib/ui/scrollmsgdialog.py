@@ -36,10 +36,9 @@ class HtmlWindow(wx.html.HtmlWindow):
 
     def key_stroke(self, evt):
         key = evt.GetKeyCode()
-        if evt.ControlDown():
-            if key == ord("C"):
-                text = self.SelectionToText()
-                set_clipbrd_text(text)
+        if evt.ControlDown() and key == ord("C"):
+            text = self.SelectionToText()
+            set_clipbrd_text(text)
         evt.Skip()
 
     def html_link_clicked(self, evt):
@@ -412,10 +411,7 @@ class ScrolledMessageDialog(wx.Dialog):
 
     def save(self, evt):
         """Save the message on the storage"""
-        if self.msgmode in ("TEXT", "STC"):
-            ext = ".txt"
-        else:
-            ext = ".html"
+        ext = ".txt" if self.msgmode in ("TEXT", "STC") else ".html"
 
         if self.msg_storage:
             dname, name = os.path.split(self.msg_storage)

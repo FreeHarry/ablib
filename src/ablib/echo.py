@@ -10,10 +10,7 @@ import sys
 import threading
 import time
 
-if os.name == "nt":
-    _timer = time.perf_counter
-else:
-    _timer = time.time
+_timer = time.perf_counter if os.name == "nt" else time.time
 
 logger = logging.getLogger(__name__)
 

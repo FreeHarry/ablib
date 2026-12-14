@@ -252,7 +252,7 @@ def find_imgnames(dir_or_files, filtfuncs, add_fext="", ign_runscript=True):
             if fnmatch.fnmatch(path, "*.py"):
                 pyfiles.append(path)
         else:
-            for root, dirs, files in os.walk(path):
+            for root, _dirs, files in os.walk(path):
                 for base in fnmatch.filter(files, "*.py"):
                     pyfiles.append(os.path.join(root, base))
 

@@ -127,10 +127,12 @@ class PopupPathlist(wx.Dialog):
         ms = wx.GetMouseState()
         if ms.LeftIsDown() and self.IsShown():
             x1, y1 = ms.GetX(), ms.GetY()
-            if not self.GetScreenRect().Contains(x1, y1):
-                if not self.capturemouse:
-                    self.lb.CaptureMouse()
-                    self.capturemouse = True
+            if (
+                not self.GetScreenRect().Contains(x1, y1)
+                and not self.capturemouse
+            ):
+                self.lb.CaptureMouse()
+                self.capturemouse = True
 
 
 # ============================================================================ #
@@ -178,8 +180,8 @@ class PathPanel(wx.ScrolledWindow):
         if not child:
             return
 
-        sppu_x, sppu_y = self.GetScrollPixelsPerUnit()
-        vs_x, vs_y = self.GetViewStart()
+        sppu_x, _sppu_y = self.GetScrollPixelsPerUnit()
+        vs_x, _vs_y = self.GetViewStart()
         cr = child.GetRect()
         clntsz = self.GetClientSize()
         new_vs_x = -1
@@ -373,17 +375,18 @@ class PathCtrl(wx.Panel):
             self.button_panel.Scroll(int(scroll_pos), 0)
             self.scrolled_by_motion = True
         # Scrolling with pressed right or left mouse button
-        elif self.scrollmode == SCROLL_MODE_LEFTRIGHT_DOWN:
-            if evt.LeftIsDown() or evt.RightIsDown():
-                mouse_pos_x = wx.GetMouseState().GetX()
-                scroll_pos_x = self.button_panel.GetScrollPos(wx.HORIZONTAL)
-                diff = mouse_pos_x - self.last_mouse_x
-                if diff > 10 or diff < -10:
-                    self.last_mouse_x = mouse_pos_x
-                elif diff:
-                    self.button_panel.Scroll(scroll_pos_x - diff, 0)
-                    self.last_mouse_x = mouse_pos_x
-                    self.scrolled_by_drag = True
+        elif self.scrollmode == SCROLL_MODE_LEFTRIGHT_DOWN and (
+            evt.LeftIsDown() or evt.RightIsDown()
+        ):
+            mouse_pos_x = wx.GetMouseState().GetX()
+            scroll_pos_x = self.button_panel.GetScrollPos(wx.HORIZONTAL)
+            diff = mouse_pos_x - self.last_mouse_x
+            if diff > 10 or diff < -10:
+                self.last_mouse_x = mouse_pos_x
+            elif diff:
+                self.button_panel.Scroll(scroll_pos_x - diff, 0)
+                self.last_mouse_x = mouse_pos_x
+                self.scrolled_by_drag = True
 
     def __pressed_path_button(self, evt, index=None):
         """Called if a path button was clicked"""
@@ -490,7 +493,7 @@ class PathCtrl(wx.Panel):
         """Update the current path list"""
         if path:
             others = [p for p in self.pathlist if p != path]
-            self.pathlist = [path] + others[: self.num_of_paths - 1]
+            self.pathlist = [path, *others[: self.num_of_paths - 1]]
 
     def set_pathlist(self, pathlist):
         """Set a new path list"""

@@ -9,6 +9,7 @@ The settings are kept in a mapping, given by the caller (see PathDialog).
 Integrated from the predecessor library hhlib (package hhPathDialog).
 """
 
+import contextlib
 import fnmatch
 import glob
 import os
@@ -134,7 +135,7 @@ class TextDropTarget(wx.TextDropTarget):
         self.lastcolors = None
         if source is None:
             return False  # text from outside
-        index, flags = self.window.HitTest((x, y))
+        index, _flags = self.window.HitTest((x, y))
         if index < 0:
             index = self.window.GetItemCount() - 1
         links = self.parent.links
@@ -149,7 +150,7 @@ class TextDropTarget(wx.TextDropTarget):
             or self.parent.drag_link_index is None
         ):
             return wx.DragNone
-        index, flags = self.window.HitTest((x, y))
+        index, _flags = self.window.HitTest((x, y))
         if index != self.lastindex:
             # Mark passing rows
             self.__restore_row()
@@ -193,12 +194,15 @@ class TextDropTarget(wx.TextDropTarget):
 
 # ============================================================================ #
 
+# Translated at import time, like the former inline default
+_DEFAULT_MESSAGE = _("Choose a file")
+
 
 class PathDialog(wx.Dialog):
     def __init__(
         self,
         parent,
-        message=_("Choose a file"),
+        message=_DEFAULT_MESSAGE,
         defaultDir=None,
         defaultFile="",
         wildcard=None,
@@ -272,10 +276,8 @@ class PathDialog(wx.Dialog):
 
         # Program icon
         if self.parent:
-            try:
+            with contextlib.suppress(Exception):
                 self.SetIcon(self.parent.GetIcon())
-            except Exception:
-                pass
 
         # Controls; the creation order is the tab order
         self.__create_path_row()
@@ -977,7 +979,7 @@ class PathDialog(wx.Dialog):
         paths = self.GetPaths()
         if paths:
             newfilelist = [p for p in self.last_visit_files if p != paths[0]]
-            self.last_visit_files = [paths[0]] + newfilelist[:99]
+            self.last_visit_files = [paths[0], *newfilelist[:99]]
 
         self.close_dialog(wx.ID_OK)
 
@@ -1025,7 +1027,7 @@ class PathDialog(wx.Dialog):
         if isinstance(list_or_str, (list, tuple)):
             return list(list_or_str)
         parts = list_or_str.split("|")
-        return list(zip(parts[::2], parts[1::2]))
+        return list(zip(parts[::2], parts[1::2], strict=False))
 
     def expand_options(self, evt=None, state=None):
         """Show or hide the advanced options"""

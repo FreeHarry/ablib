@@ -2,6 +2,7 @@
 internationalization (i18n) and localization (l10n) support.
 """
 
+import contextlib
 import gettext
 import locale
 import logging
@@ -21,11 +22,9 @@ for name in [
     "LC_NUMERIC",
     "LC_TIME",
 ]:
-    try:
+    # Skip categories that aren't available on this platform
+    with contextlib.suppress(AttributeError):
         CATEGORIES[getattr(locale, name)] = name
-    except AttributeError:
-        # Not available on this platform. We will skip it.
-        pass
 
 # ============================================================================ #
 
@@ -87,7 +86,7 @@ def init_translation(domain, localedir=None, languages=None, fallback=True):
     return isinstance(translation, gettext.GNUTranslations)
 
 
-def get_languages_from_file(path, default=[], sep=";"):
+def get_languages_from_file(path, default=(), sep=";"):
     """Read languages from a specific language file and return it as a list
     of languages. Before returning the list is extended at minimum to the
     given default languages.

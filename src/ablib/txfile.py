@@ -2,6 +2,7 @@
 
 import ast
 import atexit
+import contextlib
 import copy
 import glob
 import os
@@ -67,7 +68,8 @@ if USE_CACHE:
     with tempfile.TemporaryFile() as f:
         _db_name = f.name
 
-    _db = shelve.open(_db_name, "n", protocol=-1)
+    # Own temporary cache, open for the whole run; closed at exit
+    _db = shelve.open(_db_name, "n", protocol=-1)  # noqa: S301, SIM115
     _id = [0]
 
     def close_db():
@@ -96,7 +98,7 @@ def update_header(headerlines, remove_tool_db_info=False):
     newlines = []
     exp_file_keys = ("ExportFileUUID", "ExportFileName")
     for line in headerlines:
-        key, sep, values = line.partition(":")
+        key, sep, _values = line.partition(":")
         if sep:
             skey = key.strip()
             if remove_tool_db_info and skey in exp_file_keys:
@@ -221,7 +223,8 @@ class DifferentClosePartTypes(Exception):
 
     def __init__(self, lineno, line):
         super().__init__(
-            f"Different closing part types in txffile at line {lineno}: '{line.rstrip()}'"
+            "Different closing part types in txffile at line "
+            f"{lineno}: '{line.rstrip()}'"
         )
 
 
@@ -230,7 +233,8 @@ class UpdateChildError(Exception):
 
     def __init__(self, key, objtyp1, objtyp2):
         super().__init__(
-            f"Can not update key '{objtyp1}'. Objecttyp '{objtyp2}' unequal '{key}'."
+            f"Can not update key '{objtyp1}'. "
+            f"Objecttyp '{objtyp2}' unequal '{key}'."
         )
 
 
@@ -288,11 +292,10 @@ class BaseData:
         path = prefix for path creation
         """
         for name, child in self.getchilditems():
-            childpath = path + (name,)
+            childpath = (*path, name)
             yield childpath, child
             if recursive:
-                for subpath, subchild in child.iterate(recursive, childpath):
-                    yield subpath, subchild
+                yield from child.iterate(recursive, childpath)
 
     def update(self, obj):
         """Update from other instance of this object"""
@@ -358,7 +361,7 @@ class BaseData:
         """Append a new data line (a tuple like (key, value)"""
         if USE_CACHE:
             currentdata = self.getdata()
-            self.setdata(currentdata + [data])
+            self.setdata([*currentdata, data])
         else:
             self.data.append(data)
 
@@ -504,13 +507,13 @@ class Part(BaseData):
         if self.subparts and subpart is not None:
             if USE_CACHE:
                 currentdata = self.subparts[subpart].getdata()
-                self.subparts[subpart].setdata(currentdata + [data])
+                self.subparts[subpart].setdata([*currentdata, data])
             else:
                 self.subparts[subpart].data.append(data)
         else:
             if USE_CACHE:
                 currentdata = self.getdata()
-                self.setdata(currentdata + [data])
+                self.setdata([*currentdata, data])
             else:
                 self.data.append(data)
 
@@ -553,12 +556,12 @@ class Tree(BaseData):
         path = the directory path
         name = the initial name; doubled names gets an ascending id
         """
-        newpath = path + (name,)
+        newpath = (*path, name)
         if self.exist(newpath):
             idn = 0
             while True:
                 idn += 1
-                testname = path + (f"{name} ({idn})",)
+                testname = (*path, f"{name} ({idn})")
                 if not self.exist(testname):
                     newpath = testname
                     break
@@ -602,12 +605,11 @@ class Tree(BaseData):
                     # If elem and format is digitable
                     value = form.format(float(value))
                 except Exception:
-                    try:
+                    # Keep the value if the format is defective or doesn't
+                    # match the elem
+                    with contextlib.suppress(Exception):
                         # If elem is match with format
                         value = form.format(value)
-                    except Exception:
-                        # If format is defect or elem is unmatch with elem
-                        pass
 
                 # Rstrip zeros from a floating number
                 if rstrip_zeros and "." in value:
@@ -683,9 +685,9 @@ class Tree(BaseData):
             regex = ast.literal_eval(configp.get("Searcher", opt))
             searchdict[opt] = regex
 
-        for path, child in self.iterate(True, path):
+        for subpath, child in self.iterate(True, path):
             if isinstance(child, Part):
-                dname, name = path[:-1], path[-1]
+                dname, name = subpath[:-1], subpath[-1]
                 datadict = child.getdatadict()
 
                 # Add some vars to datadict
@@ -706,7 +708,7 @@ class Tree(BaseData):
 
                 # Rename old path to new path name
                 newpath = self.__get_new_name(dname, newname)
-                self.set(newpath, self.pop(path))
+                self.set(newpath, self.pop(subpath))
                 if log:
                     print(f"{child.typ}: '{name}' => '{newname}'")
 
@@ -746,13 +748,12 @@ class TxfFile:
                 else:
                     return
 
-        if values.startswith("'"):
-            if values.endswith("'"):
-                try:
-                    value, desc = self.__extract_value_and_desc(lineno, line)
-                    return True
-                except TxfLineFormatError:
-                    return
+        if values.startswith("'") and values.endswith("'"):
+            try:
+                _value, _desc = self.__extract_value_and_desc(lineno, line)
+                return True
+            except TxfLineFormatError:
+                return
 
     def __is_end_obj(self, keypath, sep, key, values, lineno, line, bundle):
         """Return True if a line finishes a specific part.
@@ -1173,7 +1174,7 @@ class TxfFile:
         typ = ""
         version = None
         for line in header:
-            key, values, orgkey, sep, orgvalues = self.__split_line(line)
+            key, values, _orgkey, sep, _orgvalues = self.__split_line(line)
             if not (key or sep or values):
                 continue
 
