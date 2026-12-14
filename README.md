@@ -45,6 +45,8 @@ building the distributions). Some parts of this README still reflect the
 original pip workflow. When using uv, you're responsible for identifying and
 adjusting these parts yourself and to ensure it is installed beforehand.
 
+Sync with `uv sync --extra gui` (wxPython).
+
 ### Project metadata and versioning
 
 All project metadata, including the version specifier, must be defined in the
