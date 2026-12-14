@@ -370,7 +370,7 @@ class Stc(stc.StyledTextCtrl):
 
         # Check selected text
         if not checker:
-            checker = re.compile(r"^[^{}]+$".format(NONE_WORD_CHARS))
+            checker = re.compile(rf"^[^{NONE_WORD_CHARS}]+$")
         return checker.match(self.GetTextRange(start, end))
 
     def select_word(self):

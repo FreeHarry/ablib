@@ -22,7 +22,7 @@ from collections import deque
 HOSTNAME = platform.node()
 USERNAME = getpass.getuser()
 APPNAME = os.path.abspath(sys.argv[0])
-TITLE = "LOGGING OF {}".format(APPNAME)
+TITLE = f"LOGGING OF {APPNAME}"
 
 # Logfile settings
 LOGFILE_ENCODING = "utf-8"
@@ -68,7 +68,7 @@ def init_sys_stderr_redirecting():
         return
     _stderr_redirecting_initialized = True
 
-    caption = "■ {{}} | {}@{}".format(USERNAME, HOSTNAME)
+    caption = f"■ {{}} | {USERNAME}@{HOSTNAME}"
     header = "\n".join(
         [
             len(TITLE) * "━",

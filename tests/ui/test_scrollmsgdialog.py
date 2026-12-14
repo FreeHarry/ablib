@@ -15,7 +15,7 @@ from tests.ui import wtc
 
 class BaseTests(wtc.WidgetTestCase):
     def test_scrollmsgdialog(self):
-        with open(__file__, "r", encoding="utf-8") as f:
+        with open(__file__, encoding="utf-8") as f:
             msg = f.read()
         for mode in ["TEXT", "STC", "HTML", "WEBVIEW"]:
             dlg = scrollmsgdialog.ScrolledMessageDialog(

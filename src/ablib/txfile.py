@@ -129,23 +129,23 @@ def get_part_start(obj, lform=None, multi_comment=False):
     if not lform:
         lform = obj.lformat
     if isinstance(obj, Folder):
-        buf = lform.format(obj.typ, "'{}'".format(obj.name))
+        buf = lform.format(obj.typ, f"'{obj.name}'")
         if obj.desc:
             for desc in obj.desc.split("\n"):
-                typ, values = " Comment", "'{}'".format(desc)
+                typ, values = " Comment", f"'{desc}'"
                 buf += lform.format(typ, values)
     else:
         if multi_comment:
             buf = ""
             for desc in obj.desc.split("\n"):
                 if not buf:
-                    typ, values = obj.typ, "'{}', '{}'".format(obj.name, desc)
+                    typ, values = obj.typ, f"'{obj.name}', '{desc}'"
                 else:
-                    typ, values = " Comment", "'{}'".format(desc)
+                    typ, values = " Comment", f"'{desc}'"
                 buf += lform.format(typ, values)
         else:
             desc = obj.desc.replace("\n", "|")
-            buf = lform.format(obj.typ, "'{}', '{}'".format(obj.name, desc))
+            buf = lform.format(obj.typ, f"'{obj.name}', '{desc}'")
     return buf
 
 
@@ -166,9 +166,9 @@ def get_part_end(obj_or_name, close_part_typ, lform=None):
             lform = obj_or_name.lformat
 
     if close_part_typ == CLOSE_PART_TYP_T3_4:
-        return "End '{}'{}".format(name, LINEEND)
+        return f"End '{name}'{LINEEND}"
     else:
-        return lform.format("End", "'{}'".format(name))
+        return lform.format("End", f"'{name}'")
 
 
 def unquote_url_id(s, encoding=ENCODING):
@@ -196,10 +196,8 @@ class TxfSectionError(Exception):
 
     def __init__(self, key, lineno, start, end):
         super().__init__(
-            "Incongruent section: can not close '{}' "
-            "at line {}:  '{}' !=  '{}'".format(
-                key, lineno, start.rstrip(), end.rstrip()
-            )
+            f"Incongruent section: can not close '{key}' "
+            f"at line {lineno}:  '{start.rstrip()}' !=  '{end.rstrip()}'"
         )
 
 
@@ -207,18 +205,14 @@ class TxfLineFormatError(Exception):
     """Raised if txf line format is invalid"""
 
     def __init__(self, lineno, line):
-        super().__init__(
-            "Invalid format at line {}: '{}'".format(lineno, line.rstrip())
-        )
+        super().__init__(f"Invalid format at line {lineno}: '{line.rstrip()}'")
 
 
 class ReplaceDataError(Exception):
     """Raised if txf line format is invalid"""
 
     def __init__(self, lineno, line):
-        super().__init__(
-            "Invalid format at line {}: '{}'".format(lineno, line.rstrip())
-        )
+        super().__init__(f"Invalid format at line {lineno}: '{line.rstrip()}'")
 
 
 class MissingVersionError(Exception):
@@ -239,9 +233,7 @@ class DifferentClosePartTypes(Exception):
 
     def __init__(self, lineno, line):
         super().__init__(
-            "Different closing part types in txffile at line {}: '{}'".format(
-                lineno, line.rstrip()
-            )
+            f"Different closing part types in txffile at line {lineno}: '{line.rstrip()}'"
         )
 
 
@@ -250,9 +242,7 @@ class UpdateChildError(Exception):
 
     def __init__(self, key, objtyp1, objtyp2):
         super().__init__(
-            "Can not update key '{}'. Objecttyp '{}' unequal '{}'.".format(
-                objtyp1, objtyp2, key
-            )
+            f"Can not update key '{objtyp1}'. Objecttyp '{objtyp2}' unequal '{key}'."
         )
 
 
@@ -261,7 +251,7 @@ class RenameChildError(Exception):
 
     def __init__(self, typ, name):
         super().__init__(
-            "Can not rename '{}'. Name '{}' already exists!".format(typ, name)
+            f"Can not rename '{typ}'. Name '{name}' already exists!"
         )
 
 
@@ -373,7 +363,7 @@ class BaseData:
             orgvar = var
             while var in datadict:
                 idn += 1
-                var = "{}-{}".format(orgvar, idn)
+                var = f"{orgvar}-{idn}"
             # Set var to value
             datadict[var] = value
 
@@ -593,7 +583,7 @@ class Tree(BaseData):
             idn = 0
             while True:
                 idn += 1
-                testname = path + ("{} ({})".format(name, idn),)
+                testname = path + (f"{name} ({idn})",)
                 if not self.exist(testname):
                     newpath = testname
                     break
@@ -745,7 +735,7 @@ class Tree(BaseData):
                 newpath = self.__get_new_name(dname, newname)
                 self.set(newpath, self.pop(path))
                 if log:
-                    print("{}: '{}' => '{}'".format(child.typ, name, newname))
+                    print(f"{child.typ}: '{name}' => '{newname}'")
 
 
 # ============================================================================ #
@@ -872,7 +862,7 @@ class TxfFile:
         Read txf file.
         progressfunc = see self.readfobj for more information
         """
-        with open(self.fname, "r", encoding=ENCODING) as fobj:
+        with open(self.fname, encoding=ENCODING) as fobj:
             self.readfobj(fobj, progressfunc)
 
     def readfobj(self, fobj, progressfunc=None):
@@ -912,7 +902,7 @@ class TxfFile:
             ):
                 value = self.__extract_value(lineno, line)
                 if bundle is None and [value] != path[-1:]:
-                    initvalue = initvalues.get(tuple(path), None)
+                    initvalue = initvalues.get(tuple(path))
                     if not initvalue or not initvalue.startswith(value):
                         # Break, when initial value not starts with value
                         raise TxfSectionError(
@@ -1311,9 +1301,7 @@ def get_tool_db_source(source=None, template=TOOL_DB_AUTO):
     if not template or template == TOOL_DB_AUTO:
         return find_tool_db_template()
     if not os.path.isfile(template):
-        raise ToolDbMissingError(
-            "Tool db template '{}' not found".format(template)
-        )
+        raise ToolDbMissingError(f"Tool db template '{template}' not found")
     return template
 
 
@@ -1345,8 +1333,8 @@ def missing_tool_db_lines(db_fname, hint):
     """
     return [
         "Couldn't write the tool db beside the txf file!",
-        "-> {}".format(db_fname),
+        f"-> {db_fname}",
         "-> Tebis needs this addon file to import the tools.",
         "-> No local Tebis installation found as template;",
-        "   {}.".format(hint),
+        f"   {hint}.",
     ]

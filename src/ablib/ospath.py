@@ -74,7 +74,7 @@ def trimname(name, maxlen=260, side="L", ellipsis="..."):
     elif side == "L":
         suffix, prefix = name[:width], ""
 
-    return "{}{}{}".format(suffix, ellipsis, prefix)
+    return f"{suffix}{ellipsis}{prefix}"
 
 
 def trimpath(path, maxlen=50, sep=os.sep):
@@ -89,7 +89,7 @@ def trimpath(path, maxlen=50, sep=os.sep):
     if len(path) > maxlen:
         drive, path = os.path.splitdrive(path)
         name = trimname(path, maxlen=maxlen - len(drive) - len(sep), side="R")
-        return "{}{}{}".format(drive, sep, name)
+        return f"{drive}{sep}{name}"
     return path
 
 
@@ -565,7 +565,7 @@ def b(path_or_int):
     Return size as bytes string (B)
     path_or_int = file or filesize
     """
-    return "{} B".format(__getfilesize(path_or_int))
+    return f"{__getfilesize(path_or_int)} B"
 
 
 def kb(path_or_int, precision=0):
@@ -606,7 +606,7 @@ def ab(path_or_int, with_bytes=False):
     else:
         return b(size)
     if with_bytes:
-        return "{} ({})".format(value, b(size))
+        return f"{value} ({b(size)})"
     return value
 
 
@@ -620,13 +620,13 @@ def get_optimize_filterstr(filterstr):
     is enclosed in '*', so that it matches as substring.
     """
     if filterstr and not IS_WILDCARD.search(filterstr):
-        return "*{}*".format(filterstr)
+        return f"*{filterstr}*"
     return filterstr
 
 
 def _escape_brackets(pattern):
     """Escape the brackets of a fnmatch pattern, so they match literally"""
-    return re.sub(r"[][]", lambda m: "[{}]".format(m[0]), pattern)
+    return re.sub(r"[][]", lambda m: f"[{m[0]}]", pattern)
 
 
 def get_filter2pattern(pattern):
@@ -678,7 +678,7 @@ def get_dirs2pattern(pattern, normalize=False):
 
     def __search(pattern):
         if not IS_WILDCARD.search(pattern):
-            return os.path.exists(pattern) and [pattern] or []
+            return (os.path.exists(pattern) and [pattern]) or []
 
         dname, base = os.path.split(pattern)
         if not dname:
@@ -887,8 +887,8 @@ class Info:
                            otherwise match to the base name.
         """
         self.roots = [expand(r) for r in roots]
-        self.file_filter = isinstance(fp, Filter) and fp or Filter(fp)
-        self.dir_filter = isinstance(dp, Filter) and dp or Filter(dp)
+        self.file_filter = (isinstance(fp, Filter) and fp) or Filter(fp)
+        self.dir_filter = (isinstance(dp, Filter) and dp) or Filter(dp)
         self.subdir = subdir
         self.match_whole_path = match_whole_path
 

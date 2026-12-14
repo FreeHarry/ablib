@@ -296,7 +296,7 @@ class VListCtrl(wx.ListCtrl):
             inc = free_space // len(self.auto_resize_cols)
             round_gap = free_space - inc * len(self.auto_resize_cols)
             for c in self.auto_resize_cols:
-                self.SetColumnWidth(c, inc + (round_gap > 0 and 1 or 0))
+                self.SetColumnWidth(c, inc + ((round_gap > 0 and 1) or 0))
                 round_gap -= 1
         self.Thaw()
 

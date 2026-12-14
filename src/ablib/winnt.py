@@ -204,7 +204,7 @@ def set_paths_to_clipbrd(paths, flush=True):
     """
     path_str = "\0".join(paths) + "\0\0"
     path_bytes = path_str.encode("utf_16_le")
-    fmt = "lllll{}s".format(len(path_bytes))
+    fmt = f"lllll{len(path_bytes)}s"
 
     df = struct.pack(fmt, 20, 0, 0, 0, 1, path_bytes)
     if __open_clibbrd(flush=flush):
@@ -236,7 +236,7 @@ def set_dropeffect_to_clipbrd(move=False, flush=False):
     move = if True, set 'move' effect otherwise 'copy' effect
     flush = if True, empties the clipboard before setting the dropeffect
     """
-    dropeffect = move and shellcon.DROPEFFECT_MOVE or shellcon.DROPEFFECT_COPY
+    dropeffect = (move and shellcon.DROPEFFECT_MOVE) or shellcon.DROPEFFECT_COPY
     if __open_clibbrd(flush=flush):
         try:
             flag = struct.pack("i", dropeffect)
@@ -273,7 +273,7 @@ def del2recycler(*paths, **kwargs):
 
     # Delete paths over windows delete dialog
     SHFILEOPSTRUCT = (
-        win and win.GetHandle() or None,
+        (win and win.GetHandle()) or None,
         shellcon.FO_DELETE,
         "\0".join(paths),  # a null-separated path string
         None,
@@ -309,8 +309,8 @@ def insert2dir(*paths, **kwargs):
 
     # Copy or move paths over windows copy dialog
     SHFILEOPSTRUCT = (
-        win and win.GetHandle() or None,
-        (do_move and shellcon.FO_MOVE or shellcon.FO_COPY),
+        (win and win.GetHandle()) or None,
+        ((do_move and shellcon.FO_MOVE) or shellcon.FO_COPY),
         "\0".join(paths),  # a null-separated path string
         dname,
         flag,

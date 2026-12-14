@@ -202,7 +202,7 @@ class CopyDialog(wx.Dialog):
             name, ext = os.path.splitext(name)
         c = 2
         while True:
-            newname = "{} ({}){}".format(name, c, ext)
+            newname = f"{name} ({c}){ext}"
             c += 1
             if not os.path.exists(newname):
                 return newname
@@ -347,14 +347,13 @@ class CopyDialog(wx.Dialog):
                     return True
 
             # Open files to copy
-            with open(src, "rb") as fsrc:
-                with open(dst, "wb") as fdst:
-                    while True:
-                        buf = fsrc.read(64 * 1024)
-                        if not buf:
-                            break
-                        fdst.write(buf)
-                        self.__set_progress(len(buf))  # progress
+            with open(src, "rb") as fsrc, open(dst, "wb") as fdst:
+                while True:
+                    buf = fsrc.read(64 * 1024)
+                    if not buf:
+                        break
+                    fdst.write(buf)
+                    self.__set_progress(len(buf))  # progress
 
             # Copy file attributes from src to dst
             shutil.copystat(src, dst)

@@ -24,17 +24,17 @@ _icon_buf = {}
 SPECIAL_FILE_EXT = (".exe", ".scr", ".ico", ospath.LINK_EXT, ".dll")
 SHELL_PATH = r"%SystemRoot%\system32\shell32.dll"
 
-DEFAULT_ICON_FILE = "{};{}".format(SHELL_PATH, 0)
-DEFAULT_ICON_FOLDER = "{};{}".format(SHELL_PATH, 3)
-DEFAULT_ICON_EXE = "{};{}".format(SHELL_PATH, 2)
-DEFAULT_ICON_LINK = "{};{}".format(SHELL_PATH, 29)
-DEFAULT_ICON_FLOPPY = "{};{}".format(SHELL_PATH, 6)
-DEFAULT_ICON_DISK = "{};{}".format(SHELL_PATH, 8)
-DEFAULT_ICON_CD = "{};{}".format(SHELL_PATH, 11)
-DEFAULT_ICON_SERVER = "{};{}".format(SHELL_PATH, 9)
-DEFAULT_ICON_USB = "{};{}".format(SHELL_PATH, 7)
-DEFAULT_ICON_MISSING = "{};{}".format(SHELL_PATH, 10)
-DEFAULT_ICON_SYSTEMFOLDER = "{};{}".format(SHELL_PATH, 205)
+DEFAULT_ICON_FILE = f"{SHELL_PATH};{0}"
+DEFAULT_ICON_FOLDER = f"{SHELL_PATH};{3}"
+DEFAULT_ICON_EXE = f"{SHELL_PATH};{2}"
+DEFAULT_ICON_LINK = f"{SHELL_PATH};{29}"
+DEFAULT_ICON_FLOPPY = f"{SHELL_PATH};{6}"
+DEFAULT_ICON_DISK = f"{SHELL_PATH};{8}"
+DEFAULT_ICON_CD = f"{SHELL_PATH};{11}"
+DEFAULT_ICON_SERVER = f"{SHELL_PATH};{9}"
+DEFAULT_ICON_USB = f"{SHELL_PATH};{7}"
+DEFAULT_ICON_MISSING = f"{SHELL_PATH};{10}"
+DEFAULT_ICON_SYSTEMFOLDER = f"{SHELL_PATH};{205}"
 
 
 def correct_invalid_icon(index, size=(-1, -1)):
@@ -59,7 +59,7 @@ def get_shell_icon(index, size=(-1, -1)):
     key = (index,) + size
     if key not in _icon_buf:
         if not isinstance(index, str):
-            index = "{};{}".format(SHELL_PATH, index)
+            index = f"{SHELL_PATH};{index}"
         icon = wx.Icon(index, wx.BITMAP_TYPE_ICO, *key[1:])
         if not icon.IsOk():
             icon = correct_invalid_icon(index, size)
@@ -200,17 +200,17 @@ class FileTyp:
         try:
             desc = winreg.QueryValue(winreg.HKEY_CLASSES_ROOT, self.mimetyp)
             if not desc:
-                return self.isdir and _("Directory") or _("File")
+                return (self.isdir and _("Directory")) or _("File")
             return desc
         except Exception:
-            return self.isdir and _("Directory") or _("File")
+            return (self.isdir and _("Directory")) or _("File")
 
     def get_open_command(self):
         """Return the Open command for the file extension"""
         try:
             key = winreg.OpenKey(
                 winreg.HKEY_CLASSES_ROOT,
-                r"{}\shell\open\command".format(self.mimetyp),
+                rf"{self.mimetyp}\shell\open\command",
             )
             key_name, key_data, key_type = winreg.EnumValue(key, 0)
             return key_data
@@ -222,7 +222,7 @@ class FileTyp:
         try:
             key = winreg.OpenKey(
                 winreg.HKEY_CLASSES_ROOT,
-                r"{}\shell\print\command".format(self.mimetyp),
+                rf"{self.mimetyp}\shell\print\command",
             )
             key_name, key_data, key_type = winreg.EnumValue(key, 0)
             return key_data
@@ -237,7 +237,7 @@ class FileTyp:
             path, index = mslink.get_icon_location()
             if path:
                 if not path.lower().endswith(".ico"):
-                    path += ";{}".format(index)
+                    path += f";{index}"
                 return path
             else:
                 path, win32_find_data = mslink.get_path()
@@ -254,7 +254,7 @@ class FileTyp:
             try:
                 key = winreg.OpenKey(
                     winreg.HKEY_CLASSES_ROOT,
-                    r"{}\DefaultIcon".format(hkeyclass),
+                    rf"{hkeyclass}\DefaultIcon",
                 )
                 key_name, key_data, key_type = winreg.EnumValue(key, 0)
                 return key_data
@@ -276,7 +276,7 @@ class FileTyp:
             if self.ext in (".exe", ".scr"):
                 try:
                     if win32gui.ExtractIcon(-1, self.name, 0):
-                        icon_path = "{};0".format(self.name)
+                        icon_path = f"{self.name};0"
                     else:
                         raise Exception
                 except Exception:
@@ -286,7 +286,7 @@ class FileTyp:
             else:
                 command = self.get_open_command()
                 if command:
-                    if '"' == command[0]:
+                    if command[0] == '"':
                         icon_path = re.findall('^"(.+?)"', command)[0]
                     else:
                         icon_path = command.split(" ")[0]

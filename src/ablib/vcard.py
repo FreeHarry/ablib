@@ -311,7 +311,7 @@ class LimitedVcardReader:
                     break
 
         if not version or version > 3:
-            raise Exception("version '{}' not supported".format(version))
+            raise Exception(f"version '{version}' not supported")
 
         encoding = "utf-8"
         return encoding
@@ -332,9 +332,7 @@ class LimitedVcardReader:
 
             elif line_uppercase.startswith("END:VCARD"):
                 if not version or version > 3:
-                    raise Exception(
-                        "version '{}' not supported".format(version)
-                    )
+                    raise Exception(f"version '{version}' not supported")
 
                 # First search groups
                 visitgroups = []
@@ -436,7 +434,7 @@ class LimitedVcardReader:
         """Read and import vCard files"""
         self.vcards = []
         for fname in self.files:
-            with open(fname, "r", encoding=self.__estimate_enc(fname)) as fobj:
+            with open(fname, encoding=self.__estimate_enc(fname)) as fobj:
                 self.vcards.extend(self.__read(fobj))
 
     def __decode(self, pparam, pvalue, version, encoding):

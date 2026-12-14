@@ -26,7 +26,7 @@ class WidgetTestCase(unittest.TestCase):
         wx.Log.SetActiveTarget(wx.LogStderr())
         self.frame = wx.Frame(
             None,
-            title="WidgetTest: {}".format(self.__class__.__module__),
+            title=f"WidgetTest: {self.__class__.__module__}",
         )
         self.frame.PostSizeEvent()
         if SHOW_WIDGETS:

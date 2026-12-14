@@ -94,8 +94,8 @@ def load_legacy(fname, sep="="):
             if line.startswith("~"):
                 if not buf:
                     raise ValueError(
-                        "{}, line {}: continuation line without an "
-                        "option".format(fname, lineno)
+                        f"{fname}, line {lineno}: continuation line without an "
+                        "option"
                     )
                 buf[-1][1] += line[1:].strip()
             else:
@@ -118,7 +118,7 @@ def _split_legacy_option(line, sep):
             pos = line.find(sep, pos + len(sep))
         else:
             return key, line[pos + len(sep) :].strip()
-    raise ValueError("invalid option line: {!r}".format(line))
+    raise ValueError(f"invalid option line: {line!r}")
 
 
 # ============================================================================ #
@@ -198,14 +198,10 @@ class TransformTable:
         """
         values = _TransformTableValues(name, typ, py2json, json2py)
         if typ in self._py2json_table:
-            raise TransformTableError(
-                "Type '{}' already registered".format(str(typ))
-            )
+            raise TransformTableError(f"Type '{typ!s}' already registered")
         self._py2json_table[typ] = values
         if name in self._json2py_table:
-            raise TransformTableError(
-                "Name '{}' already registered".format(name)
-            )
+            raise TransformTableError(f"Name '{name}' already registered")
         self._json2py_table[name] = values
 
     def has_type(self, typ):
@@ -272,18 +268,14 @@ class DataTransformer:
                 return {values.name: transform(values.py2json(data))}
 
             # Default json serializing types are remain untranslated
-            if data is None:
-                return data
-            elif isinstance(data, (str, int, float, bool)):
+            if data is None or isinstance(data, (str, int, float, bool)):
                 return data
             elif isinstance(data, list):
                 return list(transform(item) for item in data)
             elif isinstance(data, dict):
                 return {"dict": transform([[k, v] for k, v in data.items()])}
             else:
-                raise TransformError(
-                    "Forbidden type {!r} in object".format(typ)
-                )
+                raise TransformError(f"Forbidden type {typ!r} in object")
 
         transform_data = transform(data)
         return transform_data
@@ -295,9 +287,7 @@ class DataTransformer:
             if name == "dict":
                 return dict(value)
             elif not self.ttable.has_name(name):
-                raise TransformError(
-                    "Forbidden type {!r} in object".format(name)
-                )
+                raise TransformError(f"Forbidden type {name!r} in object")
             return self.ttable.get_values_to_name(name).json2py(value)
         raise TransformError("Type not identifiable; to much keys in object")
 
@@ -384,20 +374,18 @@ class CfgFile(dict):
 
     def __warning(self, err, category, details=""):
         """Output an warning to stderr"""
-        warning = "Warning in module {} at {}: {!r}".format(
-            __name__, category, err
-        )
+        warning = f"Warning in module {__name__} at {category}: {err!r}"
         if details:
-            warning += ". {}".format(details)
-        sys.stderr.write("{}\n".format(warning))
+            warning += f". {details}"
+        sys.stderr.write(f"{warning}\n")
 
     def __get_file_header(self):
         """Build and return the option file header"""
-        appname = self.title and " of {}".format(self.title) or ""
+        appname = (self.title and f" of {self.title}") or ""
         border = "{a}{l}{a}".format(a=self.annotator, l="=" * 77)
         header = [
             border,
-            "{} Configuration file{}".format(self.annotator, appname),
+            f"{self.annotator} Configuration file{appname}",
             "{} Updated at {} on platform {}".format(
                 self.annotator, time.ctime().replace("  ", " "), sys.platform
             ),
@@ -468,7 +456,7 @@ class CfgFile(dict):
         try:
             self.clear()
             if os.path.exists(self.fname):
-                with open(self.fname, "r", encoding="utf-8-sig") as fobj:
+                with open(self.fname, encoding="utf-8-sig") as fobj:
                     active_group = None
                     gm1, gm2 = self.groupmarker[0], self.groupmarker[-1]
                     for lineno, line in enumerate(fobj):
@@ -489,9 +477,7 @@ class CfgFile(dict):
                                 continue
 
                             if active_group:
-                                opt = "{}{}{}".format(
-                                    active_group, self.categorator, opt
-                                )
+                                opt = f"{active_group}{self.categorator}{opt}"
                             opt = opt.strip()
                             try:
                                 py_value = self.transformer.to_py(value.strip())
@@ -501,8 +487,8 @@ class CfgFile(dict):
                                 self.__warning(
                                     err,
                                     category="loading",
-                                    details="Problem in line {!r} at option "
-                                    "{!r}. Set to default.".format(lineno, opt),
+                                    details=f"Problem in line {lineno!r} at option "
+                                    f"{opt!r}. Set to default.",
                                 )
 
         except Exception as err:
@@ -568,18 +554,14 @@ class CfgFile(dict):
                         group, opt = opt.split(self.categorator, 1)
                         if group != active_group:
                             fobj.write("\n")
-                            fobj.write("{}{}{}\n".format(gm1, group, gm2))
+                            fobj.write(f"{gm1}{group}{gm2}\n")
                             active_group = group
 
                     if opt.startswith(gm1):
                         raise OptionError("option starts with group marker")
 
                     json_value = self.transformer.to_json(value)
-                    fobj.write(
-                        "{opt}{sep}{value}\n".format(
-                            opt=opt, sep=self.separator, value=json_value
-                        )
-                    )
+                    fobj.write(f"{opt}{self.separator}{json_value}\n")
 
             # Make tempfile a real file
             self.__remove_file(self.fname)

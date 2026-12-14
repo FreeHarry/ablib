@@ -114,7 +114,7 @@ class TebisConfig(Mapping):
         for section in self.sections():
             lines.append(section)
             for option, value in self.items(section):
-                lines.append("  {:20s}: {}".format(option, value))
+                lines.append(f"  {option:20s}: {value}")
         return "\n".join(lines)
 
     def __repr__(self):
@@ -168,9 +168,7 @@ class TebisConfig(Mapping):
             if value.startswith("#"):
                 return
             elif section.count(":") > 1:
-                raise ConfigError(
-                    "Multiple colons in section '{}'".format(section)
-                )
+                raise ConfigError(f"Multiple colons in section '{section}'")
             section = ":".join(
                 [e.strip() for e in section.split(":")]
             )  # normalize it!
@@ -321,7 +319,7 @@ class TebisEnv:
         # Read the cctfile and try to create local library and template dirs;
         # it prevents various bugs because of nonexisting paths if Tebis
         # doesn't found this paths before opening.
-        with open(cctfile, "r", encoding=detect_encoding(cctfile)) as f:
+        with open(cctfile, encoding=detect_encoding(cctfile)) as f:
             cctfile_buf = f.read()
         local_dirs = re.findall(
             "^ *PATH/(LIBRARIES|TEMPLATES) *: *(.+) *$", cctfile_buf, re.M
@@ -408,7 +406,7 @@ class TebisEnv:
 
         # Do replacing in user configuration file based on the replace table.
         encoding = detect_encoding(usertebiscfg)
-        with open(usertebiscfg, "r", encoding=encoding) as f:
+        with open(usertebiscfg, encoding=encoding) as f:
             userconfig_buf = f.read()
         for regex, replstr in config["ReplaceTable"].values():
             replstr = replstr.format(**general)

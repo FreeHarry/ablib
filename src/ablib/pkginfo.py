@@ -18,11 +18,11 @@ from setuptools.command.egg_info import FileList
 
 __all__ = [
     "VERSION_PATTERN",
+    "Date",
     "InvalidVersion",
     "Version",
     "find_pkg_data_files",
     "find_pkg_data_files2",
-    "Date",
 ]
 
 # ============================================================================ #

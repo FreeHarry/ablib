@@ -191,7 +191,7 @@ class SourceNameScanner:
     def findall(self, pyfile):
         """find argument strings in file object and returns these"""
         names = []
-        with open(pyfile, "r", encoding="utf-8") as f:
+        with open(pyfile, encoding="utf-8") as f:
             buf = f.read()
 
         # Extract right objects
@@ -212,7 +212,7 @@ class SourceNameScanner:
 
                     if end > match_end.start():
                         # Set block in braces to reduce errors while parsing
-                        expr = ast.parse("({})".format(block), mode="exec")
+                        expr = ast.parse(f"({block})", mode="exec")
 
                         # Collect object arguments
                         attrs = []
@@ -298,7 +298,7 @@ def extract_images_from_zipfile(names, outputdir, zipsource, initialroot=""):
                     os.makedirs(imgdir)
                 fzip.extract(archivroot, imgdir)
             except KeyError:
-                print("Error finding '{}' in source.".format(path))
+                print(f"Error finding '{path}' in source.")
                 pass
 
 
@@ -319,7 +319,7 @@ def extract_images_from_path(names, outputdir, pathsource):
                 os.makedirs(dstdir)
             shutil.copy2(archivroot, os.path.join(outputdir, path))
         else:
-            print("Error finding '{}' in source.".format(path))
+            print(f"Error finding '{path}' in source.")
 
 
 def build_image_db(paths, initialroot, outputfile, append=False, ign_fext=True):
@@ -353,7 +353,7 @@ def build_image_db(paths, initialroot, outputfile, append=False, ign_fext=True):
 
     # Create caption and head of file
     print("* Build image library ... *")
-    print("  <File> {}".format(outputfile))
+    print(f"  <File> {outputfile}")
     mode = "a"
     if not append or not os.path.exists(outputfile):
         mode = "w"
@@ -369,7 +369,7 @@ def build_image_db(paths, initialroot, outputfile, append=False, ign_fext=True):
 
         # Add images to output file
         for subpath in scr_paths:
-            print("  Add -> {}".format(scr_paths[subpath]))
+            print(f"  Add -> {scr_paths[subpath]}")
 
             # Build image name
             imgname = scr_paths[subpath]
@@ -377,7 +377,7 @@ def build_image_db(paths, initialroot, outputfile, append=False, ign_fext=True):
                 imgname = imgname.replace("\\", "/")  # convert backslashs
             if ign_fext:
                 imgname = os.path.splitext(imgname)[0]
-            imgname = '    r"{}"'.format(imgname)
+            imgname = f'    r"{imgname}"'
 
             # Read image data
             with open(subpath, "rb") as imgfobj:
@@ -386,7 +386,7 @@ def build_image_db(paths, initialroot, outputfile, append=False, ign_fext=True):
                 while imgdata:
                     part = imgdata[:72].decode()
                     imgdata = imgdata[72:]
-                    output = '    b"{}"'.format(part)
+                    output = f'    b"{part}"'
                     imglines.append(output)
                 imgdata = "\n".join(imglines)
 
@@ -421,13 +421,13 @@ def build_image_db_from_cfg(fname):
     }
 
     if not os.path.exists(fname):
-        raise Exception("The config file '{}' doesn't exists!".format(fname))
+        raise Exception(f"The config file '{fname}' doesn't exists!")
 
     def add(section, option, value):
         if section == "Base":
             if option in ("imagedir", "outputfile"):
                 if not value:
-                    raise Exception("Option '{}' is empty!".format(option))
+                    raise Exception(f"Option '{option}' is empty!")
                 value = os.path.normpath(os.path.join(base_dir, value))
             elif option == "imagepattern":
                 value = value.split(";")

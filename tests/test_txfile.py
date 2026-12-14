@@ -46,11 +46,11 @@ class ToolDbTests(unittest.TestCase):
 
     def make_txf(self, name, db_name=None, typ="Tool"):
         lines = [
-            "* Tebis {} Exchange Format".format(typ),
+            f"* Tebis {typ} Exchange Format",
             "Version              : 2.3",
         ]
         if db_name:
-            lines.append("ExportFileName       : '{}'".format(db_name))
+            lines.append(f"ExportFileName       : '{db_name}'")
             lines.append("ExportFileUUID       : '1234'")
         with open(self.path(name), "w", encoding=txfile.ENCODING) as f:
             f.write("\n".join(lines) + "\n")

@@ -812,7 +812,7 @@ class PathDialog(wx.Dialog):
             if len(names) == 1:
                 self.SetFilename(names[0])
             elif names:
-                self.SetFilename(" ".join('"{}"'.format(n) for n in names))
+                self.SetFilename(" ".join(f'"{n}"' for n in names))
         self.last_cache_selection = sel
 
     def __list1_activate(self, evt):
@@ -1250,7 +1250,7 @@ class PathDialog(wx.Dialog):
     def get_link_tooltip(self, index):
         """Return the tool tip of the link: its origin and its kind"""
         origin = self.links[index][1]
-        return "{}\n{}".format(origin, linkdialog.describe(origin))
+        return f"{origin}\n{linkdialog.describe(origin)}"
 
     def open_link(self, index):
         """
@@ -1456,10 +1456,7 @@ class PathDialog(wx.Dialog):
         if (
             info.attr_bit & stat.FILE_ATTRIBUTE_SYSTEM
             and not self.opt["show_system_files"]
-        ):
-            return False
-        # Proof hidden objects
-        elif (
+        ) or (
             info.attr_bit & stat.FILE_ATTRIBUTE_HIDDEN
             and not self.opt["show_hidden_files"]
         ):
@@ -1488,7 +1485,7 @@ class PathDialog(wx.Dialog):
         counter = 1
         while os.path.exists(os.path.join(self.cur_dir, folder)):
             counter += 1
-            folder = "{} ({})".format(name, counter)
+            folder = f"{name} ({counter})"
         newpath = os.path.join(self.cur_dir, folder)
         try:
             os.mkdir(newpath)

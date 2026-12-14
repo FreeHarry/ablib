@@ -170,7 +170,7 @@ class CheckDialog(wx.Dialog):
     def set_check_box_text(self):
         all_items = self.choices_len
         sel_items = len(self.lcb1.GetCheckedStrings())
-        self.cb1.SetLabel("{}|{}".format(sel_items, all_items))
+        self.cb1.SetLabel(f"{sel_items}|{all_items}")
         self.Layout()
 
     # ========== #

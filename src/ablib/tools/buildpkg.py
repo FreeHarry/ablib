@@ -41,10 +41,9 @@ import typing as t
 from contextlib import contextmanager
 from pathlib import Path
 
-from build import ProjectBuilder
-
 import ablib
 from ablib.tools import builddoc
+from build import ProjectBuilder
 
 HERE = Path(__file__).resolve().parent
 OUTPUT_PATH = Path("dist-pkg")
@@ -233,7 +232,7 @@ def build_source_pkg(project_path: Path, output_path: Path) -> None:
     print("Build sdist and wheel packages...")
     tomlfile = Path(project_path, PYPROJECT_TOML)
     if not tomlfile.exists():
-        print("No '{}' found!".format(PYPROJECT_TOML))
+        print(f"No '{PYPROJECT_TOML}' found!")
         return
 
     # Remove the 'egg-info' folder before build, to ensure having an up-to-date
@@ -259,7 +258,7 @@ def build_winnt_pkg(
     print("Build winnt packages...")
     setup_nt_path = Path(project_path, SETUP_NT_PY)
     if not setup_nt_path.exists():
-        print("No '{}' found!".format(SETUP_NT_PY))
+        print(f"No '{SETUP_NT_PY}' found!")
         return
 
     with perform_dist(project_path):
@@ -321,7 +320,7 @@ def build_doc(project_path: Path, fresh: bool = False) -> None:
     print("Build documentation...")
     make_py = Path(project_path, DOCS_MAKE_PY)
     if not make_py.exists():
-        print("No '{}' found!".format(DOCS_MAKE_PY))
+        print(f"No '{DOCS_MAKE_PY}' found!")
         return
 
     if fresh:
@@ -334,7 +333,7 @@ def clean_doc(project_path: Path) -> None:
     print("Clean documentation build directory...")
     make_py = Path(project_path, DOCS_MAKE_PY)
     if not make_py.exists():
-        print("No '{}' found!".format(DOCS_MAKE_PY))
+        print(f"No '{DOCS_MAKE_PY}' found!")
         return
 
     builddoc.build(*(make_py, "clean"))
@@ -352,7 +351,7 @@ def copy_doc(
     print(f"Copy documentation based on type pattern '{doc_type_pattern}'...")
     make_py = Path(project_path, DOCS_MAKE_PY)
     if not make_py.exists():
-        print("No '{}' found!".format(DOCS_MAKE_PY))
+        print(f"No '{DOCS_MAKE_PY}' found!")
         return
 
     doc_config = read_doc_config(make_py)

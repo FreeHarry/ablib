@@ -96,7 +96,7 @@ class PopupPathlist(wx.Dialog):
         self.capturemouse = False
 
         # Listbox
-        items = ["{}:  {}".format(i, p) for i, p in enumerate(self.paths)]
+        items = [f"{i}:  {p}" for i, p in enumerate(self.paths)]
         self.lb = wx.ListBox(self, -1, choices=items, style=wx.LB_HSCROLL)
         x, y = parent.GetScreenPosition()
         w, h = parent.GetSize()

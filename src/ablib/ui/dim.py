@@ -203,11 +203,12 @@ class Dimension(dict):
 
         rw = rect.width * ratio * 0.01
         rh = rect.height * ratio * 0.01
-        if rect.x + rw < area.x or rect.y < area.y:
-            return False
-        elif rect.x + rect.width - rw > area.x + area.width:
-            return False
-        elif rect.y + rect.height - rh > area.y + area.height:
+        if (
+            rect.x + rw < area.x
+            or rect.y < area.y
+            or rect.x + rect.width - rw > area.x + area.width
+            or rect.y + rect.height - rh > area.y + area.height
+        ):
             return False
         return True
 

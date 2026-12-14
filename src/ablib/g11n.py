@@ -101,7 +101,7 @@ def get_languages_from_file(path, default=[], sep=";"):
     given default languages.
     """
     try:
-        with open(path, "r", encoding="utf-8") as f:
+        with open(path, encoding="utf-8") as f:
             languages = [ln.strip() for ln in f.read().split(sep) if ln.strip()]
     except OSError:
         languages = []

@@ -106,7 +106,7 @@ class FindService:
         if not finddata.match_case:
             flags = re.IGNORECASE
         if finddata.match_whole_word:
-            pattern = r"\b{}\b".format(pattern)
+            pattern = rf"\b{pattern}\b"
 
         # Encode the pattern if an encoding was given
         if encoding:
@@ -309,7 +309,7 @@ class FindData:
 
     def get_find_string(self, default=""):
         """Returns the first string from the find history or default"""
-        return self.find_strings and self.find_strings[0] or default
+        return (self.find_strings and self.find_strings[0]) or default
 
     def get_find_strings(self):
         """Returns the complete find string history"""
@@ -317,7 +317,7 @@ class FindData:
 
     def get_replace_string(self, default=""):
         """Returns the first string from the replace history or default"""
-        return self.repl_strings and self.repl_strings[0] or default
+        return (self.repl_strings and self.repl_strings[0]) or default
 
     def get_replace_strings(self):
         """Returns the complete replace string history"""

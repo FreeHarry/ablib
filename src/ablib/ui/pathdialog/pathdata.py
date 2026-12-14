@@ -275,12 +275,12 @@ class DriveInfo:
             self.tsize_i, self.fsize_i = usage.total, usage.free
             self.asize_i = self.tsize_i - self.fsize_i
             volume = ospath.get_volume_name(self.path)
-            self.base = "{} ({})".format(self.path, volume)
+            self.base = f"{self.path} ({volume})"
             self.tsize = ospath.ab(self.tsize_i)
             self.fsize = ospath.ab(self.fsize_i)
             self.asize = ospath.ab(self.asize_i)
         else:
-            self.base = "{} ()".format(self.path)
+            self.base = f"{self.path} ()"
             self.fsize_i, self.tsize_i, self.asize_i = 0, 0, 0
             self.fsize, self.tsize, self.asize = "", "", ""
 

@@ -146,9 +146,7 @@ class ScrolledMessageDialog(wx.Dialog):
             self.textview = webview.WebView.New(self)
             self.textview.SetPage(message, "")
         else:
-            raise Exception(
-                "message mode '{}' not supported".format(self.msgmode)
-            )
+            raise Exception(f"message mode '{self.msgmode}' not supported")
 
         # Buttons
         self.toggle_view_pos_btn = wx.Button(self, -1, style=wx.BU_EXACTFIT)
@@ -415,9 +413,7 @@ class ScrolledMessageDialog(wx.Dialog):
             return self.textview.GetValue()
         elif self.msgmode == "STC":
             return self.textview.GetText()
-        elif self.msgmode == "HTML":
-            return self.message
-        elif self.msgmode == "WEBVIEW":
+        elif self.msgmode == "HTML" or self.msgmode == "WEBVIEW":
             return self.message
 
     def extra(self, evt):

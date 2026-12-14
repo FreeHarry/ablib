@@ -141,7 +141,7 @@ class ListBox(wx.Dialog):
         """Check mouse wheel, to allow scrolling also from search control"""
         rotation = evt.GetWheelRotation()
         lines = evt.GetLinesPerAction()
-        self.lb.ScrollLines(rotation > 0 and -lines or lines)
+        self.lb.ScrollLines((rotation > 0 and -lines) or lines)
         evt.Skip()
 
     def mouse_capture_lost(self, evt):

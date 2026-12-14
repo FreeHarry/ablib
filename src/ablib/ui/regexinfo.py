@@ -337,6 +337,6 @@ def get_re_info():
         color = wx.SystemSettings.GetColour(idn)
         colors[key] = color.GetAsString(wx.C2S_HTML_SYNTAX)[:7]
     font = wx.SystemSettings.GetFont(wx.SYS_DEFAULT_GUI_FONT)
-    colors["font"] = "'{}', sans-serif".format(font.GetFaceName())
+    colors["font"] = f"'{font.GetFaceName()}', sans-serif"
     colors["size"] = font.GetFractionalPointSize()
     return string.Template(RE_INFO).safe_substitute(colors)

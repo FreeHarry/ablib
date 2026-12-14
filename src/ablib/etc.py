@@ -51,7 +51,7 @@ def timeit_decorator(func):
         start = time.perf_counter()
         result = func(*args, **kwargs)
         runtime = time.perf_counter() - start
-        print("{:2.10f}".format(runtime))
+        print(f"{runtime:2.10f}")
         return result
 
     return wrapper
@@ -182,7 +182,7 @@ def splitcsv(s, delmiter=";", quotechar='"', fillchars=" "):
     fillchars = leading and trailing characters, that should be removed.
                 defaults is ' '
     """
-    pattern = "[{}][{}]*[{}]".format(quotechar, fillchars, delmiter)
+    pattern = f"[{quotechar}][{fillchars}]*[{delmiter}]"
     values = []
     s += delmiter
     while s:
@@ -217,7 +217,7 @@ def getweekdays(y, w):
     weekdays = []
     for day in range(-15, 15, 1):
         day = datetime.date(y, 1, 1) + datetime.timedelta(w * 7 + day)
-        if day.isocalendar()[1] == w or weekdays and len(weekdays) < 7:
+        if day.isocalendar()[1] == w or (weekdays and len(weekdays) < 7):
             weekdays.append(day.timetuple())
             if len(weekdays) == 7:
                 break
@@ -311,7 +311,7 @@ def encode_number(
     elif len(basetable) < 2:
         raise ArithmeticError("basetable must be minimum two chars long")
 
-    op = number < 0 and negative_number_sign or ""
+    op = (number < 0 and negative_number_sign) or ""
     codestr = ""
     while number:
         number, mod = divmod(abs(number), len(basetable))
@@ -339,7 +339,7 @@ def decode_number(
             len(basetable) ** (len(codestr) - 1)
         )
         codestr = codestr[1:]
-    return op and number or -number
+    return (op and number) or -number
 
 
 def escape_replstr(replstr):
@@ -546,9 +546,7 @@ class Config:
                 try:
                     self.__add(section.strip(), option.strip(), value.strip())
                 except Exception as err:
-                    msg = "Invalid value in option {}.{} -> {}".format(
-                        section, option, err
-                    )
+                    msg = f"Invalid value in option {section}.{option} -> {err}"
                     try:
                         raise ConfigValueError(msg)
                     except Exception as err:

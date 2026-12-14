@@ -198,9 +198,9 @@ class Statusbar(wx.StatusBar):
         """
         fields = self.GetFieldsCount() - (1 if self.state_panel else 0)
         if field in self.children:
-            raise StatusbarError("field '{}' has already a child".format(field))
+            raise StatusbarError(f"field '{field}' has already a child")
         elif field < 0 or field >= fields:
-            raise StatusbarError("invalid field index {}".format(field))
+            raise StatusbarError(f"invalid field index {field}")
         self.children[field] = child
         wx.CallAfter(self.reposition)
         return child
@@ -209,7 +209,7 @@ class Statusbar(wx.StatusBar):
         """Get the child from the given field"""
         child = self.children.get(field)
         if not child:
-            raise StatusbarError("field '{}' hasn't a child".format(field))
+            raise StatusbarError(f"field '{field}' hasn't a child")
         return child
 
     def get_child_to_point(self, point):
