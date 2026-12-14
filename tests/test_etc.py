@@ -39,6 +39,13 @@ class BaseTests(unittest.TestCase):
         func = etc.ffunc(lambda *a, **kw: (a, kw), 1, x=1)
         self.assertEqual(func("evt", x=2), ((1,), {"x": 1}))
 
+    def test_read_text_compat(self):
+        path = CACHE_DIR / "compat.txt"
+        path.write_text("Größe", encoding="utf-8")
+        self.assertEqual(etc.read_text_compat(path), "Größe")
+        path.write_text("Größe", encoding=etc.WIN_ENCODING)
+        self.assertEqual(etc.read_text_compat(path), "Größe")
+
 
 # ============================================================================ #
 

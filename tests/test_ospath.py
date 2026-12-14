@@ -60,7 +60,7 @@ class PatternTests(unittest.TestCase):
         cls.root = CACHE_DIR / "dirs2pattern"
         for name in ("[old]", "o", "abc", "axc", "abc/sub"):
             (cls.root / name).mkdir(parents=True, exist_ok=True)
-        (cls.root / "file.txt").write_text("")
+        (cls.root / "file.txt").write_text("", encoding="utf-8")
 
     def dirs(self, pattern):
         found = ospath.get_dirs2pattern(str(self.root / pattern))

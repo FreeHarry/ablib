@@ -22,9 +22,9 @@ class BaseTests(wtc.WidgetTestCase):
     def test_pathdialog(self):
         testdir = CACHE_DIR / "pathdialog"
         (testdir / "subdir").mkdir(parents=True, exist_ok=True)
-        (testdir / "file.txt").write_text("test")
-        (testdir / "file.csv").write_text("test")
-        (testdir / ".hidden").write_text("test")
+        (testdir / "file.txt").write_text("test", encoding="utf-8")
+        (testdir / "file.csv").write_text("test", encoding="utf-8")
+        (testdir / ".hidden").write_text("test", encoding="utf-8")
 
         config = {}
         dlg = pathdialog.PathDialog(
@@ -56,14 +56,14 @@ class BaseTests(wtc.WidgetTestCase):
     def test_rename_no_overwrite(self):
         testdir = CACHE_DIR / "pathdialog_rename"
         testdir.mkdir(parents=True, exist_ok=True)
-        (testdir / "a.txt").write_text("a")
-        (testdir / "b.txt").write_text("b")
+        (testdir / "a.txt").write_text("a", encoding="utf-8")
+        (testdir / "b.txt").write_text("b", encoding="utf-8")
         buf = pathdata.DataBuffer()
         info = pathdata.PathInfo.from_path(str(testdir / "a.txt"), buf)
         self.assertTrue(info.rename("b.txt"))  # error message
-        self.assertEqual((testdir / "b.txt").read_text(), "b")
+        self.assertEqual((testdir / "b.txt").read_text(encoding="utf-8"), "b")
         self.assertIsNone(info.rename("c.txt"))
-        self.assertEqual((testdir / "c.txt").read_text(), "a")
+        self.assertEqual((testdir / "c.txt").read_text(encoding="utf-8"), "a")
         (testdir / "b.txt").unlink()
         (testdir / "c.txt").unlink()
 
@@ -116,7 +116,7 @@ class BaseTests(wtc.WidgetTestCase):
     def test_create_and_open_links(self):
         testdir = CACHE_DIR / "pathdialog_links"
         (testdir / "sub").mkdir(parents=True, exist_ok=True)
-        (testdir / "file.txt").write_text("test")
+        (testdir / "file.txt").write_text("test", encoding="utf-8")
         dlg = pathdialog.PathDialog(
             self.frame,
             defaultDir=str(testdir),
@@ -181,8 +181,8 @@ class BaseTests(wtc.WidgetTestCase):
     def test_file_dialog_interface(self):
         testdir = CACHE_DIR / "pathdialog_interface"
         testdir.mkdir(parents=True, exist_ok=True)
-        (testdir / "file.txt").write_text("test")
-        (testdir / "file.csv").write_text("test")
+        (testdir / "file.txt").write_text("test", encoding="utf-8")
+        (testdir / "file.csv").write_text("test", encoding="utf-8")
         dlg = pathdialog.PathDialog(
             self.frame,
             defaultDir=str(testdir),
@@ -208,7 +208,7 @@ class BaseTests(wtc.WidgetTestCase):
     def test_view_styles(self):
         testdir = CACHE_DIR / "pathdialog_views"
         testdir.mkdir(parents=True, exist_ok=True)
-        (testdir / "file.txt").write_text("test")
+        (testdir / "file.txt").write_text("test", encoding="utf-8")
         for style in (wx.LC_ICON, wx.LC_LIST, wx.LC_REPORT):
             config = {"view_style": style}
             dlg = pathdialog.PathDialog(
@@ -239,7 +239,7 @@ class BaseTests(wtc.WidgetTestCase):
         testdir = CACHE_DIR / "pathdialog_list"
         testdir.mkdir(parents=True, exist_ok=True)
         for name in ("a.txt", "b.txt", "c.txt"):
-            (testdir / name).write_text(name)
+            (testdir / name).write_text(name, encoding="utf-8")
         dlg = pathdialog.PathDialog(
             self.frame,
             defaultDir=str(testdir),

@@ -49,14 +49,14 @@ TEBIS_DEFAULT_CONFIG = {
 def detect_encoding(fname):
     """
     Detect and return the correct encoding for Tebis config files. It checks to
-    the encoding 'utf-8-sig' (uft-8 with BOM) and returns it. Otherwise `None `
-    is returned, which stands for the platform dependent default encoding.
+    the encoding 'utf-8-sig' (uft-8 with BOM) and returns it. Otherwise the
+    Windows encoding is returned.
 
     The reason is, because since Tebis V4.1 the used encoding for some Tebis
     config files seems to be 'utf-8-sig', whereas it is for previous versions
-    the platform dependent default encoding.
+    the Windows encoding.
     """
-    encoding = None
+    encoding = ablib.etc.WIN_ENCODING
     if os.path.exists(fname):
         with open(fname, "rb") as f:
             if f.read(3) == codecs.BOM_UTF8:

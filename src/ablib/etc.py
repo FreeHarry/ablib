@@ -19,6 +19,7 @@ import time
 from pathlib import Path
 
 CFGFILE_ENCODING = "utf-8"
+WIN_ENCODING = "cp1252"
 
 # ============================================================================ #
 
@@ -363,6 +364,17 @@ def escape_replstr(replstr):
         group_tolerant_replstr += escaped_replstr[pos:start] + group
         pos = end
     return group_tolerant_replstr
+
+
+def read_text_compat(path):
+    """
+    Read a text file as utf-8 and fall back to the Windows encoding for files
+    written before with the platform default encoding.
+    """
+    try:
+        return Path(path).read_text(encoding="utf-8")
+    except UnicodeDecodeError:
+        return Path(path).read_text(encoding=WIN_ENCODING)
 
 
 # ============================================================================#
