@@ -84,7 +84,7 @@ def trimpath(path, maxlen=50, sep=os.sep):
     the drive is always kept!
     path = the pathname string
     maxlen = the maximal length
-    sep = a path seperator
+    sep = a path separator
     """
     if len(path) > maxlen:
         drive, path = os.path.splitdrive(path)
@@ -188,7 +188,7 @@ def fnform(name, mode, dstdir="", repl=None):
     elif mode == 2:
         pass
     elif isinstance(mode, str):  # mode is a path!
-        # Try to make name relativ to mode
+        # Try to make name relative to mode
         if os.path.normcase(name).startswith(os.path.normcase(mode)):
             name = os.path.relpath(name, mode)
     else:
@@ -1111,7 +1111,7 @@ class FileCache:
 
     def add(self, path):
         """
-        Add the given ``path`` to the cache directory if one is definied and
+        Add the given ``path`` to the cache directory if one is defined and
         update the internal file state cache. OSErrors are silently ignored.
         """
         src = path

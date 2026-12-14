@@ -580,7 +580,7 @@ class VListCtrl(wx.ListCtrl):
     def select_by_function(self, test_func, mode=True):
         """
         Select items by the given function. The function takes the data object
-        as first argument and selects the corrosponding item if the function
+        as first argument and selects the corresponding item if the function
         returns True.
         """
         mode = mode and LIST_STATE_SELFOC

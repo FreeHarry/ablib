@@ -4,7 +4,7 @@
 # ============================================================================ #
 
 """
-Shows messages in a srolled message dialog. Currently there are four types
+Shows messages in a scrolled message dialog. Currently there are four types
 of text views possible: TEXT, STC, HTML, WEBVIEW
 """
 
@@ -208,7 +208,7 @@ class ScrolledMessageDialog(wx.Dialog):
         return self.textview
 
     def get_best_width_to_text(self, minwidth=100, maxwidth=1000):
-        """Get the best ctrl width of the view in releation to the text"""
+        """Get the best ctrl width of the view in relation to the text"""
         if self.msgmode not in ("HTML", "WEBVIEW"):
             width = 0
             if self.message:
@@ -224,7 +224,7 @@ class ScrolledMessageDialog(wx.Dialog):
         return self.textview.GetSize()[0]
 
     def set_best_size_to_text(self, minwidth=100, maxwidth=1000, height=None):
-        """Set the best ctrl size of the view in releation to the text"""
+        """Set the best ctrl size of the view in relation to the text"""
         width = self.get_best_width_to_text(minwidth, maxwidth)
         if height is None:
             height = int(width * 0.66)

@@ -17,12 +17,12 @@ The changelog is also included within the distribution packages.
 
 ### Library
 
-Just use the output packages of the [Automatized Build](#automatized-build) as usual.
+Just use the output packages of the [Automated Build](#automated-build) as usual.
 
 ## Development
 
 Before starting development, checkout the source code from the git-repo and
-create your own dev-branch. Ensure to fullfil the needed
+create your own dev-branch. Ensure to fulfil the needed
 [requirements](#requirements) to develop Assorted Base Library.
 
 ### Requirements
@@ -134,9 +134,9 @@ ruff format .
 echo "[LINT]" && ruff check . --fix; echo "[FORMAT]" && ruff format .
 ```
 
-## Automatized Build
+## Automated Build
 
-Build all distribution packages collectively and automatized in one single step.
+Build all distribution packages collectively and automatically in one single step.
 That is the ...
 - Source- and Wheel packages.
 
@@ -147,7 +147,7 @@ Before start, ensure the [version](#project-metadata-and-versioning) is
 correctly specified, especially if you want to publish the distribution
 collection later.
 
-After all is prepared, run the automatized build with this command:
+After all is prepared, run the automated build with this command:
 
 ```bash
 cd ablib

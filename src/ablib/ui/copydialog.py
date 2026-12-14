@@ -130,7 +130,7 @@ class CopyDialog(wx.Dialog):
         for obj in objects:
             src = os.path.dirname(obj)
             newobj = False
-            # Test, wether sourcedir is destination dir
+            # Test whether sourcedir is destination dir
             if ospath.samepath(src, dst):
                 if move:
                     # Test move objects
@@ -435,7 +435,7 @@ class CopyDialog(wx.Dialog):
             )
             dlg.ShowModal()
 
-        # Remove empty directorys
+        # Remove empty directories
         if move and dirs:
             dirs.reverse()
             for dname in dirs:

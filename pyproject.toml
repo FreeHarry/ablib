@@ -92,7 +92,9 @@ addopts = "-q --strict-markers"
 testpaths = ["tests"]
 
 [tool.codespell]
-skip = "./build,./dist,./docs/build,./uv.lock,*.egg-info,*.po,*.svg,./tests/cache,./tests/resources"
+# Public keyword arguments; renaming would break callers.
+ignore-words-list = "ontop"
+skip ="./build,./dist,./docs/build,./uv.lock,*.egg-info,*.po,*.svg,./tests/cache,./tests/resources"
 
 [tool.coverage.run]
 branch = true

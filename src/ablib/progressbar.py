@@ -229,7 +229,7 @@ class Bar:
         Finalize the progress bar, if it is necessary.
         msg = the finalize message, added to the progressbar. If None, the
               standard 'end' string from the class initialization is used.
-              The message is only outputed, if the progressbar wasn't finalized
+              The message is only output if the progressbar wasn't finalized
               already.
         """
         self.nlev = self.cval  # equalize, because next step can't be triggered!
@@ -286,7 +286,7 @@ class GuiBar(Bar):
 
     def set_wxgauge(self, guibar):
         """
-        Set and initialize a wx.Gauge bar at once. The wx modul have to be
+        Set and initialize a wx.Gauge bar at once. The wx module has to be
         loaded in one of the parent modules!
         guibar = the wx.Gauge window
         """

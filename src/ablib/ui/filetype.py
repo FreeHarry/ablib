@@ -128,7 +128,7 @@ class FileTyp:
         """
         Return the icon from path.
         path = path to icon (also can be => path;iconnumber)
-        w = widht
+        w = width
         h = height
         """
         testpath = os.path.expandvars(path.split(";")[0])
@@ -158,7 +158,7 @@ class FileTyp:
         Add an icon to another icon; combine these.
         icon1 = first icon
         icon2 = second icon
-        w = widht
+        w = width
         h = height
         """
         # Convert icon1 to bitmap 1

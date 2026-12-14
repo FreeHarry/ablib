@@ -156,7 +156,7 @@ class ListBox(wx.Dialog):
         evt.Skip()
 
     def list_box(self, evt):
-        """Get the choosen pathstring and close the popuplist"""
+        """Get the chosen pathstring and close the popuplist"""
         self.choice = self.lb.GetSelection()
         self.__close_dialog(int(self.choice > -1))
         evt.Skip()

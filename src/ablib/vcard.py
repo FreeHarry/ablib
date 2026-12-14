@@ -21,7 +21,7 @@ def join_vcard_files(files, newname, delete_sources=False):
     files =  vCard files
     newname = new vCard name for summary
     delete_sources = if it True, remove all given vCard files and her
-                     parent dirs, if they are emtpy.
+                     parent dirs, if they are empty.
                      If newname in files, this file doesn't removed.
     """
     # Make equal path formatting
@@ -355,7 +355,7 @@ class LimitedVcardReader:
                             continue
                         visitgroups.append(pgroup)
 
-                        # Add x-ablabel to typ paramter; ignore other
+                        # Add x-ablabel to typ parameter; ignore other
                         # property additions at the moment
                         item = groups.get(pgroup, {})
                         label = item.get("X-ABLABEL")
@@ -510,7 +510,7 @@ class LimitedVcardReader:
         Split the property value
         pvalue = property value
         sections = number of maximal sections
-        sep = splitting seperator
+        sep = splitting separator
         """
         values = pvalue.split(sep)
         if sections:

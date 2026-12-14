@@ -251,7 +251,7 @@ class Dimension(dict):
     def get_id2win(self, win):
         """
         Returns a special id for given window. The id is a hash value from
-        the representaion of window and all parent classnames, like a
+        the representation of window and all parent classnames, like a
         pseudo object path.
         win = the registering window
         """

@@ -21,7 +21,7 @@ class ReplDialog(wx.Dialog):
         parent = parent window
         title = dialog title
         size = size for the dialog
-        msg = meassage to show on the textbox
+        msg = message to show on the textbox
         buttontext = list with four strings to set the button texts
         """
         super().__init__(

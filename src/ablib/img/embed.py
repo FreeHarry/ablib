@@ -290,7 +290,7 @@ def extract_images_from_zipfile(names, outputdir, zipsource, initialroot=""):
         for path in names:
             archivroot = os.path.join(initialroot, path)
             if "\\" in archivroot:
-                archivroot = archivroot.replace("\\", "/")  # convert backslashs
+                archivroot = archivroot.replace("\\", "/")
             try:
                 imgpath = os.path.join(outputdir, path)
                 imgdir = os.path.dirname(imgpath)
@@ -326,7 +326,7 @@ def build_image_db(paths, initialroot, outputfile, append=False, ign_fext=True):
     """
     Creates a pyfile with embedded images.
     paths = list of images
-    initialroot = image name will set relativ to initialroot
+    initialroot = image name will set relative to initialroot
     outputfile = name of the python outputfile
     append = ifTrue, append new images to (possibly) existing pyfile
     ign_fext = ignore file extension in image names
@@ -374,7 +374,7 @@ def build_image_db(paths, initialroot, outputfile, append=False, ign_fext=True):
             # Build image name
             imgname = scr_paths[subpath]
             if "\\" in imgname:
-                imgname = imgname.replace("\\", "/")  # convert backslashs
+                imgname = imgname.replace("\\", "/")  # convert backslashes
             if ign_fext:
                 imgname = os.path.splitext(imgname)[0]
             imgname = f'    r"{imgname}"'

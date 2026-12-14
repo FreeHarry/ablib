@@ -64,7 +64,7 @@ TOOL_DB_SEARCH = os.path.join(
 
 # Available close part types
 # Info: That can't handle via version string, because version is not a valid
-# info to determine part endings. Therfore we must handle that via this id.
+# info to determine part endings. Therefore we must handle that via this id.
 CLOSE_PART_TYP_T3_4 = 1  # => "End '"
 CLOSE_PART_TYP_T3_5 = 2  # => "End            : 'VALUE'"
 
@@ -174,7 +174,7 @@ def get_part_end(obj_or_name, close_part_typ, lform=None):
 def unquote_url_id(s, encoding=ENCODING):
     """
     Replace "%xx" escapes by their single-character equivalent
-    encoding = encoding of the quoted sring; default is cp1252 for txf-files
+    encoding = encoding of the quoted string; default is cp1252 for txf-files
     """
     return urllib.parse.unquote(s, encoding=encoding)
 
@@ -182,7 +182,7 @@ def unquote_url_id(s, encoding=ENCODING):
 def quote_url_id(s, encoding=ENCODING):
     """
     Replace special characters in string using the "%xx" escape
-    encoding = encoding of the quoted sring; default is cp1252 for txf-files
+    encoding = encoding of the quoted string; default is cp1252 for txf-files
     """
     return urllib.parse.quote(s, encoding=encoding)
 
@@ -441,7 +441,7 @@ class BaseData:
         else:
             child.name = name
             if not child.getsortid() + 1:
-                # Set sort id automatical, ifdefault
+                # Set sort id automatically, if default
                 child.setsortid(len(self.children))
             self.children[keyname] = child
         return self.getchild(keyname)
@@ -486,7 +486,7 @@ class SubPart(BaseData):
         super().__init__(typ, name, desc)
 
     def getsubparts(self):
-        """Return always a empty list; because SubPart havn't subparts self"""
+        """Return always an empty list; a SubPart has no subparts itself."""
         return []
 
 
@@ -503,7 +503,7 @@ class Part(BaseData):
 
     def addsubpart(self, subpart):
         """Adds a subpart object to this object"""
-        subpart.setsortid(len(self.subparts))  # set sort id automatical
+        subpart.setsortid(len(self.subparts))  # set sort id automatically
         self.subparts.append(subpart)
 
     def hassubparts(self):
@@ -855,7 +855,7 @@ class TxfFile:
         if isinstance(obj, TxfFile):
             fname = self.fname  # save fname
             self.__dict__.update(obj.__dict__)
-            self.fname = fname  # set old fname; be not reseted with update
+            self.fname = fname  # set old fname; not reset by update
 
     def read(self, progressfunc=None):
         """
@@ -934,7 +934,7 @@ class TxfFile:
                 keypath and keypath.pop()
                 bundle = None
 
-            # Bundling is only allowed, if no other object is activ!
+            # Bundling is only allowed, if no other object is active!
             elif (
                 bundle is None
                 and not pdata

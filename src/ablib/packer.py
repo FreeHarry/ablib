@@ -8,7 +8,7 @@ A python packer extension to handle zipfiles with callback functionality and
 support the setting of the compress level.
 """
 
-# Moduls
+# Modules
 import os
 import time
 import zipfile
@@ -66,7 +66,7 @@ class IOAgent:
 
 class ZipFile(zipfile.ZipFile):
     """
-    Extension to the default python zipfile modul.
+    Extension to the default Python zipfile module.
     Adds possibility to
         - change compression level
         - allow (de)compressing with a callback function
@@ -94,7 +94,7 @@ class ZipFile(zipfile.ZipFile):
         elif level == 0:
             return zipfile.ZIP_STORED
         else:
-            raise ValueError("compression level must be beetween 0-9")
+            raise ValueError("compression level must be between 0-9")
 
     # ========== #
 

@@ -149,7 +149,7 @@ class FindService:
         self, text, finddata, start_loc, show_msg=True, encoding="utf-8"
     ):
         """
-        Exceute finding in text to the given finddata and return an instance
+        Execute finding in text to the given finddata and return an instance
         of FindObj().
         text = the text for finding. If given as bytes encoding is used.
         finddata = the finddata instance
@@ -254,7 +254,7 @@ class FindObj:
 
     def expand(self, template, encoding="utf-8"):
         """
-        Similiar to match.expand in python's re module. If the regular
+        Similar to match.expand in python's re module. If the regular
         expression pattern is bytes the given encoding is used at expanding.
         """
         if not self.finddata.match_regular_expr or not self.regex.groups:
@@ -366,7 +366,7 @@ class FindReplaceDialog(wx.Dialog):
         """
         Opens the find replace dialog.
         parent = the parent window
-        finddata = the finddata instace
+        finddata = the finddata instance
         replace = if True opens the replace panel right away
         insel = if True, show the 'count/replace in selection' option
         title = the window title

@@ -233,7 +233,7 @@ class TransformTable:
 class DataTransformer:
     def __init__(self, ttable=None):
         """
-        This class manage the tranforming between the python and json format
+        This class manages the transformation between the python and json format
         regarding to the given transform table.
         ttable = the transform table; if None the default table is used
         """

@@ -155,7 +155,7 @@ class Stc(stc.StyledTextCtrl):
     # ========== #
 
     def show_popup(self, evt):
-        # Set carret to popup menu position, if no selection
+        # Set caret to popup menu position, if no selection
         if not self.get_selection_length():
             pos = self.PositionFromPoint(evt.GetPosition())
             self.SetSelection(pos, pos)
@@ -444,9 +444,9 @@ class Stc(stc.StyledTextCtrl):
                 self.IndicatorClearRange(0, cur_text_lenght)
             else:
                 # Reset indicators only in affected text
-                for pos, lenght in self.indicators[indic][1:]:
+                for pos, length in self.indicators[indic][1:]:
                     self.SetIndicatorCurrent(INDIC_SMART_HIGHLIGHT)
-                    self.IndicatorClearRange(pos, lenght)
+                    self.IndicatorClearRange(pos, length)
 
             del self.indicators[indic]
 
@@ -647,7 +647,7 @@ class Stc(stc.StyledTextCtrl):
         self.EndUndoAction()
 
     def fold_all(self):
-        """Expand/close all foldes"""
+        """Expand/close all folds"""
         line_count = self.GetLineCount()
         expanding = True
 
@@ -796,7 +796,7 @@ class Stc(stc.StyledTextCtrl):
                             fmt = b"%%.%if" % (len(bytstr) - dpos - 1)
                     return fmt % float(eval(bytstr + op))
             except Exception:
-                # Do nothing if any error occured
+                # Do nothing if any error occurred
                 return bytstr
 
         ###
@@ -833,7 +833,7 @@ class Stc(stc.StyledTextCtrl):
             endpos -= blockstart
             text = self.GetSelectedTextRaw()
 
-        # Search first occurence
+        # Search first occurrence
         match = regex.search(text, startpos, endpos)
         if not match:
             return

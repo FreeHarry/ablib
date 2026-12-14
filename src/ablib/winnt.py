@@ -171,7 +171,7 @@ def __open_clibbrd(flush=False):
     Open the clipboard. If it works, return True else False.
     flush = if True, empties the clipboard after open it
     """
-    for i in range(10):  # trys it 10 times to open if it failed!
+    for i in range(10):  # tries it 10 times to open if it failed!
         try:
             win32clipboard.OpenClipboard()
             if flush:
@@ -249,7 +249,7 @@ def del2recycler(*paths, **kwargs):
     """
     Delete files/dirs to recycler with the win32 recycle method.
     paths = pathnames as arguments
-    allowundo = allow undo; the pahts are deleting to the win32 recycler
+    allowundo = allow undo; the paths are moved to the win32 recycler
     silent = delete without user query
     window = the current window or None
     """

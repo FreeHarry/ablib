@@ -44,7 +44,7 @@ class BusyWindow(wx.Dialog):
         blocking = if blocking is True shows the window modal, else not
         close_on_loosing_focus = close window immediately, if it loose her
                                  focus
-        border = border size arround the text
+        border = border size around the text
         pos = shows the window at the given position
         transparency = None or an alpha value between 0..255
         """
@@ -103,7 +103,7 @@ class BusyWindow(wx.Dialog):
         evt.Skip()
 
     def __yield(self):
-        """Do savely control pending messages in the windowing system"""
+        """Do safely control pending messages in the windowing system"""
         try:
             wx.GetApp().SafeYield(None, onlyIfNeeded=True)
         except Exception as err:
@@ -112,7 +112,7 @@ class BusyWindow(wx.Dialog):
     def __close_window(self):
         """
         Close the window at timeout, if that was given and not close on
-        loosing focus
+        losing focus
         """
         remain, interval = (self.timeout or float("inf")), 0.5
         while not self.__close and remain > 0:
