@@ -188,6 +188,8 @@ def test_state_images(lst, monkeypatch):
 
 
 def test_auto_resize(lst):
+    # Header autosize width differs between wx versions.
+    lst.SetColumnWidth(1, 50)
     lst.set_auto_resize_columns()
     assert lst.auto_resize_cols == []
     lst.set_auto_resize_columns(0, -1, 2)

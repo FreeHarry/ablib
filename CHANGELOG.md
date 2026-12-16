@@ -61,6 +61,8 @@ this file.
   grouped first; those of `txfile` start with `__`.
 - `buildpkg`: the winnt build needs cx_Freeze ≥ 8.6, which adds the project
   metadata itself; no temporary `metadata` folder on `PYTHONPATH`.
+- Dependencies need at least their current versions (e.g. `setuptools>=84.2.1`,
+  `wxpython>=4.4.0`).
 
 ### Fixed
 - Untranslated texts in the `ui.stc` context menu and digits dialog and in
