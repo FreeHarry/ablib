@@ -53,7 +53,7 @@ class Console(wx.TextCtrl):
         self.__accept_mouse_input = state
 
     def get_correct_width(self, charsnum=79):
-        """Returns the correct with of window from max charwidht"""
+        """Returns the correct with of window from max char width"""
         x, _y = self.GetTextExtent(charsnum * "=")
         return x
 
@@ -134,5 +134,5 @@ class RedirectTextOut:
             self.write(s)
 
     def flush(self):
-        """Flush the linebuffer of this text out"""
+        """Flush the line buffer of this text out"""
         self.linebuffer = "\r"
