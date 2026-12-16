@@ -59,6 +59,8 @@ this file.
   `ConfigFileError`.
 - Private methods of `txfile`, `ui.stc.Stc` and `ui.statusbar.Statusbar`
   grouped first; those of `txfile` start with `__`.
+- `buildpkg`: the winnt build needs cx_Freeze ≥ 8.6, which adds the project
+  metadata itself; no temporary `metadata` folder on `PYTHONPATH`.
 
 ### Fixed
 - Untranslated texts in the `ui.stc` context menu and digits dialog and in

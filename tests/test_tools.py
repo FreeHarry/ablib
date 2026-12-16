@@ -292,14 +292,6 @@ def test_build_source_pkg(project, runs, tmp_path, capsys):
     assert len(runs) == 1
 
 
-class FakeProjectBuilder:
-    def __init__(self, path, python):
-        self.path = path
-
-    def metadata_path(self, path):
-        path.mkdir(parents=True)
-
-
 def test_build_winnt_pkg_only_on_windows(project, runs, tmp_path, capsys):
     buildpkg.build_winnt_pkg(project, tmp_path / "out")
     assert runs == []
@@ -308,16 +300,14 @@ def test_build_winnt_pkg_only_on_windows(project, runs, tmp_path, capsys):
 
 def test_build_winnt_pkg(project, runs, tmp_path, monkeypatch, capsys):
     monkeypatch.setattr(buildpkg, "IS_WINNT", True)
-    monkeypatch.setattr(buildpkg, "ProjectBuilder", FakeProjectBuilder)
     output = tmp_path / "out" / "demo-1.0"
     buildpkg.build_winnt_pkg(project, output)
     assert "No 'setup_nt.py' found!" in capsys.readouterr().out
 
     write(project / "setup_nt.py")
-    monkeypatch.setenv("PYTHONPATH", "old")
 
     def cx_freeze(command, kwargs):
-        assert kwargs["env"]["PYTHONPATH"].endswith(os.pathsep + "old")
+        assert "env" not in kwargs
         write(project / "build" / "app.exe")
         write(project / f"build{buildpkg.INSTALLER_MARKER}" / "setup.exe")
 
@@ -330,14 +320,13 @@ def test_build_winnt_pkg(project, runs, tmp_path, monkeypatch, capsys):
         "winnt",
     ]
     assert (output / "winnt" / "app.exe").exists()
+    assert not (output / "metadata").exists()
 
 
 def test_build_winnt_pkg_without_installer(
     project, runs, tmp_path, monkeypatch
 ):
     monkeypatch.setattr(buildpkg, "IS_WINNT", True)
-    monkeypatch.setattr(buildpkg, "ProjectBuilder", FakeProjectBuilder)
-    monkeypatch.delenv("PYTHONPATH", raising=False)
     write(project / "setup_nt.py")
     runs.action = lambda command, kwargs: write(project / "build" / "app.exe")
     buildpkg.build_winnt_pkg(project, tmp_path / "out")

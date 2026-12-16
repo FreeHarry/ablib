@@ -38,7 +38,6 @@ from pathlib import Path
 
 import ablib
 from ablib.tools import builddoc
-from build import ProjectBuilder
 
 HERE = Path(__file__).resolve().parent
 OUTPUT_PATH = Path("dist-pkg")
@@ -259,25 +258,12 @@ def build_winnt_pkg(
         # Subdir 'build' is fixed in 'setup_nt.py' and should not be changed.
         build_dir = Path(project_path, "build")
 
-        print("Ensure metadata is available for the builder...")
-        metadata_path = Path(output_path, "metadata")
-        pbuilder = ProjectBuilder(project_path, sys.executable)
-        pbuilder.metadata_path(metadata_path)
-
-        # We add the metadata folder to the PYTHONPATH, so the builder app can
-        # correctly find it and can add what is needed for the package.
-        env = os.environ.copy()
-        env["PYTHONPATH"] = str(metadata_path) + (
-            os.pathsep + env["PYTHONPATH"] if "PYTHONPATH" in env else ""
-        )
-
+        # cx_Freeze >= 8.6 runs 'egg_info' itself and adds the project's
+        # metadata to the frozen build.
         print("Run build...")
         argv = [sys.executable, setup_nt_path, "build"]
-        proc = subprocess.run(argv, env=env)  # noqa: S603 - the running Python
+        proc = subprocess.run(argv)  # noqa: S603 - the running Python
         proc.check_returncode()
-
-        # Remove the metadata path, since we just need it temporary.
-        remove_path(metadata_path)
 
         # Move build directory to distribution path.
         print()
