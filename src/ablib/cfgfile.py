@@ -15,9 +15,12 @@ import sys
 import tempfile
 import time
 from collections import OrderedDict, UserDict, namedtuple
+from collections.abc import Iterable
 from pathlib import Path
 
 import wx
+
+from ablib.ospath import StrPath
 
 # Data store for holding the values/instructions of a transform table row
 _TransformTableValues = namedtuple(
@@ -29,42 +32,44 @@ _TransformTableValues = namedtuple(
 # Helper function
 
 
-def getwritabledir(dirs, fname=""):
+def getwritabledir(dirs: StrPath | Iterable[StrPath], fname: str = "") -> Path:
     """Return the first writable dir for option files, creating it if needed.
 
-    :param dirs: List of dirs.
+    Without one, the working directory is returned.
+
+    :param dirs: A dir or several dirs.
     :param fname: Optional filename; if given and the file exists, its
         writability is checked.
     """
-    if isinstance(dirs, str):
+    if isinstance(dirs, (str, os.PathLike)):
         dirs = [dirs]
 
-    for dname in dirs:
-        dname = os.path.abspath(dname)
+    for dname in map(Path, dirs):
+        dname = dname.absolute()
         try:
             # Test existing dir
-            if os.path.exists(dname):
-                testpath = os.path.join(dname, fname)
-                if os.path.isfile(testpath):
-                    # Test writablelity of file
-                    os.rename(testpath, testpath)
+            if dname.exists():
+                # Without fname, dname / fname would be dname itself
+                testpath = dname / fname
+                if fname and testpath.is_file():
+                    # Test writability of file
+                    testpath.rename(testpath)
                     if not os.access(testpath, os.W_OK):
                         raise OSError("no write access")
                 else:
-                    # Test writablelity of dir
+                    # Test writability of dir
                     with tempfile.TemporaryFile(dir=dname):
                         pass
             else:
-                # Create new path
-                os.makedirs(dname)
+                dname.mkdir(parents=True)
             return dname
         except OSError:
             continue
 
-    return os.path.abspath(os.getcwd())
+    return Path.cwd()
 
 
-def load_legacy(fname, sep="="):
+def load_legacy(fname: StrPath, sep: str = "=") -> dict:
     """Load a legacy hhlib option file and return its options as dict.
 
     The format is that of the predecessor library hhlib (module
@@ -75,8 +80,7 @@ def load_legacy(fname, sep="="):
     :param fname: File name of the legacy option file.
     :param sep: Separator between key and value.
     """
-    with open(fname, "rb") as fobj:
-        data = fobj.read()
+    data = Path(fname).read_bytes()
     try:
         text = data.decode("utf-8")
     except UnicodeDecodeError:
@@ -316,7 +320,7 @@ class CfgFile(dict):
         super().__init__()
 
         self.fname = fname
-        self.__check_fname_ext(fname)
+        self.__check_fname_ext(self.fname)
 
         self.title = title
         self.save_at_system_exit = save_at_system_exit
@@ -346,22 +350,20 @@ class CfgFile(dict):
         Applies if fname has an extension and only the file without one
         exists. Maybe just temporary!?
         """
-        fname_wo_ext = os.path.splitext(fname)[0]
+        fname_wo_ext = fname.with_suffix("")
         if (
             fname != fname_wo_ext
-            and os.path.exists(fname_wo_ext)
-            and not os.path.exists(fname)
+            and fname_wo_ext.exists()
+            and not fname.exists()
         ):
             with contextlib.suppress(OSError):
-                os.rename(fname_wo_ext, fname)
+                fname_wo_ext.rename(fname)
 
     def __remove_file(self, fname):
         """Remove the given file silently and suppress exceptions"""
-        try:
-            if fname and os.path.exists(fname):
-                os.remove(fname)
-        except OSError:
-            pass
+        if fname:
+            with contextlib.suppress(OSError):
+                Path(fname).unlink(missing_ok=True)
 
     def __warning(self, err, category, details=""):
         """Output an warning to stderr"""
@@ -448,8 +450,8 @@ class CfgFile(dict):
         error = None
         try:
             self.clear()
-            if os.path.exists(self.fname):
-                with open(self.fname, encoding="utf-8-sig") as fobj:
+            if self.fname.exists():
+                with self.fname.open(encoding="utf-8-sig") as fobj:
                     active_group = None
                     gm1, gm2 = self.groupmarker[0], self.groupmarker[-1]
                     for lineno, line in enumerate(fobj):
@@ -512,10 +514,8 @@ class CfgFile(dict):
         error = None
         temp_fname = None
         try:
-            # Create the directory if it doesn't exist
-            fdir = os.path.dirname(self.fname)
-            if fdir and not os.path.exists(fdir):
-                os.makedirs(fdir)
+            fdir = self.fname.parent
+            fdir.mkdir(parents=True, exist_ok=True)
 
             # Save options to file; work with tempfile
             with tempfile.NamedTemporaryFile(
@@ -568,3 +568,12 @@ class CfgFile(dict):
             self.__remove_file(temp_fname)
 
         return error
+
+    @property
+    def fname(self) -> Path:
+        """Return the path of the option file."""
+        return self._fname
+
+    @fname.setter
+    def fname(self, value: StrPath) -> None:
+        self._fname = Path(value)

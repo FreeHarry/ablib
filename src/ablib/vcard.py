@@ -2,9 +2,9 @@
 
 import base64
 import contextlib
-import os
 import quopri
 import re
+from pathlib import Path
 
 
 # Helper functions for vcard files
@@ -18,34 +18,33 @@ def join_vcard_files(files, newname, delete_sources=False):
     :param delete_sources: Remove all given vCard files, and their parent dirs
         if they are empty; newname is never removed.
     """
-    # Make equal path formatting
-    files = [os.path.normcase(os.path.abspath(f)) for f in files]
-    newname = os.path.normcase(os.path.abspath(newname))
+    # Equal paths compare equal; on Windows Path ignores case
+    files = [Path(f).resolve() for f in files]
+    newname = Path(newname).resolve()
 
     # Join files to one
     if newname in files:
         files.remove(newname)
-    elif os.path.exists(newname):
-        os.remove(newname)
-    with open(newname, "ab+") as cfile_obj:
+    else:
+        newname.unlink(missing_ok=True)
+    with newname.open("ab+") as cfile_obj:
         for vcard_file in files:
-            with open(vcard_file, "rb") as vfile_obj:
-                cfile_obj.write(vfile_obj.read())
+            cfile_obj.write(vcard_file.read_bytes())
 
     if delete_sources:
         # Delete files
         dirs = set()
         for f in files:
             try:
-                os.remove(f)
-                dirs.add(os.path.dirname(f))
+                f.unlink()
+                dirs.add(f.parent)
             except OSError:
                 pass
 
         # Delete dirs
         for d in dirs:
             with contextlib.suppress(OSError):
-                os.rmdir(d)
+                d.rmdir()
 
 
 # ============================================================================ #
@@ -299,7 +298,7 @@ class LimitedVcardReader:
         :param fname: Filename.
         """
         version = None
-        with open(fname, "rb") as fobj:
+        with Path(fname).open("rb") as fobj:
             for line in fobj:
                 if line.upper().startswith(b"VERSION:"):
                     version = float(line.split(b":", 1)[1].strip())
@@ -428,7 +427,8 @@ class LimitedVcardReader:
         """Read and import vCard files"""
         self.vcards = []
         for fname in self.files:
-            with open(fname, encoding=self.__estimate_enc(fname)) as fobj:
+            encoding = self.__estimate_enc(fname)
+            with Path(fname).open(encoding=encoding) as fobj:
                 self.vcards.extend(self.__read(fobj))
 
     def __decode(self, pparam, pvalue, version, encoding):

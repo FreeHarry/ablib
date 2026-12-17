@@ -2,6 +2,7 @@
 
 import os
 import sys
+from pathlib import Path
 from typing import Any
 
 import wx
@@ -420,9 +421,10 @@ class ScrolledMessageDialog(wx.Dialog):
         ext = ".txt" if self.msgmode in ("TEXT", "STC") else ".html"
 
         if self.msg_storage:
-            dname, name = os.path.split(self.msg_storage)
+            storage = Path(self.msg_storage)
+            dname, name = str(storage.parent), storage.name
         else:
-            dname, name = os.path.expanduser("~"), "message" + ext
+            dname, name = str(Path.home()), "message" + ext
 
         fdlg = wx.FileDialog(
             self,
@@ -433,10 +435,9 @@ class ScrolledMessageDialog(wx.Dialog):
             style=wx.FD_SAVE | wx.FD_OVERWRITE_PROMPT,
         )
         if fdlg.ShowModal() == wx.ID_OK:
-            path = fdlg.GetPath()
-
-            with open(path, "w", encoding="utf-8") as f:
-                f.write(self.get_modified_message())
+            Path(fdlg.GetPath()).write_text(
+                self.get_modified_message(), encoding="utf-8"
+            )
 
     def commit(self, evt):
         """The function to the ok button"""

@@ -11,6 +11,7 @@ import os
 import shutil
 import stat
 import time
+from pathlib import Path
 
 import wx
 
@@ -127,9 +128,9 @@ class DataBuffer:
         size = tuple(size or self.size)
         ftypes = _ftypes.setdefault(size, {})
 
-        fext = os.path.splitext(path)[1].lower()
+        fext = Path(path).suffix.lower()
         if fext in (".exe", ".scr", ".ico", ospath.LINK_EXT) or not fext:
-            fext = path
+            fext = os.fspath(path)
         if fext not in ftypes:
             bmp, typ = wxbmp.get_file_bitmap_and_type(path, size)
             index = self.get_imglist(size).Add(bmp)
@@ -151,7 +152,7 @@ class PathInfo:
         """
         self.buf = buf
         self.base = name
-        self.path = os.path.join(curdir, name)
+        self.path = Path(curdir, name)
 
         # Dir and File
         self.ctime_sec = getattr(st, "st_birthtime", st.st_ctime)
@@ -176,13 +177,12 @@ class PathInfo:
     @classmethod
     def from_path(cls, path, buf):
         """Create the path info of the given path"""
-        path = os.path.normpath(path)
-        curdir, name = os.path.split(path)
+        path = Path(os.path.normpath(path))
         try:
-            st = os.stat(path)
+            st = path.stat()
         except OSError:
-            st = os.lstat(path)
-        return cls(curdir, name or path, st, buf)
+            st = path.lstat()
+        return cls(path.parent, path.name or str(path), st, buf)
 
     # ========== #
 
@@ -222,18 +222,17 @@ class PathInfo:
 
         :param newbase: New base name.
         """
-        dname = os.path.dirname(self.path)
         if self.objType == OBJ_LINK:
             newbase += ospath.LINK_EXT
-        newpath = os.path.join(dname, newbase)
+        newpath = self.path.parent / newbase
         try:
-            # os.rename replaces an existing file on posix; only a change of
+            # Path.rename replaces an existing file on posix; only a change of
             # the case on a case-insensitive file system is the same object
-            if os.path.lexists(newpath) and not os.path.samestat(
-                os.lstat(self.path), os.lstat(newpath)
+            if newpath.exists(follow_symlinks=False) and not os.path.samestat(
+                self.path.lstat(), newpath.lstat()
             ):
                 return _("The object '{}' already exists!").format(newbase)
-            os.rename(self.path, newpath)
+            self.path.rename(newpath)
         except OSError as err:
             return str(err)
         self.path = newpath
@@ -252,8 +251,10 @@ class DriveInfo:
         :param path: Drive path or mount point.
         :param kind: Drive kind (see ablib.ospath.DRIVE_*).
         """
-        self.path = path
+        self.path = Path(path)
         self.objType = OBJ_DIR
+        # Windows shows 'C:' rather than its root 'C:\'
+        label = self.path.drive or str(self.path)
 
         self.typ, self.iId = {
             ospath.DRIVE_FLOPPY: (_("Floppy disk drive"), IMG_FLOPPY),
@@ -264,19 +265,19 @@ class DriveInfo:
         }.get(kind, (_("Unknown device"), IMG_MISSING))
 
         usage = None
-        if kind != ospath.DRIVE_FLOPPY and os.path.exists(self.path):
+        if kind != ospath.DRIVE_FLOPPY and self.path.exists():
             with contextlib.suppress(OSError):
                 usage = shutil.disk_usage(self.path)
         if usage:
             self.tsize_i, self.fsize_i = usage.total, usage.free
             self.asize_i = self.tsize_i - self.fsize_i
             volume = ospath.get_volume_name(self.path)
-            self.base = f"{self.path} ({volume})"
+            self.base = f"{label} ({volume})"
             self.tsize = ospath.ab(self.tsize_i)
             self.fsize = ospath.ab(self.fsize_i)
             self.asize = ospath.ab(self.asize_i)
         else:
-            self.base = f"{self.path} ()"
+            self.base = f"{label} ()"
             self.fsize_i, self.tsize_i, self.asize_i = 0, 0, 0
             self.fsize, self.tsize, self.asize = "", "", ""
 

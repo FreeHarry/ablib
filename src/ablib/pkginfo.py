@@ -1,8 +1,8 @@
 """Can be used as a store for holding package information."""
 
 import datetime
-import glob
 import os
+from pathlib import Path
 
 # The versions are handled by 'packaging' (PEP 440); offered here for the
 # applications, which compare their config versions.
@@ -24,6 +24,8 @@ __all__ = [
 def find_pkg_data_files(data_map, subdir=""):
     """Return the package data files as (source, destination subpath) tuples.
 
+    Both are paths; the source is relative to the working directory.
+
     The source is the complete path of the data file; the destination subpath
     is relative within the package.
 
@@ -33,14 +35,14 @@ def find_pkg_data_files(data_map, subdir=""):
     argument it is used as default. The manifest-lines have to follow the same
     rules as lines in a MANIFEST.IN.
     """
-    cwd = os.getcwd()
+    cwd = Path.cwd()
     files = []
     try:
         for root, lines in data_map.items():
             _subdir = subdir
             if isinstance(root, tuple):
                 root, _subdir = root
-            os.chdir(os.path.join(cwd, root))
+            os.chdir(cwd / root)
 
             filelist = FileList()
             for line in lines:
@@ -51,10 +53,7 @@ def find_pkg_data_files(data_map, subdir=""):
             filelist.sort()
             filelist.remove_duplicates()
             for subroot in filelist.files:
-                abspath = os.path.join(root, subroot)
-                if _subdir:
-                    subroot = os.path.join(_subdir, subroot)
-                files.append((abspath, subroot))
+                files.append((Path(root, subroot), Path(_subdir, subroot)))
     finally:
         os.chdir(cwd)
     return files
@@ -69,20 +68,22 @@ def find_pkg_data_files2(data_map, subdir=""):
     Given ``data_map`` is a dictionary like {root: [pattern]}. The root can also
     be a tuple of (path, subdir). If subdir is empty or isn't given, no sub
     directory is used. If you give a value to the ``subdir`` function argument
-    it is used as default.
+    it is used as default. As with `glob.glob`, wildcards don't match hidden
+    names (starting with a dot); the source paths are absolute.
     """
     files = []
     for root, patternlist in data_map.items():
         _subdir = subdir
         if isinstance(root, tuple):
             root, _subdir = root
-        root = os.path.abspath(root)
+        root = Path(root).absolute()
         for pattern in patternlist:
-            for path in glob.glob(os.path.join(root, pattern), recursive=True):
-                subroot = os.path.relpath(path, start=root)
-                if _subdir:
-                    subroot = os.path.join(_subdir, subroot)
-                files.append((path, subroot))
+            for path in sorted(root.glob(pattern)):
+                subroot = path.relative_to(root)
+                # Path.glob matches hidden names, unlike glob.glob
+                if any(p.startswith(".") for p in subroot.parts):
+                    continue
+                files.append((path, Path(_subdir, subroot)))
     return files
 
 

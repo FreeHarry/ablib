@@ -63,6 +63,16 @@ this file.
   metadata itself; no temporary `metadata` folder on `PYTHONPATH`.
 - Dependencies need at least their current versions (e.g. `setuptools>=84.2.1`,
   `wxpython>=4.4.0`).
+- Paths are `pathlib.Path`: path functions and attributes of `ospath`,
+  `winnt`, `cfgfile`, `cadenv`, `txfile`, `pkginfo`, `ui.clipboard`,
+  `ui.copydialog` and `ui.pathdialog` return them and take `str` or `PathLike`;
+  display helpers (`trimpath`, `trimname`, `strip_link_ext`, sizes) and stored
+  settings stay `str`.
+- `ospath.splitdir` returns `None` as tail if nothing matches; `fnform` with a
+  path as mode matches whole dir names; empty roots and patterns are skipped.
+- `winnt.get_drives` returns roots like `C:\`; `get_link_target` returns
+  `None` on errors; `Link.save` raises `ValueError` without a filename.
+- `ui.pathdialog` link origins expand environment variables.
 
 ### Fixed
 - Untranslated texts in the `ui.stc` context menu and digits dialog and in
@@ -90,12 +100,15 @@ this file.
 - `ospath.Filter` didn't raise on mixed pattern types.
 - `ui.msgdialog.MsgDlg` showed no icon for a `wx.Bitmap`.
 - `ui.pathdialog` on Windows: `C:` opened the drive's current dir, not its root.
+- `cfgfile.getwritabledir` accepted a file as writable dir.
+- `ui.pathdialog.pathctrl`: relative paths showed as absolute ones below `/`.
 
 ### Removed
 - `cfgparse` (use `cfgtoml`).
 - `etc.getimgdatastr` (use `img.embed.getimgdatastr`).
 - `txfile`: the embedded Tebis tool db and its functions.
 - `cfgfile._test_options` and `ui.console.TestDialog` (moved into the tests).
+- `ospath.samepath` and `ospath.trim_end` (use `pathlib.Path`).
 
 ## [1.1.5] - 2026-01-15
 

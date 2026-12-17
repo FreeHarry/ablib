@@ -6,9 +6,11 @@ when the link is resolved.
 """
 
 import os
+from pathlib import Path
 
 import wx
 
+from ablib import ospath
 from ablib.etc import _  # init gettext translation
 from ablib.ui import scaling
 
@@ -16,8 +18,8 @@ from ablib.ui import scaling
 
 
 def is_absolute(origin):
-    """Return True if the link origin is an absolute path ('~' is expanded)"""
-    return os.path.isabs(os.path.expanduser(origin))
+    """Return True if the link origin is an absolute path when expanded."""
+    return ospath.expand(origin).is_absolute()
 
 
 def describe(origin):
@@ -26,7 +28,7 @@ def describe(origin):
     if not origin:
         return ""
     if is_absolute(origin):
-        if os.path.exists(os.path.expanduser(origin)):
+        if ospath.expand(origin).exists():
             return _("Absolute link")
         return _("Absolute link (the object doesn't exist)")
     return _(
@@ -51,7 +53,7 @@ class LinkDialog(wx.Dialog):
         super().__init__(
             parent, -1, title, style=wx.DEFAULT_DIALOG_STYLE | wx.RESIZE_BORDER
         )
-        self.curdir = curdir
+        self.curdir = Path(curdir) if curdir else None
 
         label1 = wx.StaticText(self, -1, _("Name:"))
         self.name_ctrl = wx.TextCtrl(self, -1, name)
@@ -124,15 +126,15 @@ class LinkDialog(wx.Dialog):
         self.Layout()
 
     def __take_curdir(self, evt):
-        self.set_origin(self.curdir)
+        self.set_origin(str(self.curdir))
 
     def __browse(self, evt):
-        start = os.path.expanduser(self.origin_ctrl.GetValue().strip())
-        if not os.path.isabs(start) and self.curdir:
-            start = os.path.join(self.curdir, start)
-        if not os.path.isdir(start):
+        start = ospath.expand(self.origin_ctrl.GetValue().strip())
+        if not start.is_absolute() and self.curdir:
+            start = self.curdir / start
+        if not start.is_dir():
             start = self.curdir or ""
-        dlg = wx.DirDialog(self, _("Choose a folder"), start)
+        dlg = wx.DirDialog(self, _("Choose a folder"), str(start))
         if dlg.ShowModal() == wx.ID_OK:
             self.set_origin(dlg.GetPath())
         dlg.Destroy()
@@ -170,5 +172,5 @@ class LinkDialog(wx.Dialog):
     @staticmethod
     def default_name(origin):
         """Return the default name of the origin (its base name)"""
-        path = os.path.normpath(os.path.expanduser(origin))
-        return os.path.basename(path) or path
+        path = Path(os.path.normpath(ospath.expand(origin)))
+        return path.name or str(path)

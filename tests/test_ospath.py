@@ -9,6 +9,7 @@ import subprocess
 import sys
 import types
 import webbrowser
+from pathlib import Path
 
 import pytest
 from hypothesis import given
@@ -45,9 +46,9 @@ def fake_winnt(monkeypatch):
     """Use a stub winnt module, as on Windows."""
     winnt = types.SimpleNamespace(
         del2recycler=Recorder((0, False)),
-        get_drives=lambda: [("C:\\", ospath.DRIVE_FIXED)],
+        get_drives=lambda: [(Path("C:\\"), ospath.DRIVE_FIXED)],
         get_volume_name=lambda path: "System",
-        get_special_folders=lambda: [("Desktop", "C:\\Desktop")],
+        get_special_folders=lambda: [("Desktop", Path("C:\\Desktop"))],
     )
     monkeypatch.setattr(ospath, "IS_WIN32", True)
     monkeypatch.setitem(sys.modules, "ablib.winnt", winnt)
@@ -69,23 +70,6 @@ def make_tree(root, paths):
 
 # ============================================================================ #
 # Various mixed functions
-
-
-def test_samepath(tmp_path, monkeypatch):
-    monkeypatch.chdir(tmp_path)
-    assert ospath.samepath("a", tmp_path / "a")
-    assert not ospath.samepath("a", "b")
-
-
-def test_trim_end_keeps_posix_path():
-    assert ospath.trim_end("/a/b/") == "/a/b/"
-    assert ospath.trim_end("") == ""
-
-
-def test_trim_end_on_windows(monkeypatch):
-    monkeypatch.setattr(os, "name", "nt")
-    assert ospath.trim_end("C:\\dir\\/") == "C:\\dir"
-    assert ospath.trim_end("C:\\") == "C:" + os.sep
 
 
 @pytest.mark.parametrize(
@@ -114,32 +98,44 @@ def test_trimpath():
     path = "/" + "x" * 60
     assert ospath.trimpath(path, 20) == "/..." + "x" * 16
     assert ospath.trimpath("/short") == "/short"
+    assert ospath.trimpath(Path("/short")) == "/short"
 
 
 def test_validpath(tmp_path):
     (tmp_path / "file").write_text("", encoding="utf-8")
-    assert ospath.validpath(str(tmp_path)) == str(tmp_path)
-    assert ospath.validpath("file", "/missing", str(tmp_path)) == str(
-        tmp_path / "file"
-    )
+    assert ospath.validpath(str(tmp_path)) == tmp_path
+    assert ospath.validpath("file", "/missing", tmp_path) == tmp_path / "file"
     assert ospath.validpath("none", str(tmp_path)) is None
     assert ospath.validpath("/none", str(tmp_path)) is None
 
 
 def test_splitdir():
-    path = os.path.join("/a", "b", "c", "d")
-    assert ospath.splitdir(path, "b") == ("/a", os.path.join("b", "c", "d"))
-    assert ospath.splitdir(path, re.compile("c+")) == (
-        "/a/b",
-        os.path.join("c", "d"),
+    path = "/a/b/c/d"
+    assert ospath.splitdir(path, "b") == (Path("/a"), Path("b/c/d"))
+    assert ospath.splitdir(Path(path), re.compile("c+")) == (
+        Path("/a/b"),
+        Path("c/d"),
     )
 
 
 def test_splitdir_tolerant_and_strict():
-    path = os.path.join("/a", "bxb", "c")
-    assert ospath.splitdir(path, "x") == ("/a", os.path.join("bxb", "c"))
-    assert ospath.splitdir(path, "x", tolerant=False) == (path, "")
-    assert ospath.splitdir(path, re.compile("z")) == (path, "")
+    path = Path("/a/bxb/c")
+    assert ospath.splitdir(path, "x") == (Path("/a"), Path("bxb/c"))
+    assert ospath.splitdir(path, "x", tolerant=False) == (path, None)
+    assert ospath.splitdir(path, re.compile("z")) == (path, None)
+
+
+def test_splitdir_relative_and_trailing_separator():
+    assert ospath.splitdir("a/b/", "a") == (Path(), Path("a/b"))
+    assert ospath.splitdir("/", "a") == (Path("/"), None)
+
+
+@given(st.lists(st.sampled_from(["x", "ab", "abc", "y"]), max_size=5))
+def test_splitdir_joins_to_path(names):
+    path = Path("/", *names)
+    head, tail = ospath.splitdir(path, "ab")
+    assert (head / tail if tail else head) == path
+    assert tail is None or "ab" in tail.parts[0]
 
 
 def test_copyfile_copies_only_changed_files(tmp_path):
@@ -158,7 +154,13 @@ def test_copyfile_copies_only_changed_files(tmp_path):
 def test_expand(monkeypatch):
     monkeypatch.setenv("HOME", "/home/fictional")
     monkeypatch.setenv("ABLIB_TEST_DIR", "sub")
-    assert ospath.expand("~/$ABLIB_TEST_DIR") == "/home/fictional/sub"
+    assert ospath.expand("~/$ABLIB_TEST_DIR") == Path("/home/fictional/sub")
+    assert ospath.expand(Path("$ABLIB_TEST_DIR")) == Path("sub")
+
+
+@given(st.text(alphabet="ab/.", max_size=12))
+def test_expand_without_variables_is_path(text):
+    assert ospath.expand(text) == Path(text)
 
 
 @pytest.mark.parametrize(
@@ -169,16 +171,30 @@ def test_expand(monkeypatch):
         (1, None, "/d/a/b/c.txt"),
         (2, None, "/d/a/b/c.txt"),
         ("/a", None, "/d/b/c.txt"),
+        (Path("/a"), None, "/d/b/c.txt"),
         ("/x", None, "/d/a/b/c.txt"),
     ],
 )
 def test_fnform(mode, repl, expected):
-    assert ospath.fnform("/a/b/c.txt", mode, "/d", repl) == expected
+    assert ospath.fnform("/a/b/c.txt", mode, "/d", repl) == Path(expected)
+
+
+def test_fnform_mode_path_needs_whole_dir_names():
+    assert ospath.fnform("/ab/c", "/a", "/d") == Path("/d/ab/c")
+
+
+@given(
+    st.lists(st.sampled_from(["a", "b", "c.txt"]), min_size=1, max_size=4),
+    st.sampled_from([0, 1, 2]),
+)
+def test_fnform_stays_inside_dstdir(names, mode):
+    result = ospath.fnform(Path("/", *names), mode, "/d")
+    assert result.parent == Path("/d") or Path("/d") in result.parents
 
 
 def test_fnform_on_windows_strips_both_separators(monkeypatch):
     monkeypatch.setattr(os, "name", "nt")
-    assert ospath.fnform("\\a/", 2, "d") == os.path.join("d", "a")
+    assert ospath.fnform("\\a/", 2, "d") == Path("d", "a")
 
 
 def test_fnform_invalid_mode():
@@ -218,9 +234,14 @@ def test_open_in_file_manager_posix(tmp_path, monkeypatch):
     monkeypatch.setattr(ospath, "startfile", started)
     (tmp_path / "file").write_text("", encoding="utf-8")
     ospath.open_in_file_manager(str(tmp_path))
-    ospath.open_in_file_manager(str(tmp_path / "file"))
+    ospath.open_in_file_manager(tmp_path / "file")
     ospath.open_in_file_manager(str(tmp_path / "missing"))
-    assert [c[0][0] for c in started.calls] == [str(tmp_path)] * 2
+    assert [c[0][0] for c in started.calls] == [tmp_path] * 2
+
+
+def test_startfile_takes_path(popen):
+    ospath.startfile(Path("/x"))
+    assert popen.calls[0][0][0] == ["xdg-open", "/x"]
 
 
 def test_open_in_file_manager_windows(tmp_path, popen, monkeypatch):
@@ -304,8 +325,8 @@ def test_trash_with_gio(monkeypatch):
     monkeypatch.setattr(ospath, "can_trash", lambda: True)
     run = Recorder(subprocess.CompletedProcess([], 0, stderr=""))
     monkeypatch.setattr(subprocess, "run", run)
-    assert ospath.trash(["-a"]) == []
-    assert run.calls[0][0][0] == ["gio", "trash", "--", "-a"]
+    assert ospath.trash(["-a", Path("b")]) == []
+    assert run.calls[0][0][0] == ["gio", "trash", "--", "-a", "b"]
     run.result = subprocess.CompletedProcess([], 1, stderr="failed\n")
     assert ospath.trash(["x"]) == ["failed"]
 
@@ -313,7 +334,8 @@ def test_trash_with_gio(monkeypatch):
 def test_trash_deletes_permanently(tmp_path, monkeypatch):
     monkeypatch.setattr(ospath, "can_trash", lambda: False)
     make_tree(tmp_path, ["dir/file", "file"])
-    paths = [str(tmp_path / "dir"), str(tmp_path / "file")]
+    (tmp_path / "link").symlink_to(tmp_path / "dir")
+    paths = [tmp_path / "link", str(tmp_path / "dir"), tmp_path / "file"]
     assert ospath.trash(paths) == []
     assert list(tmp_path.iterdir()) == []
     (error,) = ospath.trash([str(tmp_path / "missing")], allowundo=False)
@@ -337,6 +359,7 @@ def test_links_only_on_windows(monkeypatch):
     assert ospath.is_link("a.LNK")
     assert ospath.strip_link_ext("a.lnk") == "a"
     assert ospath.strip_link_ext("a.txt") == "a.txt"
+    assert ospath.strip_link_ext(Path("a.lnk")) == "a"
 
 
 # ============================================================================ #
@@ -351,32 +374,32 @@ def home(tmp_path, monkeypatch):
 
 
 def test_xdg_user_dirs(home):
-    assert ospath._get_xdg_user_dirs() == {"DESKTOP": str(home / "Desktop")}
+    assert ospath._get_xdg_user_dirs() == {"DESKTOP": home / "Desktop"}
     config = home / ".config"
     config.mkdir()
     (config / "user-dirs.dirs").write_text(
         '# comment\nXDG_DOCUMENTS_DIR="$HOME/Docs"\nXDG_X\n',
         encoding="utf-8",
     )
-    assert ospath._get_xdg_user_dirs()["DOCUMENTS"] == str(home / "Docs")
+    assert ospath._get_xdg_user_dirs()["DOCUMENTS"] == home / "Docs"
 
 
 def test_user_config_dir_per_platform(home, monkeypatch):
     monkeypatch.setattr(sys, "platform", "linux")
-    assert ospath.user_config_dir("app", "brand") == str(
+    assert ospath.user_config_dir("app", "brand") == (
         home / ".config" / "brand" / "app"
     )
     monkeypatch.setenv("XDG_CONFIG_HOME", "/xdg")
-    assert ospath.user_config_dir() == "/xdg"
+    assert ospath.user_config_dir() == Path("/xdg")
     monkeypatch.setattr(sys, "platform", "darwin")
-    assert ospath.user_config_dir("app") == str(
+    assert ospath.user_config_dir("app") == (
         home / "Library" / "Preferences" / "app"
     )
     monkeypatch.setattr(sys, "platform", "win32")
     monkeypatch.setenv("APPDATA", "/appdata")
-    assert ospath.user_config_dir("app") == "/appdata/app"
+    assert ospath.user_config_dir("app") == Path("/appdata/app")
     monkeypatch.delenv("APPDATA")
-    assert ospath.user_config_dir() == str(home)
+    assert ospath.user_config_dir() == home
 
 
 def test_user_config_dir_moves_into_brand(home, caplog):
@@ -384,20 +407,22 @@ def test_user_config_dir_moves_into_brand(home, caplog):
     old.mkdir(parents=True)
     with caplog.at_level("INFO"):
         path = ospath.user_config_dir("app", "brand", move=True)
-    assert path == str(home / ".config" / "brand" / "app")
-    assert os.path.isdir(path)
+    assert path == home / ".config" / "brand" / "app"
+    assert path.is_dir()
     assert not old.exists()
     assert "moved" in caplog.text
 
 
 def test_site_config_dir_per_platform(monkeypatch):
     monkeypatch.setattr(sys, "platform", "linux")
-    assert ospath.site_config_dir("app", "brand") == "/etc/xdg/brand/app"
+    assert ospath.site_config_dir("app", "brand") == Path("/etc/xdg/brand/app")
     monkeypatch.setattr(sys, "platform", "darwin")
-    assert ospath.site_config_dir().startswith("/Library/Preferences")
+    assert str(ospath.site_config_dir()).startswith("/Library/Preferences")
     monkeypatch.setattr(sys, "platform", "win32")
     monkeypatch.setenv("PROGRAMDATA", "/data")
-    assert ospath.site_config_dir("app") == "/data/app"
+    assert ospath.site_config_dir("app") == Path("/data/app")
+    monkeypatch.delenv("PROGRAMDATA")
+    assert ospath.site_config_dir() == Path.home() / "ProgramData"
 
 
 # ============================================================================ #
@@ -425,53 +450,55 @@ def fake_open(text=None):
 
 
 def test_get_drives_from_proc_mounts(home, monkeypatch):
-    monkeypatch.setattr(ospath, "open", fake_open(MOUNTS), raising=False)
+    monkeypatch.setattr(Path, "open", fake_open(MOUNTS))
     assert ospath.get_drives() == [
-        ("/", ospath.DRIVE_FIXED),
-        (str(home), ospath.DRIVE_FIXED),
-        ("/media/user/USB Stick", ospath.DRIVE_REMOVABLE),
-        ("/mnt/share", ospath.DRIVE_REMOTE),
-        ("/run/media/user/DVD", ospath.DRIVE_CDROM),
-        ("/srv/x", ospath.DRIVE_REMOTE),
+        (Path("/"), ospath.DRIVE_FIXED),
+        (home, ospath.DRIVE_FIXED),
+        (Path("/media/user/USB Stick"), ospath.DRIVE_REMOVABLE),
+        (Path("/mnt/share"), ospath.DRIVE_REMOTE),
+        (Path("/run/media/user/DVD"), ospath.DRIVE_CDROM),
+        (Path("/srv/x"), ospath.DRIVE_REMOTE),
     ]
 
 
 def test_get_drives_from_macos_volumes(home, monkeypatch):
-    monkeypatch.setattr(ospath, "open", fake_open(), raising=False)
-    isdir = os.path.isdir
-    monkeypatch.setattr(os.path, "isdir", lambda p: p == "/Volumes" or isdir(p))
-    monkeypatch.setattr(os, "listdir", lambda p: ["Disk"])
+    monkeypatch.setattr(Path, "open", fake_open())
+    is_dir = Path.is_dir
+    monkeypatch.setattr(
+        Path, "is_dir", lambda p: p == Path("/Volumes") or is_dir(p)
+    )
+    monkeypatch.setattr(Path, "iterdir", lambda p: iter([p / "Disk"]))
     assert ospath.get_drives()[2:] == [
-        ("/Volumes/Disk", ospath.DRIVE_REMOVABLE)
+        (Path("/Volumes/Disk"), ospath.DRIVE_REMOVABLE)
     ]
 
 
 def test_get_drives_without_mounts(home, monkeypatch):
-    monkeypatch.setattr(ospath, "open", fake_open(), raising=False)
-    monkeypatch.setattr(os.path, "isdir", lambda p: False)
+    monkeypatch.setattr(Path, "open", fake_open())
+    monkeypatch.setattr(Path, "is_dir", lambda p: False)
     assert len(ospath.get_drives()) == 2
 
 
 def test_get_volume_name():
     assert ospath.get_volume_name("/media/stick/") == "stick"
-    assert ospath.get_volume_name("/") == os.sep
+    assert ospath.get_volume_name(Path("/")) == os.sep
 
 
 def test_get_special_folders(home, monkeypatch):
     make_tree(home, ["Desktop/", ".config/", "tmp/"])
     monkeypatch.setenv("TMPDIR", str(home / "tmp"))
     assert dict(ospath.get_special_folders()) == {
-        "Home": str(home),
-        "Desktop": str(home / "Desktop"),
-        "Application data": str(home / ".config"),
-        "Temporary directory": str(home / "tmp"),
+        "Home": home,
+        "Desktop": home / "Desktop",
+        "Application data": home / ".config",
+        "Temporary directory": home / "tmp",
     }
 
 
 def test_windows_drives_and_folders(fake_winnt):
-    assert ospath.get_drives() == [("C:\\", ospath.DRIVE_FIXED)]
+    assert ospath.get_drives() == [(Path("C:\\"), ospath.DRIVE_FIXED)]
     assert ospath.get_volume_name("C:\\") == "System"
-    assert ospath.get_special_folders() == [("Desktop", "C:\\Desktop")]
+    assert ospath.get_special_folders() == [("Desktop", Path("C:\\Desktop"))]
 
 
 # ============================================================================ #
@@ -509,7 +536,7 @@ def test_ab_with_bytes():
 def test_sizes_of_paths(tmp_path):
     make_tree(tmp_path, ["a/1234", "b"])
     assert ospath.b(str(tmp_path / "b")) == "1 B"
-    assert ospath.b(str(tmp_path)) == "7 B"
+    assert ospath.b(tmp_path) == "7 B"
     assert ospath.b("\0") == "0 B"
 
 
@@ -555,7 +582,7 @@ def dirs(tmp_path):
 
 
 def relative(paths, root):
-    return sorted(os.path.relpath(p, root) for p in paths)
+    return sorted(str(Path(p).relative_to(root)) for p in paths)
 
 
 def test_dirs2pattern_wildcards(dirs):
@@ -564,25 +591,29 @@ def test_dirs2pattern_wildcards(dirs):
 
     assert find("a?c") == ["abc", "axc"]
     assert find("*b*") == ["abc"]
-    assert find("*/sub") == [os.path.join("abc", "sub")]
+    assert find("*/sub") == [str(Path("abc", "sub"))]
     assert find("[old]") == ["[old]"]
     assert find("[o*") == ["[old]"]
     assert find("*]") == ["[old]"]
     assert find("abc") == ["abc"]
     assert find("missing") == []
     assert find("file.txt/*") == []
+    assert ospath.get_dirs2pattern("") == []
 
 
 def test_dirs2pattern_relative_and_normalized(dirs, monkeypatch):
     monkeypatch.chdir(dirs)
-    assert relative(ospath.get_dirs2pattern("a*"), ".") == ["abc", "axc"]
+    assert relative(ospath.get_dirs2pattern("a*"), "") == ["abc", "axc"]
     found = ospath.get_dirs2pattern(str(dirs / "x" / ".." / "a*"), True)
     assert relative(found, dirs) == ["abc", "axc"]
 
 
-def test_dirs2pattern_unreadable_parent(dirs, monkeypatch):
-    monkeypatch.setattr(os, "scandir", Recorder(error=OSError()))
-    assert ospath.get_dirs2pattern(str(dirs / "*")) == []
+def test_dirs2pattern_unreadable_parent(dirs):
+    (dirs / "abc").chmod(0)
+    try:
+        assert ospath.get_dirs2pattern(str(dirs / "abc" / "*")) == []
+    finally:
+        (dirs / "abc").chmod(0o700)
 
 
 def test_info2pattern(dirs):
@@ -592,13 +623,14 @@ def test_info2pattern(dirs):
     info, exclude = ospath.get_info2pattern(f"{dirs}/x/../abc", True)
     assert not exclude
     assert not info.subdir
-    assert info.roots == [str(dirs / "abc")]
+    assert info.roots == [dirs / "abc"]
 
 
 def test_info2pattern_on_windows_converts_slashes(dirs, monkeypatch):
+    # pathlib itself fails with a patched os.name, so only the pattern counts
     monkeypatch.setattr(os, "name", "nt")
-    info, _exclude = ospath.get_info2pattern(f"{dirs}/abc")
-    assert info.roots == [str(dirs / "abc")]
+    info, _exclude = ospath.get_info2pattern(f"{dirs}/abc/**")
+    assert info.subdir
 
 
 # ============================================================================ #
@@ -607,6 +639,7 @@ def test_info2pattern_on_windows_converts_slashes(dirs, monkeypatch):
 
 def test_entry(tmp_path):
     entry = ospath.Entry(str(tmp_path))
+    assert entry.path == tmp_path
     assert entry.name == tmp_path.name
     assert entry.is_file()
     assert not entry.is_dir()
@@ -621,7 +654,7 @@ def walk_tree(tmp_path):
         tmp_path / "root",
         ["a.txt", "b.pyc", "sub/c.txt", "sub/deep/d.txt", "empty/"],
     )
-    os.symlink(root / "sub", root / "link")
+    (root / "link").symlink_to(root / "sub")
     return root
 
 
@@ -629,13 +662,13 @@ def test_info_buffers(walk_tree):
     info = ospath.Info(str(walk_tree), fp=["*.txt"])
     assert relative(info.files, walk_tree) == [
         "a.txt",
-        os.path.join("sub", "c.txt"),
-        os.path.join("sub", "deep", "d.txt"),
+        str(Path("sub", "c.txt")),
+        str(Path("sub", "deep", "d.txt")),
     ]
     assert relative(info.dirs, walk_tree) == [
         "empty",
         "sub",
-        os.path.join("sub", "deep"),
+        str(Path("sub", "deep")),
     ]
     assert relative(info.emptydirs, walk_tree) == ["empty"]
     assert info.size == len("a.txt") + len("sub/c.txt") + len("sub/deep/d.txt")
@@ -672,8 +705,14 @@ def test_info_roots_files_and_errors(walk_tree):
         fp="*.txt",
     )
     assert relative(info.files, walk_tree) == ["a.txt"]
-    assert list(info.errors) == [str(walk_tree / "missing")]
+    assert list(info.errors) == [walk_tree / "missing"]
     assert list(ospath.Info(str(walk_tree / "missing")).walk()) == []
+
+
+def test_info_skips_empty_roots(walk_tree, monkeypatch):
+    monkeypatch.chdir(walk_tree)
+    assert ospath.Info("").roots == []
+    assert ospath.Info("", Path("a.txt")).roots == [Path("a.txt")]
 
 
 def test_info_unreadable_dir(walk_tree, monkeypatch):
@@ -686,7 +725,7 @@ def test_info_unreadable_dir(walk_tree, monkeypatch):
 
     monkeypatch.setattr(os, "scandir", failing)
     info = ospath.Info(str(walk_tree))
-    assert list(info.errors) == [str(walk_tree / "sub")]
+    assert list(info.errors) == [walk_tree / "sub"]
     assert list(ospath.Info(str(walk_tree / "sub")).walk()) == []
 
 
@@ -699,26 +738,27 @@ def test_file_cache(tmp_path):
     src.write_text("1", encoding="utf-8")
     cache = ospath.FileCache(str(tmp_path / "cache"))
     assert cache.modified(str(src), "", str(tmp_path / "missing"))
-    assert cache.get(str(src)) == str(src)
+    assert cache.get(str(src)) == src
     cache.add(str(src))
-    cache.add(str(src))
+    cache.add(src)
     cached = cache.get(str(src))
-    assert cached != str(src)
-    assert os.path.exists(cached)
+    assert cached != src
+    assert cached.parent == tmp_path / "cache"
+    assert cached.exists()
     assert not cache.modified(str(src))
-    cache.reset_file_stat(str(src))
+    cache.reset_file_stat(src)
     assert cache.modified(str(src))
-    assert cache.get("") == ""
 
 
 def test_file_cache_without_dir(tmp_path):
     src = tmp_path / "data.cfg"
     src.write_text("1", encoding="utf-8")
     cache = ospath.FileCache("")
+    assert cache.cachedir is None
     cache.add(str(tmp_path / "missing"))
     cache.add(str(src))
-    assert not cache.modified(str(src))
-    assert cache.get(str(src)) == str(src)
+    assert not cache.modified(src)
+    assert cache.get(str(src)) == src
 
 
 def test_file_cache_ignores_errors(tmp_path):
@@ -729,4 +769,4 @@ def test_file_cache_ignores_errors(tmp_path):
     ospath.FileCache(str(blocker / "cache")).add(str(src))
     cache = ospath.FileCache(str(tmp_path / "none"), auto_create=False)
     cache.add(str(src))
-    assert cache.get(str(src)) == str(src)
+    assert cache.get(str(src)) == src

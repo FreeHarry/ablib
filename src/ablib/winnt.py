@@ -3,6 +3,8 @@
 import logging
 import os
 import struct
+from collections.abc import Iterable
+from pathlib import Path
 
 # pywin32 ships no stubs; it's only installed on Windows
 import pythoncom  # ty: ignore[import-not-found]
@@ -20,6 +22,7 @@ from win32com.shell import shell, shellcon  # ty: ignore[import-not-found]
 
 from ablib import ospath
 from ablib.etc import _  # init gettext translation
+from ablib.ospath import StrPath
 
 # Define the drop effect format for setting/getting clipboard drop effects
 DROPEFFECT_FORMAT = win32clipboard.RegisterClipboardFormat(
@@ -55,38 +58,38 @@ def get_drive_unc_map(swap=False):
     return mapping
 
 
-def unc_to_drive(path, surrogate=None):
+def unc_to_drive(path: StrPath, surrogate: StrPath | None = None) -> Path:
     """Return the path with its UNC share point replaced by a drive letter.
 
     :param path: Path specified via a UNC share point.
     :param surrogate: Path returned in case of errors; with None, the path is
         returned unchanged.
     """
+    path = Path(path)
     # Return it unchanged if path starts with a drive letter or is relative.
-    if not os.path.normpath(path).startswith(r"\\"):
+    if not path.drive.startswith("\\\\"):
         return path
 
-    unc_share, tail = os.path.splitdrive(path)
-    mapping = get_drive_unc_map(swap=True)
-
     # Find matching UNC prefix
-    drive = mapping.get(unc_share.lower())
+    drive = get_drive_unc_map(swap=True).get(path.drive.lower())
     if drive:
-        path = os.path.join(drive, tail)
+        return Path(drive + "\\", path.relative_to(path.anchor))
     elif surrogate is not None:
-        path = surrogate
-    else:
-        logger.debug("Error while resolving UNC path: %s", unc_share)
+        return Path(surrogate)
+    logger.debug("Error while resolving UNC path: %s", path.drive)
     return path
 
 
-def get_drives():
-    """Return a list of (path, kind) tuples of all drives; see ospath"""
+def get_drives() -> list[tuple[Path, str]]:
+    """Return a list of (path, kind) tuples of all drives; see ospath.
+
+    The paths are the drive roots, e.g. ``C:\\``.
+    """
     drives = []
     for drive in os.listdrives():
-        path = drive.rstrip("\\")
         typ = win32file.GetDriveType(drive)
-        if path in ("A:", "B:") and typ == win32file.DRIVE_REMOVABLE:
+        letter = drive.rstrip("\\")
+        if letter in ("A:", "B:") and typ == win32file.DRIVE_REMOVABLE:
             kind = ospath.DRIVE_FLOPPY
         elif typ in (win32file.DRIVE_REMOVABLE, win32file.DRIVE_RAMDISK):
             kind = ospath.DRIVE_REMOVABLE
@@ -98,19 +101,19 @@ def get_drives():
             kind = ospath.DRIVE_CDROM
         else:
             kind = ospath.DRIVE_UNKNOWN
-        drives.append((path, kind))
+        drives.append((Path(drive), kind))
     return drives
 
 
-def get_volume_name(path):
-    """Return the volume name of the drive or an empty string"""
+def get_volume_name(path: StrPath) -> str:
+    """Return the volume name of the path's drive or an empty string"""
     try:
-        return win32api.GetVolumeInformation(path + "\\")[0]
+        return win32api.GetVolumeInformation(Path(path).drive + "\\")[0]
     except Exception:
         return ""
 
 
-def get_special_folders():
+def get_special_folders() -> list[tuple[str, Path]]:
     """Return a list of (name, path) tuples of the existing special folders"""
     csidl_or_env = [
         ("USERPROFILE", _("User profile")),
@@ -139,18 +142,21 @@ def get_special_folders():
                 path = os.environ[key]
         except Exception:  # noqa: S112 - folder not available on this system
             continue
-        folders.append((name, path))
+        folders.append((name, Path(path)))
     return folders
 
 
-def get_link_target(path):
-    """Return the target path of a windows link (*.lnk) or the path itself"""
+def get_link_target(path: StrPath) -> Path | None:
+    """Return the target of a windows link (*.lnk) or the path itself.
+
+    None if the link can't be read.
+    """
     if ospath.is_link(path):
         try:
-            return Link(path).get_path()[0]
+            return Path(Link(path).get_path()[0])
         except Exception:
-            return ""
-    return path
+            return None
+    return Path(path)
 
 
 # ============================================================================ #
@@ -174,26 +180,26 @@ def __open_clibbrd(flush=False):
     return False
 
 
-def get_paths_from_clipbrd():
-    """Get a list of pathnames from clipboard"""
+def get_paths_from_clipbrd() -> list[Path]:
+    """Get a list of paths from clipboard"""
     if __open_clibbrd():
         try:
             if win32clipboard.IsClipboardFormatAvailable(
                 win32clipboard.CF_HDROP
             ):
                 data = win32clipboard.GetClipboardData(win32clipboard.CF_HDROP)
-                return list(data)
+                return [Path(p) for p in data]
         finally:
             win32clipboard.CloseClipboard()
     return []
 
 
-def set_paths_to_clipbrd(paths, flush=True):
-    """Set the given list of pathnames to the clipboard.
+def set_paths_to_clipbrd(paths: Iterable[StrPath], flush: bool = True) -> None:
+    """Set the given paths to the clipboard.
 
     :param flush: Empty the clipboard before setting the paths.
     """
-    path_str = "\0".join(paths) + "\0\0"
+    path_str = "\0".join(os.fspath(p) for p in paths) + "\0\0"
     path_bytes = path_str.encode("utf_16_le")
     fmt = f"lllll{len(path_bytes)}s"
 
@@ -267,7 +273,7 @@ def del2recycler(*paths, **kwargs):
     SHFILEOPSTRUCT = (
         (win and win.GetHandle()) or None,
         shellcon.FO_DELETE,
-        "\0".join(paths),  # a null-separated path string
+        "\0".join(map(os.fspath, paths)),  # a null-separated path string
         None,
         flag,
         None,
@@ -287,7 +293,7 @@ def insert2dir(*paths, **kwargs):
     if not paths:
         return
 
-    dname = kwargs.get("dir")
+    dname = os.fspath(kwargs["dir"])
     do_move = kwargs.get("do_move")
     # Without wx or app, the AttributeError gives no parent window
     try:
@@ -295,16 +301,16 @@ def insert2dir(*paths, **kwargs):
     except AttributeError:
         win = None
 
-    # Test, whether srcdir is dstdir
+    # Test, whether srcdir is dstdir; Path compares ignoring case
     flag = 0
-    if ospath.samepath(dname, os.path.dirname(paths[0])):
+    if Path(dname) == Path(paths[0]).parent:
         flag = shellcon.FOF_RENAMEONCOLLISION
 
     # Copy or move paths over windows copy dialog
     SHFILEOPSTRUCT = (
         (win and win.GetHandle()) or None,
         ((do_move and shellcon.FO_MOVE) or shellcon.FO_COPY),
-        "\0".join(paths),  # a null-separated path string
+        "\0".join(map(os.fspath, paths)),  # a null-separated path string
         dname,
         flag,
         None,
@@ -416,15 +422,22 @@ class Link:
 
     # ========== #
 
-    def load(self, filename):
+    def load(self, filename: StrPath) -> None:
         """Load the link from the given path"""
-        self.link.QueryInterface(pythoncom.IID_IPersistFile).Load(filename)
-        self.filename = filename  # store for later
+        self.filename = Path(filename)  # store for later
+        persist = self.link.QueryInterface(pythoncom.IID_IPersistFile)
+        persist.Load(str(self.filename))
 
-    def save(self, filename=None):
-        """Save the link"""
+    def save(self, filename: StrPath | None = None) -> None:
+        """Save the link to the filename, or to the loaded one.
+
+        :raises ValueError: If there is neither a filename nor a loaded one.
+        """
+        filename = filename or self.filename
+        if filename is None:
+            raise ValueError("no filename to save the link to")
         self.link.QueryInterface(pythoncom.IID_IPersistFile).Save(
-            filename or self.filename, 0
+            os.fspath(filename), 0
         )
 
     def get_arguments(self):
@@ -449,7 +462,7 @@ class Link:
 
     def set_icon_location(self, path, index):
         """Sets the location (path and index) of the icon for a link"""
-        return self.link.SetIconLocation(path, index)
+        return self.link.SetIconLocation(os.fspath(path), index)
 
     def get_path(self, flags=shell.SLGP_UNCPRIORITY):
         """Retrieves the location (path and win32_find_data) for a link"""
@@ -457,11 +470,11 @@ class Link:
 
     def set_path(self, path):
         """Sets the path of a link."""
-        return self.link.SetPath(path)
+        return self.link.SetPath(os.fspath(path))
 
     def set_relative_path(self, path):
         """Sets the relative path for a link"""
-        return self.link.SetRelativePath(path)
+        return self.link.SetRelativePath(os.fspath(path))
 
     def get_working_dir(self):
         """Retrieves the working directory for a link"""
@@ -469,7 +482,7 @@ class Link:
 
     def set_working_dir(self, path):
         """Sets the working directory for a link"""
-        return self.link.SetWorkingDirectory(path)
+        return self.link.SetWorkingDirectory(os.fspath(path))
 
     def get_show_command(self):
         """Retrieves the show (SW_) command for a link"""

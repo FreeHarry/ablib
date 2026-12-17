@@ -11,14 +11,17 @@ import base64
 import configparser
 import datetime
 import fnmatch
-import glob
 import os
 import re
 import shutil
 import sys
 import zipfile
+from collections.abc import Callable, Iterable, Sequence
+from pathlib import Path, PurePosixPath
+from typing import Any, cast
 
 from ablib import ospath
+from ablib.ospath import StrPath
 
 # Define the image module templates ...
 IMGLIB_CAPTION = """
@@ -187,11 +190,10 @@ class SourceNameScanner:
         if self.exclude:
             return self.exclude.search(name)
 
-    def findall(self, pyfile):
-        """find argument strings in file object and returns these"""
+    def findall(self, pyfile: StrPath) -> list:
+        """Find the argument strings in the Python file and return them."""
         names = []
-        with open(pyfile, encoding="utf-8") as f:
-            buf = f.read()
+        buf = Path(pyfile).read_text(encoding="utf-8")
 
         # Extract right objects
         match, end = self.obj_start_finder.search(buf), 0
@@ -242,31 +244,36 @@ class SourceNameScanner:
 # ============================================================================ #
 
 
-def find_imgnames(dir_or_files, filtfuncs, add_fext="", ign_runscript=True):
+def find_imgnames(
+    dir_or_files: Iterable[StrPath],
+    filtfuncs: Iterable[Callable[[Path], list[str]]],
+    add_fext: str = "",
+    ign_runscript: bool = True,
+) -> list[str]:
     """Return a list of image names.
 
-    :param dir_or_files: Dir with Python files, or Python file names.
-    :param filtfuncs: Filter functions; each takes a file object and returns
-        a list of image names.
+    :param dir_or_files: Dirs with Python files, or Python file names.
+    :param filtfuncs: Filter functions; each takes the path of a Python file
+        and returns a list of image names.
     :param add_fext: File extension to add to the found image names.
     :param ign_runscript: Ignore the running script when searching.
     """
     pyfiles = []
     # Search python files
-    for path in dir_or_files:
-        if os.path.isfile(path):
-            if fnmatch.fnmatch(path, "*.py"):
+    for path in map(Path, dir_or_files):
+        if path.is_file():
+            if fnmatch.fnmatch(path.name, "*.py"):
                 pyfiles.append(path)
         else:
-            for root, _dirs, files in os.walk(path):
+            for root, _dirs, files in path.walk():
                 for base in fnmatch.filter(files, "*.py"):
-                    pyfiles.append(os.path.join(root, base))
+                    pyfiles.append(root / base)
 
     # Try to find image names and collect this
-    runscript = os.path.abspath(sys.argv[0]).lower()
+    runscript = str(Path(sys.argv[0]).absolute()).lower()
     imgnames = []
     for pyfile in pyfiles:
-        if ign_runscript and pyfile.lower() == runscript:
+        if ign_runscript and str(pyfile.absolute()).lower() == runscript:
             continue
         for filter_func in filtfuncs:
             for imgname in filter_func(pyfile):
@@ -277,86 +284,102 @@ def find_imgnames(dir_or_files, filtfuncs, add_fext="", ign_runscript=True):
     return imgnames
 
 
-def extract_images_from_zipfile(names, outputdir, zipsource, initialroot=""):
+def extract_images_from_zipfile(
+    names: Iterable[str],
+    outputdir: StrPath,
+    zipsource: StrPath,
+    initialroot: str = "",
+) -> None:
     """Extract images from a zip file.
 
     :param names: List of image names.
     :param outputdir: Name of the output dir.
-    :param zipsource: Name of the zip file the images come from.
+    :param zipsource: Name of the zip file the images come from; variables
+        are expanded.
     :param initialroot: Initial root for archive path names.
     """
-    with zipfile.ZipFile(os.path.expandvars(zipsource)) as fzip:
+    with zipfile.ZipFile(ospath.expand(zipsource)) as fzip:
         for path in names:
-            archivroot = os.path.join(initialroot, path)
-            if "\\" in archivroot:
-                archivroot = archivroot.replace("\\", "/")
+            # Archive member names always use slashes
+            archivroot = PurePosixPath(
+                initialroot.replace("\\", "/"), path.replace("\\", "/")
+            ).as_posix()
             try:
-                imgpath = os.path.join(outputdir, path)
-                imgdir = os.path.dirname(imgpath)
-                if not os.path.isdir(imgdir):
-                    os.makedirs(imgdir)
+                imgdir = Path(outputdir, path).parent
+                imgdir.mkdir(parents=True, exist_ok=True)
                 fzip.extract(archivroot, imgdir)
             except KeyError:
                 print(f"Error finding '{path}' in source.")
                 pass
 
 
-def extract_images_from_path(names, outputdir, pathsource):
+def extract_images_from_path(
+    names: Iterable[str], outputdir: StrPath, pathsource: StrPath
+) -> None:
     """Extract images from a given path source.
 
     :param names: List of image names.
     :param outputdir: Name of the output dir.
-    :param pathsource: Path to the source.
+    :param pathsource: Path to the source; variables are expanded.
     """
-    pathsource = os.path.expandvars(pathsource)
+    pathsource = ospath.expand(pathsource)
     for path in names:
-        archivroot = os.path.join(pathsource, path)
-        if os.path.exists(archivroot):
-            dst = os.path.join(outputdir, path)
-            dstdir = os.path.dirname(dst)
-            if not os.path.exists(dstdir):
-                os.makedirs(dstdir)
-            shutil.copy2(archivroot, os.path.join(outputdir, path))
+        src = pathsource / path
+        if src.exists():
+            dst = Path(outputdir, path)
+            dst.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(src, dst)
         else:
             print(f"Error finding '{path}' in source.")
 
 
-def build_image_db(paths, initialroot, outputfile, append=False, ign_fext=True):
+def build_image_db(
+    paths: Iterable[StrPath],
+    initialroot: StrPath | None,
+    outputfile: StrPath,
+    append: bool = False,
+    ign_fext: bool = True,
+) -> None:
     """Create a Python file with embedded images.
 
     The images can be SVG files or other image types like PNG.
 
-    :param paths: List of images.
-    :param initialroot: Image names are set relative to it.
+    :param paths: Images, dirs of images, or glob patterns.
+    :param initialroot: Image names are set relative to it; None is the
+        working directory.
     :param outputfile: Name of the Python output file.
     :param append: Append new images to a possibly existing file.
     :param ign_fext: Ignore the file extension in image names.
     """
-    initialroot = initialroot or ""
+    root = Path(initialroot or "").absolute()
     has_wildcard = re.compile(r"\*|\?|\[.+?\]")
+
+    def relative(path):
+        # Like os.path.relpath: '..' if path is outside of root
+        return path.absolute().relative_to(root, walk_up=True)
 
     print("* Search images ... *")
     scr_paths = {}
-    for path in paths:
-        if os.path.isfile(path):
-            scr_paths[path] = os.path.relpath(path, initialroot)
+    for path in map(Path, paths):
+        if path.is_file():
+            scr_paths[path] = relative(path)
+        elif has_wildcard.search(str(path)):
+            anchor = Path(path.anchor)
+            for fname in anchor.glob(str(path.relative_to(anchor))):
+                scr_paths[fname] = relative(fname)
         else:
-            if has_wildcard.search(path):
-                for fname in glob.glob(path):
-                    scr_paths[fname] = os.path.relpath(fname, initialroot)
-            else:
-                for fname in os.listdir(path):
-                    fname = os.path.join(path, fname)
-                    if os.path.isfile(fname):
-                        scr_paths[fname] = os.path.relpath(fname, initialroot)
+            for fname in path.iterdir():
+                if fname.is_file():
+                    scr_paths[fname] = relative(fname)
 
     # Create caption and head of file
+    outputfile = Path(outputfile)
     print("* Build image library ... *")
     print(f"  <File> {outputfile}")
     mode = "a"
-    if not append or not os.path.exists(outputfile):
+    if not append or not outputfile.exists():
         mode = "w"
-    with open(outputfile, mode, encoding="utf-8", newline="") as outfobj:
+    with outputfile.open(mode, encoding="utf-8", newline="") as outfobj:
         # Create caption and head of file
         if mode == "w":
             outfobj.write(
@@ -367,27 +390,22 @@ def build_image_db(paths, initialroot, outputfile, append=False, ign_fext=True):
             outfobj.write("\n")
 
         # Add images to output file
-        for subpath in scr_paths:
-            print(f"  Add -> {scr_paths[subpath]}")
+        for subpath, relpath in scr_paths.items():
+            print(f"  Add -> {relpath}")
 
-            # Build image name
-            imgname = scr_paths[subpath]
-            if "\\" in imgname:
-                imgname = imgname.replace("\\", "/")  # convert backslashes
+            # Build image name; it always uses slashes
             if ign_fext:
-                imgname = os.path.splitext(imgname)[0]
-            imgname = f'    r"{imgname}"'
+                relpath = relpath.with_suffix("")
+            imgname = f'    r"{relpath.as_posix()}"'
 
             # Read image data
-            with open(subpath, "rb") as imgfobj:
-                imglines = []
-                imgdata = base64.b64encode(imgfobj.read())
-                while imgdata:
-                    part = imgdata[:72].decode()
-                    imgdata = imgdata[72:]
-                    output = f'    b"{part}"'
-                    imglines.append(output)
-                imgdata = "\n".join(imglines)
+            imglines = []
+            imgdata = base64.b64encode(subpath.read_bytes())
+            while imgdata:
+                part = imgdata[:72].decode()
+                imgdata = imgdata[72:]
+                imglines.append(f'    b"{part}"')
+            imgdata = "\n".join(imglines)
 
             # Write image data to output file
             outfobj.write("\n")
@@ -395,7 +413,7 @@ def build_image_db(paths, initialroot, outputfile, append=False, ign_fext=True):
             outfobj.write("\n")
 
 
-def build_image_db_from_cfg(fname):
+def build_image_db_from_cfg(fname: StrPath) -> None:
     """Create a Python file with embedded images, as set in config ``fname``.
 
     Specification of the configfile::
@@ -410,14 +428,15 @@ def build_image_db_from_cfg(fname):
     pattern.
 
     """
-    base_dir = os.path.dirname(os.path.abspath(fname))
-    base_options = {
+    fname = Path(fname)
+    base_dir = fname.absolute().parent
+    base_options: dict[str, Any] = {
         "imagedir": "",
         "imagepattern": "*.png",
         "outputfile": "",
     }
 
-    if not os.path.exists(fname):
+    if not fname.exists():
         raise Exception(f"The config file '{fname}' doesn't exists!")
 
     def add(section, option, value):
@@ -425,7 +444,7 @@ def build_image_db_from_cfg(fname):
             if option in ("imagedir", "outputfile"):
                 if not value:
                     raise Exception(f"Option '{option}' is empty!")
-                value = os.path.normpath(os.path.join(base_dir, value))
+                value = Path(os.path.normpath(base_dir / value))
             elif option == "imagepattern":
                 value = value.split(";")
             base_options[option] = value
@@ -449,7 +468,7 @@ def build_image_db_from_cfg(fname):
     build_image_db(sorted(pinfo.files), imagedir, outputfile, False)
 
 
-def getimgdatastr(*names):
+def getimgdatastr(*names: StrPath | Sequence[StrPath]) -> str:
     """Return the image data as Python source string.
 
     It holds one base64-encoded tuple of strings per image, named by the
@@ -457,15 +476,14 @@ def getimgdatastr(*names):
 
     :param names: File names as arguments, or one list of files.
     """
+    files = names
     if len(names) == 1 and isinstance(names[0], (tuple, list)):
-        names = names[0]
+        files = names[0]
+    files = cast("Sequence[StrPath]", files)  # one list was unpacked
 
     datastr = ""
-    for name in names:
-        with open(name, "rb") as f:
-            buf = f.read()
-        embdata = base64.encodebytes(buf).decode("ascii")
+    for name in map(Path, files):
+        embdata = base64.encodebytes(name.read_bytes()).decode("ascii")
         data = [repr(line) for line in embdata.splitlines()]
-        base = os.path.splitext(os.path.basename(name))[0]
-        datastr += "{} = (\n{})\n\n".format(base, "\n".join(data))
+        datastr += "{} = (\n{})\n\n".format(name.stem, "\n".join(data))
     return datastr

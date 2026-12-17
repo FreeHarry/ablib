@@ -11,6 +11,8 @@ import stat
 import subprocess
 import sys
 import webbrowser
+from collections.abc import Callable, Iterable, Iterator
+from pathlib import Path
 
 import ablib.etc
 
@@ -18,30 +20,22 @@ logger = logging.getLogger(__name__)
 
 IS_WIN32 = sys.platform == "win32"
 
+# Path arguments: a string or any path-like object
+type StrPath = str | os.PathLike[str]
+
 # Wildcards of path patterns; brackets are no wildcards, they match literally
 IS_WILDCARD = re.compile(r"[*?]")
+
+RE_TYPE = re.Pattern
 
 # ============================================================================ #
 # Various mixed functions
 
 
-def samepath(path1, path2):
-    """Compare two paths and return True they are equal, otherwise False"""
-    return os.path.normcase(os.path.abspath(path1)) == os.path.normcase(
-        os.path.abspath(path2)
-    )
-
-
-def trim_end(path):
-    """Correct the end of the given path and returns it"""
-    if path:
-        if os.name == "nt":
-            path = path.rstrip(r"\/")
-            if path.endswith(":"):
-                path += os.sep
-        elif not path:
-            path = path.rstrip(os.sep) or os.sep
-    return path
+def _expand_text(text: str) -> str:
+    """Expand variables and a leading ``~`` in a text, e.g. a filter."""
+    # Filters are no paths, so pathlib would mangle their separators
+    return os.path.expanduser(os.path.expandvars(text))  # noqa: PTH111
 
 
 def trimname(name, maxlen=260, side="L", ellipsis="..."):
@@ -70,16 +64,17 @@ def trimname(name, maxlen=260, side="L", ellipsis="..."):
     return f"{suffix}{ellipsis}{prefix}"
 
 
-def trimpath(path, maxlen=50, sep=os.sep):
+def trimpath(path: StrPath, maxlen: int = 50, sep: str = os.sep) -> str:
     """Return the path trimmed to the given maximum length.
 
     The trimming starts after the drive, which is always kept, and is marked
     with an ellipsis.
 
-    :param path: Path string.
+    :param path: Path.
     :param maxlen: Maximum length.
     :param sep: Path separator.
     """
+    path = os.fspath(path)
     if len(path) > maxlen:
         drive, path = os.path.splitdrive(path)
         name = trimname(path, maxlen=maxlen - len(drive) - len(sep), side="R")
@@ -87,67 +82,64 @@ def trimpath(path, maxlen=50, sep=os.sep):
     return path
 
 
-def validpath(name, *dirs):
+def validpath(name: StrPath, *dirs: StrPath) -> Path | None:
     """Return the name, or its first existing join with one of the dirs.
 
     An existing name is returned unchanged; None if all combinations fail.
     """
-    if os.path.exists(name):
-        return name
-    elif not os.path.isabs(name):
+    path = Path(name)
+    if path.exists():
+        return path
+    elif not path.is_absolute():
         for d in dirs:
-            validpath = os.path.join(d, name)
-            if os.path.exists(validpath):
-                return validpath
+            candidate = Path(d, path)
+            if candidate.exists():
+                return candidate
     return None
 
 
-def splitdir(path, dirpattern, tolerant=True):
+def splitdir(
+    path: StrPath, dirpattern: str | re.Pattern[str], tolerant: bool = True
+) -> tuple[Path, Path | None]:
     """Split ``path`` at ``dirpattern``; return a tuple of head and tail.
 
-    ``dirpattern`` can be a string or a regular expression object.
-    Start searching from right side it will be split at the first matching
-    directory. If ``tolerant`` is True splitting is allowed at dirpattern that
-    doesn't represent the complete directory name.
+    Searching from the right, the path is split before the first matching
+    directory; the tail starts with it. If ``tolerant`` is True, the pattern
+    may match only a part of the directory name. Without a match, the tail is
+    None.
     """
-    isregex = isinstance(dirpattern, RE_TYPE)
-    head = path
-    tolerant_splits = []
-    while head:
-        head, tail = os.path.split(head)
-        if not tail:
-            break
-
-        result = None
-        if isregex:
-            match = dirpattern.search(tail)
-            if match:
-                result = match.group()
+    path = Path(path)
+    parts = path.parts
+    first = 1 if path.anchor else 0  # the root is never a directory name
+    tolerant_split = None
+    for i in range(len(parts) - 1, first - 1, -1):
+        name = parts[i]
+        if isinstance(dirpattern, re.Pattern):
+            match = dirpattern.search(name)
+            result = match.group() if match else None
         else:
-            if dirpattern in tail:
-                result = dirpattern
+            result = dirpattern if dirpattern in name else None
 
-        if result is not None:
-            subpath = os.path.relpath(path, head)
-            if subpath == ".":
-                # Probably meant '='; kept, as fixing it changes the results
-                subpath == ""  # noqa: B015
-            if result == tail:
-                return head, subpath
-            elif tolerant:
-                tolerant_splits.append((head, subpath))
+        if result is None:
+            continue
+        split = Path(*parts[:i]), Path(*parts[i:])
+        if result == name:
+            return split
+        elif tolerant and tolerant_split is None:
+            tolerant_split = split
 
-    if tolerant_splits:
-        return tolerant_splits[0]
-    else:
-        return path, ""
+    return tolerant_split or (path, None)
 
 
-def copyfile(src, dst, copy_func=shutil.copy2):
+def copyfile(
+    src: StrPath,
+    dst: StrPath,
+    copy_func: Callable[[StrPath, StrPath], object] = shutil.copy2,
+) -> None:
     """Copy a file only if mtimes or sizes are different"""
     try:
-        st_src = os.stat(src)
-        st_dst = os.stat(dst)
+        st_src = Path(src).stat()
+        st_dst = Path(dst).stat()
         if (st_src.st_mtime, st_src.st_size) == (
             st_dst.st_mtime,
             st_dst.st_size,
@@ -158,46 +150,54 @@ def copyfile(src, dst, copy_func=shutil.copy2):
     copy_func(src, dst)
 
 
-def expand(path):
-    """Expand user and variables within the given path and return it"""
-    return os.path.expanduser(os.path.expandvars(path))
+def expand(path: StrPath) -> Path:
+    """Return the path with variables and the user's home expanded.
+
+    An empty path results in ``Path(".")``, as with ``Path("")``.
+    """
+    return Path(_expand_text(os.fspath(path)))
 
 
-def fnform(name, mode, dstdir="", repl=None):
+def fnform(
+    name: StrPath,
+    mode: int | StrPath,
+    dstdir: StrPath = "",
+    repl: tuple[str, str] | None = None,
+) -> Path:
     """Form a filename in relation to a second filename and/or directory.
 
     :param name: Filename.
     :param mode: 0 = dstdir + basename of name; 1 = dstdir + name without
-        drive; 2 = dstdir + name; a path string = name relative to it.
+        drive; 2 = dstdir + name; a path = name relative to it.
     :param dstdir: Destination directory.
     :param repl: Tuple of (old, new); replaces old with new in the name
         before joining it with dstdir.
-    :raises ValueError: If mode is not 0, 1, 2 or a path string.
+    :raises ValueError: If mode is not 0, 1, 2 or a path.
     """
-    if mode == 0:
-        name = os.path.basename(name)
+    name = os.fspath(name)
+    if isinstance(mode, (str, os.PathLike)):
+        # Only a name inside mode becomes relative; on Windows ignoring case
+        with contextlib.suppress(ValueError):
+            name = str(Path(name).relative_to(mode))
+    elif mode == 0:
+        name = Path(name).name
     elif mode == 1:
-        name = os.path.splitdrive(name)[1]
-    elif mode == 2:
-        pass
-    elif isinstance(mode, str):  # mode is a path!
-        # Try to make name relative to mode
-        if os.path.normcase(name).startswith(os.path.normcase(mode)):
-            name = os.path.relpath(name, mode)
-    else:
-        raise ValueError("mode must be 0, 1, 2 or a pathstring")
+        name = name[len(Path(name).drive) :]
+    elif mode != 2:
+        raise ValueError("mode must be 0, 1, 2 or a path")
     if repl:
         name = name.replace(*repl)
     name = name.strip("\\/") if os.name == "nt" else name.strip(os.sep)
-    return os.path.join(dstdir, name)
+    return Path(dstdir, name)
 
 
-def startfile(path, open_with_fallback=False):
+def startfile(path: StrPath, open_with_fallback: bool = False) -> None:
     """Start a file with its associated application, on any system.
 
     :param open_with_fallback: On Windows, show the 'Open with' dialog instead
         of raising an OSError if no application is associated.
     """
+    path = os.fspath(path)
     # The system's file openers are started with the path as single argument
     if os.name == "nt":
         try:
@@ -214,25 +214,27 @@ def startfile(path, open_with_fallback=False):
         subprocess.Popen(["xdg-open", path])  # noqa: S603, S607
 
 
-def open_in_file_manager(path):
+def open_in_file_manager(path: StrPath) -> None:
     """Open the dir in the file manager; for a file, open its dir.
 
     On Windows the file is also selected.
     """
+    path = Path(path)
     # The path is quoted by list2cmdline
     if IS_WIN32:
-        if os.path.isdir(path):
+        if path.is_dir():
             subprocess.Popen(  # noqa: S603
-                "explorer.exe /E, " + subprocess.list2cmdline([path])
+                "explorer.exe /E, " + subprocess.list2cmdline([str(path)])
             )
-        elif os.path.isfile(path):
+        elif path.is_file():
             subprocess.Popen(  # noqa: S603
-                "explorer.exe /E, /select, " + subprocess.list2cmdline([path])
+                "explorer.exe /E, /select, "
+                + subprocess.list2cmdline([str(path)])
             )
-    elif os.path.isdir(path):
+    elif path.is_dir():
         startfile(path)
-    elif os.path.isfile(path):
-        startfile(os.path.dirname(path))
+    elif path.is_file():
+        startfile(path.parent)
 
 
 def can_trash():
@@ -240,15 +242,16 @@ def can_trash():
     return IS_WIN32 or bool(shutil.which("gio"))
 
 
-def trash(paths, allowundo=True):
+def trash(paths: Iterable[StrPath], allowundo: bool = True) -> list[str]:
     """Delete the paths without asking; return a list of error messages.
 
     The paths go to the recycle bin/trash if allowundo and can_trash() are
     True; otherwise they are deleted permanently.
 
-    :param paths: List of paths.
+    :param paths: Paths.
     :param allowundo: Move the paths to the recycle bin/trash.
     """
+    paths = [os.fspath(p) for p in paths]
     if not paths:
         return []
     if IS_WIN32:
@@ -274,12 +277,12 @@ def trash(paths, allowundo=True):
         if result.returncode:
             errors.append(result.stderr.strip())
         return errors
-    for path in paths:
+    for path in map(Path, paths):
         try:
-            if os.path.isdir(path) and not os.path.islink(path):
+            if path.is_dir() and not path.is_symlink():
                 shutil.rmtree(path)
             else:
-                os.remove(path)
+                path.unlink()
         except OSError as err:
             errors.append(str(err))
     return errors
@@ -291,13 +294,14 @@ def trash(paths, allowundo=True):
 LINK_EXT = ".lnk"
 
 
-def is_link(path):
+def is_link(path: StrPath) -> bool:
     """Return True if the path is a windows link (*.lnk)"""
-    return IS_WIN32 and path.lower().endswith(LINK_EXT)
+    return IS_WIN32 and os.fspath(path).lower().endswith(LINK_EXT)
 
 
-def strip_link_ext(name):
+def strip_link_ext(name: StrPath) -> str:
     """Return the name without the extension, if it is a windows link"""
+    name = os.fspath(name)
     return name[: -len(LINK_EXT)] if is_link(name) else name
 
 
@@ -320,7 +324,7 @@ def open_default_webbrowser(url):
 
 # The started program as absolute path; the application may change its working
 # directory later
-_ARGV0 = os.path.abspath(sys.argv[0]) if sys.argv and sys.argv[0] else ""
+_ARGV0 = str(Path(sys.argv[0]).absolute()) if sys.argv and sys.argv[0] else ""
 
 
 def restart_app(args=None):
@@ -359,30 +363,32 @@ def restart_app(args=None):
 # Default application directories
 
 
-def _xdg_config_home():
+def _xdg_config_home() -> Path:
     """Return the xdg dir of the user configuration"""
-    return os.getenv("XDG_CONFIG_HOME") or os.path.expanduser("~/.config")
+    return Path(os.getenv("XDG_CONFIG_HOME") or Path.home() / ".config")
 
 
-def _get_xdg_user_dirs():
+def _get_xdg_user_dirs() -> dict[str, Path]:
     """Return a dict of the xdg user dirs like {'DESKTOP': path, ...}"""
-    home = os.path.expanduser("~")
-    dirs = {"DESKTOP": os.path.join(home, "Desktop")}
+    home = Path.home()
+    dirs = {"DESKTOP": home / "Desktop"}
     try:
-        fname = os.path.join(_xdg_config_home(), "user-dirs.dirs")
-        with open(fname, encoding="utf-8") as f:
+        fname = _xdg_config_home() / "user-dirs.dirs"
+        with fname.open(encoding="utf-8") as f:
             for line in f:
                 line = line.strip()
                 if line.startswith("XDG_") and "=" in line:
                     key, value = line.split("=", 1)
-                    value = value.strip('"').replace("$HOME", home)
-                    dirs[key[4:].replace("_DIR", "")] = value
+                    value = value.strip('"').replace("$HOME", str(home))
+                    dirs[key[4:].replace("_DIR", "")] = Path(value)
     except OSError:
         pass
     return dirs
 
 
-def user_config_dir(appname=None, brand=None, move=False):
+def user_config_dir(
+    appname: str | None = None, brand: str | None = None, move: bool = False
+) -> Path:
     """Return the user configuration directory for the appname and brand.
 
     If move is True and appname and brand are given it will try to move
@@ -391,45 +397,43 @@ def user_config_dir(appname=None, brand=None, move=False):
     if sys.platform.startswith("linux"):
         root = _xdg_config_home()
     elif sys.platform.startswith("darwin"):
-        root = os.path.expanduser("~/Library/Preferences")
+        root = Path.home() / "Library" / "Preferences"
     else:
-        root = os.getenv("APPDATA") or os.path.expanduser("~")
+        root = Path(os.getenv("APPDATA") or Path.home())
 
-    comps = [root]
+    path = root
     if brand:
-        comps.append(brand)
+        path /= brand
     if appname:
-        comps.append(appname)
+        path /= appname
         if brand and move:
-            without_brand = os.path.join(*([root, appname]))
-            with_brand = os.path.join(*comps)
-            if os.path.exists(without_brand) and not os.path.exists(with_brand):
-                shutil.move(without_brand, with_brand)
+            without_brand = root / appname
+            if without_brand.exists() and not path.exists():
+                shutil.move(without_brand, path)
                 logger.info(
                     "User-config-dir moved from '%s' to '%s'",
                     without_brand,
-                    with_brand,
+                    path,
                 )
+    return path
 
-    return os.path.join(*comps)
 
-
-def site_config_dir(appname=None, brand=None):
+def site_config_dir(
+    appname: str | None = None, brand: str | None = None
+) -> Path:
     """Return the site configuration directory for the appname and brand."""
     if sys.platform.startswith("linux"):
-        root = os.path.expanduser("/etc/xdg")
+        path = Path("/etc/xdg")
     elif sys.platform.startswith("darwin"):
-        root = os.path.expanduser("/Library/Preferences'")
+        path = Path("/Library/Preferences'")
     else:
-        root = os.getenv("PROGRAMDATA") or os.path.expanduser(r"~\ProgramData")
+        path = Path(os.getenv("PROGRAMDATA") or Path.home() / "ProgramData")
 
-    comps = [root]
     if brand:
-        comps.append(brand)
+        path /= brand
     if appname:
-        comps.append(appname)
-
-    return os.path.join(*comps)
+        path /= appname
+    return path
 
 
 # ============================================================================ #
@@ -448,7 +452,7 @@ _REMOTE_FS = ("nfs", "nfs4", "cifs", "smbfs", "smb3", "fuse.sshfs", "afpfs")
 _CDROM_FS = ("iso9660", "udf")
 
 
-def get_drives():
+def get_drives() -> list[tuple[Path, str]]:
     """Return a list of (path, kind) tuples of the drives.
 
     Windows: all drives. Posix: the root, home and mount points of removable
@@ -460,15 +464,16 @@ def get_drives():
 
         return winnt.get_drives()
 
-    drives = [("/", DRIVE_FIXED), (os.path.expanduser("~"), DRIVE_FIXED)]
+    drives = [(Path("/"), DRIVE_FIXED), (Path.home(), DRIVE_FIXED)]
     try:
-        with open("/proc/mounts", encoding="utf-8") as fobj:
+        with Path("/proc/mounts").open(encoding="utf-8") as fobj:
             mounts = [line.split()[1:3] for line in fobj if line.strip()]
     except OSError:
         mounts = []
-        if os.path.isdir("/Volumes"):  # macOS
-            for name in sorted(os.listdir("/Volumes")):
-                mounts.append([os.path.join("/Volumes", name), ""])
+        volumes = Path("/Volumes")  # macOS
+        if volumes.is_dir():
+            for path in sorted(volumes.iterdir()):
+                mounts.append([str(path), ""])
 
     for mountpoint, fstype in mounts:
         mountpoint = mountpoint.replace("\\040", " ")
@@ -481,23 +486,23 @@ def get_drives():
                 kind = DRIVE_CDROM
             else:
                 kind = DRIVE_REMOVABLE
-            drives.append((mountpoint, kind))
+            drives.append((Path(mountpoint), kind))
         elif fstype in _REMOTE_FS:
-            drives.append((mountpoint, DRIVE_REMOTE))
+            drives.append((Path(mountpoint), DRIVE_REMOTE))
     return drives
 
 
-def get_volume_name(path):
+def get_volume_name(path: StrPath) -> str:
     """Return the volume name of the drive (windows) or the base name"""
     if IS_WIN32:
         # Lazy: winnt imports ospath and needs pywin32
         from ablib import winnt  # noqa: PLC0415
 
         return winnt.get_volume_name(path)
-    return os.path.basename(path.rstrip(os.sep)) or os.sep
+    return Path(path).name or os.sep
 
 
-def get_special_folders():
+def get_special_folders() -> list[tuple[str, Path]]:
     """Return a list of (name, path) tuples of the existing special folders"""
     if IS_WIN32:
         # Lazy: winnt imports ospath and needs pywin32
@@ -508,19 +513,19 @@ def get_special_folders():
     _ = ablib.etc._
     xdg = _get_xdg_user_dirs()
     candidates = [
-        (_("Home"), os.path.expanduser("~")),
+        (_("Home"), Path.home()),
         (_("Desktop"), xdg.get("DESKTOP")),
         (_("Documents"), xdg.get("DOCUMENTS")),
         (_("Downloads"), xdg.get("DOWNLOAD")),
         (_("Pictures"), xdg.get("PICTURES")),
         (_("Application data"), _xdg_config_home()),
         # Only listed as folder to show, never written to
-        (_("Temporary directory"), os.environ.get("TMPDIR") or "/tmp"),  # noqa: S108
+        (_("Temporary directory"), Path(os.environ.get("TMPDIR") or "/tmp")),  # noqa: S108
     ]
     return [
         (name, path)
         for name, path in candidates
-        if path and os.path.isdir(path)
+        if path is not None and path.is_dir()
     ]
 
 
@@ -536,12 +541,13 @@ def __getfilesize(path_or_int):
 
     :param path_or_int: File or file size.
     """
-    if isinstance(path_or_int, str):
+    if isinstance(path_or_int, (str, os.PathLike)):
         try:
-            if os.path.isfile(path_or_int):
-                return os.path.getsize(path_or_int)
+            path = Path(path_or_int)
+            if path.is_file():
+                return path.stat().st_size
             else:
-                return Info(path_or_int).size
+                return Info(path).size
         except Exception:
             return 0
     else:
@@ -649,7 +655,7 @@ def get_filter2pattern(pattern):
 
     Examples: ``*.py|*.txt``, ``*.py|*.txt|!*config*``, ``!*.pyc``.
     """
-    pattern = expand(pattern)
+    pattern = _expand_text(pattern)
 
     # Separate include and exclude path filters
     include, exclude = [], []
@@ -663,47 +669,28 @@ def get_filter2pattern(pattern):
     return Filter(include or True, exclude)
 
 
-def get_dirs2pattern(pattern, normalize=False):
+def get_dirs2pattern(pattern: StrPath, normalize: bool = False) -> list[Path]:
     """Return all directory paths matching a glob-style path pattern.
 
     :param pattern: Shell-style path pattern; wildcards (*, ?) are accepted,
-        brackets match literally (e.g. a directory named '[old]').
+        brackets match literally (e.g. a directory named '[old]'). An empty
+        pattern matches nothing.
     :param normalize: Normalise the directory names.
 
     Examples: ``c:/mydir/*``, ``c:/*/*/mydir``, ``c:/*/*dir2*/mydir``.
     """
+    pattern = os.fspath(pattern)
+    if not pattern:
+        return []
     if normalize:
         pattern = os.path.normpath(pattern)
+    path = expand(pattern)
+    if not IS_WILDCARD.search(str(path)):
+        return [path] if path.exists() else []
 
-    def __search(pattern):
-        if not IS_WILDCARD.search(pattern):
-            return (os.path.exists(pattern) and [pattern]) or []
-
-        dname, base = os.path.split(pattern)
-        if not dname:
-            parents = [os.curdir]
-        elif dname != pattern and IS_WILDCARD.search(dname):
-            parents = __search(dname)
-        else:
-            parents = [dname]
-
-        children = []
-        for parent in parents:
-            if not os.path.isdir(parent):
-                continue
-            try:
-                with os.scandir(parent) as scanit:
-                    siblings = [e.name for e in scanit if e.is_dir()]
-            except OSError:
-                siblings = []
-
-            for sibling in fnmatch.filter(siblings, _escape_brackets(base)):
-                child = os.path.join(parent, sibling)
-                children.append(child)
-
-        return children
-
-    return __search(trim_end(expand(pattern)))
+    anchor = Path(path.anchor)
+    rest = _escape_brackets(str(path.relative_to(anchor)))
+    return [p for p in anchor.glob(rest) if p.is_dir()]
 
 
 def get_info2pattern(pattern, normalize=False):
@@ -756,18 +743,13 @@ def get_info2pattern(pattern, normalize=False):
     if subdir:
         pattern = pattern.rstrip("*")
 
-    # Search top roots
-    if normalize:
-        pattern = os.path.normpath(pattern)
-    tops = get_dirs2pattern(pattern)
+    tops = get_dirs2pattern(pattern, normalize)
 
     return Info(*tops, fp=pfilter, dp="*", subdir=subdir), exclude
 
 
 # ============================================================================ #
 # Path filter and info classes
-
-RE_TYPE = type(re.compile(""))
 
 
 class Filter:
@@ -791,7 +773,7 @@ class Filter:
         """Compile a pattern"""
         if not pattern:
             return False
-        elif isinstance(pattern, (RE_TYPE, bool)):
+        elif isinstance(pattern, (re.Pattern, bool)):
             return pattern
         elif isinstance(pattern, (list, tuple)):
             firstentry = pattern[0]
@@ -813,8 +795,9 @@ class Filter:
 
     # ========== #
 
-    def match(self, name):
+    def match(self, name: StrPath) -> bool:
         """Check name to filter"""
+        name = os.fspath(name)
         if isinstance(self.include, bool):
             include_match = self.include
         else:
@@ -832,22 +815,24 @@ class Filter:
 
 
 class Entry:
-    def __init__(self, path, typ=0, st=None, name=None):
+    def __init__(
+        self,
+        path: StrPath,
+        typ: int = 0,
+        st: os.stat_result | None = None,
+        name: str | None = None,
+    ):
         """Represent a path entry, nearly identical to os.DirEntry.
 
-        :param path: Path string.
+        :param path: Path.
         :param typ: Path type: 0 file, 1 dir, 2 empty dir.
-        :param st: os.stat_result object.
-        :param name: Path base name.
+        :param st: os.stat_result object; None reads it.
+        :param name: Base name; None takes the path's name.
         """
-        self.path = path
+        self.path = Path(path)
         self.typ = typ
-        self.st = st or os.stat(path, follow_symlinks=False)
-        self._name = name
-
-    @property
-    def name(self):
-        return self._name or os.path.basename(self.path)
+        self.st = st or self.path.lstat()
+        self.name = name or self.path.name
 
     def is_dir(self):
         return self.typ > 0
@@ -864,11 +849,17 @@ class Entry:
 
 class Info:
     def __init__(
-        self, *roots, fp="*", dp="*", subdir=True, match_whole_path=True
+        self,
+        *roots: StrPath,
+        fp="*",
+        dp="*",
+        subdir=True,
+        match_whole_path=True,
     ):
         """Represent the path information of a set of roots.
 
-        :param roots: Top roots; environment variables are allowed.
+        :param roots: Top roots; environment variables are allowed, empty
+            roots are skipped.
         :param fp: File pattern filter; an empty value means None. Accepts
             the types of :class:`Filter` ``include``, or a Filter object.
         :param dp: Same as fp, but for directories.
@@ -876,7 +867,8 @@ class Info:
         :param match_whole_path: Match the whole paths against the filter;
             otherwise only the base names.
         """
-        self.roots = [expand(r) for r in roots]
+        # Path("") would be the working directory
+        self.roots = [expand(r) for r in roots if os.fspath(r)]
         self.file_filter = (isinstance(fp, Filter) and fp) or Filter(fp)
         self.dir_filter = (isinstance(dp, Filter) and dp) or Filter(dp)
         self.subdir = subdir
@@ -889,15 +881,13 @@ class Info:
 
     # ========== #
 
-    def __iter__(self):
+    def __iter__(self) -> Iterator[Entry]:
         """Iterate recursively through all the given roots. See self.walk"""
         return iter(self.walk())
 
     def __is_match(self, entry):
         """Check if the given entry is matched to the corresponding filter"""
-        name = entry.name
-        if self.match_whole_path:
-            name = entry.path
+        name = entry.path if self.match_whole_path else entry.name
         if entry.is_dir():
             return self.dir_filter.match(name)
         else:
@@ -905,12 +895,16 @@ class Info:
 
     # ========== #
 
-    def walk(self, onerror=None):
+    def walk(
+        self, onerror: Callable[[OSError], object] | None = None
+    ) -> Iterator[Entry]:
         """Walk recursively through all roots and yield Entry objects.
 
         :param onerror: Same meaning as in os.walk().
         """
 
+        # os.scandir, unlike Path.walk, gives each entry's stat without an
+        # extra call on Windows, which is much faster on network drives
         def scantree(parent, level=0):
             try:
                 entries = os.scandir(parent.path)
@@ -965,21 +959,19 @@ class Info:
         # Walk through all given roots
         for root in self.roots:
             try:
-                isfile = os.path.isfile(root)
-                st = os.stat(root, follow_symlinks=False)
+                isfile = root.is_file()
+                st = root.lstat()
             except OSError as err:
                 if onerror is not None:
                     onerror(err)
                 continue
 
             if isfile:
-                entry = Entry(root, typ=0, st=st, name=os.path.basename(root))
+                entry = Entry(root, typ=0, st=st)
                 if self.__is_match(entry):
                     yield entry  # file
             elif not stat.S_ISLNK(st.st_mode):
-                root = trim_end(root)
-                entry = Entry(root, typ=1, st=st, name=os.path.basename(root))
-                yield from scantree(entry)
+                yield from scantree(Entry(root, typ=1, st=st))
 
     def update(self):
         """Update all class buffers and return the class itself"""
@@ -990,7 +982,8 @@ class Info:
         self._size = 0
 
         def onerror(err):
-            self._errors[err.filename] = err
+            if err.filename is not None:
+                self._errors[Path(err.filename)] = err
 
         for entry in self.walk(onerror=onerror):
             if entry.is_dir():
@@ -1005,35 +998,35 @@ class Info:
         return self
 
     @property
-    def emptydirs(self):
+    def emptydirs(self) -> dict[Path, Entry]:
         """Return the emptydir buffer => dict(path, Entry(), ..)"""
         if not self.buffers_loaded:
             self.update()
         return self._emptydirs
 
     @property
-    def dirs(self):
+    def dirs(self) -> dict[Path, Entry]:
         """Return the dirs buffer => dict(path, Entry(), ..)"""
         if not self.buffers_loaded:
             self.update()
         return self._dirs
 
     @property
-    def files(self):
+    def files(self) -> dict[Path, Entry]:
         """Return the files buffer => dict(path, Entry(), ..)"""
         if not self.buffers_loaded:
             self.update()
         return self._files
 
     @property
-    def errors(self):
+    def errors(self) -> dict[Path, OSError]:
         """Return the errors buffer => dict(path, error, ..)"""
         if not self.buffers_loaded:
             self.update()
         return self._errors
 
     @property
-    def size(self):
+    def size(self) -> int:
         """Return the whole size"""
         if not self.buffers_loaded:
             self.update()
@@ -1044,77 +1037,75 @@ class Info:
 
 
 class FileCache:
-    def __init__(self, cachedir, auto_create=True):
+    def __init__(self, cachedir: StrPath | None, auto_create: bool = True):
         """Represent a file cache.
 
         It helps to open network files faster by using cached files on a local
         directory. You can also check if a file is modified and has to be
         reloaded.
 
-        :param cachedir: Cache directory on a local root.
+        :param cachedir: Cache directory on a local root; None or an empty
+            path keeps only the file states.
         :param auto_create: Create the cache dir if it doesn't exist.
         """
-        self.cachedir = cachedir
+        # Path("") would be the working directory
+        self.cachedir = Path(cachedir) if cachedir else None
         self.auto_create = auto_create
 
-        self.file_stats = {}
+        self.file_stats: dict[Path, tuple[float, int]] = {}
 
     def __file_stat(self, path):
         """Return a tuple of mtime and size of the path, or None if invalid."""
         if not path:
-            return
+            return None
         try:
-            st = os.stat(path)
+            st = Path(path).stat()
             return (st.st_mtime, st.st_size)
         except OSError:
-            pass
+            return None
 
-    def __build_cached_path(self, path):
+    @staticmethod
+    def __build_cached_path(cachedir: Path, path: Path) -> Path:
         """Build and return the cached path relating to the given ``path``"""
-        return ablib.etc.insert_hash(
-            os.path.join(self.cachedir, os.path.basename(path)),
-            index=".",
-            inp=path,
-        )
+        name = ablib.etc.insert_hash(path.name, index=".", inp=str(path))
+        return cachedir / name
 
-    def modified(self, *paths):
+    # ========== #
+
+    def modified(self, *paths: StrPath) -> bool:
         """Return True if one of the configfile ``paths`` is new or modified.
 
         Non-existing files are treated as False.
         """
         for path in paths:
-            try:
-                curstat = self.__file_stat(path)
-                if not curstat:
-                    continue
-                laststat = self.file_stats.get(os.path.normcase(path))
-                if curstat != laststat:
-                    logger.debug("Modified file cache: %s", path)
-                    return True
-            except OSError:
-                pass
+            curstat = self.__file_stat(path)
+            if not curstat:
+                continue
+            if curstat != self.file_stats.get(Path(path)):
+                logger.debug("Modified file cache: %s", path)
+                return True
         return False
 
-    def add(self, path):
+    def add(self, path: StrPath) -> None:
         """Add ``path`` to the cache directory and update the file states.
 
         Without a cache directory only the file states are updated. OSErrors
         are silently ignored.
         """
-        src = path
         try:
-            src_stat = self.__file_stat(src)
+            src_stat = self.__file_stat(path)
             if not src_stat:
                 return
 
-            self.file_stats[os.path.normcase(src)] = src_stat
-            if not self.cachedir:
+            src = Path(path)
+            self.file_stats[src] = src_stat
+            if self.cachedir is None:
                 return
 
-            if self.auto_create and not os.path.exists(self.cachedir):
-                os.makedirs(self.cachedir)
+            if self.auto_create and not self.cachedir.exists():
+                self.cachedir.mkdir(parents=True)
 
-            dst = self.__build_cached_path(src)
+            dst = self.__build_cached_path(self.cachedir, src)
             dst_stat = self.__file_stat(dst)
             if dst_stat and src_stat == dst_stat:
                 return
@@ -1124,15 +1115,16 @@ class FileCache:
         except OSError:
             pass
 
-    def get(self, path):
+    def get(self, path: StrPath) -> Path:
         """Return ``path`` from the cache if possible, else ``path`` itself."""
-        if not path or not self.cachedir:
+        path = Path(path)
+        if self.cachedir is None:
             return path
-        cachepath = self.__build_cached_path(path)
-        if os.path.exists(cachepath):
+        cachepath = self.__build_cached_path(self.cachedir, path)
+        if cachepath.exists():
             return cachepath
         return path
 
-    def reset_file_stat(self, path):
+    def reset_file_stat(self, path: StrPath) -> None:
         """Reset the stored last file state of the given ``path``."""
-        self.file_stats.pop(os.path.normcase(path), None)
+        self.file_stats.pop(Path(path), None)

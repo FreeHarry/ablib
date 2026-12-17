@@ -2,7 +2,6 @@
 
 import atexit
 import json
-import os
 from collections import OrderedDict, UserDict
 from pathlib import Path
 
@@ -52,15 +51,15 @@ def no_exit_save(monkeypatch):
 def test_getwritabledir(tmp_path, monkeypatch):
     blocker = tmp_path / "file"
     blocker.write_text("", encoding="utf-8")
-    assert cfgfile.getwritabledir(str(tmp_path)) == str(tmp_path)
+    assert cfgfile.getwritabledir(str(tmp_path)) == tmp_path
     new = tmp_path / "new"
-    assert cfgfile.getwritabledir([str(blocker), str(new)]) == str(new)
+    assert cfgfile.getwritabledir([str(blocker), new]) == new
     assert new.is_dir()
-    assert cfgfile.getwritabledir([str(tmp_path)], "file") == str(tmp_path)
+    assert cfgfile.getwritabledir(tmp_path, "file") == tmp_path
     blocker.chmod(0o444)
     monkeypatch.chdir(new)
-    assert cfgfile.getwritabledir([str(tmp_path)], "file") == str(new)
-    assert cfgfile.getwritabledir([str(blocker / "x")]) == str(new)
+    assert cfgfile.getwritabledir([str(tmp_path)], "file") == new
+    assert cfgfile.getwritabledir([str(blocker / "x")]) == new
 
 
 def test_load_legacy(tmp_path):
@@ -208,7 +207,7 @@ def test_save_replaces_existing_file(tmp_path):
     opt["new"] = 2
     opt.save()
     assert "old" not in path.read_text(encoding="utf-8")
-    assert sorted(os.listdir(tmp_path)) == ["options.cfg"]
+    assert [p.name for p in tmp_path.iterdir()] == ["options.cfg"]
 
 
 def test_file_without_extension_is_renamed(tmp_path):
@@ -216,6 +215,7 @@ def test_file_without_extension_is_renamed(tmp_path):
     old.write_text("a=1\n", encoding="utf-8")
     path = tmp_path / "options.cfg"
     opt = cfgfile.CfgFile(str(path), save_at_system_exit=False)
+    assert opt.fname == path
     assert not old.exists()
     opt.load()
     assert opt == {"a": 1}

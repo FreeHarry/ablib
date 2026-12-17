@@ -1,6 +1,6 @@
 """Tests for ``ablib.ui.copydialog``."""
 
-import os
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -44,8 +44,8 @@ def tree(tmp_path):
 
 def names(path):
     return sorted(
-        os.path.relpath(os.path.join(root, name), path)
-        for root, dirs, files in os.walk(path)
+        (root / name).relative_to(path)
+        for root, dirs, files in path.walk()
         for name in dirs + files
     )
 
@@ -53,14 +53,14 @@ def names(path):
 def test_copy_tree(frame, tree, answers):
     dlg = copydialog.CopyDialog(frame, "Copy", "Copying files")
     src, dst = tree / "src", tree / "dst"
-    result = dlg.copy([str(src / "folder"), str(src / "file.txt")], str(dst))
-    assert result == [str(dst / "folder"), str(dst / "file.txt")]
+    result = dlg.copy([str(src / "folder"), src / "file.txt"], str(dst))
+    assert result == [dst / "folder", dst / "file.txt"]
     assert names(dst) == [
-        "file.txt",
-        "folder",
-        os.path.join("folder", "a.txt"),
-        os.path.join("folder", "sub"),
-        os.path.join("folder", "sub", "deep.txt"),
+        Path("file.txt"),
+        Path("folder"),
+        Path("folder", "a.txt"),
+        Path("folder", "sub"),
+        Path("folder", "sub", "deep.txt"),
     ]
     assert names(src) == names(dst)
     assert dlg.text2.GetLabel() == "file.txt"
@@ -72,8 +72,8 @@ def test_copy_into_same_folder_renames(frame, tree, answers):
     dlg = copydialog.CopyDialog(frame, "Copy")
     src = tree / "src"
     (src / "file (2).txt").write_text("taken", encoding="utf-8")
-    result = dlg.copy([str(src / "folder"), str(src / "file.txt")], str(src))
-    assert result == [str(src / "folder (2)"), str(src / "file (3).txt")]
+    result = dlg.copy([str(src / "folder"), str(src / "file.txt")], src)
+    assert result == [src / "folder (2)", src / "file (3).txt"]
     assert (src / "folder (2)" / "sub" / "deep.txt").is_file()
     assert (src / "file (3).txt").read_text(encoding="utf-8") == "file"
 
@@ -134,10 +134,10 @@ def test_unexpected_error(frame, tree, answers, monkeypatch):
     dlg = copydialog.CopyDialog(frame, "Copy")
     src, dst = tree / "src", tree / "dst"
 
-    def failing(path):
+    def failing(path, **kwargs):
         raise OSError("no access")
 
-    monkeypatch.setattr(copydialog.os, "makedirs", failing)
+    monkeypatch.setattr(copydialog.Path, "mkdir", failing)
     dlg.copy([str(src / "folder")], str(dst))
     assert answers["asked"] == ["no access"]
 

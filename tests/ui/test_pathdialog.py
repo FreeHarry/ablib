@@ -136,10 +136,10 @@ def test_create_and_open_links(frame, tmp_path, monkeypatch):
 
     # Open: the kind is evaluated from the origin
     dlg.open_link(12)
-    assert dlg.GetDirectory() == str(tmp_path / "sub")
+    assert dlg.GetDirectory() == tmp_path / "sub"
     dlg.set_current_dir(str(tmp_path))
     dlg.open_link(13)  # relative to the current dir
-    assert dlg.GetDirectory() == str(tmp_path / "sub")
+    assert dlg.GetDirectory() == tmp_path / "sub"
 
     # Add an item of the file list
     dlg.set_current_dir(str(tmp_path))
@@ -162,7 +162,8 @@ def test_file_dialog_interface(frame, tmp_path):
         frame, defaultDir=str(tmp_path), style=pathdialog.SAVE, config={}
     )
     dlg.SetPath(str(tmp_path / "out.txt"))
-    assert dlg.GetPath() == str(tmp_path / "out.txt")
+    assert dlg.GetPath() == tmp_path / "out.txt"
+    assert dlg.GetPaths() == [tmp_path / "out.txt"]
 
     dlg.SetWildcard("Text|*.txt|All|*")
     assert dlg.GetWildcard() == "Text|*.txt|All|*"
@@ -246,18 +247,40 @@ def test_file_list(frame, tmp_path):
     dlg.close_dialog()
 
 
-def test_path_buttons(frame, tmp_path):
-    split = pathctrl.split_path
-    assert pathctrl.is_part_of(split("/home/a"), "/home/a/c")
-    assert pathctrl.is_part_of(split("/home/a"), "/home/a")
-    assert not pathctrl.is_part_of(split("/home/a"), "/home/ab/c")
-    assert not pathctrl.is_part_of(split("/home/a"), "")
+def labels(ctrl):
+    return [ctrl.buttons[i][0].GetLabel() for i in sorted(ctrl.buttons)]
 
+
+def test_path_buttons(frame, tmp_path):
     (tmp_path / "ab" / "c").mkdir(parents=True)
     (tmp_path / "a").mkdir()
+    (tmp_path / "a" / "f.txt").write_text("f", encoding="utf-8")
     ctrl = pathctrl.PathCtrl(frame, path=str(tmp_path / "ab" / "c"))
-    ctrl.set_path(str(tmp_path / "a"))
-    labels = [ctrl.buttons[i][0].GetLabel() for i in sorted(ctrl.buttons)]
-    assert labels[-1] == "a"
-    assert len(labels) == len(split(str(tmp_path / "a")))
+    assert ctrl.get_path() == tmp_path / "ab" / "c"
+    # A parent of the last path keeps the buttons after it
+    ctrl.set_path(tmp_path / "ab")
+    assert labels(ctrl)[-2:] == ["ab", "c"]
+    assert ctrl.get_path() == tmp_path / "ab"
+    # 'a' is no parent of 'ab'; a file shows its dir
+    ctrl.set_path(str(tmp_path / "a" / "f.txt"))
+    assert labels(ctrl) == list((tmp_path / "a").parts)
+    assert ctrl.get_path() == tmp_path / "a"
+    assert ctrl.get_pathlist()[0] == str(tmp_path / "a")
     ctrl.Destroy()
+
+
+def test_path_buttons_relative(frame, tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    ctrl = pathctrl.PathCtrl(frame, path="")
+    assert ctrl.get_path() == tmp_path
+    assert labels(ctrl) == list(tmp_path.parts)
+    ctrl.Destroy()
+
+
+def test_drive_info(tmp_path):
+    info = pathdata.DriveInfo(tmp_path, -1)
+    assert info.path == tmp_path
+    assert info.base.startswith(f"{tmp_path} (")
+    assert info.tsize_i > 0
+    missing = pathdata.DriveInfo(str(tmp_path / "missing"), -1)
+    assert missing.base == f"{tmp_path / 'missing'} ()"

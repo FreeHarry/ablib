@@ -5,6 +5,7 @@ import os
 import shutil
 import stat
 import time
+from pathlib import Path
 
 import wx
 
@@ -125,11 +126,11 @@ class CopyDialog(wx.Dialog):
         size = 0
         # Replace colons in src names on Windows
         repl = (":", "") if IS_WINNT else None
-        for obj in objects:
-            src = os.path.dirname(obj)
-            newobj = False
+        for obj in map(Path, objects):
+            src = obj.parent
+            newobj = None
             # Test whether sourcedir is destination dir
-            if ospath.samepath(src, dst):
+            if src.resolve() == dst.resolve():
                 if move:
                     # Test move objects
                     msg = _("Source and destination are identical!")
@@ -144,7 +145,7 @@ class CopyDialog(wx.Dialog):
             srcobj.append(newobj or ospath.fnform(obj, src, dst, repl))
 
             # Search directory
-            if os.path.isdir(obj):
+            if obj.is_dir():
                 # Add first folder to destination list
                 if newobj:
                     dstobj.append((obj, newobj))
@@ -152,36 +153,36 @@ class CopyDialog(wx.Dialog):
                     dstobj.append((obj, ospath.fnform(obj, src, dst, repl)))
 
                 # Iterate through all subfolder
-                for root, dirs, files in os.walk(obj):
+                for root, dirs, files in obj.walk():
                     # Search folder
                     for d in dirs:
-                        d = os.path.join(root, d)
+                        d = root / d
                         newd = ospath.fnform(d, src, dst, repl)
                         # Create new name, if obj exists and srcdir is dstdir
-                        if os.path.exists(newd) and newobj:
-                            newd = d.replace(obj, newobj, 1)
+                        if newd.exists() and newobj:
+                            newd = newobj / d.relative_to(obj)
                         # Add folder to destination list
                         dstobj.append((d, newd))
 
                     # Search files
                     for f in files:
-                        f = os.path.join(root, f)
+                        f = root / f
                         with contextlib.suppress(Exception):
-                            size += os.path.getsize(f)
+                            size += f.stat().st_size
                         newf = ospath.fnform(f, src, dst, repl)
                         # Create new name, if obj exists and srcdir is dstdir
-                        if os.path.exists(newf) and newobj:
-                            newf = f.replace(obj, newobj, 1)
+                        if newf.exists() and newobj:
+                            newf = newobj / f.relative_to(obj)
                         # Add file to destination list
                         dstobj.append((f, newf))
 
             # Search file
-            elif os.path.isfile(obj):
+            elif obj.is_file():
                 f = obj
-                size += os.path.getsize(f)
+                size += f.stat().st_size
                 newf = ospath.fnform(f, src, dst, repl)
                 # Create new name, if obj exists and srcdir is dstdir
-                if os.path.exists(newf) and newobj:
+                if newf.exists() and newobj:
                     newf = newobj
                 # Add file to destination list
                 dstobj.append((f, newf))
@@ -193,14 +194,14 @@ class CopyDialog(wx.Dialog):
 
         :param name: Object to verify.
         """
-        ext = ""
-        if os.path.isfile(name):
-            name, ext = os.path.splitext(name)
+        stem, ext = name.name, ""
+        if name.is_file():
+            stem, ext = name.stem, name.suffix
         c = 2
         while True:
-            newname = f"{name} ({c}){ext}"
+            newname = name.with_name(f"{stem} ({c}){ext}")
             c += 1
-            if not os.path.exists(newname):
+            if not newname.exists():
                 return newname
 
     def __del_old_file(self, name, ignore_error=False):
@@ -209,23 +210,18 @@ class CopyDialog(wx.Dialog):
         :param name: Name of the file.
         :param ignore_error: Ignore errors, else raise them.
         """
-        if not ignore_error:
-            if os.path.exists(name):
+        try:
+            name = Path(name)
+            if name.exists():
                 if IS_WINNT:
-                    win32file.SetFileAttributesW(name, 0)
+                    win32file.SetFileAttributesW(str(name), 0)
                 else:
-                    os.chmod(name, stat.S_IWRITE)
-                os.remove(name)
-        else:
-            try:
-                if os.path.exists(name):
-                    if IS_WINNT:
-                        win32file.SetFileAttributesW(name, 0)
-                    else:
-                        os.chmod(name, stat.S_IWRITE)
-                    os.remove(name)
-            except Exception:
-                return
+                    name.chmod(stat.S_IWRITE)
+                name.unlink()
+        except Exception:
+            if not ignore_error:
+                raise
+            return None
         return True
 
     def __set_copy_info(self, src, dst):
@@ -234,12 +230,11 @@ class CopyDialog(wx.Dialog):
         :param src: Source file.
         :param dst: Destination file.
         """
-        src = os.path.dirname(src)
-        dst, base = os.path.split(dst)
+        src, dst, base = src.parent, dst.parent, dst.name
         self.text2.SetLabel(base)
         if CopyDialog._last_copy_info != (src, dst):
-            folder1 = os.path.basename(src) or src
-            folder2 = os.path.basename(dst) or dst
+            folder1 = src.name or str(src)
+            folder2 = dst.name or str(dst)
             msg = _('From "{src}" to "{dst}"').format(src=folder1, dst=folder2)
             self.text3.SetLabel(msg)
             CopyDialog._last_copy_info = (src, dst)
@@ -286,16 +281,16 @@ class CopyDialog(wx.Dialog):
         if self.replstate == wx.ID_YESTOALL:
             return True
         elif self.replstate == wx.ID_NOTOALL:
-            self.__set_progress(os.path.getsize(src))  # progress
+            self.__set_progress(src.stat().st_size)  # progress
             return
         # Test existence of path
-        if os.path.exists(dst):
+        if dst.exists():
             # Message
             src_date = time.strftime(
-                "%d.%m.%Y %H:%M", time.localtime(os.path.getmtime(src))
+                "%d.%m.%Y %H:%M", time.localtime(src.stat().st_mtime)
             )
             dst_date = time.strftime(
-                "%d.%m.%Y %H:%M", time.localtime(os.path.getmtime(dst))
+                "%d.%m.%Y %H:%M", time.localtime(dst.stat().st_mtime)
             )
             msg = _(
                 "Existing file\n\n"
@@ -317,7 +312,7 @@ class CopyDialog(wx.Dialog):
             dlg.Destroy()
             self.Update()
             if self.replstate in (wx.ID_NO, wx.ID_NOTOALL):
-                self.__set_progress(os.path.getsize(src))  # progress
+                self.__set_progress(src.stat().st_size)  # progress
                 return
             elif self.replstate == wx.ID_CANCEL:
                 return
@@ -336,13 +331,13 @@ class CopyDialog(wx.Dialog):
             self.__del_old_file(dst)
 
             # Move files, if src and dst has same drive
-            if move and src[0].lower() == dst[0].lower():
-                os.rename(src, dst)
-                self.__set_progress(os.path.getsize(dst))
+            if move and src.anchor.lower() == dst.anchor.lower():
+                src.rename(dst)
+                self.__set_progress(dst.stat().st_size)
                 return True
 
             # Open files to copy
-            with open(src, "rb") as fsrc, open(dst, "wb") as fdst:
+            with src.open("rb") as fsrc, dst.open("wb") as fdst:
                 while True:
                     buf = fsrc.read(64 * 1024)
                     if not buf:
@@ -353,8 +348,8 @@ class CopyDialog(wx.Dialog):
             # Copy file attributes from src to dst
             shutil.copystat(src, dst)
             if IS_WINNT:
-                attr = win32file.GetFileAttributesW(src)
-                win32file.SetFileAttributesW(dst, attr)
+                attr = win32file.GetFileAttributesW(str(src))
+                win32file.SetFileAttributesW(str(dst), attr)
             # If should move, delete src
             if move:
                 self.__del_old_file(src, True)
@@ -395,10 +390,11 @@ class CopyDialog(wx.Dialog):
         :param objects: List of folder or file objects.
         :param folder: Destination folder.
         :param move: Move the objects instead of copying them.
+        :return: The new paths of the objects.
         """
         self.Update()
         self.replstate = wx.ID_NO
-        folder = folder.rstrip(r"\/" if IS_WINNT else os.sep) + os.sep
+        folder = Path(folder)
 
         newobjects, paths, total_size = self.__search_paths(
             objects, folder, move
@@ -408,12 +404,11 @@ class CopyDialog(wx.Dialog):
         try:
             for src, dst in paths:
                 # Copy new directory
-                if os.path.isdir(src):
+                if src.is_dir():
                     dirs.append(src)
-                    if not os.path.exists(dst):
-                        os.makedirs(dst)
+                    dst.mkdir(parents=True, exist_ok=True)
                 # Copy new file
-                elif os.path.isfile(src):
+                elif src.is_file():
                     # Test existence
                     if not self.__check_overwrite(src, dst):
                         if self.replstate == wx.ID_CANCEL:
@@ -435,7 +430,7 @@ class CopyDialog(wx.Dialog):
             dirs.reverse()
             for dname in dirs:
                 with contextlib.suppress(Exception):
-                    os.rmdir(dname)
+                    dname.rmdir()
         self.__set_progress(reset=True)
         return newobjects
 

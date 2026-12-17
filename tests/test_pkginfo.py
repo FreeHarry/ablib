@@ -1,8 +1,8 @@
 """Tests for ``ablib.pkginfo``."""
 
 import datetime
-import os
 import re
+from pathlib import Path
 
 import pytest
 from hypothesis import given
@@ -70,7 +70,6 @@ def test_invalid_date(datestr, error):
 
 def test_find_pkg_data_files(pkgdir, monkeypatch):
     monkeypatch.chdir(pkgdir)
-    cwd = os.getcwd()
     files = pkginfo.find_pkg_data_files(
         {
             "pkg": ["# comment", "", "include *.txt", "exclude x.txt"],
@@ -78,25 +77,21 @@ def test_find_pkg_data_files(pkgdir, monkeypatch):
         },
         subdir="default",
     )
-    assert os.getcwd() == cwd
+    assert Path.cwd() == pkgdir
     assert files == [
-        (os.path.join("pkg", "a.txt"), os.path.join("default", "a.txt")),
-        (
-            os.path.join("pkg", "sub", "c.txt"),
-            os.path.join("data", "sub", "c.txt"),
-        ),
-        (
-            os.path.join("pkg", "sub", "deep", "d.txt"),
-            os.path.join("data", "sub", "deep", "d.txt"),
-        ),
+        (Path("pkg/a.txt"), Path("default/a.txt")),
+        (Path("pkg/sub/c.txt"), Path("data/sub/c.txt")),
+        (Path("pkg/sub/deep/d.txt"), Path("data/sub/deep/d.txt")),
     ]
+    files = pkginfo.find_pkg_data_files({"pkg": ["include a.txt"]})
+    assert files == [(Path("pkg/a.txt"), Path("a.txt"))]
 
 
 def test_find_pkg_data_files_restores_cwd(pkgdir, monkeypatch):
     monkeypatch.chdir(pkgdir)
     with pytest.raises(FileNotFoundError):
         pkginfo.find_pkg_data_files({"missing": ["include *"]})
-    assert os.getcwd() == str(pkgdir)
+    assert Path.cwd() == pkgdir
 
 
 def test_find_pkg_data_files2(pkgdir, monkeypatch):
@@ -106,11 +101,15 @@ def test_find_pkg_data_files2(pkgdir, monkeypatch):
         {"pkg": ["*.dat"], ("pkg", "data"): ["**/d.txt"]}
     )
     assert files == [
-        (str(root / "b.dat"), "b.dat"),
-        (
-            str(root / "sub" / "deep" / "d.txt"),
-            os.path.join("data", "sub", "deep", "d.txt"),
-        ),
+        (root / "b.dat", Path("b.dat")),
+        (root / "sub" / "deep" / "d.txt", Path("data/sub/deep/d.txt")),
     ]
     files = pkginfo.find_pkg_data_files2({"pkg": ["a.*"]}, subdir="x")
-    assert files == [(str(root / "a.txt"), os.path.join("x", "a.txt"))]
+    assert files == [(root / "a.txt", Path("x/a.txt"))]
+
+
+def test_find_pkg_data_files2_skips_hidden_names(pkgdir, monkeypatch):
+    monkeypatch.chdir(pkgdir)
+    (pkgdir / "pkg" / ".hidden.dat").write_text("", encoding="utf-8")
+    files = pkginfo.find_pkg_data_files2({"pkg": ["*.dat"]})
+    assert [dst for _src, dst in files] == [Path("b.dat")]

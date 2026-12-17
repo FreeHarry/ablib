@@ -6,6 +6,7 @@ used, on other platforms the wx art provider.
 """
 
 import os
+from pathlib import Path
 
 import wx
 
@@ -83,14 +84,14 @@ def get_file_bitmap_and_type(path, size):
         icon = ftype.get_icon_from_extension(tuple(size), True)
         return to_bitmap(icon, size), ftype.get_description()
 
-    ext = os.path.splitext(path)[1].lower()
+    ext = Path(path).suffix.lower()
     if ext:
         ftype = wx.TheMimeTypesManager.GetFileTypeFromExtension(ext[1:])
         description = (ftype and ftype.GetDescription()) or ""
         description = description or _("{} file").format(ext[1:].upper())
     else:
         description = _("File")
-    if os.access(path, os.X_OK) and not os.path.isdir(path):
+    if os.access(path, os.X_OK) and not Path(path).is_dir():
         art_id = wx.ART_EXECUTABLE_FILE
     else:
         art_id = wx.ART_NORMAL_FILE

@@ -11,10 +11,10 @@ Integrated from the predecessor library hhlib (package hhPathDialog).
 
 import contextlib
 import fnmatch
-import glob
 import os
 import re
 import stat
+from pathlib import Path
 from typing import Any
 
 import wx
@@ -284,7 +284,7 @@ class PathDialog(wx.Dialog):
         # Controls; the creation order is the tab order
         self.__create_path_row()
         self.__create_lists()
-        self.__create_file_rows(os.path.basename(defaultFile), wildcard)
+        self.__create_file_rows(Path(defaultFile).name, wildcard)
         self.__create_options_box()
 
         # Set special events
@@ -539,7 +539,7 @@ class PathDialog(wx.Dialog):
     # Methods with the same interface as wx.FileDialog
 
     def GetDirectory(self):
-        """Return the current directory"""
+        """Return the current directory; None if the drives are shown"""
         return self.cur_dir
 
     def GetFilename(self):
@@ -569,7 +569,7 @@ class PathDialog(wx.Dialog):
         dname = self.GetDirectory()
         if dname is None:
             return None
-        return [os.path.join(dname, name) for name in self.GetFilenames()]
+        return [dname / name for name in self.GetFilenames()]
 
     def GetWildcard(self):
         """Return the wildcard string"""
@@ -594,9 +594,9 @@ class PathDialog(wx.Dialog):
 
     def SetPath(self, path):
         """Set the current directory and file name"""
-        dname, base = os.path.split(path)
-        self.set_current_dir(dname)
-        self.SetFilename(base)
+        path = Path(path)
+        self.set_current_dir(path.parent)
+        self.SetFilename(path.name)
 
     def SetWildcard(self, wildcard):
         """Set the wildcard string (or a list of (name, pattern) tuples)"""
@@ -779,7 +779,7 @@ class PathDialog(wx.Dialog):
             self.drop_source_list1_active = True
             data = wx.FileDataObject()
             for info in self.get_selection_objects():
-                data.AddFile(info.path)
+                data.AddFile(str(info.path))
             drop_source = wx.DropSource(self)
             drop_source.SetData(data)
             drop_source.DoDragDrop(wx.Drag_AllowMove)
@@ -814,10 +814,10 @@ class PathDialog(wx.Dialog):
     def __list1_activate(self, evt):
         info = self.main_list.get_data_from_index(evt.GetIndex())
         path = info.path
-        if os.path.isdir(path):
+        if path.is_dir():
             self.set_current_dir(path)
             return
-        elif not os.path.exists(path):
+        elif not path.exists():
             self.__show_missing()
             return
         # Follow the windows link, if folder
@@ -826,10 +826,10 @@ class PathDialog(wx.Dialog):
             if not lpath:
                 self.set_current_dir(None)  # shows the drives
                 return
-            elif not os.path.exists(lpath):
+            elif not lpath.exists():
                 self.__show_missing()
                 return
-            elif os.path.isdir(lpath):
+            elif lpath.is_dir():
                 self.set_current_dir(lpath)
                 return
         self.__ok()
@@ -913,35 +913,35 @@ class PathDialog(wx.Dialog):
             self.set_filter(text)
             return
         # A path (absolute or relative to the current dir)
+        path = Path(text)
         if (
-            os.path.isabs(text)
+            path.is_absolute()
             or os.sep in text
             or (os.altsep and os.altsep in text)
         ):
-            path = text
-            if not os.path.isabs(path) and self.cur_dir is not None:
-                path = os.path.join(self.cur_dir, path)
-            dname, base = os.path.split(path)
-            if os.path.isdir(path):
+            if not path.is_absolute() and self.cur_dir is not None:
+                path = self.cur_dir / path
+            if path.is_dir():
                 self.set_current_dir(path)
                 self.SetFilename("")
                 return
-            elif os.path.isfile(path):
+            elif path.is_file():
                 self.__goto_path(path)
                 return
-            elif not os.path.isdir(dname):
+            elif not path.parent.is_dir():
                 self.__show_missing()
                 return
             # A new file in an existing dir
-            self.set_current_dir(dname)
-            self.SetFilename(base)
+            self.set_current_dir(path.parent)
+            self.SetFilename(path.name)
         # Accept the file name(s)
         self.__ok()
 
     def __combo_selection_change(self, evt):
-        dname, base = os.path.split(evt.GetString())
-        if os.path.isdir(dname):
-            self.set_current_dir(dname, selnames=[ospath.strip_link_ext(base)])
+        path = Path(evt.GetString())
+        if path.parent.is_dir():
+            selnames = [ospath.strip_link_ext(path.name)]
+            self.set_current_dir(path.parent, selnames=selnames)
 
     def __filter_change(self, evt):
         self.set_filter(self.filter[evt.GetSelection()][1])
@@ -965,7 +965,7 @@ class PathDialog(wx.Dialog):
         # Ask user to overwrite the file, if the overwrite flag is set
         if not self.has_style(OPEN) and self.has_style(OVERWRITE_PROMPT):
             savepath = self.GetPath()
-            if os.path.isfile(savepath):
+            if savepath.is_file():
                 msg = _("Shall the file '{}' be overwritten?").format(savepath)
                 answer = wx.MessageBox(
                     msg, _("Information"), wx.YES_NO | wx.ICON_QUESTION, self
@@ -977,11 +977,12 @@ class PathDialog(wx.Dialog):
         if self.has_style(CHANGE_DIR):
             os.chdir(self.GetDirectory())
 
-        # Add selected file to last visited file list
+        # Add selected file to last visited file list; strings for the config
         paths = self.GetPaths()
         if paths:
-            newfilelist = [p for p in self.last_visit_files if p != paths[0]]
-            self.last_visit_files = [paths[0], *newfilelist[:99]]
+            first = str(paths[0])
+            newfilelist = [p for p in self.last_visit_files if p != first]
+            self.last_visit_files = [first, *newfilelist[:99]]
 
         self.close_dialog(wx.ID_OK)
 
@@ -1009,11 +1010,12 @@ class PathDialog(wx.Dialog):
 
     def __goto_path(self, path):
         """Show the dir or select the file in its dir"""
-        if os.path.isdir(path):
+        path = Path(path)
+        if path.is_dir():
             self.set_current_dir(path)
         else:
-            dname, base = os.path.split(path)
-            self.set_current_dir(dname, selnames=[ospath.strip_link_ext(base)])
+            selnames = [ospath.strip_link_ext(path.name)]
+            self.set_current_dir(path.parent, selnames=selnames)
 
     def __show_missing(self):
         """Show the message, that an object doesn't exist"""
@@ -1058,9 +1060,9 @@ class PathDialog(wx.Dialog):
     def open_path(self, evt, index):
         """Open the dir in the dialog or the file with its application"""
         path = self.main_list.get_data_from_index(index).path
-        if os.path.isdir(path):
+        if path.is_dir():
             self.set_current_dir(path)
-        elif os.path.isfile(path):
+        elif path.is_file():
             try:
                 ospath.startfile(path, open_with_fallback=True)
             except OSError as err:
@@ -1130,7 +1132,7 @@ class PathDialog(wx.Dialog):
         self.main_list.delete_items(
             index
             for index, path in selection
-            if not os.path.lexists(path) and path in curitempaths
+            if not path.exists(follow_symlinks=False) and path in curitempaths
         )
         self.main_list.set_select_all(False)
         self.main_list.Refresh()
@@ -1153,7 +1155,7 @@ class PathDialog(wx.Dialog):
             return
 
         curdir = self.cur_dir
-        oldbasenames = set(os.listdir(curdir))
+        oldbasenames = {path.name for path in curdir.iterdir()}
         if move is None:
             move = clipboard.is_cut(objects)
 
@@ -1177,12 +1179,12 @@ class PathDialog(wx.Dialog):
         # Create new items for new elements
         curitempaths = set(self.get_all_items_as_path())
         newlabels = []
-        for base in os.listdir(curdir):
+        for newpath in curdir.iterdir():
+            base = newpath.name
             if base in oldbasenames:
                 continue
-            newpath = os.path.join(curdir, base)
             # The label of a windows link has no extension
-            if os.path.isdir(newpath):
+            if newpath.is_dir():
                 newlabels.append(base)
             else:
                 newlabels.append(ospath.strip_link_ext(base))
@@ -1231,7 +1233,7 @@ class PathDialog(wx.Dialog):
         """Create a link to the current dir (index None) or item via dialog."""
         if index is None:
             path = self.cur_dir
-            base = os.path.basename(path) or path
+            base = path.name or str(path)
         else:
             info = self.main_list.get_data_from_index(index)
             path, base = info.path, info.base
@@ -1239,7 +1241,7 @@ class PathDialog(wx.Dialog):
             if info.objType == pathdata.OBJ_LINK:
                 path = info.get("lpath") or path
                 base = ospath.strip_link_ext(base)
-        self.create_link(name=base, origin=path)
+        self.create_link(name=base, origin=str(path))
 
     def get_link_tooltip(self, index):
         """Return the tool tip of the link: its origin and its kind"""
@@ -1256,8 +1258,8 @@ class PathDialog(wx.Dialog):
         if not linkdialog.is_absolute(origin):
             self.open_relative_link(origin)
             return
-        path = os.path.expanduser(origin)
-        if os.path.exists(path):
+        path = ospath.expand(origin)
+        if path.exists():
             self.__goto_path(path)
         else:
             self.__show_missing()
@@ -1266,11 +1268,11 @@ class PathDialog(wx.Dialog):
         """Search and open the relative link (wildcards are allowed)"""
         if self.cur_dir is None:
             return
-        curdir = os.path.abspath(self.cur_dir)
-        rel_parts = os.path.normpath(link).split(os.sep)
+        curdir = self.cur_dir.absolute()
+        rel_parts = list(Path(os.path.normpath(link)).parts)
         paths = []
         while rel_parts:
-            paths += glob.glob(os.path.join(curdir, os.sep.join(rel_parts)))
+            paths += curdir.glob(str(Path(*rel_parts)))
             part = rel_parts.pop(0)
             if paths and _MAGIC_CHECK.search(part) is None:
                 break
@@ -1281,7 +1283,7 @@ class PathDialog(wx.Dialog):
         elif len(paths) == 1:
             path = paths[0]
         else:
-            relpaths = [p[len(curdir) :] for p in paths]
+            relpaths = [str(p.relative_to(curdir)) for p in paths]
             dlg = wx.SingleChoiceDialog(
                 self,
                 _("More than one object was found in '{}':").format(curdir),
@@ -1289,7 +1291,7 @@ class PathDialog(wx.Dialog):
                 relpaths,
             )
             answer = dlg.ShowModal()
-            path = curdir + dlg.GetStringSelection()
+            path = curdir / dlg.GetStringSelection()
             dlg.Destroy()
             if answer != wx.ID_OK:
                 return
@@ -1323,12 +1325,12 @@ class PathDialog(wx.Dialog):
         """Return the image id of the link origin"""
         if not linkdialog.is_absolute(origin):
             return pathdata.IMG_RELATIVE
-        path = os.path.expanduser(origin)
-        if os.path.dirname(path) == path:  # root dir
+        path = ospath.expand(origin)
+        if path.parent == path:  # root dir
             return pathdata.IMG_HARDDISK
-        elif os.path.isdir(path):
+        elif path.is_dir():
             return pathdata.IMG_FOLDER
-        elif os.path.exists(path):
+        elif path.exists():
             # An image of the small icons of the link list
             return self.buf.get_icon_and_ftype(path, self.small_icon_size)[1]
         return pathdata.IMG_MISSING
@@ -1380,7 +1382,7 @@ class PathDialog(wx.Dialog):
         files = []
         for pattern in self.filter_str:
             for p in fnmatch.filter(self.last_visit_files, pattern):
-                if p not in files and os.path.exists(p):
+                if p not in files and Path(p).exists():
                     files.append(p)
         # SetItems clears the text; keep the name typed by the user
         name = self.cb1.GetValue()
@@ -1393,15 +1395,17 @@ class PathDialog(wx.Dialog):
 
     def normalize_dir(self, curdir, check_if_dir=False):
         """Return the normalized dir or None"""
-        if curdir is not None:
-            curdir = os.path.normpath(curdir)
-            if ospath.IS_WIN32 and curdir.endswith(":"):
-                curdir += os.sep
-            if check_if_dir:
-                if os.path.isfile(curdir):
-                    curdir = os.path.dirname(curdir)
-                elif not os.path.exists(curdir):
-                    curdir = None
+        if curdir is None:
+            return None
+        curdir = Path(os.path.normpath(curdir))
+        # A drive 'C:' is drive-relative on windows; use its root 'C:\'
+        if curdir.drive and not curdir.root:
+            curdir = Path(curdir.drive + os.sep)
+        if check_if_dir:
+            if curdir.is_file():
+                curdir = curdir.parent
+            elif not curdir.exists():
+                curdir = None
         return curdir
 
     def has_style(self, styles):
@@ -1421,9 +1425,11 @@ class PathDialog(wx.Dialog):
     def find_dirs_files(self, curpath):
         """Return the path infos of the dir or None if it failed"""
         infos = []
-        if os.path.isfile(curpath):
-            curpath = os.path.dirname(curpath)
+        curpath = Path(curpath)
+        if curpath.is_file():
+            curpath = curpath.parent
         try:
+            # os.scandir gives the stat for free on Windows network drives
             with os.scandir(curpath) as entries:
                 for entry in entries:
                     try:
@@ -1439,8 +1445,8 @@ class PathDialog(wx.Dialog):
             self.show_info(err.strerror or str(err))
             # Set last valid path
             lastdir = self.last_valid_dir
-            while lastdir is not None and not os.path.exists(lastdir):
-                parent = os.path.dirname(lastdir)
+            while lastdir is not None and not lastdir.exists():
+                parent = lastdir.parent
                 lastdir = None if parent == lastdir else parent
             wx.CallAfter(self.set_current_dir, lastdir, None, False)
             return None
@@ -1478,12 +1484,12 @@ class PathDialog(wx.Dialog):
         # Find the next free name of the new folder
         name = folder = _("New folder")
         counter = 1
-        while os.path.exists(os.path.join(self.cur_dir, folder)):
+        while (self.cur_dir / folder).exists():
             counter += 1
             folder = f"{name} ({counter})"
-        newpath = os.path.join(self.cur_dir, folder)
+        newpath = self.cur_dir / folder
         try:
-            os.mkdir(newpath)
+            newpath.mkdir()
         except OSError as err:
             self.show_error(str(err))
             return

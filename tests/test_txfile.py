@@ -2,8 +2,8 @@
 
 import configparser
 import io
-import os
 import re
+from pathlib import Path
 
 import pytest
 
@@ -414,7 +414,7 @@ def test_setheader_accepts_string_and_header_helpers():
     txf.update_db_path("new.tool")
     txf.header.append(" ExportFileName : 'old.tool'")
     txf.update_db_path("new.tool")
-    assert txf.get_db_path() == "new.tool"
+    assert txf.get_db_path() == Path("new.tool")
     txf.header.append("")
     assert txf.getheaderstr().endswith("'new.tool'\n")
 
@@ -424,7 +424,7 @@ def test_update_takes_other_file_but_keeps_name():
     other = read_txf(HEADER + BODY_T3_4, "b.txf")
     txf.update(other)
     txf.update("not a txf file")
-    assert txf.fname == "a.txf"
+    assert txf.fname == Path("a.txf")
     assert txf.version == "2.3"
 
 
@@ -509,7 +509,7 @@ def test_template_without_source_db(tooldir):
 def test_auto_without_installation_returns_missing_db(tooldir, no_tebis):
     txf = make_txf(tooldir / "nodb.txf", tooldir / "missing.tool")
     missing = txf.write(str(tooldir / "c.txf"))
-    assert missing == str(tooldir / "c.tool")
+    assert missing == tooldir / "c.tool"
     assert not (tooldir / "c.tool").exists()
     assert "ExportFile" not in read_text(tooldir / "c.txf")
 
@@ -519,7 +519,7 @@ def test_missing_template_raises_before_writing(tooldir):
     with pytest.raises(txfile.ToolDbMissingError):
         txf.write(str(tooldir / "d.txf"), tool_db=str(tooldir / "none.cnf"))
     assert not (tooldir / "d.txf").exists()
-    assert txf.fname == str(tooldir / "nodb.txf")
+    assert txf.fname == tooldir / "nodb.txf"
 
 
 def test_auto_takes_found_installation(tooldir, monkeypatch):
@@ -545,7 +545,9 @@ def test_find_newest_tebis_installation(tmp_path, monkeypatch):
     for var in ("ProgramW6432", "ProgramFiles(x86)"):
         monkeypatch.delenv(var, raising=False)
     monkeypatch.setenv("ProgramFiles", str(tmp_path))
-    assert "Tebis V4.1" in txfile.find_tool_db_template()
+    assert txfile.find_tool_db_template() == (
+        tmp_path / "Tebis_AG" / "Tebis V4.1" / "templates" / "database.cnf"
+    )
     monkeypatch.delenv("ProgramFiles")
     assert txfile.find_tool_db_template() is None
 
@@ -557,10 +559,10 @@ def test_provide_tool_db(tooldir, no_tebis):
     assert (tooldir / "g.tool").read_bytes() == b"TEMPLATE"
     assert txfile.provide_tool_db(dst, source=dst) is None
     missing = str(tooldir / "h.tool")
-    assert txfile.provide_tool_db(missing) == missing
+    assert txfile.provide_tool_db(missing) == tooldir / "h.tool"
     with pytest.raises(txfile.ToolDbMissingError):
         txfile.provide_tool_db(dst, template=str(tooldir / "none.cnf"))
-    assert os.path.exists(dst)
+    assert (tooldir / "g.tool").exists()
 
 
 def test_missing_tool_db_lines():

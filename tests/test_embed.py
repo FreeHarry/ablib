@@ -79,7 +79,7 @@ def test_find_imgnames(tmp_path, monkeypatch):
     )
     assert sorted(names) == ["edit.svg", "open.svg", "save.svg"]
     names = embed.find_imgnames(
-        [str(first), str(run)], [scanner.findall], ign_runscript=False
+        [first, str(run)], [scanner.findall], ign_runscript=False
     )
     assert names == ["edit", "save", "run"]
 
@@ -147,6 +147,15 @@ def test_build_image_db(tmp_path, capsys):
     )
     assert module_names(out)[-1].endswith("a.svg")
     assert out.read_text(encoding="utf-8").count("# fmt: off") == 1
+
+
+def test_build_image_db_names_outside_root(tmp_path, monkeypatch):
+    write(tmp_path / "images" / "a.svg", "<svg/>")
+    out = tmp_path / "imglib.py"
+    monkeypatch.chdir(tmp_path / "images")
+    embed.build_image_db([tmp_path / "images" / "a.svg"], None, out)
+    embed.build_image_db(["a.svg"], tmp_path / "other", out, append=True)
+    assert module_names(out) == ["a", "../images/a"]
 
 
 def test_build_image_db_from_cfg(tmp_path):

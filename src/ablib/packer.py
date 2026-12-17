@@ -6,6 +6,7 @@ import os
 import time
 import zipfile
 import zlib
+from pathlib import Path
 
 from ablib.etc import ProcessBreak
 
@@ -19,15 +20,20 @@ IS_WINNT = os.name == "nt"
 
 
 class IOAgent:
-    """IO agent that acts as a file object with a callback."""
+    """IO agent that acts as a file object with a callback.
 
-    def __init__(self, callback, *args, **kwargs):
+    The arguments after the callback are those of `Path.open`, the first one
+    being the path.
+    """
+
+    def __init__(self, callback, path, *args, **kwargs):
         self.__callback = callback
+        self.__path = Path(path)
         self.__args = args
         self.__kwargs = kwargs
 
     def __enter__(self):
-        self.__file_obj = open(*self.__args, **self.__kwargs)
+        self.__file_obj = self.__path.open(*self.__args, **self.__kwargs)
         return self
 
     def __exit__(self, *args):
@@ -176,20 +182,17 @@ class ZipFile(zipfile.ZipFile):
         else:
             zinfo = self.getinfo(arcmember)
 
+        filename = Path(filename)
         # If filename is a directory, create it and return
         if zinfo.is_dir():
-            if not os.path.isdir(filename):
-                os.makedirs(filename)
+            filename.mkdir(parents=True, exist_ok=True)
             return True
 
         # Create necessary directory tree for file writing
-        fdir = os.path.dirname(filename)
-        if fdir and not os.path.exists(fdir):
-            os.makedirs(fdir)
+        filename.parent.mkdir(parents=True, exist_ok=True)
 
         # Remove an existing file before rewriting
-        if os.path.exists(filename):
-            os.remove(filename)
+        filename.unlink(missing_ok=True)
 
         # Write data from zipfile to filesystem
         try:
@@ -204,7 +207,7 @@ class ZipFile(zipfile.ZipFile):
                     f.write(buf)
         except ProcessBreak:
             with contextlib.suppress(Exception):
-                os.remove(filename)
+                filename.unlink()
             return
 
         # Restore the original file date

@@ -7,17 +7,18 @@ import codecs
 import configparser
 import contextlib
 import copy
-import glob
 import logging
 import os
 import re
 import shutil
 import subprocess
 from collections.abc import Mapping
+from pathlib import Path
 from typing import Any
 
 import ablib.etc
 import ablib.ospath
+from ablib.ospath import StrPath
 
 logger = logging.getLogger(__name__)
 
@@ -41,7 +42,7 @@ TEBIS_DEFAULT_CONFIG = {
 # Helper functions
 
 
-def detect_encoding(fname):
+def detect_encoding(fname: StrPath) -> str:
     """Detect and return the correct encoding for Tebis config files.
 
     It checks for the encoding 'utf-8-sig' (utf-8 with BOM) and returns it.
@@ -52,36 +53,39 @@ def detect_encoding(fname):
     the Windows encoding.
     """
     encoding = ablib.etc.WIN_ENCODING
-    if os.path.exists(fname):
-        with open(fname, "rb") as f:
+    fname = Path(fname)
+    if fname.exists():
+        with fname.open("rb") as f:
             if f.read(3) == codecs.BOM_UTF8:
                 encoding = "utf-8-sig"
     return encoding
 
 
-def read_tebis_version_ini(appdir):
+def read_tebis_version_ini(appdir: StrPath) -> configparser.ConfigParser:
     """Return the Tebis version info from 'version.ini' in the app base dir."""
-    tebis_ini = os.path.join(appdir, "version.ini")
+    tebis_ini = Path(appdir, "version.ini")
     cfgfile = configparser.ConfigParser(strict=False, interpolation=None)
     cfgfile.read([tebis_ini], encoding=detect_encoding(tebis_ini))
     return cfgfile
 
 
-def make_drive_logical(path, surrogate=None):
+def make_drive_logical(
+    path: StrPath, surrogate: StrPath | None = None
+) -> Path | None:
     """Return the path with its UNC share point replaced by a drive letter.
 
     In case of errors, return the surrogate path.
     """
-    sharepoint, tail = os.path.splitdrive(path)
-    if len(sharepoint) == 2 and sharepoint.endswith(":"):
+    path = Path(path)
+    if len(path.drive) == 2 and path.drive.endswith(":"):
         return path
     for drive in os.listdrives():
         try:
-            if os.path.samefile(drive, sharepoint):
-                return os.path.join(drive, tail)
+            if Path(drive).samefile(path.drive):
+                return Path(drive, path.relative_to(path.anchor))
         except OSError:
             pass
-    return surrogate
+    return None if surrogate is None else Path(surrogate)
 
 
 # ============================================================================ #
@@ -132,8 +136,8 @@ class TebisConfig(Mapping):
 
         Options of later files overwrite earlier ones.
         """
-        # Reject empty and invalid paths
-        paths = [p for p in paths if p and os.path.exists(p)]
+        # Reject empty and invalid paths; Path("") would be the working dir
+        paths = [p for p in paths if p and Path(p).exists()]
         if not paths:
             return
 
@@ -188,11 +192,16 @@ class TebisConfig(Mapping):
 
 
 class TebisEnv:
-    def __init__(self, cfgpath, cfgpath_user="", cachedir=None):
+    def __init__(
+        self,
+        cfgpath: StrPath,
+        cfgpath_user: StrPath = "",
+        cachedir: StrPath | None = None,
+    ):
         """Initialise the Tebis environment for opening Tebis CAD files.
 
         :param cfgpath: Common configuration file.
-        :param cfgpath_user: User configuration file.
+        :param cfgpath_user: User configuration file; empty for none.
         :param cachedir: Directory for cached copies of the loaded
             configuration files, used when they aren't accessible.
         """
@@ -220,12 +229,12 @@ class TebisEnv:
         if cfgpath is not None:
             self.cfgpath = cfgpath
             self.filecache.add(self.cfgpath)
-            if self.cachedir:
+            if self.cachedir and self.cfgpath:
                 cfgpath = self.filecache.get(self.cfgpath)
         if cfgpath_user is not None:
             self.cfgpath_user = cfgpath_user
             self.filecache.add(self.cfgpath_user)
-            if self.cachedir:
+            if self.cachedir and self.cfgpath_user:
                 cfgpath_user = self.filecache.get(self.cfgpath_user)
 
         if self._configbuf is None:
@@ -255,20 +264,21 @@ class TebisEnv:
 
     def popen_cad(
         self,
-        cadfile,
-        cctfile,
-        cctgroup=None,
-        workdir=None,
-        wait=False,
-        suppress_msg=False,
-    ):
+        cadfile: StrPath,
+        cctfile: StrPath,
+        cctgroup: str | None = None,
+        workdir: StrPath | None = None,
+        wait: bool = False,
+        suppress_msg: bool = False,
+    ) -> int:
         """Open the cadfile in a new process according to the cct-templates.
 
         It returns the process id.
 
         :param cadfile: CAD file path; any file type Tebis can open. If the
             file doesn't exist, Tebis normally tries to create it.
-        :param cctfile: cct file path.
+        :param cctfile: cct file path, relative to the cct dir; empty for
+            none.
         :param cctgroup: Group the cct file belongs to.
         :param workdir: Working dir; by default the dir of the CAD file.
         :param wait: Wait for the child process to terminate.
@@ -290,56 +300,53 @@ class TebisEnv:
                 if option in cctsection:
                     general[option] = cctsection[option]
 
-        # Check cctfile
-        if cctfile:
-            cctfile = os.path.join(general["cctdir"], cctfile)
-            cctpattern = os.path.join(os.path.dirname(cctfile), "*.cct")
-            for cct in glob.glob(cctpattern):
-                self.filecache.add(cct)
-            if self.cachedir:
-                cctfile = self.filecache.get(cctfile)
-
-        if not (cctfile and os.path.exists(cctfile)):
+        # Check cctfile; Path("") would be the working dir
+        if not os.fspath(cctfile):
+            raise OSError("Tebis CCT template doesn't exist!")
+        cctfile = Path(general["cctdir"], cctfile)
+        for cct in cctfile.parent.glob("*.cct"):
+            self.filecache.add(cct)
+        if self.cachedir:
+            cctfile = self.filecache.get(cctfile)
+        if not cctfile.exists():
             raise OSError("Tebis CCT template doesn't exist!")
 
         # Read the cctfile and try to create local library and template dirs;
         # it prevents various bugs because of nonexisting paths if Tebis
         # doesn't found this paths before opening.
-        with open(cctfile, encoding=detect_encoding(cctfile)) as f:
-            cctfile_buf = f.read()
+        cctfile_buf = cctfile.read_text(encoding=detect_encoding(cctfile))
         local_dirs = re.findall(
             "^ *PATH/(LIBRARIES|TEMPLATES) *: *(.+) *$", cctfile_buf, re.M
         )
         for _name, path in local_dirs:
-            if not os.path.exists(path):
-                with contextlib.suppress(OSError):
-                    os.makedirs(path)
+            with contextlib.suppress(OSError):
+                Path(path).mkdir(parents=True, exist_ok=True)
 
         # Correct and initialize workdir
+        # The options stay strings: they fill the replace table templates
         if workdir is not None:
-            workdir = make_drive_logical(
-                workdir, os.path.expanduser(os.path.join("~", "Documents"))
-            )
-            general["workdir"] = os.path.join(
-                workdir, general["workdir"]
-            ).rstrip(r"\/")
+            surrogate = Path.home() / "Documents"
+            workdir = make_drive_logical(workdir, surrogate) or surrogate
+            general["workdir"] = str(Path(workdir, general["workdir"]))
 
         # Build user configuration file path
         tebisinfo = read_tebis_version_ini(general["appdir"])
-        userconfigtebis = os.path.join(
+        userconfigtebis = Path(
             general["userdir"], tebisinfo["APPLICATION"]["displayname"]
         )
-        usertebiscfg = os.path.join(
-            userconfigtebis, "config", tebisinfo["APPLICATION"]["name"] + ".cfg"
+        usertebiscfg = (
+            userconfigtebis
+            / "config"
+            / f"{tebisinfo['APPLICATION']['name']}.cfg"
         )
 
         # Copy tebis user configuration from old release when possible
         if tebisinfo.get("APPLICATION", "previous", fallback=None):
-            userconfigtebis_prev = os.path.join(
+            userconfigtebis_prev = Path(
                 general["userdir"], tebisinfo["APPLICATION"]["previous"]
             )
-            if not os.path.exists(userconfigtebis):
-                if os.path.exists(userconfigtebis_prev):
+            if not userconfigtebis.exists():
+                if userconfigtebis_prev.exists():
                     # Copy errors are ignored
                     with contextlib.suppress(shutil.Error):
                         shutil.copytree(userconfigtebis_prev, userconfigtebis)
@@ -353,13 +360,12 @@ class TebisEnv:
                     )
 
         # Set and if necessary, correct cnf-builder path
-        cnfbuilder = os.path.join(
-            os.path.dirname(general["cnfbuilder"]),
-            tebisinfo["EXECUTABLES"]["cnfbuilder"],
+        cnfbuilder = (
+            Path(general["cnfbuilder"]).parent
+            / tebisinfo["EXECUTABLES"]["cnfbuilder"]
         )
-        if os.path.normcase(general["cnfbuilder"]) != os.path.normcase(
-            cnfbuilder
-        ):
+        # On Windows Path compares ignoring case
+        if Path(general["cnfbuilder"]) != cnfbuilder:
             logger.warning(
                 "Path of 'cnfbuilder' was automatically corrected according "
                 "what is specified in Tebis 'version.ini'."
@@ -376,13 +382,13 @@ class TebisEnv:
         startupinfo.dwFlags |= subprocess.STARTF_USESHOWWINDOW
         startupinfo.wShowWindow = subprocess.SW_HIDE
         command = [
-            cnfbuilder,
+            str(cnfbuilder),
             "-cct",
-            cctfile,
+            str(cctfile),
             "-ccd",
-            os.path.join(general["appdir"], "version.ccd"),
+            str(Path(general["appdir"], "version.ccd")),
             "-cfg",
-            usertebiscfg,
+            str(usertebiscfg),
         ]
         # Tebis' own tool, from its installation directory
         p = subprocess.Popen(command, startupinfo=startupinfo, **kwargs)  # noqa: S603
@@ -390,19 +396,16 @@ class TebisEnv:
 
         # Do replacing in user configuration file based on the replace table.
         encoding = detect_encoding(usertebiscfg)
-        with open(usertebiscfg, encoding=encoding) as f:
-            userconfig_buf = f.read()
+        userconfig_buf = usertebiscfg.read_text(encoding=encoding)
         for regex, replstr in config["ReplaceTable"].values():
             replstr = replstr.format(**general)
             replstr_escaped = ablib.etc.escape_replstr(replstr)
             userconfig_buf = regex.sub(replstr_escaped, userconfig_buf)
-        with open(usertebiscfg, "w", encoding=encoding) as f:
-            f.write(userconfig_buf)
+        usertebiscfg.write_text(userconfig_buf, encoding=encoding)
 
         # Run the main app
         app = tebisinfo["EXECUTABLES"]["mainapp"]
-        app_path = os.path.join(general["appdir"], app)
-        command = [app_path, cadfile]
+        command = [str(Path(general["appdir"], app)), os.fspath(cadfile)]
         environment = dict(os.environ, tebis_src_workdir=general["workdir"])
         # Tebis' main app, from its installation directory
         p = subprocess.Popen(command, env=environment, **kwargs)  # noqa: S603

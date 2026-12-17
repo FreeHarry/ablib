@@ -4,7 +4,6 @@ import ast
 import atexit
 import contextlib
 import copy
-import glob
 import os
 import re
 import shelve
@@ -12,7 +11,10 @@ import shutil
 import tempfile
 import time
 import urllib.parse
+from pathlib import Path
 from typing import Any
+
+from ablib.ospath import StrPath
 
 # This buffer holds string portions, that can produce potential errors by
 # txf import. If any string from this buffer match in a possible part variable,
@@ -53,9 +55,7 @@ SORT_ALPHA = False
 
 # Tool db template: search the 'database.cnf' of the local Tebis installation
 TOOL_DB_AUTO = "auto"
-TOOL_DB_SEARCH = os.path.join(
-    "Tebis_AG", "Tebis V*", "templates", "database.cnf"
-)
+TOOL_DB_SEARCH = "Tebis_AG/Tebis V*/templates/database.cnf"
 
 # Available close part types
 # Info: That can't handle via version string, because version is not a valid
@@ -731,7 +731,7 @@ class Tree(BaseData):
 
 
 class TxfFile:
-    def __init__(self, fname):
+    def __init__(self, fname: StrPath):
         """Initialise a reader and writer for a txf file.
 
         :param fname: Name of the txf file.
@@ -850,7 +850,7 @@ class TxfFile:
 
         :param progressfunc: See :meth:`readfobj`.
         """
-        with open(self.fname, encoding=ENCODING) as fobj:
+        with self.fname.open(encoding=ENCODING) as fobj:
             self.readfobj(fobj, progressfunc)
 
     def readfobj(self, fobj, progressfunc=None):
@@ -1025,7 +1025,12 @@ class TxfFile:
         self.lib = lib
         self.sepindent = sepindent
 
-    def write(self, fname=None, progressfunc=None, tool_db=TOOL_DB_AUTO):
+    def write(
+        self,
+        fname: StrPath | None = None,
+        progressfunc=None,
+        tool_db: StrPath = TOOL_DB_AUTO,
+    ) -> Path | None:
         """Write this object to the txf file 'self.fname'.
 
         A txf file of type Tool also gets a tool db (same name, '.tool'): a
@@ -1043,22 +1048,23 @@ class TxfFile:
         """
         if self.lib is None:
             return None
-        new_fname = fname or self.fname
+        new_fname = Path(fname) if fname else self.fname
         old_fname = self.fname if fname else None
 
         # Check if the dependent tool database should be copied/created
         old_db_fname, db_fname, src_db_fname = None, None, None
         if self.typ == "Tool":
-            db_fname = os.path.splitext(new_fname)[0] + ".tool"
+            db_fname = new_fname.with_suffix(".tool")
 
             # Detect old database path (from inside txf or from outside)
             old_db_fname = self.get_db_path()
             if not old_db_fname and old_fname:
-                old_db_fname = os.path.splitext(old_fname)[0] + ".tool"
+                old_db_fname = old_fname.with_suffix(".tool")
 
             # Check if old database is valid
-            if old_db_fname and os.path.exists(old_db_fname):
-                if old_db_fname.lower() == db_fname.lower():
+            if old_db_fname and old_db_fname.exists():
+                # Tebis runs on Windows: names differing in case are equal
+                if str(old_db_fname).lower() == str(db_fname).lower():
                     # Do nothing if db already exists and is equal
                     old_db_fname, db_fname = None, None
             else:
@@ -1068,7 +1074,7 @@ class TxfFile:
             # Raises an error before anything is written
             if db_fname:
                 src_db_fname = get_tool_db_source(old_db_fname, tool_db)
-            if old_db_fname:
+            if old_db_fname and db_fname:
                 self.update_db_path(db_fname)  # db is copied later
 
         self.fname = new_fname
@@ -1076,24 +1082,26 @@ class TxfFile:
         # Write during a tempfile
         try:
             ftemp = None
-            dname = os.path.dirname(self.fname)
             with tempfile.NamedTemporaryFile(
-                "w", dir=dname, encoding=ENCODING, newline="", delete=False
+                "w",
+                dir=self.fname.parent,
+                encoding=ENCODING,
+                newline="",
+                delete=False,
             ) as fobj:
-                ftemp = fobj.name
+                ftemp = Path(fobj.name)
                 self.writefobj(
                     fobj,
                     progressfunc,
                     remove_tool_db_info=(db_fname and not old_db_fname),
                 )
 
-            if os.path.exists(self.fname):
-                os.remove(self.fname)
+            self.fname.unlink(missing_ok=True)
             shutil.move(ftemp, self.fname)
 
         finally:
-            if ftemp and os.path.exists(ftemp):
-                os.remove(ftemp)
+            if ftemp:
+                ftemp.unlink(missing_ok=True)
 
         # Write the extra database; only necessary for tools
         if not db_fname:
@@ -1209,21 +1217,33 @@ class TxfFile:
             raise MissingVersionError()
         self.header, self.typ, self.version = header, typ, version
 
-    def get_db_path(self):
+    def get_db_path(self) -> Path | None:
         """Returns the extra database path if it was found, otherwise None"""
         for line in self.header:
             match = FIND_DB.search(line)
             if match:
-                return match.group(1)
+                return Path(match.group(1)) if match.group(1) else None
+        return None
 
-    def update_db_path(self, path):
+    def update_db_path(self, path: StrPath) -> None:
         """Updates the extra database path if there is one"""
         for lineno, line in enumerate(self.header):
             match = FIND_DB.search(line)
             if match:
                 start, end = match.span(1)
-                self.header[lineno] = line[:start] + path + line[end:]
+                self.header[lineno] = line[:start] + str(path) + line[end:]
                 return
+
+    # ========== #
+
+    @property
+    def fname(self) -> Path:
+        """Return the path of the txf file."""
+        return self._fname
+
+    @fname.setter
+    def fname(self, value: StrPath) -> None:
+        self._fname = Path(value)
 
     def get_part_start(self, obj, lform=None):
         """Return the formatted starting lines of an object, with line ends.
@@ -1251,7 +1271,7 @@ def copy_tool_db(src_name, dst_name):
     shutil.copy2(src_name, dst_name)
 
 
-def find_tool_db_template():
+def find_tool_db_template() -> Path | None:
     """Return 'templates/database.cnf' of the newest local Tebis installation.
 
     It searches the Windows program files; None if there is none.
@@ -1260,17 +1280,18 @@ def find_tool_db_template():
     for var in ("ProgramW6432", "ProgramFiles", "ProgramFiles(x86)"):
         root = os.environ.get(var)
         if root:
-            pattern = os.path.join(glob.escape(root), TOOL_DB_SEARCH)
-            found.update(glob.glob(pattern))
+            found.update(Path(root).glob(TOOL_DB_SEARCH))
 
     def version(path):
-        tebis_dir = os.path.basename(os.path.dirname(os.path.dirname(path)))
+        tebis_dir = path.parents[1].name
         return [int(n) for n in re.findall(r"\d+", tebis_dir)]
 
     return max(found, key=version, default=None)
 
 
-def get_tool_db_source(source=None, template=TOOL_DB_AUTO):
+def get_tool_db_source(
+    source: StrPath | None = None, template: StrPath = TOOL_DB_AUTO
+) -> Path | None:
     """Return the file to copy as tool db: 'source' if it exists, else template.
 
     :param source: Tool db of the source txf file, if any.
@@ -1279,16 +1300,20 @@ def get_tool_db_source(source=None, template=TOOL_DB_AUTO):
     :return: The file, or None if no source and no template is found.
     :raises ToolDbMissingError: If the given template path doesn't exist.
     """
-    if source and os.path.exists(source):
-        return source
+    if source and Path(source).exists():
+        return Path(source)
     if not template or template == TOOL_DB_AUTO:
         return find_tool_db_template()
-    if not os.path.isfile(template):
+    if not Path(template).is_file():
         raise ToolDbMissingError(f"Tool db template '{template}' not found")
-    return template
+    return Path(template)
 
 
-def provide_tool_db(db_fname, source=None, template=TOOL_DB_AUTO):
+def provide_tool_db(
+    db_fname: StrPath,
+    source: StrPath | None = None,
+    template: StrPath = TOOL_DB_AUTO,
+) -> Path | None:
     """Write the tool db 'db_fname' as a copy of :func:`get_tool_db_source`.
 
     A source equal to 'db_fname' is kept.
@@ -1297,14 +1322,12 @@ def provide_tool_db(db_fname, source=None, template=TOOL_DB_AUTO):
         no template is found.
     :raises ToolDbMissingError: If the given template path doesn't exist.
     """
+    db_fname = Path(db_fname)
     src_name = get_tool_db_source(source, template)
     if not src_name:
         return db_fname
-
-    def norm(path):
-        return os.path.normcase(os.path.abspath(path))
-
-    if norm(src_name) != norm(db_fname):
+    # On Windows Path compares ignoring case
+    if src_name.resolve() != db_fname.resolve():
         copy_tool_db(src_name, db_fname)
     return None
 

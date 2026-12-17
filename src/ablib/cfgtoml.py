@@ -53,7 +53,7 @@ def expand_path(value):
     """
     if not value.data:
         return None
-    path = Path(ospath.expand(str(value.data)))
+    path = ospath.expand(str(value.data))
     if not path.is_absolute() and value.src:
         path = Path(value.src).parent / path
     return path
@@ -163,7 +163,7 @@ class Config:
                 source_info[key] = sources(value)
 
         # The toml-file has to be loaded in binary mode.
-        with open(fname, "rb") as fobj:
+        with Path(fname).open("rb") as fobj:
             try:
                 data = tomllib.load(fobj)
             except tomllib.TOMLDecodeError as err:

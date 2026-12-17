@@ -212,7 +212,7 @@ def build(make_py, *args):
     BUILDDIR = Path(config.builddir)
     SPHINXOPTS = config.sphinxopts + list(args[1:])
 
-    cwd = os.getcwd()
+    cwd = Path.cwd()
     try:
         # We change the working directory to the directory of the make_py,
         # because this is the base root for relative paths defined therein.

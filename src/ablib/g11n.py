@@ -4,6 +4,7 @@ import contextlib
 import gettext
 import locale
 import logging
+from pathlib import Path
 
 import wx
 
@@ -90,8 +91,8 @@ def get_languages_from_file(path, default=(), sep=";"):
     The list is extended at least by the given default languages.
     """
     try:
-        with open(path, encoding="utf-8") as f:
-            languages = [ln.strip() for ln in f.read().split(sep) if ln.strip()]
+        text = Path(path).read_text(encoding="utf-8")
+        languages = [ln.strip() for ln in text.split(sep) if ln.strip()]
     except OSError:
         languages = []
     if len(languages) < len(default):
@@ -101,11 +102,8 @@ def get_languages_from_file(path, default=(), sep=";"):
 
 def set_languages_to_file(path, languages, sep=";"):
     """Write a list of languages to a specific language file"""
-    try:
-        with open(path, "w", encoding="utf-8") as f:
-            f.write(sep.join(languages))
-    except OSError:
-        pass
+    with contextlib.suppress(OSError):
+        Path(path).write_text(sep.join(languages), encoding="utf-8")
 
 
 def get_wx_language_info(lang):

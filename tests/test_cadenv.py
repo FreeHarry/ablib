@@ -1,10 +1,10 @@
 """Tests for ``ablib.cadenv`` with a fictional Tebis installation."""
 
 import codecs
-import ntpath
 import os
 import subprocess
 import types
+from pathlib import Path, PureWindowsPath
 
 import pytest
 
@@ -117,22 +117,25 @@ def test_read_tebis_version_ini(tmp_path):
     assert info["APPLICATION"]["displayname"] == "Tebis V4.1"
 
 
-def test_make_drive_logical(monkeypatch):
-    def samefile(drive, share):
-        if (drive, share) != ("Z:\\", "\\\\srv\\share"):
+class WinPath(PureWindowsPath):
+    """Windows path whose drive Z: is the share point \\\\srv\\share."""
+
+    def samefile(self, other):
+        if (str(self), str(other)) != ("Z:\\", "\\\\srv\\share"):
             raise OSError("other drive")
         return True
 
-    path = types.SimpleNamespace(
-        splitdrive=ntpath.splitdrive, join=ntpath.join, samefile=samefile
+
+def test_make_drive_logical(monkeypatch):
+    monkeypatch.setattr(cadenv, "Path", WinPath)
+    monkeypatch.setattr(
+        os, "listdrives", lambda: ["C:\\", "Z:\\"], raising=False
     )
-    fake_os = types.SimpleNamespace(
-        path=path, listdrives=lambda: ["C:\\", "Z:\\"]
-    )
-    monkeypatch.setattr(cadenv, "os", fake_os)
-    assert cadenv.make_drive_logical("C:\\x") == "C:\\x"
-    assert cadenv.make_drive_logical("\\\\srv\\share\\x") == "Z:\\x"
-    assert cadenv.make_drive_logical("\\\\other\\x\\y", "C:\\") == "C:\\"
+    assert str(cadenv.make_drive_logical("C:\\x")) == "C:\\x"
+    assert str(cadenv.make_drive_logical("\\\\srv\\share\\x")) == "Z:\\x"
+    surrogate = cadenv.make_drive_logical("\\\\other\\x\\y", "C:\\")
+    assert str(surrogate) == "C:\\"
+    assert cadenv.make_drive_logical("\\\\other\\x\\y") is None
 
 
 # ============================================================================ #
@@ -192,7 +195,7 @@ def test_tebis_env_config_and_cct_data(tebis):
 
 def test_tebis_env_uses_cache(tebis, tmp_path):
     user = write(tmp_path / "user.cfg", "[CCT]\nown = own.cct\n")
-    env = cadenv.TebisEnv(str(tebis), str(user), str(tmp_path / "cache"))
+    env = cadenv.TebisEnv(tebis, user, tmp_path / "cache")
     assert "own" in env.get_config().options("CCT")
     assert len(list((tmp_path / "cache").iterdir())) == 2
     env.reset_config()
@@ -233,7 +236,7 @@ def test_popen_cad(tebis, tmp_path, popen, caplog):
     assert kwargs["startupinfo"].dwFlags == 1
     assert (wait1, wait2) == ("wait", "wait")
     assert app == [str(tmp_path / "app" / "tebis.exe"), "part.tbs"]
-    workdir = str(tmp_path / "home" / "Documents" / "groupwork")
+    workdir = str(Path.home() / "Documents" / "groupwork")
     assert app_kwargs["env"]["tebis_src_workdir"] == workdir
     assert usercfg.read_text(encoding="cp1252") == f"home={workdir}\nother=1\n"
 

@@ -6,6 +6,7 @@ Integrated from the predecessor library hhlib (module hhPathCtrl).
 """
 
 import os
+from pathlib import Path
 
 import wx
 
@@ -19,40 +20,6 @@ SCROLL_MODE_LEFTRIGHT_DOWN = 1
 
 myEVT_BUTTON_PATH = wx.NewEventType()
 EVT_BUTTON_PATH = wx.PyEventBinder(myEVT_BUTTON_PATH, 1)
-
-# ============================================================================ #
-
-
-def split_path(path):
-    """Return the parts of the path; the first part is the root"""
-    path = os.path.normpath(path)
-    if os.name == "nt":
-        parts = path.strip("\\/").split(os.sep)
-        if ":" not in path:  # server path
-            parts[0] = "\\\\" + parts[0]
-        return parts
-    return [os.sep] + [p for p in path.split(os.sep) if p]
-
-
-def is_part_of(parts, path):
-    """Return True if the path parts (see split_path) start or equal the path.
-
-    Unlike a string prefix, '/home/a' isn't part of '/home/ab'.
-    """
-    if not path:
-        return False
-    other = split_path(path)[: len(parts)]
-    norm = os.path.normcase
-    return [norm(p) for p in other] == [norm(p) for p in parts]
-
-
-def join_path(parts):
-    """Join the parts of the path, see split_path"""
-    if os.name == "nt":
-        path = os.sep.join(parts)
-        return path + os.sep if path.endswith(":") else path
-    return os.path.join(*parts)
-
 
 # ============================================================================ #
 
@@ -253,8 +220,8 @@ class PathCtrl(wx.Panel):
         self.scrolled_by_drag = False
         self.scrolled_by_motion = False
         self.last_mouse_x = 0
-        self.lastpath = ""
-        self.buttons = {}
+        self.lastpath = None
+        self.buttons = {}  # index: [button, path]
         self.lastpath_index = 0
 
         height = self.FromDIP(24)
@@ -402,8 +369,7 @@ class PathCtrl(wx.Panel):
         if index is None:
             button, path = self.button_home, None
         else:
-            button, parts = self.buttons[index]
-            path = join_path(parts)
+            button, path = self.buttons[index]
         self.update_path(button, path)
         self.lastpath_index = 1
         evt.Skip()
@@ -413,12 +379,12 @@ class PathCtrl(wx.Panel):
     def copy_path_to_clipboard(self, evt=None):
         """Copy the current path to the clipboard"""
         path = self.get_path()
-        clipboard.set_text(path if path is not None else "None")
+        clipboard.set_text(str(path))
 
     def set_path_from_clipboard(self, evt=None):
         """Set the path from the clipboard"""
         path = clipboard.get_text().strip()
-        if path and os.path.exists(path):
+        if path and Path(path).exists():
             self.set_path(path)
 
     def choose_scroll_mode(self, evt, mode):
@@ -429,35 +395,36 @@ class PathCtrl(wx.Panel):
         """Create or update the path buttons"""
         if path is None:
             return
-        path = os.path.normpath(path or os.getcwd())
-        parts = split_path(path)
+        path = Path(path)
         # A drive 'C:' is drive-relative on windows; use its root 'C:\'
-        path = join_path(parts)
+        if path.drive and not path.root:
+            path = Path(path.drive + os.sep)
+        path = Path(os.path.normpath(path.absolute()))
+        parts = path.parts
         # Keep the buttons after the path, if it is a part of the last path
-        keep_forward = is_part_of(parts, self.lastpath)
+        keep_forward = bool(
+            self.lastpath and self.lastpath.is_relative_to(path)
+        )
         if not keep_forward:
             # Delete obsolete buttons
             for i in range(len(parts), len(self.buttons)):
                 self.buttons[i][0].Destroy()
                 del self.buttons[i]
         button = None
-        for i in range(len(parts)):
-            subparts = parts[: i + 1]
+        for i, label in enumerate(parts):
+            subpath = Path(*parts[: i + 1])
             if i in self.buttons:
                 # Update existing button
                 button = self.buttons[i][0]
-                if self.buttons[i][1] != subparts:
-                    self.buttons[i][1] = subparts
-                    button.SetLabel(subparts[i])
+                if self.buttons[i][1] != subpath:
+                    self.buttons[i][1] = subpath
+                    button.SetLabel(label)
             else:
                 # Create new button
                 button = wx.Button(
-                    self.button_panel,
-                    -1,
-                    subparts[i],
-                    style=wx.BU_EXACTFIT,
+                    self.button_panel, -1, label, style=wx.BU_EXACTFIT
                 )
-                self.buttons[i] = [button, subparts]
+                self.buttons[i] = [button, subpath]
                 self.button_box.Add(button, 0, wx.EXPAND | wx.RIGHT, 1)
                 button.Bind(wx.EVT_MOTION, self.__motion_path_panel)
                 button.Bind(
@@ -495,8 +462,9 @@ class PathCtrl(wx.Panel):
         self.GetEventHandler().ProcessEvent(evt)
 
     def update_pathlist(self, path):
-        """Update the current path list"""
+        """Update the current path list; it keeps strings for the config"""
         if path:
+            path = str(path)
             others = [p for p in self.pathlist if p != path]
             self.pathlist = [path, *others[: self.num_of_paths - 1]]
 
@@ -533,12 +501,13 @@ class PathCtrl(wx.Panel):
             self.update_path(self.button_home, path)
             self.lastpath_index = 0
         else:
-            if os.path.isfile(path):
-                path = os.path.dirname(path)
+            path = Path(path)
+            if path.is_file():
+                path = path.parent
             self.create_panel_buttons(path)
             if reset_last_index:
                 self.lastpath_index = 1
 
     def get_path(self):
-        """Get the current path"""
+        """Get the current path; None if the drives are shown"""
         return self.path

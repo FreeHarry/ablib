@@ -7,6 +7,7 @@ access is tried several times without showing wx error messages.
 """
 
 import time
+from pathlib import Path
 
 import wx
 
@@ -103,7 +104,7 @@ def get_paths():
         return winnt.get_paths_from_clipbrd()
     data = wx.FileDataObject()
     if get_data(data):
-        return list(data.GetFilenames())
+        return [Path(p) for p in data.GetFilenames()]
     return []
 
 
@@ -117,18 +118,19 @@ def set_paths(paths, cut=False):
         winnt.set_paths_to_clipbrd(paths)
         winnt.set_dropeffect_to_clipbrd(move=cut)
         return
+    paths = [Path(p) for p in paths]
     data = wx.FileDataObject()
     for path in paths:
-        data.AddFile(path)
+        data.AddFile(str(path))
     set_data(data)
-    _cut_paths[:] = list(paths) if cut else []
+    _cut_paths[:] = paths if cut else []
 
 
 def is_cut(paths):
     """Return True if the given clipboard paths were cut"""
     if ospath.IS_WIN32:
         return winnt.get_dropeffect_from_clipbrd() == 2
-    return bool(_cut_paths) and list(paths) == _cut_paths
+    return bool(_cut_paths) and [Path(p) for p in paths] == _cut_paths
 
 
 def reset_cut():

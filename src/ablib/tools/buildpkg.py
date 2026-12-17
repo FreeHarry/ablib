@@ -71,7 +71,7 @@ def read_pyproject_toml(project_path: Path) -> dict:
     any other transformation.
     """
     tomlfile = Path(project_path, PYPROJECT_TOML)
-    with open(tomlfile, "rb") as f:
+    with tomlfile.open("rb") as f:
         pinfo = tomllib.load(f)
     return pinfo
 
@@ -130,7 +130,7 @@ def remove_path(*paths: Path) -> None:
         elif path.is_dir():
             shutil.rmtree(path, ignore_errors=True)
         else:
-            os.remove(path)
+            path.unlink()
 
 
 def zip_dir(zip_fname: Path, root_dir) -> None:
@@ -152,7 +152,7 @@ def perform_dist(project_path: Path) -> t.Generator:
     # We will store the current 'cwd', set the new 'cwd' to the project path,
     # and after building the distribution, we reset 'cwd' back to the original
     # one.
-    cwd = os.getcwd()
+    cwd = Path.cwd()
     os.chdir(project_path)
     try:
         yield

@@ -165,10 +165,10 @@ def test_header_check_ignores_other_os_errors(logfile, monkeypatch):
     logkit.init_logging(None, logfile)
     handler = logging.getLogger().handlers[-1]
 
-    def failing_stat(path):
+    def failing_stat(path, **kwargs):
         raise PermissionError(path)
 
-    monkeypatch.setattr(logkit.os, "stat", failing_stat)
+    monkeypatch.setattr(logkit.Path, "stat", failing_stat)
     handler.handle(make_record("msg"))
     monkeypatch.undo()
     assert "msg" in read(logfile)

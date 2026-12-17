@@ -11,12 +11,13 @@ import re
 import sys
 import time
 from collections import deque
+from pathlib import Path
 from typing import Any
 
 # Some variables
 HOSTNAME = platform.node()
 USERNAME = getpass.getuser()
-APPNAME = os.path.abspath(sys.argv[0])
+APPNAME = str(Path(sys.argv[0]).absolute())
 TITLE = f"LOGGING OF {APPNAME}"
 
 # Logfile settings
@@ -239,15 +240,15 @@ class RedirectStderrFileHandler:
         lines = []
         # Writing to stderr must never raise
         with contextlib.suppress(Exception):
-            filename = os.getenv("ERRORLOGFILE", APPNAME + ".log")
-            if self._file is not None and not os.path.exists(filename):
+            filename = Path(os.getenv("ERRORLOGFILE", APPNAME + ".log"))
+            if self._file is not None and not filename.exists():
                 self._file.close()  # deleted by another program
                 self._file = None
             if self._file is None:
                 # Kept open for later writes; closed by 'close'
-                self._file = open(filename, "a", encoding="utf-8")  # noqa: SIM115
+                self._file = filename.open("a", encoding="utf-8")
             # Also if the content was cleared by another program in between
-            if not os.stat(filename).st_size:
+            if not filename.stat().st_size:
                 lines.append(self.header)
                 lines.append("")
 
@@ -288,7 +289,7 @@ class RotatingFileHandlerWithHeader(logging.handlers.RotatingFileHandler):
         """
         try:
             f = super()._open()
-            if not os.stat(f.name).st_size:
+            if not Path(f.name).stat().st_size:
                 f.write(self.header)
                 f.flush()
         except OSError as err:
@@ -299,7 +300,7 @@ class RotatingFileHandlerWithHeader(logging.handlers.RotatingFileHandler):
         """Rewrite the header if another program cleared or deleted the file."""
         if self.stream:
             try:
-                if not os.stat(self.baseFilename).st_size:
+                if not Path(self.baseFilename).stat().st_size:
                     self.stream.write(self.header)
             except FileNotFoundError:
                 self.stream.close()

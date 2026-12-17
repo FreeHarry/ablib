@@ -1,11 +1,11 @@
 """Tests for ``ablib.winnt`` against stub pywin32 modules."""
 
 import importlib
-import ntpath
 import os
 import struct
 import sys
 import types
+from pathlib import PureWindowsPath as WinPath
 
 import pytest
 
@@ -22,12 +22,13 @@ def winnt(pywin32, monkeypatch):
     sys.modules.pop("ablib.winnt", None)
     mod = importlib.import_module("ablib.winnt")
     fake_os = types.SimpleNamespace(
-        path=ntpath,
         environ=os.environ,
+        fspath=os.fspath,
         listdrives=lambda: DRIVES,
         getpid=lambda: 42,
     )
     monkeypatch.setattr(mod, "os", fake_os)
+    monkeypatch.setattr(mod, "Path", WinPath)
     yield mod
     sys.modules.pop("ablib.winnt", None)
     if hasattr(ablib, "winnt"):
@@ -52,27 +53,31 @@ def test_drive_unc_map(winnt):
 
 def test_unc_to_drive(winnt):
     winnt.os.listdrives = lambda: ["C:\\", "Z:\\"]
-    assert winnt.unc_to_drive("C:\\x") == "C:\\x"
-    assert winnt.unc_to_drive("x\\y") == "x\\y"
-    assert winnt.unc_to_drive("\\\\SERVER\\share\\x") == "Z:\\x"
-    assert winnt.unc_to_drive("\\\\other\\share\\x") == "\\\\other\\share\\x"
-    assert winnt.unc_to_drive("\\\\other\\share\\x", "C:\\") == "C:\\"
+    assert winnt.unc_to_drive("C:\\x") == WinPath("C:\\x")
+    assert winnt.unc_to_drive("x\\y") == WinPath("x\\y")
+    assert winnt.unc_to_drive("\\\\SERVER\\share\\x") == WinPath("Z:\\x")
+    assert winnt.unc_to_drive("\\\\SERVER\\share") == WinPath("Z:\\")
+    other = "\\\\other\\share\\x"
+    assert winnt.unc_to_drive(other) == WinPath(other)
+    assert winnt.unc_to_drive(other, "C:\\") == WinPath("C:\\")
 
 
 def test_get_drives(winnt):
     assert winnt.get_drives() == [
-        ("A:", ospath.DRIVE_FLOPPY),
-        ("C:", ospath.DRIVE_FIXED),
-        ("D:", ospath.DRIVE_REMOVABLE),
-        ("E:", ospath.DRIVE_REMOVABLE),
-        ("F:", ospath.DRIVE_REMOTE),
-        ("G:", ospath.DRIVE_CDROM),
-        ("H:", ospath.DRIVE_UNKNOWN),
+        (WinPath("A:\\"), ospath.DRIVE_FLOPPY),
+        (WinPath("C:\\"), ospath.DRIVE_FIXED),
+        (WinPath("D:\\"), ospath.DRIVE_REMOVABLE),
+        (WinPath("E:\\"), ospath.DRIVE_REMOVABLE),
+        (WinPath("F:\\"), ospath.DRIVE_REMOTE),
+        (WinPath("G:\\"), ospath.DRIVE_CDROM),
+        (WinPath("H:\\"), ospath.DRIVE_UNKNOWN),
     ]
 
 
 def test_get_volume_name(winnt, pywin32, monkeypatch):
     assert winnt.get_volume_name("C:") == "Data"
+    assert pywin32.calls[-1] == ("GetVolumeInformation", "C:\\")
+    assert winnt.get_volume_name(WinPath("C:\\dir")) == "Data"
     assert pywin32.calls[-1] == ("GetVolumeInformation", "C:\\")
     failing = pywin32.calls.make("GetVolumeInformation", error=OSError())
     monkeypatch.setattr(pywin32.win32api, "GetVolumeInformation", failing)
@@ -85,24 +90,24 @@ def test_get_special_folders(winnt, monkeypatch):
     monkeypatch.setenv("ALLUSERSPROFILE", "C:\\ProgramData")
     monkeypatch.setenv("TEMP", "C:\\Temp")
     assert winnt.get_special_folders() == [
-        ("All users profile", "C:\\ProgramData"),
-        ("All users desktop", "C:\\csidl1"),
-        ("Favorites", "C:\\csidl3"),
-        ("Start menu", "C:\\csidl5"),
-        ("History", "C:\\csidl7"),
-        ("System directory", "C:\\csidl9"),
-        ("Temporary directory", "C:\\Temp"),
+        ("All users profile", WinPath("C:\\ProgramData")),
+        ("All users desktop", WinPath("C:\\csidl1")),
+        ("Favorites", WinPath("C:\\csidl3")),
+        ("Start menu", WinPath("C:\\csidl5")),
+        ("History", WinPath("C:\\csidl7")),
+        ("System directory", WinPath("C:\\csidl9")),
+        ("Temporary directory", WinPath("C:\\Temp")),
     ]
 
 
 def test_get_link_target(winnt, pywin32, monkeypatch):
-    assert winnt.get_link_target("C:\\a.lnk") == "C:\\a.lnk"
+    assert winnt.get_link_target("C:\\a.lnk") == WinPath("C:\\a.lnk")
     monkeypatch.setattr(ospath, "IS_WIN32", True)
-    assert winnt.get_link_target("C:\\a.lnk") == "C:\\target"
-    assert winnt.get_link_target("C:\\a.txt") == "C:\\a.txt"
+    assert winnt.get_link_target("C:\\a.lnk") == WinPath("C:\\target")
+    assert winnt.get_link_target("C:\\a.txt") == WinPath("C:\\a.txt")
     failing = pywin32.calls.make("CoCreateInstance", error=OSError())
     monkeypatch.setattr(pywin32.pythoncom, "CoCreateInstance", failing)
-    assert winnt.get_link_target("C:\\a.lnk") == ""
+    assert winnt.get_link_target("C:\\a.lnk") is None
 
 
 # ============================================================================ #
@@ -112,12 +117,15 @@ def test_get_link_target(winnt, pywin32, monkeypatch):
 def test_paths_to_and_from_clipboard(winnt, pywin32):
     clipboard = pywin32.win32clipboard
     assert winnt.get_paths_from_clipbrd() == []
-    winnt.set_paths_to_clipbrd(["C:\\a", "C:\\b"])
+    winnt.set_paths_to_clipbrd(["C:\\a", WinPath("C:\\b")])
     data = clipboard.data[clipboard.CF_HDROP]
     assert struct.unpack("lllll", data[: struct.calcsize("lllll")])[0] == 20
     assert data.endswith("C:\\a\0C:\\b\0\0".encode("utf_16_le"))
     clipboard.data[clipboard.CF_HDROP] = ("C:\\a", "C:\\b")
-    assert winnt.get_paths_from_clipbrd() == ["C:\\a", "C:\\b"]
+    assert winnt.get_paths_from_clipbrd() == [
+        WinPath("C:\\a"),
+        WinPath("C:\\b"),
+    ]
     assert clipboard.closed == 3
 
 
@@ -147,7 +155,7 @@ def test_dropeffect(winnt, pywin32):
 def test_del2recycler(winnt, pywin32, monkeypatch):
     assert winnt.del2recycler() is None
     assert winnt.del2recycler(
-        "C:\\a", "C:\\b", allowundo=True, silent=True
+        "C:\\a", WinPath("C:\\b"), allowundo=True, silent=True
     ) == (
         0,
         False,
@@ -171,8 +179,10 @@ def test_insert2dir(winnt, pywin32, monkeypatch):
         "SHFileOperation",
         (None, 2, "C:\\src\\a", "C:\\dst", 0, None, None),
     )
-    winnt.insert2dir("C:\\dst\\a", dir="C:\\dst", do_move=True, window=Window())
-    assert pywin32.calls[-1][1][:5] == (7, 1, "C:\\dst\\a", "C:\\dst", 8)
+    winnt.insert2dir(
+        "C:\\DST\\a", dir=WinPath("C:\\dst"), do_move=True, window=Window()
+    )
+    assert pywin32.calls[-1][1][:5] == (7, 1, "C:\\DST\\a", "C:\\dst", 8)
 
 
 # ============================================================================ #
@@ -228,7 +238,7 @@ def test_process_terminate(processes, pywin32, monkeypatch):
 
 def test_link(winnt):
     link = winnt.Link("C:\\a.lnk")
-    assert link.filename == "C:\\a.lnk"
+    assert link.filename == WinPath("C:\\a.lnk")
     link.set_arguments("-a")
     link.set_description("Fictional link")
     link.set_icon_location("C:\\icon.ico", 1)
@@ -246,3 +256,5 @@ def test_link(winnt):
     link.save("C:\\c.lnk")
     assert link.link.values["Saved"] == "C:\\c.lnk"
     assert winnt.Link().filename is None
+    with pytest.raises(ValueError, match="no filename"):
+        winnt.Link().save()

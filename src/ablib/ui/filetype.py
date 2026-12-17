@@ -4,6 +4,7 @@ import contextlib
 import os
 import re
 import winreg
+from pathlib import Path
 
 import win32gui  # ty: ignore[import-not-found] - pywin32 has no stubs
 import wx
@@ -97,17 +98,18 @@ class FileTyp:
         :param islink: Show the icon as link.
         :param buffered: Buffer the loaded icons; faster but needs more RAM.
         """
+        name = os.fspath(name)
         self.name = name
         self.buffered = buffered
 
         # Specify filetyp
-        _base, ext = os.path.splitext(name)
+        ext = Path(name).suffix
         if not ext and ":" not in name:
             ext = ".{}".format(name.lstrip("*."))
 
         self.ext = ext.lower()
         self.islink = self.ext == ospath.LINK_EXT or islink
-        self.isdir = os.path.isabs(name) and os.path.isdir(name)
+        self.isdir = Path(name).is_absolute() and Path(name).is_dir()
 
         self.mimetyp = self.__get_mime_typ()
         self.set_size()  # set default size
@@ -126,8 +128,8 @@ class FileTyp:
         :param w: Width.
         :param h: Height.
         """
-        testpath = os.path.expandvars(path.split(";")[0])
-        if os.path.isabs(testpath) and not os.path.exists(testpath):
+        testpath = Path(os.path.expandvars(path.split(";")[0]))
+        if testpath.is_absolute() and not testpath.exists():
             raise Exception
 
         # Create icon
@@ -136,7 +138,7 @@ class FileTyp:
             if not icon.IsOk():
                 icon = correct_invalid_icon(path, (w, h))
         else:
-            key = os.path.splitext(testpath)[1].lower()
+            key = testpath.suffix.lower()
             if key in SPECIAL_FILE_EXT:
                 key = path
             if key not in _icon_buf:

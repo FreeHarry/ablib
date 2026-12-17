@@ -103,7 +103,7 @@ def test_build_rejects_invalid_make_py(tmp_path):
 
 
 def test_build_make_mode(make_py, runs):
-    cwd = os.getcwd()
+    cwd = Path.cwd()
     builddoc.build(make_py)
     builddoc.build(make_py, "-a")
     builddoc.build(make_py, "gettext", "-E")
@@ -113,7 +113,7 @@ def test_build_make_mode(make_py, runs):
         ["sphinx-build", "-M", "gettext", "source", "build", "-q", "-E"],
         ["sphinx-intl", "update", "-p", "build/gettext", "-l", "de"],
     ]
-    assert os.getcwd() == cwd
+    assert Path.cwd() == cwd
 
 
 def test_build_auto(make_py, runs, monkeypatch, capsys):
@@ -254,18 +254,18 @@ def test_zip_dir(tmp_path, monkeypatch):
 
 def fail_in_dist(project, cwds):
     with buildpkg.perform_dist(project):
-        cwds.append(os.getcwd())
+        cwds.append(Path.cwd())
         write(project / "build" / "x")
         write(project / "dist" / "y")
         raise RuntimeError("stop")
 
 
 def test_perform_dist_restores_cwd_and_cleans(project):
-    cwd, cwds = os.getcwd(), []
+    cwd, cwds = Path.cwd(), []
     with pytest.raises(RuntimeError, match="stop"):
         fail_in_dist(project, cwds)
-    assert cwds == [str(project)]
-    assert os.getcwd() == cwd
+    assert cwds == [project]
+    assert Path.cwd() == cwd
     assert not (project / "build").exists()
     assert not (project / "dist").exists()
 
