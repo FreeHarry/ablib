@@ -16,12 +16,12 @@ from tests.ui.conftest import click, gone, modal, pump
         ("btn4", wx.ID_NOTOALL),
     ],
 )
-def test_buttons(frame, button, result):
+def test_buttons(frame: wx.Frame, button: str, result: int) -> None:
     dlg = repldialog.ReplDialog(frame, "Replace?", msg="Replace a with b?")
     assert modal(dlg, lambda: click(getattr(dlg, button))) == result
 
 
-def test_cancel_and_message(frame):
+def test_cancel_and_message(frame: wx.Frame) -> None:
     dlg = repldialog.ReplDialog(
         frame, "Replace?", size=wx.Size(300, 200), buttontext="ABCD"
     )
@@ -31,7 +31,7 @@ def test_cancel_and_message(frame):
     assert modal(dlg, lambda: dlg.Close()) == wx.ID_CANCEL
 
 
-def test_close_without_modal(frame):
+def test_close_without_modal(frame: wx.Frame) -> None:
     dlg = repldialog.ReplDialog(frame, "Replace?")
     click(dlg.btn1)
     assert pump(lambda: gone(dlg))

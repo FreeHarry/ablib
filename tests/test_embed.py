@@ -4,6 +4,7 @@ import base64
 import re
 import sys
 import zipfile
+from pathlib import Path
 
 import pytest
 
@@ -24,7 +25,7 @@ i = other("edit")
 """
 
 
-def write(path, data):
+def write(path: Path, data: str | bytes) -> Path:
     path.parent.mkdir(parents=True, exist_ok=True)
     if isinstance(data, str):
         path.write_text(data, encoding="utf-8")
@@ -37,7 +38,7 @@ def write(path, data):
 # Finding image names
 
 
-def test_scanner_finds_first_string_arguments(tmp_path):
+def test_scanner_finds_first_string_arguments(tmp_path: Path) -> None:
     pyfile = write(tmp_path / "app.py", SOURCE)
     scanner = embed.SourceNameScanner("bmp(", ")", exclude="skip")
     assert scanner.findall(pyfile) == ["edit", "save", "num", "multi", "last"]
@@ -45,7 +46,7 @@ def test_scanner_finds_first_string_arguments(tmp_path):
     assert not scanner.is_exclude("edit")
 
 
-def test_scanner_with_regex_and_last_argument(tmp_path):
+def test_scanner_with_regex_and_last_argument(tmp_path: Path) -> None:
     pyfile = write(tmp_path / "app.py", SOURCE)
     scanner = embed.SourceNameScanner(
         re.compile(r"\bbmp\("), re.compile(r"\)"), obj_arg_id=-1
@@ -61,12 +62,12 @@ def test_scanner_with_regex_and_last_argument(tmp_path):
     assert not scanner.is_exclude("x")
 
 
-def test_scanner_without_end(tmp_path):
+def test_scanner_without_end(tmp_path: Path) -> None:
     pyfile = write(tmp_path / "app.py", 'bmp("open"')
     assert embed.SourceNameScanner("bmp(", ")").findall(pyfile) == []
 
 
-def test_find_imgnames(tmp_path, monkeypatch):
+def test_find_imgnames(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     first = write(tmp_path / "pkg" / "a.py", 'bmp("edit")\nbmp("save")\n')
     write(tmp_path / "pkg" / "sub" / "b.py", 'bmp("edit")\nbmp("open")\n')
     write(tmp_path / "pkg" / "notes.txt", 'bmp("never")\n')
@@ -88,7 +89,9 @@ def test_find_imgnames(tmp_path, monkeypatch):
 # Extracting images
 
 
-def test_extract_images_from_zipfile(tmp_path, capsys):
+def test_extract_images_from_zipfile(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
     source = tmp_path / "icons.zip"
     with zipfile.ZipFile(source, "w") as fzip:
         fzip.writestr("img/a.svg", "<svg/>")
@@ -102,7 +105,11 @@ def test_extract_images_from_zipfile(tmp_path, capsys):
     assert "Error finding 'missing.svg' in source." in capsys.readouterr().out
 
 
-def test_extract_images_from_path(tmp_path, monkeypatch, capsys):
+def test_extract_images_from_path(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
     write(tmp_path / "src" / "sub" / "a.svg", "<svg/>")
     monkeypatch.setenv("ABLIB_ICONS", str(tmp_path / "src"))
     out = tmp_path / "out"
@@ -117,13 +124,15 @@ def test_extract_images_from_path(tmp_path, monkeypatch, capsys):
 # Building the image module
 
 
-def module_names(path):
+def module_names(path: Path) -> list[str]:
     """Return the image names added by the generated module."""
     text = path.read_text(encoding="utf-8")
     return re.findall(r'^    r"(.+)",$', text, re.M)
 
 
-def test_build_image_db(tmp_path, capsys):
+def test_build_image_db(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
     images = tmp_path / "images"
     write(images / "a.svg", "<svg/>")
     write(images / "b.png", b"\x89PNG" * 30)
@@ -149,7 +158,9 @@ def test_build_image_db(tmp_path, capsys):
     assert out.read_text(encoding="utf-8").count("# fmt: off") == 1
 
 
-def test_build_image_db_names_outside_root(tmp_path, monkeypatch):
+def test_build_image_db_names_outside_root(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     write(tmp_path / "images" / "a.svg", "<svg/>")
     out = tmp_path / "imglib.py"
     monkeypatch.chdir(tmp_path / "images")
@@ -159,7 +170,7 @@ def test_build_image_db_names_outside_root(tmp_path, monkeypatch):
     assert module_names(out) == ["a", "../images/a", "images/a"]
 
 
-def test_build_image_db_from_cfg(tmp_path):
+def test_build_image_db_from_cfg(tmp_path: Path) -> None:
     write(tmp_path / "images" / "a.svg", "<svg/>")
     write(tmp_path / "images" / "b.png", b"png")
     write(tmp_path / "images" / "c.txt", "x")
@@ -172,7 +183,7 @@ def test_build_image_db_from_cfg(tmp_path):
     assert module_names(tmp_path / "imglib.py") == ["a", "b"]
 
 
-def test_build_image_db_from_cfg_errors(tmp_path):
+def test_build_image_db_from_cfg_errors(tmp_path: Path) -> None:
     with pytest.raises(Exception, match="doesn't exists"):
         embed.build_image_db_from_cfg(str(tmp_path / "missing.cfg"))
     cfg = write(tmp_path / "images.cfg", "[Base]\nimagedir=\n")
@@ -180,7 +191,7 @@ def test_build_image_db_from_cfg_errors(tmp_path):
         embed.build_image_db_from_cfg(str(cfg))
 
 
-def test_getimgdatastr(tmp_path):
+def test_getimgdatastr(tmp_path: Path) -> None:
     path = write(tmp_path / "image.bin", b"\x00\x01\x02")
     assert embed.getimgdatastr(str(path)) == "image = (\n'AAEC')\n\n"
     expected = "image = (\n'AAEC')\n\n" * 2

@@ -2,6 +2,9 @@
 
 import importlib
 import sys
+import types
+from collections.abc import Iterator
+from pathlib import Path
 
 import pytest
 import wx
@@ -34,21 +37,21 @@ REGISTRY = {
 REAL_ICON = wx.Icon
 
 
-def query_value(root, key):
+def query_value(root: str, key: str) -> str:
     return REGISTRY[key]
 
 
-def open_key(root, path):
+def open_key(root: str, path: str) -> str:
     if path not in REGISTRY:
         raise OSError(path)
     return path
 
 
-def fake_icon(*args):
+def fake_icon(*args: object) -> wx.Icon:
     """Return a valid icon, unless the path says it is bad or scaled."""
     if not args:
         return REAL_ICON()
-    path, size = args[0], args[2:]
+    path, size = str(args[0]), args[2:]
     if "bad" in path or ("scaled" in path and size[:1] in [(), (16,)]):
         return REAL_ICON()
     icon = REAL_ICON()
@@ -56,10 +59,10 @@ def fake_icon(*args):
     return icon
 
 
-EXTRACTED = {"result": 1}
+EXTRACTED: dict[str, int | None] = {"result": 1}
 
 
-def extract_icon(hinst, name, index):
+def extract_icon(hinst: int, name: str, index: int) -> int:
     if EXTRACTED["result"] is None:
         raise OSError(name)
     return EXTRACTED["result"]
@@ -68,27 +71,31 @@ def extract_icon(hinst, name, index):
 class LenientDC(wx.MemoryDC):
     """Skip ``Clear`` on a deselected DC, which asserts on GTK only."""
 
-    def Clear(self):
+    def Clear(self) -> None:
         if self.IsOk():
             super().Clear()
 
 
 class FakeLink:
-    location = ("", 0)
-    target = ("", (0,))
+    location: tuple[str, int] = ("", 0)
+    target: tuple[str, tuple[int, ...]] | None = ("", (0,))
 
-    def __init__(self, name):
+    def __init__(self, name: str) -> None:
         self.name = name
 
-    def get_icon_location(self):
+    def get_icon_location(self) -> tuple[str, int]:
         return self.location
 
-    def get_path(self):
+    def get_path(self) -> tuple[str, tuple[int, ...]] | None:
         return self.target
 
 
 @pytest.fixture
-def filetype(monkeypatch, pywin32, wx_app):
+def filetype(
+    monkeypatch: pytest.MonkeyPatch,
+    pywin32: types.SimpleNamespace,
+    wx_app: wx.App,
+) -> Iterator[types.ModuleType]:
     winreg = module(
         "winreg",
         HKEY_CLASSES_ROOT="HKCR",
@@ -110,7 +117,7 @@ def filetype(monkeypatch, pywin32, wx_app):
     del sys.modules["ablib.ui.filetype"]
 
 
-def test_names(filetype):
+def test_names(filetype: types.ModuleType) -> None:
     assert filetype.FileTyp("txt").ext == ".txt"
     assert filetype.FileTyp("*.TXT").ext == ".txt"
     assert filetype.FileTyp("a.lnk").islink
@@ -119,14 +126,14 @@ def test_names(filetype):
     assert filetype.FileTyp("a.none").mimetyp is None
 
 
-def test_descriptions(filetype, tmp_path):
+def test_descriptions(filetype: types.ModuleType, tmp_path: Path) -> None:
     assert filetype.FileTyp("a.txt").get_description() == "Text Document"
     assert filetype.FileTyp("a.emp").get_description() == "File"
     assert filetype.FileTyp("a.none").get_description() == "File"
     assert filetype.FileTyp(str(tmp_path)).get_description() == "Directory"
 
 
-def test_commands(filetype):
+def test_commands(filetype: types.ModuleType) -> None:
     ft = filetype.FileTyp("a.txt")
     assert ft.get_open_command() == '"C:\\edit.exe" "%1"'
     assert ft.get_print_command() == 'C:\\edit.exe /p "%1"'
@@ -148,19 +155,23 @@ def test_commands(filetype):
         ("a.none", None),
     ],
 )
-def test_icon_path(filetype, name, expected):
+def test_icon_path(
+    filetype: types.ModuleType, name: str, expected: str | None
+) -> None:
     assert filetype.FileTyp(name).get_icon_path(True) == expected
 
 
 @pytest.mark.parametrize("result", [0, None])
-def test_icon_path_of_exe_without_icon(filetype, result):
+def test_icon_path_of_exe_without_icon(
+    filetype: types.ModuleType, result: int | None
+) -> None:
     EXTRACTED["result"] = result
     assert (
         filetype.FileTyp("a.exe").get_icon_path() == filetype.DEFAULT_ICON_EXE
     )
 
 
-def test_icon_path_of_ico_without_iconfile(filetype):
+def test_icon_path_of_ico_without_iconfile(filetype: types.ModuleType) -> None:
     assert filetype.FileTyp("a.ico").get_icon_path() is None
 
 
@@ -173,7 +184,12 @@ def test_icon_path_of_ico_without_iconfile(filetype):
         (("", 0), ("C:\\f.txt", (0,)), "C:\\edit.exe;0"),
     ],
 )
-def test_link_icon_command(filetype, location, target, expected):
+def test_link_icon_command(
+    filetype: types.ModuleType,
+    location: tuple[str, int],
+    target: tuple[str, tuple[int, ...]] | None,
+    expected: str,
+) -> None:
     FakeLink.location, FakeLink.target = location, target
     if expected == "folder":
         expected = filetype.DEFAULT_ICON_FOLDER
@@ -182,14 +198,16 @@ def test_link_icon_command(filetype, location, target, expected):
 
 @pytest.mark.parametrize("buffered", [False, True])
 @pytest.mark.parametrize("name", ["a.txt", "a.exe", "a.scl", "a.bad", "a.none"])
-def test_icons(filetype, name, buffered):
+def test_icons(filetype: types.ModuleType, name: str, buffered: bool) -> None:
     ft = filetype.FileTyp(name, buffered=buffered)
     assert ft.get_icon_from_extension((16, 16)).IsOk()
     assert ft.size == (16, 16)
     assert ft.get_bitmap_from_extension((16, 16)).IsOk()
 
 
-def test_icons_of_dirs_and_links(filetype, tmp_path):
+def test_icons_of_dirs_and_links(
+    filetype: types.ModuleType, tmp_path: Path
+) -> None:
     assert filetype.FileTyp(str(tmp_path)).get_icon_from_extension().IsOk()
     icon = filetype.FileTyp("a.txt", islink=True).get_icon_from_extension(
         (16, 16)
@@ -197,7 +215,7 @@ def test_icons_of_dirs_and_links(filetype, tmp_path):
     assert icon.IsOk()
 
 
-def test_missing_icon_file(filetype, tmp_path):
+def test_missing_icon_file(filetype: types.ModuleType, tmp_path: Path) -> None:
     REGISTRY[r".gone\DefaultIcon"] = str(tmp_path / "gone.dll")
     try:
         icon = filetype.FileTyp("a.gone").get_icon_from_extension((16, 16))
@@ -206,10 +224,14 @@ def test_missing_icon_file(filetype, tmp_path):
     assert icon.IsOk()
 
 
-def test_default_icons_fall_back_to_any_size(filetype, monkeypatch):
+def test_default_icons_fall_back_to_any_size(
+    filetype: types.ModuleType, monkeypatch: pytest.MonkeyPatch
+) -> None:
     sizes = []
 
-    def shell_icon(index, size=(-1, -1)):
+    def shell_icon(
+        index: int | str, size: tuple[int, int] = (-1, -1)
+    ) -> wx.Icon:
         sizes.append(size)
         return fake_icon("bad" if size != (-1, -1) else "ok")
 
@@ -219,7 +241,7 @@ def test_default_icons_fall_back_to_any_size(filetype, monkeypatch):
     assert sizes == [(16, 16), (-1, -1), (16, 16), (-1, -1)]
 
 
-def test_shell_icons(filetype):
+def test_shell_icons(filetype: types.ModuleType) -> None:
     icon = filetype.get_shell_icon(3, (16, 16))
     assert icon.IsOk()
     assert filetype.get_shell_icon(3, (16, 16)) is icon

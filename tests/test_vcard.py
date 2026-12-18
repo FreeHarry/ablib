@@ -1,5 +1,7 @@
 """Tests for ``ablib.vcard``."""
 
+from pathlib import Path
+
 import pytest
 
 from ablib import vcard
@@ -33,20 +35,20 @@ END:VCARD
 """
 
 
-def write(path, text):
+def write(path: Path, text: str) -> Path:
     path.write_text(text, encoding="utf-8")
     return path
 
 
 @pytest.fixture
-def cards(tmp_path):
+def cards(tmp_path: Path) -> list[vcard.Vcard]:
     reader = vcard.LimitedVcardReader()
     reader.set_phone_area_code_repl_map({"+49": "0", "0049": "0"})
     reader.read_vcard_files([write(tmp_path / "cards.vcf", CARDS)])
     return reader.get_vcards()
 
 
-def test_read_names_and_encodings(cards):
+def test_read_names_and_encodings(cards: list[vcard.Vcard]) -> None:
     jane, rick = cards
     assert jane.get_name() == ["Doe", "Jane", "Q", "Dr.", "PhD"]
     assert jane.get_familyname() == {("QUOTED-PRINTABLE",): ["Jäne Doe"]}
@@ -55,7 +57,7 @@ def test_read_names_and_encodings(cards):
     assert rick.get_familyname_str() == "Rick Roe"
 
 
-def test_read_typed_properties(cards):
+def test_read_typed_properties(cards: list[vcard.Vcard]) -> None:
     jane, rick = cards
     assert jane.get_nickname_section(("HOME",)) == ["Janie", "JD"]
     assert jane.get_address_section(("WORK",)) == [
@@ -73,7 +75,7 @@ def test_read_typed_properties(cards):
     assert rick.get_phone_section(()) == ["777"]
 
 
-def test_read_unsupported_versions(tmp_path):
+def test_read_unsupported_versions(tmp_path: Path) -> None:
     reader = vcard.LimitedVcardReader()
     newer = write(tmp_path / "v4.vcf", "BEGIN:VCARD\nVERSION:4.0\nEND:VCARD\n")
     none = write(tmp_path / "none.vcf", "BEGIN:VCARD\nEND:VCARD\n")
@@ -87,7 +89,7 @@ def test_read_unsupported_versions(tmp_path):
 
 
 @pytest.mark.parametrize("name", ["test_v2-1.vcf", "test_v3-0.vcf"])
-def test_read_resource_files(name):
+def test_read_resource_files(name: str) -> None:
     path = RESOURCES_DIR / name
     count = path.read_text(encoding="utf-8").upper().count("BEGIN:VCARD")
     reader = vcard.LimitedVcardReader()
@@ -103,7 +105,7 @@ def test_read_resource_files(name):
 # Cards
 
 
-def test_vcard_values():
+def test_vcard_values() -> None:
     card = vcard.Vcard()
     card.set_name(["Doe", "Jane", "", "Dr.", ""])
     card.set_familyname(("B", "A"), "Jane Doe")
@@ -134,7 +136,7 @@ def test_vcard_values():
     assert "note: 'note'" in repr(card)
 
 
-def test_vcard_address_string():
+def test_vcard_address_string() -> None:
     card = vcard.Vcard()
     card.set_address(("HOME",), "Main St 1")
     card.set_address(("WORK",), "Market 2")
@@ -145,7 +147,7 @@ def test_vcard_address_string():
 # Joining files
 
 
-def test_join_vcard_files(tmp_path):
+def test_join_vcard_files(tmp_path: Path) -> None:
     (tmp_path / "a").mkdir()
     first = write(tmp_path / "a" / "1.vcf", "A\n")
     second = write(tmp_path / "b.vcf", "B\n")

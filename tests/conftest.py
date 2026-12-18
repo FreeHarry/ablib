@@ -2,22 +2,28 @@
 
 import sys
 import types
+from collections.abc import Callable, Iterator
 from pathlib import Path
+from typing import TYPE_CHECKING, cast
 
 import pytest
+
+if TYPE_CHECKING:
+    import wx
 
 RESOURCES_DIR = Path(__file__).parent / "resources"
 
 
 @pytest.fixture(scope="session")
-def wx_app():
+def wx_app() -> "wx.App":
     """Return the one wx application of the test session."""
     wx = pytest.importorskip("wx")
-    return wx.GetApp() or wx.App(False)
+    # Only this fixture creates the app, so any existing one is a wx.App
+    return cast("wx.App", wx.GetApp() or wx.App(False))
 
 
 @pytest.fixture
-def frame(wx_app):
+def frame(wx_app: "wx.App") -> Iterator["wx.Frame"]:
     """Return a hidden top window; all top windows are destroyed after."""
     wx = pytest.importorskip("wx")
     win = wx.Frame(None, title="Fictional test frame")
@@ -34,11 +40,16 @@ def frame(wx_app):
 # Stub pywin32: records the calls, so Windows code runs on any platform
 
 
-class Calls(list):
+class Calls(list[tuple[object, ...]]):
     """Record a call and return a fixed result or raise an error."""
 
-    def make(self, name, result=None, error=None):
-        def call(*args):
+    def make(
+        self,
+        name: str,
+        result: object = None,
+        error: Exception | None = None,
+    ) -> Callable[..., object]:
+        def call(*args: object) -> object:
             self.append((name, *args))
             if error is not None:
                 raise error
@@ -50,10 +61,10 @@ class Calls(list):
 class FakeShellLink:
     """A shell link object that keeps the values set."""
 
-    def __init__(self):
-        self.values = {"Path": ("C:\\target", None)}
+    def __init__(self) -> None:
+        self.values: dict[str, object] = {"Path": ("C:\\target", None)}
 
-    def __getattr__(self, name):
+    def __getattr__(self, name: str) -> Callable[..., object]:
         kind, key = name[:3], name[3:]
         if kind == "Get":
             return lambda *args: self.values.get(key)
@@ -61,13 +72,13 @@ class FakeShellLink:
             return lambda *args: self.values.__setitem__(key, args)
         raise AttributeError(name)
 
-    def QueryInterface(self, iid):
+    def QueryInterface(self, iid: str) -> "FakeShellLink":
         return self
 
-    def Load(self, filename):
+    def Load(self, filename: str) -> None:
         self.values["Loaded"] = filename
 
-    def Save(self, filename, remember):
+    def Save(self, filename: str, remember: bool) -> None:
         self.values["Saved"] = filename
 
 
@@ -76,33 +87,33 @@ class FakeClipboard(types.ModuleType):
 
     CF_HDROP = 15
 
-    def __init__(self):
+    def __init__(self) -> None:
         super().__init__("win32clipboard")
-        self.data = {}
+        self.data: dict[int, object] = {}
         self.busy = 0
         self.closed = 0
 
-    def RegisterClipboardFormat(self, name):
+    def RegisterClipboardFormat(self, name: str) -> int:
         return 49000
 
-    def OpenClipboard(self):
+    def OpenClipboard(self) -> None:
         if self.busy:
             self.busy -= 1
             raise OSError("busy")
 
-    def EmptyClipboard(self):
+    def EmptyClipboard(self) -> None:
         self.data.clear()
 
-    def CloseClipboard(self):
+    def CloseClipboard(self) -> None:
         self.closed += 1
 
-    def IsClipboardFormatAvailable(self, fmt):
+    def IsClipboardFormatAvailable(self, fmt: int) -> bool:
         return fmt in self.data
 
-    def GetClipboardData(self, fmt):
+    def GetClipboardData(self, fmt: int) -> object:
         return self.data[fmt]
 
-    def SetClipboardData(self, fmt, data):
+    def SetClipboardData(self, fmt: int, data: object) -> None:
         self.data[fmt] = data
 
 
@@ -110,21 +121,21 @@ class FakeClipboard(types.ModuleType):
 DRIVE_TYPES = {"A": 2, "C": 3, "D": 2, "E": 6, "F": 4, "G": 5, "H": 0}
 
 
-def special_folder(hwnd, csidl, create):
+def special_folder(hwnd: int, csidl: int, create: bool) -> str:
     """Return a path for odd CSIDL numbers; the even ones are missing."""
     if csidl % 2:
         return f"C:\\csidl{csidl}"
     raise OSError("no folder")
 
 
-def module(name, **attrs):
+def module(name: str, **attrs: object) -> types.ModuleType:
     mod = types.ModuleType(name)
     mod.__dict__.update(attrs)
     return mod
 
 
 @pytest.fixture
-def pywin32(monkeypatch):
+def pywin32(monkeypatch: pytest.MonkeyPatch) -> types.SimpleNamespace:
     """Install stub pywin32 modules; return them and the recorded calls."""
     calls = Calls()
     shellcon = module(
@@ -205,9 +216,8 @@ def pywin32(monkeypatch):
         GetObject=calls.make("GetObject"),
         Dispatch=calls.make("Dispatch"),
     )
-    win32com = module("win32com", client=client)
     shellpkg = module("win32com.shell", shell=shell, shellcon=shellcon)
-    win32com.shell = shellpkg
+    win32com = module("win32com", client=client, shell=shellpkg)
     for name, mod in {
         "pythoncom": mods.pythoncom,
         "win32api": mods.win32api,

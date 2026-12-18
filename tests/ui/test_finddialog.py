@@ -8,11 +8,11 @@ from hypothesis import given
 from hypothesis import strategies as st
 
 from ablib.ui import finddialog
-from tests.ui.conftest import FakeEvent, click, gone, modal, pump
+from tests.ui.conftest import click, fake_event, gone, modal, pump
 
 
 @pytest.fixture(autouse=True)
-def options(monkeypatch):
+def options(monkeypatch: pytest.MonkeyPatch) -> dict[str, object]:
     """Keep the module options and the regex cache per test."""
     monkeypatch.setattr(finddialog, "OPTIONS", dict(finddialog.OPTIONS))
     monkeypatch.setattr(finddialog, "_re_cache", {})
@@ -24,7 +24,7 @@ def options(monkeypatch):
 
 
 @pytest.fixture
-def messages(monkeypatch, wx_app):
+def messages(monkeypatch: pytest.MonkeyPatch, wx_app: wx.App) -> list[str]:
     shown = []
     monkeypatch.setattr(
         wx.MessageDialog,
@@ -34,7 +34,7 @@ def messages(monkeypatch, wx_app):
     return shown
 
 
-def data(find, **kwargs):
+def data(find: str, **kwargs: object) -> finddialog.FindData:
     return finddialog.FindData(find_strings=[find], **kwargs)
 
 
@@ -42,7 +42,7 @@ def data(find, **kwargs):
 # Find data
 
 
-def test_find_data_history():
+def test_find_data_history() -> None:
     fd = finddialog.FindData()
     assert fd.get_find_string("x") == "x"
     assert fd.get_replace_string("y") == "y"
@@ -59,13 +59,13 @@ def test_find_data_history():
     assert fd.get_data()["match_case"]
 
 
-def test_find_data_shares_default_history():
+def test_find_data_shares_default_history() -> None:
     first = finddialog.FindData()
     first.set_find_string("a")
     assert finddialog.FindData().get_find_strings() == ["a"]
 
 
-def test_regex_errors(messages):
+def test_regex_errors(messages: list[str]) -> None:
     fd = data("(", match_regular_expr=True, repl_strings=["\\9"])
     assert finddialog.FindService().get_re_object(fd) is None
     fd.show_reg_ex_err(re.error("bad"), show_repl_str=True)
@@ -73,7 +73,7 @@ def test_regex_errors(messages):
     assert "Replace: '\\9'" in messages[1]
 
 
-def test_events():
+def test_events() -> None:
     fd = data("a")
     evt = finddialog.FindEvent(finddialog.myEVT_FIND, fd)
     assert evt.get_find_data() is not fd
@@ -86,15 +86,18 @@ def test_events():
 # Find service
 
 
-def test_regex_options_and_cache():
+def test_regex_options_and_cache() -> None:
     service = finddialog.FindService()
     fd = data("a.b", match_whole_word=True)
     regex = service.get_re_object(fd)
+    assert regex is not None
     assert regex.pattern == r"\ba\.b\b"
     assert regex.flags & re.IGNORECASE
     assert service.get_re_object(fd) is regex
     fd = data("a.b", match_regular_expr=True, match_case=True)
-    assert service.get_re_object(fd, "utf-8").pattern == b"a.b"
+    regex = service.get_re_object(fd, "utf-8")
+    assert regex is not None
+    assert regex.pattern == b"a.b"
 
 
 @pytest.mark.parametrize(
@@ -109,13 +112,19 @@ def test_regex_options_and_cache():
         (b"xa\xc3\xa4a", 0, {}, (1, 2), False),
     ],
 )
-def test_do_find(text, start, kwargs, sel, eof):
+def test_do_find(
+    text: str | bytes,
+    start: int,
+    kwargs: dict[str, bool],
+    sel: tuple[int, int],
+    eof: bool,
+) -> None:
     fd = data("a", **kwargs)
     found = finddialog.FindService().do_find(text, fd, start)
     assert (found.sel, found.eof) == (sel, eof)
 
 
-def test_do_find_empty_matches():
+def test_do_find_empty_matches() -> None:
     fd = data("x*", match_regular_expr=True)
     service = finddialog.FindService()
     assert service.do_find("ab xx", fd, 0).sel == (3, 5)
@@ -124,7 +133,7 @@ def test_do_find_empty_matches():
     assert service.do_find("ab x", fd, 4, show_msg=False).sel == (3, 4)
 
 
-def test_do_find_backwards_in_parts():
+def test_do_find_backwards_in_parts() -> None:
     fd = data("a", match_down=False)
     service = finddialog.FindService(backward_buf_len=3)
     assert service.do_find("a.......b", fd, 9).sel == (0, 1)
@@ -138,7 +147,9 @@ def test_do_find_backwards_in_parts():
         ({"match_wrap": False, "match_down": False}, "not found above"),
     ],
 )
-def test_not_found(messages, kwargs, message):
+def test_not_found(
+    messages: list[str], kwargs: dict[str, bool], message: str
+) -> None:
     found = finddialog.FindService().do_find("text", data("z", **kwargs), 2)
     assert found.sel is None
     assert found.eof
@@ -146,21 +157,21 @@ def test_not_found(messages, kwargs, message):
     assert "Pattern: 'z'" in messages[0]
 
 
-def test_invalid_regex_finds_nothing(messages):
+def test_invalid_regex_finds_nothing(messages: list[str]) -> None:
     fd = data("(", match_regular_expr=True)
     found = finddialog.FindService().do_find("text", fd, 0)
     assert (found.sel, found.regex) == (None, None)
 
 
 @given(st.text("ab ", max_size=20), st.text("ab", min_size=1, max_size=3))
-def test_do_find_matches_str_find(text, word):
+def test_do_find_matches_str_find(text: str, word: str) -> None:
     fd = data(word, match_case=True, match_wrap=False)
     found = finddialog.FindService().do_find(text, fd, 0, show_msg=False)
     index = text.find(word)
     assert found.sel == (None if index < 0 else (index, index + len(word)))
 
 
-def test_expand(messages):
+def test_expand(messages: list[str]) -> None:
     service = finddialog.FindService()
     fd = data("(a)(b)", match_regular_expr=True)
     found = service.do_find("xab", fd, 0)
@@ -178,7 +189,7 @@ def test_expand(messages):
 
 
 @pytest.fixture
-def received(frame):
+def received(frame: wx.Frame) -> list[tuple[str, finddialog.FindData]]:
     events = []
     for binder in [
         finddialog.EVT_FIND,
@@ -193,7 +204,7 @@ def received(frame):
     return events
 
 
-def record(evt):
+def record(evt: finddialog.FindEvent) -> tuple[str, finddialog.FindData]:
     """Return the event's type name and data; the event dies after."""
     names = {
         getattr(finddialog, name): name
@@ -203,11 +214,15 @@ def record(evt):
     return names[evt.GetEventType()], evt.get_find_data()
 
 
-def event_names(events):
+def event_names(events: list[tuple[str, finddialog.FindData]]) -> list[str]:
     return [name for name, _data in events]
 
 
-def test_find_panel_buttons(frame, received, options):
+def test_find_panel_buttons(
+    frame: wx.Frame,
+    received: list[tuple[str, finddialog.FindData]],
+    options: dict[str, object],
+) -> None:
     fd = data("x", match_down=False)
     dlg = finddialog.FindReplaceDialog(frame, fd, insel=True, title="Find")
     assert dlg.GetTitle() == "Find"
@@ -229,13 +244,15 @@ def test_find_panel_buttons(frame, received, options):
     panel.find_ctrl.SetValue("")
     assert not panel.count_btn.IsEnabled()
     panel.slider.SetValue(100)
-    panel.slider_change(None)
+    panel.slider_change(fake_event(wx.ScrollEvent))
     panel.slider.SetValue(255)
-    panel.slider_change(None)
+    panel.slider_change(fake_event(wx.ScrollEvent))
     assert options["transparency"] == 255
 
 
-def test_replace_panel_buttons(frame, received):
+def test_replace_panel_buttons(
+    frame: wx.Frame, received: list[tuple[str, finddialog.FindData]]
+) -> None:
     dlg = finddialog.FindReplaceDialog(frame, data("x"), replace=True)
     panel = dlg.win2
     panel.repl_ctrl.SetValue("y")
@@ -257,21 +274,28 @@ def test_replace_panel_buttons(frame, received):
     assert not received[0][1].match_down
 
 
-def test_page_change_transfers_data(frame, options):
+def test_page_change_transfers_data(
+    frame: wx.Frame, options: dict[str, object]
+) -> None:
     options["position"] = wx.Point(5, 5)
     dlg = finddialog.FindReplaceDialog(frame, data("x"), insel=True)
     dlg.win1.find_ctrl.SetValue("moved")
     dlg.win1.sel_ctrl.SetValue(True)
-    dlg.page_changed(FakeEvent(GetSelection=1))
+    dlg.page_changed(fake_event(wx.BookCtrlEvent, GetSelection=1))
     assert dlg.win2.find_ctrl.GetValue() == "moved"
     assert dlg.win2.sel_ctrl.GetValue()
     dlg.win2.find_ctrl.SetValue("back")
-    dlg.page_changed(FakeEvent(GetSelection=0))
+    dlg.page_changed(fake_event(wx.BookCtrlEvent, GetSelection=0))
     assert dlg.get_find_data().get_find_string() == "back"
 
 
 @pytest.mark.parametrize("replace", [False, True])
-def test_cancel_closes(frame, received, options, replace):
+def test_cancel_closes(
+    frame: wx.Frame,
+    received: list[tuple[str, finddialog.FindData]],
+    options: dict[str, object],
+    replace: bool,
+) -> None:
     dlg = finddialog.FindReplaceDialog(frame, data("x"), replace=replace)
     panel = dlg.win2 if replace else dlg.win1
     # The dialog ends with the id of the posted find event
@@ -282,32 +306,38 @@ def test_cancel_closes(frame, received, options, replace):
 
 
 @pytest.mark.parametrize("replace", [False, True])
-def test_close_window(frame, received, replace):
+def test_close_window(
+    frame: wx.Frame,
+    received: list[tuple[str, finddialog.FindData]],
+    replace: bool,
+) -> None:
     dlg = finddialog.FindReplaceDialog(frame, data("x"), replace=replace)
     dlg.Close()
     assert pump(lambda: gone(dlg))
 
 
-def test_multiline_editing(frame, monkeypatch):
+def test_multiline_editing(
+    frame: wx.Frame, monkeypatch: pytest.MonkeyPatch
+) -> None:
     dlg = finddialog.FindReplaceDialog(frame, data("one"), replace=True)
     panel = dlg.win2
 
-    def edit(text_dlg):
+    def edit(text_dlg: finddialog.TextEditDialog) -> int:
         text_dlg.textview.SetText(text_dlg.get_text() + "\ntwo")
         return wx.ID_OK
 
     monkeypatch.setattr(finddialog.TextEditDialog, "ShowModal", edit)
     panel.edit_multiline_text(
-        FakeEvent(GetEventObject=panel.find_btn_multiline)
+        fake_event(wx.CommandEvent, GetEventObject=panel.find_btn_multiline)
     )
     assert panel.find_ctrl.GetValue() == "one\ntwo"
     panel.edit_multiline_text(
-        FakeEvent(GetEventObject=panel.repl_btn_multiline)
+        fake_event(wx.CommandEvent, GetEventObject=panel.repl_btn_multiline)
     )
     assert panel.repl_ctrl.GetValue() == "\ntwo"
 
 
-def test_text_edit_dialog(frame, options):
+def test_text_edit_dialog(frame: wx.Frame, options: dict[str, object]) -> None:
     dlg = finddialog.TextEditDialog(frame, "Edit", "a\nb")
     assert dlg.get_text() == "a\nb"
     click(dlg.btn_wrap, wx.wxEVT_TOGGLEBUTTON, 0)

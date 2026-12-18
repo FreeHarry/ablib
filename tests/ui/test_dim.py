@@ -1,5 +1,7 @@
 """Tests for ``ablib.ui.dim``."""
 
+from collections.abc import Iterator
+
 import pytest
 import wx
 from wx import aui
@@ -8,11 +10,11 @@ from ablib.ui import dim
 
 
 @pytest.fixture
-def area(wx_app):
+def area(wx_app: wx.App) -> wx.Rect:
     return wx.Display(0).GetClientArea()
 
 
-def test_ids(frame):
+def test_ids(frame: wx.Frame) -> None:
     dims = dim.Dimension()
     panel = wx.Panel(frame)
     assert dims.get_id2win(frame) == dims.get_id2win(frame)
@@ -23,11 +25,13 @@ def test_ids(frame):
         dims.save_dim(panel)
 
 
-def test_save_and_load_frame(frame, area):
+def test_save_and_load_frame(frame: wx.Frame, area: wx.Rect) -> None:
     frame.SetSize(area.x + 10, area.y + 20, 300, 200)
     dims = dim.Dimension()
     dims.save_dim(frame)
-    monitor, rect, maximized = dims.get_dim(frame)
+    dimension = dims.get_dim(frame)
+    assert isinstance(dimension, list)
+    monitor, rect, maximized = dimension
     assert (monitor, rect[2:], maximized) == (0, [300, 200], False)
 
     copy = dim.Dimension(dims)
@@ -36,7 +40,7 @@ def test_save_and_load_frame(frame, area):
     assert frame.GetSize() == wx.Size(300, 200)
 
 
-def test_load_limits_and_centres(frame, area):
+def test_load_limits_and_centres(frame: wx.Frame, area: wx.Rect) -> None:
     dims = dim.Dimension()
     idn = dims.get_id2win(frame)
     # Old format without monitor, larger than the display and off screen
@@ -50,7 +54,7 @@ def test_load_limits_and_centres(frame, area):
     assert frame.GetSize() == wx.Size(120, 110)
 
 
-def test_fit_if_not_exist(frame):
+def test_fit_if_not_exist(frame: wx.Frame) -> None:
     dims = dim.Dimension()
     dims.load_dim(frame, fit_if_not_exist=True)
     sizer = wx.BoxSizer()
@@ -61,7 +65,7 @@ def test_fit_if_not_exist(frame):
     assert not dims.has_dim(frame)
 
 
-def test_auto_save_on_close(frame):
+def test_auto_save_on_close(frame: wx.Frame) -> None:
     dims = dim.Dimension()
     dims.load_dim(frame, auto_save_with_close_event=True)
     assert not dims.has_dim(frame)
@@ -69,7 +73,9 @@ def test_auto_save_on_close(frame):
     assert dims.has_dim(frame)
 
 
-def test_maximized_frame_is_restored(frame, monkeypatch):
+def test_maximized_frame_is_restored(
+    frame: wx.Frame, monkeypatch: pytest.MonkeyPatch
+) -> None:
     calls = []
     monkeypatch.setattr(frame, "IsIconized", lambda: True)
     monkeypatch.setattr(frame, "Iconize", calls.append)
@@ -78,13 +84,15 @@ def test_maximized_frame_is_restored(frame, monkeypatch):
     dims = dim.Dimension()
     dims.save_dim(frame)
     assert calls == [False, False]
-    assert dims.get_dim(frame)[2] is True
+    dimension = dims.get_dim(frame)
+    assert isinstance(dimension, list)
+    assert dimension[2] is True
     dims.load_dim(frame)
     assert calls[-1] is True
 
 
 @pytest.fixture
-def splitter(frame):
+def splitter(frame: wx.Frame) -> wx.SplitterWindow:
     win = wx.SplitterWindow(frame)
     win.SplitVertically(wx.Panel(win), wx.Panel(win), 50)
     frame.SetSize(400, 300)
@@ -92,10 +100,12 @@ def splitter(frame):
     return win
 
 
-def test_splitter(splitter):
+def test_splitter(splitter: wx.SplitterWindow) -> None:
     dims = dim.Dimension()
     dims.save_dim(splitter)
-    rect, mode, sashpos, is_split = dims.get_dim(splitter)
+    dimension = dims.get_dim(splitter)
+    assert isinstance(dimension, list)
+    rect, mode, sashpos, is_split = dimension
     assert (mode, sashpos, is_split) == (wx.SPLIT_VERTICAL, 50, True)
 
     # Unsplit keeps the last sash position
@@ -103,7 +113,7 @@ def test_splitter(splitter):
     dims.load_dim(splitter)
     assert not splitter.IsSplit()
     dims.save_dim(splitter)
-    assert dims.get_dim(splitter)[2:] == [80, False]
+    assert (dims.get_dim(splitter) or [])[2:] == [80, False]
 
     # Not split, stays single
     dims.load_dim(splitter)
@@ -118,7 +128,7 @@ def test_splitter(splitter):
 
 
 @pytest.fixture
-def manager(frame):
+def manager(frame: wx.Frame) -> Iterator[aui.AuiManager]:
     mgr = aui.AuiManager(frame)
     mgr.AddPane(wx.Panel(frame), aui.AuiPaneInfo().Name("one").Caption("A;B"))
     mgr.Update()
@@ -126,21 +136,24 @@ def manager(frame):
     mgr.UnInit()
 
 
-def test_aui_manager(manager):
+def test_aui_manager(manager: aui.AuiManager) -> None:
     dims = dim.Dimension()
     dims.save_dim(manager)
     perspective = dims.get_dim(manager)
+    assert isinstance(perspective, str)
     assert "name=one" in perspective
     assert "caption=" in perspective
 
     dims = dim.Dimension(cleaning_perspective_attr=["caption"])
     dims.save_dim(manager)
-    assert "caption=" not in dims.get_dim(manager)
-    assert "name=one" in dims.get_dim(manager)
+    perspective = dims.get_dim(manager)
+    assert isinstance(perspective, str)
+    assert "caption=" not in perspective
+    assert "name=one" in perspective
     dims.load_dim(manager, upd_aui_perspective=True)
 
 
-def test_remove(frame, splitter):
+def test_remove(frame: wx.Frame, splitter: wx.SplitterWindow) -> None:
     dims = dim.Dimension()
     dims.save_dim(frame)
     dims.save_dim(splitter)

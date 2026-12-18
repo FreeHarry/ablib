@@ -51,7 +51,7 @@ End 'T1'
 """
 
 
-def read_txf(text, name="sample.txf"):
+def read_txf(text: str, name: str = "sample.txf") -> txfile.TxfFile:
     fobj = io.StringIO(text)
     fobj.name = name
     txf = txfile.TxfFile(name)
@@ -59,7 +59,7 @@ def read_txf(text, name="sample.txf"):
     return txf
 
 
-def write_txf(txf):
+def write_txf(txf: txfile.TxfFile) -> str:
     out = io.StringIO()
     txf.writefobj(out)
     return out.getvalue()
@@ -69,12 +69,12 @@ def write_txf(txf):
 # Helper functions
 
 
-def test_get_line_format_pads_key():
+def test_get_line_format_pads_key() -> None:
     assert txfile.get_line_format(4).format("ab", "1") == "ab  : 1\n"
     assert txfile.get_line_format(None) == txfile.get_line_format()
 
 
-def test_update_header_sets_date_and_time_and_removes_db_info():
+def test_update_header_sets_date_and_time_and_removes_db_info() -> None:
     lines = [
         "Date : old",
         "Time : old",
@@ -90,7 +90,7 @@ def test_update_header_sets_date_and_time_and_removes_db_info():
     assert len(txfile.update_header(lines)) == 5
 
 
-def test_get_part_start_of_folder_with_comments():
+def test_get_part_start_of_folder_with_comments() -> None:
     folder = txfile.Folder(name="F")
     folder.appendcomment("a")
     folder.appendcomment("b")
@@ -100,7 +100,7 @@ def test_get_part_start_of_folder_with_comments():
     )
 
 
-def test_get_part_start_of_part_single_and_multi_comment():
+def test_get_part_start_of_part_single_and_multi_comment() -> None:
     part = txfile.Part("Tool", "T", "a\nb")
     part.setlineformat(5)
     assert txfile.get_part_start(part) == "Tool : 'T', 'a|b'\n"
@@ -109,7 +109,7 @@ def test_get_part_start_of_part_single_and_multi_comment():
     )
 
 
-def test_get_part_end_both_types():
+def test_get_part_end_both_types() -> None:
     part = txfile.Part("Tool", "T")
     part.setlineformat(4)
     assert txfile.get_part_end(part, txfile.CLOSE_PART_TYP_T3_4) == "End 'T'\n"
@@ -121,7 +121,7 @@ def test_get_part_end_both_types():
     )
 
 
-def test_quote_url_id_round_trip():
+def test_quote_url_id_round_trip() -> None:
     assert txfile.quote_url_id("ä b") == "%E4%20b"
     assert txfile.unquote_url_id("%E4%20b") == "ä b"
 
@@ -138,7 +138,9 @@ def test_quote_url_id_round_trip():
         (txfile.RenameChildError, ("typ", "name")),
     ],
 )
-def test_errors_have_messages(error, args):
+def test_errors_have_messages(
+    error: type[Exception], args: tuple[object, ...]
+) -> None:
     assert str(error(*args))
 
 
@@ -146,7 +148,7 @@ def test_errors_have_messages(error, args):
 # Data objects
 
 
-def test_base_data_holds_data_lines():
+def test_base_data_holds_data_lines() -> None:
     part = txfile.Part("Tool", "T")
     part.setlineformat(3)
     part.appenddata(("A", "1"))
@@ -165,7 +167,7 @@ def test_base_data_holds_data_lines():
     assert part.getdata() == []
 
 
-def test_base_data_children():
+def test_base_data_children() -> None:
     tree = txfile.Tree()
     assert bool(tree)
     assert not tree.haschildren()
@@ -183,7 +185,7 @@ def test_base_data_children():
     assert tree.deletechild("A") is first
 
 
-def test_base_data_alpha_sort(monkeypatch):
+def test_base_data_alpha_sort(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(txfile, "SORT_ALPHA", True)
     tree = txfile.Tree()
     tree.setchild("b", txfile.Folder())
@@ -192,7 +194,7 @@ def test_base_data_alpha_sort(monkeypatch):
     assert [name for name, _c in tree.getchilditems()] == ["a", "b"]
 
 
-def test_setchild_update_keeps_children_of_folders():
+def test_setchild_update_keeps_children_of_folders() -> None:
     tree = txfile.Tree()
     old = tree.setchild("F", txfile.Folder())
     old.setchild("child", txfile.Part())
@@ -202,14 +204,14 @@ def test_setchild_update_keeps_children_of_folders():
     assert tree.setchild("F", txfile.Folder(), update=False) is new
 
 
-def test_setchild_update_with_other_class_fails():
+def test_setchild_update_with_other_class_fails() -> None:
     tree = txfile.Tree()
     tree.setchild("x", txfile.Folder())
     with pytest.raises(txfile.UpdateChildError):
         tree.setchild("x", txfile.Part())
 
 
-def test_part_subparts_and_comments():
+def test_part_subparts_and_comments() -> None:
     part = txfile.Part("Tool", "T")
     assert not part.hassubparts()
     part.appendcomment("note", subpart=0)
@@ -229,7 +231,7 @@ def test_part_subparts_and_comments():
     assert copied.name == "T"
 
 
-def test_tree_paths():
+def test_tree_paths() -> None:
     tree = txfile.Tree()
     tree.set(("A", "B", "part"), txfile.Part("Tool"))
     tree.set((), txfile.Part())
@@ -237,14 +239,23 @@ def test_tree_paths():
     assert tree.exist(("a", "b", "PART"))
     assert not tree.exist(("A", "missing", "x"))
     copied = tree.getcopy(("A",))
+    assert copied is not None
     assert copied is not tree.get(("A",))
-    assert tree.getcopy(copied).name == "A"
-    assert tree.pop(("A", "B", "part")).typ == "Tool"
+    copy2 = tree.getcopy(copied)
+    assert copy2 is not None
+    assert copy2.name == "A"
+    popped = tree.pop(("A", "B", "part"))
+    assert popped is not None
+    assert popped.typ == "Tool"
     assert tree.pop(()) is None
     tree.set(("A", "C"), txfile.Folder())
-    tree.get(("A",)).getchild("C").setsortid(5)
+    folder = tree.get(("A",))
+    assert folder is not None
+    child = folder.getchild("C")
+    assert child is not None
+    child.setsortid(5)
     tree.setnewsortid(("A",))
-    assert [c.getsortid() for c in tree.get(("A",)).getchildren()] == [0, 1]
+    assert [c.getsortid() for c in folder.getchildren()] == [0, 1]
 
 
 RENAME_PATTERN = " ".join(
@@ -269,7 +280,7 @@ pattern = {RENAME_PATTERN}
 """
 
 
-def test_tree_rename_parts(capsys):
+def test_tree_rename_parts(capsys: pytest.CaptureFixture[str]) -> None:
     configp = configparser.ConfigParser(interpolation=None)
     configp.read_string(RENAME_CFG)
     tree = txfile.Tree()
@@ -278,9 +289,13 @@ def test_tree_rename_parts(capsys):
         part.appenddata(("Diameter", "10.50"))
         tree.set(("F", name), part)
     tree.set(("F", "H"), txfile.Part("Holder", "H"))
-    tree.get(("F",)).getchild("x1").setsortid(9)
+    folder = tree.get(("F",))
+    assert folder is not None
+    child = folder.getchild("x1")
+    assert child is not None
+    child.setsortid(9)
     tree.rename_parts(configp, log=True)
-    names = sorted(c.name for c in tree.get(("F",)).getchildren())
+    names = sorted(c.name for c in folder.getchildren())
     assert names == [
         "D10.5 1 T   abc ~ 10.50 10.5 $$(typ)",
         "D10.5 1 X   abc ~ 10.50 10.5 $$(typ)",
@@ -289,7 +304,7 @@ def test_tree_rename_parts(capsys):
     assert "Tool: 'T1' => 'D10.5 1 T" in capsys.readouterr().out
 
 
-def test_tree_rename_parts_adds_index_to_doubled_names():
+def test_tree_rename_parts_adds_index_to_doubled_names() -> None:
     configp = configparser.ConfigParser(interpolation=None)
     configp.read_string("[Searcher]\n[Tool]\npattern = same\n")
     tree = txfile.Tree()
@@ -307,7 +322,7 @@ def test_tree_rename_parts_adds_index_to_doubled_names():
 # Reading and writing
 
 
-def test_read_header_type_and_version():
+def test_read_header_type_and_version() -> None:
     txf = read_txf(HEADER + BODY_T3_5)
     assert txf.typ == "Tool"
     assert txf.version == "2.3"
@@ -316,7 +331,7 @@ def test_read_header_type_and_version():
     assert txf.close_part_type == txfile.CLOSE_PART_TYP_T3_5
 
 
-def test_read_folder_parts_and_subparts():
+def test_read_folder_parts_and_subparts() -> None:
     txf = read_txf(HEADER + BODY_T3_5)
     folder = txf.lib.get(("Mills",))
     assert isinstance(folder, txfile.Folder)
@@ -333,7 +348,7 @@ def test_read_folder_parts_and_subparts():
     )
 
 
-def test_read_bundles_and_corrected_names():
+def test_read_bundles_and_corrected_names() -> None:
     txf = read_txf(HEADER + BODY_T3_5)
     bundle = txf.lib.get(("Set1",))
     assert bundle.typ == "ToolSet"
@@ -347,7 +362,7 @@ def test_read_bundles_and_corrected_names():
     assert len(list(txf.iterate(True))) == 5
 
 
-def test_read_reports_progress():
+def test_read_reports_progress() -> None:
     sizes = []
     fobj = io.StringIO(HEADER + BODY_T3_4)
     fobj.name = "x.txf"
@@ -355,7 +370,7 @@ def test_read_reports_progress():
     assert sum(sizes) == len(HEADER + BODY_T3_4)
 
 
-def test_write_round_trip_t3_5():
+def test_write_round_trip_t3_5() -> None:
     txf = read_txf(HEADER + BODY_T3_5)
     text = write_txf(txf)
     assert "Shaft                : 'S1', 'Shaft part'\n" in text
@@ -367,7 +382,7 @@ def test_write_round_trip_t3_5():
     ]
 
 
-def test_write_round_trip_t3_4_and_nested_folders():
+def test_write_round_trip_t3_4_and_nested_folders() -> None:
     body = (
         "Folder : 'A'\nFolder : 'B'\n" + BODY_T3_4 + "End 'B'\nEnd 'A'\n"
         "Folder : 'C'\nEnd 'C'\n"
@@ -389,7 +404,7 @@ def test_write_round_trip_t3_4_and_nested_folders():
         "Folder : 'F'\nEnd 'F\n",
     ],
 )
-def test_read_invalid_endings(body):
+def test_read_invalid_endings(body: str) -> None:
     with pytest.raises(
         (
             txfile.TxfSectionError,
@@ -400,12 +415,12 @@ def test_read_invalid_endings(body):
         read_txf(HEADER + body)
 
 
-def test_read_without_version_fails():
+def test_read_without_version_fails() -> None:
     with pytest.raises(txfile.MissingVersionError):
         read_txf("* Tebis Tool Exchange Format\n")
 
 
-def test_setheader_accepts_string_and_header_helpers():
+def test_setheader_accepts_string_and_header_helpers() -> None:
     txf = txfile.TxfFile("x.txf")
     txf.setheader("* Tebis Job Exchange Format\n\nVersion : 1\nExtra : x")
     assert (txf.typ, txf.version) == ("Job", "1")
@@ -419,7 +434,7 @@ def test_setheader_accepts_string_and_header_helpers():
     assert txf.getheaderstr().endswith("'new.tool'\n")
 
 
-def test_update_takes_other_file_but_keeps_name():
+def test_update_takes_other_file_but_keeps_name() -> None:
     txf = txfile.TxfFile("a.txf")
     other = read_txf(HEADER + BODY_T3_4, "b.txf")
     txf.update(other)
@@ -428,12 +443,12 @@ def test_update_takes_other_file_but_keeps_name():
     assert txf.version == "2.3"
 
 
-def test_write_without_reading_does_nothing(tmp_path):
+def test_write_without_reading_does_nothing(tmp_path: Path) -> None:
     assert txfile.TxfFile(str(tmp_path / "x.txf")).write() is None
     assert not (tmp_path / "x.txf").exists()
 
 
-def test_read_and_write_file(tmp_path):
+def test_read_and_write_file(tmp_path: Path) -> None:
     path = tmp_path / "job.txf"
     path.write_text(
         HEADER.replace("Tool", "Job") + BODY_T3_4, encoding=txfile.ENCODING
@@ -452,18 +467,20 @@ def test_read_and_write_file(tmp_path):
 
 
 @pytest.fixture
-def tooldir(tmp_path):
+def tooldir(tmp_path: Path) -> Path:
     (tmp_path / "template.cnf").write_bytes(b"TEMPLATE")
     (tmp_path / "src.tool").write_bytes(b"SOURCE")
     return tmp_path
 
 
 @pytest.fixture
-def no_tebis(monkeypatch):
+def no_tebis(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(txfile, "find_tool_db_template", lambda: None)
 
 
-def make_txf(path, db_name=None, typ="Tool"):
+def make_txf(
+    path: Path, db_name: Path | None = None, typ: str = "Tool"
+) -> txfile.TxfFile:
     lines = [f"* Tebis {typ} Exchange Format", "Version              : 2.3"]
     if db_name:
         lines.append(f"ExportFileName       : '{db_name}'")
@@ -474,11 +491,11 @@ def make_txf(path, db_name=None, typ="Tool"):
     return txf
 
 
-def read_text(path):
+def read_text(path: Path) -> str:
     return path.read_text(encoding=txfile.ENCODING)
 
 
-def test_source_db_is_copied(tooldir):
+def test_source_db_is_copied(tooldir: Path) -> None:
     txf = make_txf(tooldir / "src.txf", tooldir / "src.tool")
     template = str(tooldir / "template.cnf")
     assert txf.write(str(tooldir / "a.txf"), tool_db=template) is None
@@ -486,19 +503,19 @@ def test_source_db_is_copied(tooldir):
     assert str(tooldir / "a.tool") in read_text(tooldir / "a.txf")
 
 
-def test_source_db_beside_the_old_file_is_copied(tooldir):
+def test_source_db_beside_the_old_file_is_copied(tooldir: Path) -> None:
     txf = make_txf(tooldir / "src.txf")
     assert txf.write(str(tooldir / "b.txf"), tool_db="") is None
     assert (tooldir / "b.tool").read_bytes() == b"SOURCE"
 
 
-def test_own_db_is_kept(tooldir):
+def test_own_db_is_kept(tooldir: Path) -> None:
     txf = make_txf(tooldir / "src.txf", tooldir / "src.tool")
     assert txf.write() is None
     assert (tooldir / "src.tool").read_bytes() == b"SOURCE"
 
 
-def test_template_without_source_db(tooldir):
+def test_template_without_source_db(tooldir: Path) -> None:
     txf = make_txf(tooldir / "nodb.txf")
     template = str(tooldir / "template.cnf")
     assert txf.write(str(tooldir / "b.txf"), tool_db=template) is None
@@ -506,7 +523,9 @@ def test_template_without_source_db(tooldir):
     assert "ExportFile" not in read_text(tooldir / "b.txf")
 
 
-def test_auto_without_installation_returns_missing_db(tooldir, no_tebis):
+def test_auto_without_installation_returns_missing_db(
+    tooldir: Path, no_tebis: None
+) -> None:
     txf = make_txf(tooldir / "nodb.txf", tooldir / "missing.tool")
     missing = txf.write(str(tooldir / "c.txf"))
     assert missing == tooldir / "c.tool"
@@ -514,7 +533,7 @@ def test_auto_without_installation_returns_missing_db(tooldir, no_tebis):
     assert "ExportFile" not in read_text(tooldir / "c.txf")
 
 
-def test_missing_template_raises_before_writing(tooldir):
+def test_missing_template_raises_before_writing(tooldir: Path) -> None:
     txf = make_txf(tooldir / "nodb.txf")
     with pytest.raises(txfile.ToolDbMissingError):
         txf.write(str(tooldir / "d.txf"), tool_db=str(tooldir / "none.cnf"))
@@ -522,7 +541,9 @@ def test_missing_template_raises_before_writing(tooldir):
     assert txf.fname == tooldir / "nodb.txf"
 
 
-def test_auto_takes_found_installation(tooldir, monkeypatch):
+def test_auto_takes_found_installation(
+    tooldir: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     txf = make_txf(tooldir / "nodb.txf")
     template = str(tooldir / "template.cnf")
     monkeypatch.setattr(txfile, "find_tool_db_template", lambda: template)
@@ -530,14 +551,16 @@ def test_auto_takes_found_installation(tooldir, monkeypatch):
     assert (tooldir / "e.tool").read_bytes() == b"TEMPLATE"
 
 
-def test_other_types_get_no_db(tooldir):
+def test_other_types_get_no_db(tooldir: Path) -> None:
     txf = make_txf(tooldir / "job.txf", typ="Job")
     none = str(tooldir / "none.cnf")
     assert txf.write(str(tooldir / "f.txf"), tool_db=none) is None
     assert not (tooldir / "f.tool").exists()
 
 
-def test_find_newest_tebis_installation(tmp_path, monkeypatch):
+def test_find_newest_tebis_installation(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     for version in ("Tebis V4.0", "Tebis V4.1", "Tebis V3.5"):
         tdir = tmp_path / "Tebis_AG" / version / "templates"
         tdir.mkdir(parents=True)
@@ -552,7 +575,7 @@ def test_find_newest_tebis_installation(tmp_path, monkeypatch):
     assert txfile.find_tool_db_template() is None
 
 
-def test_provide_tool_db(tooldir, no_tebis):
+def test_provide_tool_db(tooldir: Path, no_tebis: None) -> None:
     dst = str(tooldir / "g.tool")
     template = str(tooldir / "template.cnf")
     assert txfile.provide_tool_db(dst, template=template) is None
@@ -565,7 +588,7 @@ def test_provide_tool_db(tooldir, no_tebis):
     assert (tooldir / "g.tool").exists()
 
 
-def test_missing_tool_db_lines():
+def test_missing_tool_db_lines() -> None:
     lines = txfile.missing_tool_db_lines("x.tool", "set it here")
     assert "-> x.tool" in lines
     assert lines[-1] == "   set it here."

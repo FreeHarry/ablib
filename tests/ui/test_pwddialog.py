@@ -6,7 +6,7 @@ from ablib.ui import pwddialog
 from tests.ui.conftest import click, gone, modal, pump
 
 
-def test_toggle_visibility(frame):
+def test_toggle_visibility(frame: wx.Frame) -> None:
     field = pwddialog.PwdField(frame, "secret", show_pwd=True)
     assert field.pwd_view2.IsShown()
     assert field.get_password() == "secret"
@@ -20,7 +20,7 @@ def test_toggle_visibility(frame):
     assert field.get_password() == "x"
 
 
-def test_dialog(frame):
+def test_dialog(frame: wx.Frame) -> None:
     dlg = pwddialog.PwdDialog(frame, "Password", "secret", "Enter it")
     assert dlg.msgbox.GetLabel() == "Enter it"
     dlg.show_cancel_button()
@@ -31,7 +31,7 @@ def test_dialog(frame):
     assert dlg.get_password() == "other"
 
 
-def test_modal_results(frame):
+def test_modal_results(frame: wx.Frame) -> None:
     dlg = pwddialog.PwdDialog(frame, "Password", pos=wx.Point(1, 1))
     assert not hasattr(dlg, "msgbox")
     assert modal(dlg, lambda: click(dlg.okbut)) == wx.ID_OK
@@ -42,7 +42,7 @@ def test_modal_results(frame):
     assert modal(dlg, lambda: click(dlg.cancelbut)) == wx.ID_CANCEL
 
 
-def test_close_without_modal(frame):
+def test_close_without_modal(frame: wx.Frame) -> None:
     dlg = pwddialog.PwdDialog(frame, "Password")
     click(dlg.okbut)
     assert pump(lambda: gone(dlg))

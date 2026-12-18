@@ -6,20 +6,20 @@ import pytest
 import wx
 
 from ablib.ui import console
-from tests.ui.conftest import FakeEvent, pump
+from tests.ui.conftest import FakeEvent, as_event, pump
 
 
 @pytest.fixture
-def ctrl(frame):
+def ctrl(frame: wx.Frame) -> console.Console:
     return console.Console(frame, "", size=(400, 200))
 
 
-def test_default_font(wx_app):
+def test_default_font(wx_app: wx.App) -> None:
     assert console.get_default_font().GetFaceName() == "Consolas"
     assert console.get_default_font(12, "Mono").GetPointSize() == 12
 
 
-def test_lines(ctrl):
+def test_lines(ctrl: console.Console) -> None:
     ctrl.SetValue("first\nsecond line")
     ctrl.SetInsertionPoint(9)
     assert ctrl.get_cur_line() == ("second line", 3)
@@ -30,17 +30,17 @@ def test_lines(ctrl):
     assert ctrl.get_correct_width(10) < ctrl.get_correct_width()
 
 
-def test_mouse_input(ctrl):
+def test_mouse_input(ctrl: console.Console) -> None:
     evt = FakeEvent()
-    ctrl.mouse_op(evt)
+    ctrl.mouse_op(as_event(wx.MouseEvent, evt))
     assert evt.skipped
     ctrl.accept_mouse_input(False)
     evt = FakeEvent()
-    ctrl.mouse_op(evt)
+    ctrl.mouse_op(as_event(wx.MouseEvent, evt))
     assert not evt.skipped
 
 
-def test_redirect_text(ctrl):
+def test_redirect_text(ctrl: console.Console) -> None:
     out = console.RedirectTextOut(ctrl)
     out.writelines(["Hello\n", "1", "\r", "22\r", "333\r", "\n", "done"])
     out.write("")
@@ -49,7 +49,7 @@ def test_redirect_text(ctrl):
     assert out.linebuffer == "\r"
 
 
-def test_redirect_text_from_thread(ctrl):
+def test_redirect_text_from_thread(ctrl: console.Console) -> None:
     out = console.RedirectTextOut(ctrl, thread_save=True)
     worker = threading.Thread(
         target=print, args=("threaded",), kwargs={"file": out}
@@ -59,7 +59,11 @@ def test_redirect_text_from_thread(ctrl):
     assert ctrl.GetValue() == "threaded\n"
 
 
-def test_yield_errors_are_logged(ctrl, monkeypatch, caplog):
+def test_yield_errors_are_logged(
+    ctrl: console.Console,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
     out = console.RedirectTextOut(ctrl)
     monkeypatch.setattr(wx, "GetApp", lambda: None)
     with caplog.at_level("DEBUG", logger="ablib.ui.console"):

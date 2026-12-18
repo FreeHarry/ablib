@@ -2,7 +2,7 @@
 
 import errno
 from pathlib import Path
-from typing import Any
+from typing import Any, Never
 
 import pytest
 import wx
@@ -13,16 +13,16 @@ from tests.ui.conftest import click, gone, private, pump
 
 
 @pytest.fixture
-def answers(monkeypatch):
+def answers(monkeypatch: pytest.MonkeyPatch) -> dict[str, Any]:
     """Answer the message and replace dialogs; record their messages."""
     replies: dict[str, Any] = {"message": wx.ID_OK, "replace": []}
     asked = []
 
-    def message(dlg):
+    def message(dlg: wx.MessageDialog) -> int:
         asked.append(dlg.GetMessage())
         return replies["message"]
 
-    def replace(dlg):
+    def replace(dlg: copydialog.repldialog.ReplDialog) -> int:
         asked.append("replace?")
         return replies["replace"].pop(0)
 
@@ -33,7 +33,7 @@ def answers(monkeypatch):
 
 
 @pytest.fixture
-def tree(tmp_path):
+def tree(tmp_path: Path) -> Path:
     src = tmp_path / "src"
     (src / "folder" / "sub").mkdir(parents=True)
     (src / "folder" / "sub" / "deep.txt").write_text("deep", encoding="utf-8")
@@ -43,7 +43,7 @@ def tree(tmp_path):
     return tmp_path
 
 
-def names(path):
+def names(path: Path) -> list[Path]:
     return sorted(
         (root / name).relative_to(path)
         for root, dirs, files in path.walk()
@@ -51,7 +51,9 @@ def names(path):
     )
 
 
-def test_copy_tree(frame, tree, answers):
+def test_copy_tree(
+    frame: wx.Frame, tree: Path, answers: dict[str, Any]
+) -> None:
     dlg = copydialog.CopyDialog(frame, "Copy", "Copying files")
     src, dst = tree / "src", tree / "dst"
     result = dlg.copy([str(src / "folder"), src / "file.txt"], str(dst))
@@ -69,7 +71,9 @@ def test_copy_tree(frame, tree, answers):
     assert not dlg.cancel_btn.IsEnabled()
 
 
-def test_copy_into_same_folder_renames(frame, tree, answers):
+def test_copy_into_same_folder_renames(
+    frame: wx.Frame, tree: Path, answers: dict[str, Any]
+) -> None:
     dlg = copydialog.CopyDialog(frame, "Copy")
     src = tree / "src"
     (src / "file (2).txt").write_text("taken", encoding="utf-8")
@@ -79,14 +83,18 @@ def test_copy_into_same_folder_renames(frame, tree, answers):
     assert (src / "file (3).txt").read_text(encoding="utf-8") == "file"
 
 
-def test_move_into_same_folder_fails(frame, tree, answers):
+def test_move_into_same_folder_fails(
+    frame: wx.Frame, tree: Path, answers: dict[str, Any]
+) -> None:
     dlg = copydialog.CopyDialog(frame, "Move")
     src = tree / "src"
     assert dlg.move([str(src / "file.txt")], str(src)) == []
     assert answers["asked"] == ["Source and destination are identical!"]
 
 
-def test_move_tree(frame, tree, answers):
+def test_move_tree(
+    frame: wx.Frame, tree: Path, answers: dict[str, Any]
+) -> None:
     dlg = copydialog.CopyDialog(frame, "Move")
     src, dst = tree / "src", tree / "dst"
     dlg.move([str(src / "folder"), str(src / "file.txt")], str(dst))
@@ -94,8 +102,13 @@ def test_move_tree(frame, tree, answers):
     assert (dst / "folder" / "sub" / "deep.txt").is_file()
 
 
-def test_move_to_other_file_system(frame, tree, answers, monkeypatch):
-    def rename(self, target):
+def test_move_to_other_file_system(
+    frame: wx.Frame,
+    tree: Path,
+    answers: dict[str, Any],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def rename(self: Path, target: Path) -> Never:
         raise OSError(errno.EXDEV, "Invalid cross-device link")
 
     monkeypatch.setattr(Path, "rename", rename)
@@ -117,7 +130,13 @@ def test_move_to_other_file_system(frame, tree, answers, monkeypatch):
         ([wx.ID_NOTOALL], "old"),
     ],
 )
-def test_existing_files(frame, tree, answers, replies, content):
+def test_existing_files(
+    frame: wx.Frame,
+    tree: Path,
+    answers: dict[str, Any],
+    replies: list[int],
+    content: str,
+) -> None:
     dlg = copydialog.CopyDialog(frame, "Copy")
     src, dst = tree / "src", tree / "dst"
     (src / "two.txt").write_text("two", encoding="utf-8")
@@ -131,11 +150,16 @@ def test_existing_files(frame, tree, answers, replies, content):
     assert asked == (2 if replies[0] in (wx.ID_YES, wx.ID_NO) else 1)
 
 
-def test_copy_error(frame, tree, answers, monkeypatch):
+def test_copy_error(
+    frame: wx.Frame,
+    tree: Path,
+    answers: dict[str, Any],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     dlg = copydialog.CopyDialog(frame, "Copy")
     src, dst = tree / "src", tree / "dst"
 
-    def failing(src, dst):
+    def failing(src: object, dst: object) -> Never:
         raise OSError("disk full")
 
     monkeypatch.setattr(copydialog.shutil, "copystat", failing)
@@ -144,11 +168,16 @@ def test_copy_error(frame, tree, answers, monkeypatch):
     assert not (dst / "file.txt").exists()
 
 
-def test_unexpected_error(frame, tree, answers, monkeypatch):
+def test_unexpected_error(
+    frame: wx.Frame,
+    tree: Path,
+    answers: dict[str, Any],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     dlg = copydialog.CopyDialog(frame, "Copy")
     src, dst = tree / "src", tree / "dst"
 
-    def failing(path, **kwargs):
+    def failing(path: Path, **kwargs: object) -> Never:
         raise OSError("no access")
 
     monkeypatch.setattr(copydialog.Path, "mkdir", failing)
@@ -156,7 +185,9 @@ def test_unexpected_error(frame, tree, answers, monkeypatch):
     assert answers["asked"] == ["no access"]
 
 
-def test_break_by_user(frame, tree, answers):
+def test_break_by_user(
+    frame: wx.Frame, tree: Path, answers: dict[str, Any]
+) -> None:
     dlg = copydialog.CopyDialog(frame, "Copy")
     src, dst = tree / "src", tree / "dst"
     (src / "big.bin").write_bytes(b"x" * 300_000)
@@ -175,13 +206,18 @@ def test_break_by_user(frame, tree, answers):
         set_progress(1)
 
 
-def test_break_removes_partial_copy(frame, tree, answers, monkeypatch):
+def test_break_removes_partial_copy(
+    frame: wx.Frame,
+    tree: Path,
+    answers: dict[str, Any],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     dlg = copydialog.CopyDialog(frame, "Copy")
     src, dst = tree / "src", tree / "dst"
     (src / "big.bin").write_bytes(b"x" * 300_000)
     answers["message"] = wx.ID_YES
 
-    def user_stops(value, **kwargs):
+    def user_stops(value: int, **kwargs: object) -> None:
         dlg.stop = dlg.copy_process_isrun
 
     monkeypatch.setattr(dlg.progressbar, "set", user_stops)
@@ -191,7 +227,7 @@ def test_break_removes_partial_copy(frame, tree, answers, monkeypatch):
     assert (src / "big.bin").exists()
 
 
-def test_delete_old_file_errors(frame, tmp_path):
+def test_delete_old_file_errors(frame: wx.Frame, tmp_path: Path) -> None:
     dlg = copydialog.CopyDialog(frame, "Copy")
     delete = private(dlg, "del_old_file")
     assert delete(str(tmp_path / "missing"))
@@ -203,7 +239,7 @@ def test_delete_old_file_errors(frame, tmp_path):
         delete(str(folder))
 
 
-def test_close(frame):
+def test_close(frame: wx.Frame) -> None:
     dlg = copydialog.CopyDialog(frame, "Copy")
     dlg.Close()
     assert pump(lambda: gone(dlg))

@@ -6,12 +6,14 @@ this file.
 ## [Unreleased]
 
 ### Added
+- Type hints for the whole API and a `py.typed` marker for type checkers.
 - `ui.theme`: shared colors, styled text and aui dock art; apps add colors via
   `add_colors`; `watch_system_theme` offers a restart on a theme switch.
 - `ui.restart`: restarts the application at a quiet moment.
 - `ui.top_window`: the running application's top window, typed.
 - `ospath.restart_app`: restarts the application, a calling shell keeps waiting.
-- `ui.scaling`: `dlu`, `icon_size`, `fit_notebook_pages` (native wx).
+- `ui.scaling`: `dlu`, `icon_size`, `fit_notebook_pages` (native wx);
+  `SizeSpec` and `size_tuple` for sizes as `wx.Size` or tuple.
 - `ui.checklist.CheckList`: check list with native checkboxes.
 - `ui.clipboard`: access retrying while another program holds the clipboard;
   file paths (`get_paths`, `set_paths`, `is_cut`, `reset_cut`).

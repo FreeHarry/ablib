@@ -1,18 +1,20 @@
 """Tests for ``ablib.ui.pathdialog``."""
 
 import os
+from pathlib import Path
 
+import pytest
 import wx
 
 from ablib.ui import pathdialog
 from ablib.ui.pathdialog import linkdialog, pathctrl, pathdata
 
 
-def names(dlg):
+def names(dlg: pathdialog.PathDialog) -> list[str]:
     return sorted(info.base for info in dlg.main_list.get_all_data())
 
 
-def test_pathdialog(frame, tmp_path):
+def test_pathdialog(frame: wx.Frame, tmp_path: Path) -> None:
     (tmp_path / "subdir").mkdir()
     for name in ("file.txt", "file.csv", ".hidden"):
         (tmp_path / name).write_text("test", encoding="utf-8")
@@ -41,7 +43,7 @@ def test_pathdialog(frame, tmp_path):
     assert str(tmp_path) in config["path_mru"]
 
 
-def test_rename_no_overwrite(tmp_path):
+def test_rename_no_overwrite(tmp_path: Path) -> None:
     (tmp_path / "a.txt").write_text("a", encoding="utf-8")
     (tmp_path / "b.txt").write_text("b", encoding="utf-8")
     buf = pathdata.DataBuffer()
@@ -52,7 +54,7 @@ def test_rename_no_overwrite(tmp_path):
     assert (tmp_path / "c.txt").read_text(encoding="utf-8") == "a"
 
 
-def test_links(frame):
+def test_links(frame: wx.Frame) -> None:
     parse = pathdialog.parse_link
     assert parse(["name", "/a|b.txt"]) == ["name", "/a|b.txt"]
     assert parse(("", "/x/docs")) == ["docs", "/x/docs"]
@@ -78,7 +80,7 @@ def test_links(frame):
     dlg.close_dialog()
 
 
-def test_link_dialog(frame):
+def test_link_dialog(frame: wx.Frame) -> None:
     dlg = linkdialog.LinkDialog(frame, "Link", curdir="/srv")
     dlg.set_origin("/srv/docs")
     assert dlg.get_link() == ["docs", "/srv/docs"]
@@ -94,7 +96,9 @@ def test_link_dialog(frame):
     assert linkdialog.describe("x") != linkdialog.describe(os.sep)
 
 
-def test_create_and_open_links(frame, tmp_path, monkeypatch):
+def test_create_and_open_links(
+    frame: wx.Frame, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     (tmp_path / "sub").mkdir()
     (tmp_path / "file.txt").write_text("test", encoding="utf-8")
     dlg = pathdialog.PathDialog(
@@ -143,7 +147,9 @@ def test_create_and_open_links(frame, tmp_path, monkeypatch):
 
     # Add an item of the file list
     dlg.set_current_dir(str(tmp_path))
-    index = dlg.set_selection_by_name(dlg.main_list, ["file.txt"])[0]
+    indices = dlg.set_selection_by_name(dlg.main_list, ["file.txt"])
+    assert indices is not None
+    index = indices[0]
     answers.append(["file.txt", str(tmp_path / "file.txt")])
     dlg.add_path_to_links(None, index)
     assert dlg.links[-1] == ["file.txt", str(tmp_path / "file.txt")]
@@ -155,7 +161,7 @@ def test_create_and_open_links(frame, tmp_path, monkeypatch):
     dlg.close_dialog()
 
 
-def test_file_dialog_interface(frame, tmp_path):
+def test_file_dialog_interface(frame: wx.Frame, tmp_path: Path) -> None:
     (tmp_path / "file.txt").write_text("test", encoding="utf-8")
     (tmp_path / "file.csv").write_text("test", encoding="utf-8")
     dlg = pathdialog.PathDialog(
@@ -178,7 +184,7 @@ def test_file_dialog_interface(frame, tmp_path):
     dlg.close_dialog()
 
 
-def test_view_styles(frame, tmp_path):
+def test_view_styles(frame: wx.Frame, tmp_path: Path) -> None:
     (tmp_path / "file.txt").write_text("test", encoding="utf-8")
     for style in (wx.LC_ICON, wx.LC_LIST, wx.LC_REPORT):
         config = {"view_style": style}
@@ -205,7 +211,7 @@ def test_view_styles(frame, tmp_path):
     dlg.close_dialog()
 
 
-def test_file_list(frame, tmp_path):
+def test_file_list(frame: wx.Frame, tmp_path: Path) -> None:
     for name in ("a.txt", "b.txt", "c.txt"):
         (tmp_path / name).write_text(name, encoding="utf-8")
     dlg = pathdialog.PathDialog(
@@ -247,11 +253,11 @@ def test_file_list(frame, tmp_path):
     dlg.close_dialog()
 
 
-def labels(ctrl):
+def labels(ctrl: pathctrl.PathCtrl) -> list[str]:
     return [ctrl.buttons[i][0].GetLabel() for i in sorted(ctrl.buttons)]
 
 
-def test_path_buttons(frame, tmp_path):
+def test_path_buttons(frame: wx.Frame, tmp_path: Path) -> None:
     (tmp_path / "ab" / "c").mkdir(parents=True)
     (tmp_path / "a").mkdir()
     (tmp_path / "a" / "f.txt").write_text("f", encoding="utf-8")
@@ -269,7 +275,9 @@ def test_path_buttons(frame, tmp_path):
     ctrl.Destroy()
 
 
-def test_path_buttons_relative(frame, tmp_path, monkeypatch):
+def test_path_buttons_relative(
+    frame: wx.Frame, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     monkeypatch.chdir(tmp_path)
     ctrl = pathctrl.PathCtrl(frame, path="")
     assert ctrl.get_path() == tmp_path
@@ -277,10 +285,10 @@ def test_path_buttons_relative(frame, tmp_path, monkeypatch):
     ctrl.Destroy()
 
 
-def test_drive_info(tmp_path):
-    info = pathdata.DriveInfo(tmp_path, -1)
+def test_drive_info(tmp_path: Path) -> None:
+    info = pathdata.DriveInfo(tmp_path, "fictional")
     assert info.path == tmp_path
     assert info.base.startswith(f"{tmp_path} (")
     assert info.tsize_i > 0
-    missing = pathdata.DriveInfo(str(tmp_path / "missing"), -1)
+    missing = pathdata.DriveInfo(str(tmp_path / "missing"), "fictional")
     assert missing.base == f"{tmp_path / 'missing'} ()"

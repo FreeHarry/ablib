@@ -4,6 +4,8 @@ import errno
 import os
 import time
 import zipfile
+from pathlib import Path
+from typing import Never
 
 import pytest
 from hypothesis import HealthCheck, given, settings
@@ -14,13 +16,13 @@ from ablib.etc import ProcessBreak
 
 
 @pytest.fixture
-def source(tmp_path):
+def source(tmp_path: Path) -> Path:
     path = tmp_path / "source.txt"
     path.write_bytes(b"fictional content\n" * 5000)
     return path
 
 
-def test_zip_unzip_round_trip(tmp_path, source):
+def test_zip_unzip_round_trip(tmp_path: Path, source: Path) -> None:
     archive = tmp_path / "archive.zip"
     zipped, unzipped = [], []
     with packer.ZipFile(archive, "w", 7) as fzip:
@@ -43,7 +45,9 @@ def test_zip_unzip_round_trip(tmp_path, source):
 
 @settings(suppress_health_check=[HealthCheck.function_scoped_fixture])
 @given(st.binary(), st.integers(0, 9))
-def test_round_trip_of_any_data(tmp_path, data, level):
+def test_round_trip_of_any_data(
+    tmp_path: Path, data: bytes, level: int
+) -> None:
     path = tmp_path / "data.bin"
     path.write_bytes(data)
     archive = tmp_path / "data.zip"
@@ -56,12 +60,12 @@ def test_round_trip_of_any_data(tmp_path, data, level):
 
 
 @pytest.mark.parametrize("level", [-1, 10])
-def test_invalid_compression_level(tmp_path, level):
+def test_invalid_compression_level(tmp_path: Path, level: int) -> None:
     with pytest.raises(ValueError, match="between 0-9"):
         packer.ZipFile(tmp_path / "a.zip", "w", level)
 
 
-def test_zip_with_zipinfo_and_stored(tmp_path, source):
+def test_zip_with_zipinfo_and_stored(tmp_path: Path, source: Path) -> None:
     archive = tmp_path / "archive.zip"
     with packer.ZipFile(archive, "w", 0) as fzip:
         zinfo = zipfile.ZipInfo("named.txt", (2020, 1, 2, 3, 4, 6))
@@ -70,7 +74,9 @@ def test_zip_with_zipinfo_and_stored(tmp_path, source):
         assert fzip.getinfo("named.txt").compress_type == zipfile.ZIP_STORED
 
 
-def test_unzip_replaces_file_and_restores_date(tmp_path, source):
+def test_unzip_replaces_file_and_restores_date(
+    tmp_path: Path, source: Path
+) -> None:
     archive = tmp_path / "archive.zip"
     with packer.ZipFile(archive, "w") as fzip:
         fzip.zip(source, zipfile.ZipInfo("m.txt", (2020, 1, 2, 3, 4, 6)))
@@ -83,16 +89,16 @@ def test_unzip_replaces_file_and_restores_date(tmp_path, source):
     assert target.read_bytes() == source.read_bytes()
 
 
-def breaking_callback(size):
+def breaking_callback(size: int) -> Never:
     raise ProcessBreak
 
 
-def test_zip_break(tmp_path, source):
+def test_zip_break(tmp_path: Path, source: Path) -> None:
     with packer.ZipFile(tmp_path / "a.zip", "w") as fzip:
         assert fzip.zip(source, "member", breaking_callback) is None
 
 
-def test_unzip_break_removes_partial_file(tmp_path, source):
+def test_unzip_break_removes_partial_file(tmp_path: Path, source: Path) -> None:
     archive = tmp_path / "a.zip"
     with packer.ZipFile(archive, "w") as fzip:
         fzip.zip(source, "member")
@@ -102,8 +108,10 @@ def test_unzip_break_removes_partial_file(tmp_path, source):
     assert not target.exists()
 
 
-def test_zip_invalid_file_time(tmp_path, source, monkeypatch):
-    def invalid(filename, arcname=None):
+def test_zip_invalid_file_time(
+    tmp_path: Path, source: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def invalid(filename: object, arcname: object = None) -> Never:
         raise OSError(errno.EINVAL, "Invalid argument")
 
     monkeypatch.setattr(zipfile.ZipInfo, "from_file", invalid)
@@ -115,7 +123,7 @@ def test_zip_invalid_file_time(tmp_path, source, monkeypatch):
     assert excinfo.value.filename == source
 
 
-def test_io_agent(tmp_path):
+def test_io_agent(tmp_path: Path) -> None:
     path = tmp_path / "agent.txt"
     sizes = []
     with packer.IOAgent(sizes.append, path, "w", encoding="utf-8") as agent:
@@ -132,6 +140,6 @@ def test_io_agent(tmp_path):
     assert path.read_text(encoding="utf-8") == "ab\nc"
 
 
-def test_fnform_is_offered():
+def test_fnform_is_offered() -> None:
     assert packer.fnform is not None
     assert (os.name == "nt") == packer.IS_WINNT

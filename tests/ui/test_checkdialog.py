@@ -3,12 +3,12 @@
 import wx
 
 from ablib.ui import checkdialog, checklist
-from tests.ui.conftest import FakeEvent, click, gone, modal, pump
+from tests.ui.conftest import FakeEvent, as_event, click, gone, modal, pump
 
 CHOICES = ["Africa", "Europe", "America", "Asia", 5]
 
 
-def test_selection(frame):
+def test_selection(frame: wx.Frame) -> None:
     dlg = checkdialog.CheckDialog(frame, "Title", "Continents", CHOICES)
     assert dlg.cb1.Get3StateValue() == wx.CHK_UNCHECKED
     dlg.set_selection([1, 4])
@@ -21,7 +21,7 @@ def test_selection(frame):
     assert dlg.cb1.GetLabel() == "5|5"
 
 
-def test_check_all_by_box(frame):
+def test_check_all_by_box(frame: wx.Frame) -> None:
     dlg = checkdialog.CheckDialog(frame, "Title", "Continents", CHOICES)
     click(dlg.cb1, wx.wxEVT_CHECKBOX, 1)
     assert dlg.get_selection() == [0, 1, 2, 3, 4]
@@ -29,7 +29,7 @@ def test_check_all_by_box(frame):
     assert dlg.get_selection() == []
 
 
-def test_select_hits(frame):
+def test_select_hits(frame: wx.Frame) -> None:
     dlg = checkdialog.CheckDialog(frame, "Title", "Continents", CHOICES)
     dlg.select_to_pattern("", True)
     assert dlg.get_selection() == []
@@ -43,7 +43,7 @@ def test_select_hits(frame):
     assert dlg.get_selection_objects() == ["Africa", "America", "Asia"]
 
 
-def test_modal_results(frame):
+def test_modal_results(frame: wx.Frame) -> None:
     dlg = checkdialog.CheckDialog(frame, "Title", "Text")
     assert dlg.choices == []
     assert modal(dlg, lambda: click(dlg.btn_ok)) == wx.ID_OK
@@ -58,7 +58,7 @@ def test_modal_results(frame):
 # CheckList
 
 
-def test_check_list(frame):
+def test_check_list(frame: wx.Frame) -> None:
     lst = checklist.CheckList(frame, choices=["a", "b", 3])
     assert lst.GetCount() == 3
     assert lst.GetString(2) == "3"
@@ -72,7 +72,7 @@ def test_check_list(frame):
     lst.ProcessEvent(wx.SizeEvent(wx.Size(200, 100)))
 
 
-def test_check_list_events(frame):
+def test_check_list_events(frame: wx.Frame) -> None:
     lst = checklist.CheckList(frame, choices=["a", "b"])
     received = []
     lst.Bind(wx.EVT_CHECKLISTBOX, lambda evt: received.append(evt.GetInt()))
@@ -82,7 +82,7 @@ def test_check_list_events(frame):
     events = []
     for key, index in [(wx.WXK_SPACE, 0), (wx.WXK_SPACE, -1), (ord("x"), 0)]:
         evt = FakeEvent(GetKeyCode=key, GetIndex=index)
-        lst.key_down(evt)
+        lst.key_down(as_event(wx.ListEvent, evt))
         events.append(evt.skipped)
     assert lst.IsChecked(0)
     assert events == [False, True, True]

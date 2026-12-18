@@ -80,8 +80,8 @@ show-fixes = true
 
 [tool.ruff.lint]
 select = [
-    "A004", "A005", "B", "C4", "D200", "D205", "D212", "E", "F", "G", "I", "LOG",
-    "PGH", "PLC0415", "PT", "PTH", "RUF", "S", "SIM", "UP", "W",
+    "A004", "A005", "ANN", "B", "C4", "D200", "D205", "D212", "E", "F", "G",
+    "I", "LOG", "PGH", "PLC0415", "PT", "PTH", "RUF", "S", "SIM", "UP", "W",
 ]
 
 [tool.ruff.lint.per-file-ignores]

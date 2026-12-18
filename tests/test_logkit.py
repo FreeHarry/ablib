@@ -2,7 +2,11 @@
 
 import io
 import logging
+import re
 import sys
+from collections.abc import Iterator
+from pathlib import Path
+from typing import Never
 
 import pytest
 
@@ -12,7 +16,7 @@ LOGGER = logging.getLogger("ablib.tests.logkit")
 
 
 @pytest.fixture(autouse=True)
-def clean_logging():
+def clean_logging() -> Iterator[None]:
     """Close all handlers and empty the collector after each test."""
     logkit.reset_log_collector()
     yield
@@ -21,16 +25,16 @@ def clean_logging():
 
 
 @pytest.fixture
-def stream():
+def stream() -> io.StringIO:
     return io.StringIO()
 
 
 @pytest.fixture
-def logfile(tmp_path):
+def logfile(tmp_path: Path) -> Path:
     return tmp_path / "test.log"
 
 
-def read(path):
+def read(path: Path) -> str:
     return path.read_text(encoding="utf-8")
 
 
@@ -38,7 +42,7 @@ def read(path):
 # init_logging
 
 
-def test_separate_levels(stream, logfile):
+def test_separate_levels(stream: io.StringIO, logfile: Path) -> None:
     logkit.init_logging(
         stream, logfile, logstream_level=logging.INFO, logfile_level="debug"
     )
@@ -50,7 +54,7 @@ def test_separate_levels(stream, logfile):
     assert "info-message" in read(logfile)
 
 
-def test_level_overrides_both(stream, logfile):
+def test_level_overrides_both(stream: io.StringIO, logfile: Path) -> None:
     logkit.init_logging(
         stream, logfile, level=logging.WARNING, logstream_level=logging.DEBUG
     )
@@ -61,13 +65,15 @@ def test_level_overrides_both(stream, logfile):
         assert "warning-message" in text
 
 
-def test_empty_level_name_lets_all_pass(stream):
+def test_empty_level_name_lets_all_pass(stream: io.StringIO) -> None:
     logkit.init_logging(stream, logstream_level="")
     LOGGER.debug("debug-message")
     assert "debug-message" in stream.getvalue()
 
 
-def test_default_stream_is_stdout_at_call_time(stream, monkeypatch):
+def test_default_stream_is_stdout_at_call_time(
+    stream: io.StringIO, monkeypatch: pytest.MonkeyPatch
+) -> None:
     monkeypatch.setattr(sys, "stdout", stream)
     logkit.init_logging()
     LOGGER.info("info-message")
@@ -75,19 +81,19 @@ def test_default_stream_is_stdout_at_call_time(stream, monkeypatch):
     assert "info-message" in stream.getvalue()
 
 
-def test_initialized_flag(monkeypatch):
+def test_initialized_flag(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(logkit, "LOGGING_IS_INITIALIZED", False)
     logkit.init_logging(None)
     assert logkit.LOGGING_IS_INITIALIZED
 
 
-def test_logstream_fmt(stream):
+def test_logstream_fmt(stream: io.StringIO) -> None:
     logkit.init_logging(stream, logstream_fmt="%(message)s")
     LOGGER.info("plain")
     assert stream.getvalue() == "plain\n"
 
 
-def test_logfile_header(logfile):
+def test_logfile_header(logfile: Path) -> None:
     logkit.init_logging(None, logfile, title="MY TITLE")
     lines = read(logfile).splitlines()
     assert lines[:3] == ["━━━━━━━━", "MY TITLE", "━━━━━━━━"]
@@ -98,20 +104,20 @@ def test_logfile_header(logfile):
     assert logkit.TITLE in read(logfile)
 
 
-def test_flat_message(logfile):
+def test_flat_message(logfile: Path) -> None:
     logkit.init_logging(None, logfile)
     LOGGER.info("line1\r\nline2\rline3\nline4  \n")
     assert "line1⮐line2⮐line3⮐line4 <--> " in read(logfile)
 
 
-def test_empty_message_skipped(logfile):
+def test_empty_message_skipped(logfile: Path) -> None:
     logkit.init_logging(None, logfile)
     size = logfile.stat().st_size
     LOGGER.info("  \n")
     assert logfile.stat().st_size == size
 
 
-def test_empty_message_with_exception_kept(logfile):
+def test_empty_message_with_exception_kept(logfile: Path) -> None:
     logkit.init_logging(None, logfile)
     try:
         raise ValueError("boom")
@@ -120,7 +126,7 @@ def test_empty_message_with_exception_kept(logfile):
     assert "ValueError: boom" in read(logfile)
 
 
-def test_exception_indentation(logfile):
+def test_exception_indentation(logfile: Path) -> None:
     logkit.init_logging(None, logfile)
     try:
         raise ValueError("boom")
@@ -133,7 +139,7 @@ def test_exception_indentation(logfile):
     assert lines[first].index("failed") == len(indent)
 
 
-def test_insert_before_after(logfile):
+def test_insert_before_after(logfile: Path) -> None:
     logkit.init_logging(None, logfile)
     LOGGER.info("message", extra={"insert_before": "\n", "insert_after": "\n-"})
     text = read(logfile)
@@ -141,7 +147,7 @@ def test_insert_before_after(logfile):
     assert "\n-" in text
 
 
-def test_logfile_error(tmp_path):
+def test_logfile_error(tmp_path: Path) -> None:
     logfile = tmp_path / "missing" / "test.log"
     with pytest.raises(logkit.LogfileError):
         logkit.init_logging(None, logfile)
@@ -149,7 +155,7 @@ def test_logfile_error(tmp_path):
         logkit.init_logging(None, logfile)
 
 
-def test_header_rewritten_after_clearing(logfile):
+def test_header_rewritten_after_clearing(logfile: Path) -> None:
     logkit.init_logging(None, logfile, title="T")
     logfile.write_text("", encoding="utf-8")
     LOGGER.info("after clearing")
@@ -161,11 +167,13 @@ def test_header_rewritten_after_clearing(logfile):
     assert "after deleting" in text
 
 
-def test_header_check_ignores_other_os_errors(logfile, monkeypatch):
+def test_header_check_ignores_other_os_errors(
+    logfile: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     logkit.init_logging(None, logfile)
     handler = logging.getLogger().handlers[-1]
 
-    def failing_stat(path, **kwargs):
+    def failing_stat(path: Path, **kwargs: object) -> Never:
         raise PermissionError(path)
 
     monkeypatch.setattr(logkit.Path, "stat", failing_stat)
@@ -178,25 +186,27 @@ def test_header_check_ignores_other_os_errors(logfile, monkeypatch):
 # Log collector
 
 
-def test_collected_once_with_two_handlers(stream, logfile):
+def test_collected_once_with_two_handlers(
+    stream: io.StringIO, logfile: Path
+) -> None:
     logkit.init_logging(stream, logfile)
     LOGGER.error("error-message")
     assert list(logkit.log_collector["ERROR"]) == ["error-message"]
 
 
-def test_collects_without_handlers():
+def test_collects_without_handlers() -> None:
     logkit.init_logging(None)
     LOGGER.warning("a\nb")
     assert list(logkit.log_collector["WARNING"]) == ["a⮐b"]
 
 
-def test_collects_below_handler_level(stream):
+def test_collects_below_handler_level(stream: io.StringIO) -> None:
     logkit.init_logging(stream, logstream_level="error")
     LOGGER.debug("debug-message")
     assert list(logkit.log_collector["DEBUG"]) == ["debug-message"]
 
 
-def test_collector_keeps_last_messages(monkeypatch):
+def test_collector_keeps_last_messages(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(logkit, "LOG_COLLECTOR_MAXLEN", 2)
     logkit.init_logging(None)
     for number in range(3):
@@ -204,7 +214,7 @@ def test_collector_keeps_last_messages(monkeypatch):
     assert list(logkit.log_collector["INFO"]) == ["1", "2"]
 
 
-def test_collector_handles_bad_records(monkeypatch):
+def test_collector_handles_bad_records(monkeypatch: pytest.MonkeyPatch) -> None:
     logkit.init_logging(None)
     errors = []
     handler = logging.getLogger().handlers[0]
@@ -214,7 +224,7 @@ def test_collector_handles_bad_records(monkeypatch):
     assert "INFO" not in logkit.log_collector
 
 
-def test_reset_keeps_object():
+def test_reset_keeps_object() -> None:
     collector = logkit.log_collector
     logkit.init_logging(None)
     LOGGER.error("error-message")
@@ -227,11 +237,11 @@ def test_reset_keeps_object():
 # Formatters
 
 
-def make_record(msg):
+def make_record(msg: str) -> logging.LogRecord:
     return logging.LogRecord("x", logging.INFO, "f", 1, msg, (), None)
 
 
-def test_multiline_formatter_number_and_marker():
+def test_multiline_formatter_number_and_marker() -> None:
     formatter = logkit.MultilineFormatter(
         "> %(message)s", subsequent_indent=2, multiline_marker="| "
     )
@@ -241,17 +251,18 @@ def test_multiline_formatter_number_and_marker():
     assert formatter.format(make_record("a\nb")) == "> a\nb"
 
 
-def test_multiline_formatter_regex():
+def test_multiline_formatter_regex() -> None:
     formatter = logkit.MultilineFormatter(
         "%(levelname)s: %(message)s", subsequent_indent=r"^\w+: "
     )
+    assert isinstance(formatter.subsequent_indent, re.Pattern)
     assert formatter.subsequent_indent.pattern == r"^\w+: "
     assert formatter.format(make_record("a\nb")) == "INFO: a\n      b"
     formatter.subsequent_indent = "nomatch"
     assert formatter.format(make_record("a\nb")) == "INFO: a\nb"
 
 
-def test_flatten_message():
+def test_flatten_message() -> None:
     assert logkit.flatten_message("a\r\nb\rc\n \n") == "a⮐b⮐c"
 
 
@@ -260,14 +271,16 @@ def test_flatten_message():
 
 
 @pytest.fixture
-def errorlog(tmp_path, monkeypatch):
+def errorlog(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     path = tmp_path / "errors.log"
     monkeypatch.setenv("ERRORLOGFILE", str(path))
     monkeypatch.setattr(logkit, "_stderr_org", io.StringIO())
     return path
 
 
-def test_redirect_stderr_file_handler(errorlog, monkeypatch):
+def test_redirect_stderr_file_handler(
+    errorlog: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     stderr = io.StringIO()
     monkeypatch.setattr(logkit, "_stderr_org", stderr)
     times = iter([100.0, 100.5, 200.0])
@@ -287,7 +300,9 @@ def test_redirect_stderr_file_handler(errorlog, monkeypatch):
     assert stderr.getvalue() == "first\nsecond\ngluedagain"
 
 
-def test_redirect_stderr_never_raises(tmp_path, monkeypatch):
+def test_redirect_stderr_never_raises(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     monkeypatch.setenv("ERRORLOGFILE", str(tmp_path / "missing" / "e.log"))
     monkeypatch.setattr(logkit, "_stderr_org", None)
     handler = logkit.RedirectStderrFileHandler("HEAD", "{}")
@@ -296,7 +311,7 @@ def test_redirect_stderr_never_raises(tmp_path, monkeypatch):
     handler.close()
 
 
-def test_redirect_stderr_close_errors(errorlog):
+def test_redirect_stderr_close_errors(errorlog: Path) -> None:
     handler = logkit.RedirectStderrFileHandler("HEAD", "{}")
     handler.write("x")
     file = handler._file
@@ -305,7 +320,9 @@ def test_redirect_stderr_close_errors(errorlog):
     handler.close()
 
 
-def test_init_sys_stderr_redirecting(errorlog, monkeypatch):
+def test_init_sys_stderr_redirecting(
+    errorlog: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     registered = []
     monkeypatch.setattr(logkit.atexit, "register", registered.append)
     monkeypatch.setattr(logkit, "_stderr_redirecting_initialized", False)

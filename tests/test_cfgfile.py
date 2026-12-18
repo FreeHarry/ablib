@@ -3,6 +3,7 @@
 import atexit
 import json
 from collections import OrderedDict, UserDict
+from collections.abc import Callable
 from pathlib import Path
 
 import pytest
@@ -13,7 +14,7 @@ from hypothesis import strategies as st
 from ablib import cfgfile
 
 
-def sample_options():
+def sample_options() -> dict[str, object]:
     """Return options of all supported types."""
     return {
         "01": None,
@@ -37,7 +38,7 @@ def sample_options():
 
 
 @pytest.fixture(autouse=True)
-def no_exit_save(monkeypatch):
+def no_exit_save(monkeypatch: pytest.MonkeyPatch) -> list[Callable[[], object]]:
     """Keep test option files from being saved at exit."""
     registered = []
     monkeypatch.setattr(atexit, "register", registered.append)
@@ -48,7 +49,9 @@ def no_exit_save(monkeypatch):
 # Helper functions
 
 
-def test_getwritabledir(tmp_path, monkeypatch):
+def test_getwritabledir(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     blocker = tmp_path / "file"
     blocker.write_text("", encoding="utf-8")
     assert cfgfile.getwritabledir(str(tmp_path)) == tmp_path
@@ -62,7 +65,7 @@ def test_getwritabledir(tmp_path, monkeypatch):
     assert cfgfile.getwritabledir([str(blocker / "x")]) == new
 
 
-def test_load_legacy(tmp_path):
+def test_load_legacy(tmp_path: Path) -> None:
     path = tmp_path / "legacy_options"
     path.write_text(
         "# app - configuration file\n*---\n\n"
@@ -81,7 +84,7 @@ def test_load_legacy(tmp_path):
     }
 
 
-def test_load_legacy_latin1(tmp_path):
+def test_load_legacy_latin1(tmp_path: Path) -> None:
     path = tmp_path / "legacy_options"
     path.write_bytes("'größe' : 1\n".encode("latin-1"))
     assert cfgfile.load_legacy(path, sep=":") == {"größe": 1}
@@ -95,7 +98,7 @@ def test_load_legacy_latin1(tmp_path):
         ("'a = 1\n", "invalid option line"),
     ],
 )
-def test_load_legacy_invalid(tmp_path, text, message):
+def test_load_legacy_invalid(tmp_path: Path, text: str, message: str) -> None:
     path = tmp_path / "legacy_options"
     path.write_text(text, encoding="utf-8")
     with pytest.raises(ValueError, match=message):
@@ -106,7 +109,7 @@ def test_load_legacy_invalid(tmp_path, text, message):
 # Transforming
 
 
-def test_transform_table_registration():
+def test_transform_table_registration() -> None:
     table = cfgfile.TransformTable()
     assert table.has_type(Path)
     assert table.has_name("wx.Colour")
@@ -123,7 +126,7 @@ class Ordered(OrderedDict):
     pass
 
 
-def test_transformer_round_trip_of_all_types():
+def test_transformer_round_trip_of_all_types() -> None:
     transformer = cfgfile.DataTransformer()
     data = sample_options()
     data["15"] = [Ordered(a=1), Ordered(b=2)]
@@ -149,12 +152,12 @@ nested = st.recursive(
 
 
 @given(nested)
-def test_transformer_round_trip(data):
+def test_transformer_round_trip(data: object) -> None:
     transformer = cfgfile.DataTransformer()
     assert transformer.to_py(transformer.to_json(data)) == data
 
 
-def test_transformer_rejects_unknown_types():
+def test_transformer_rejects_unknown_types() -> None:
     transformer = cfgfile.DataTransformer()
     with pytest.raises(cfgfile.TransformError, match="Forbidden type"):
         transformer.to_json(object())
@@ -164,18 +167,22 @@ def test_transformer_rejects_unknown_types():
         transformer.to_py('{"a": 1, "b": 2}')
 
 
-def test_wx_colour():
+def test_wx_colour() -> None:
     transformer = cfgfile.DataTransformer()
     colour = wx.Colour(10, 20, 30)
     json_str = transformer.to_json({"colour": colour})
-    assert transformer.to_py(json_str)["colour"] == colour
+    result = transformer.to_py(json_str)
+    assert isinstance(result, dict)
+    assert result["colour"] == colour
 
 
 # ============================================================================ #
 # Option files
 
 
-def test_save_and_load_options(tmp_path, no_exit_save):
+def test_save_and_load_options(
+    tmp_path: Path, no_exit_save: list[Callable[[], object]]
+) -> None:
     path = tmp_path / "sub" / "options.cfg"
     opt1 = cfgfile.CfgFile(str(path), title="Fictional App")
     assert no_exit_save == [opt1.save]
@@ -190,7 +197,7 @@ def test_save_and_load_options(tmp_path, no_exit_save):
     assert opt2 == opt1
 
 
-def test_save_without_grouping(tmp_path):
+def test_save_without_grouping(tmp_path: Path) -> None:
     path = tmp_path / "options.cfg"
     opt = cfgfile.CfgFile(str(path), save_at_system_exit=False, grouping=False)
     opt["a/b"] = 1
@@ -200,7 +207,7 @@ def test_save_without_grouping(tmp_path):
     assert opt == {"a/b": 1}
 
 
-def test_save_replaces_existing_file(tmp_path):
+def test_save_replaces_existing_file(tmp_path: Path) -> None:
     path = tmp_path / "options.cfg"
     path.write_text("old=1\n", encoding="utf-8")
     opt = cfgfile.CfgFile(str(path), save_at_system_exit=False)
@@ -210,7 +217,7 @@ def test_save_replaces_existing_file(tmp_path):
     assert [p.name for p in tmp_path.iterdir()] == ["options.cfg"]
 
 
-def test_file_without_extension_is_renamed(tmp_path):
+def test_file_without_extension_is_renamed(tmp_path: Path) -> None:
     old = tmp_path / "options"
     old.write_text("a=1\n", encoding="utf-8")
     path = tmp_path / "options.cfg"
@@ -221,7 +228,9 @@ def test_file_without_extension_is_renamed(tmp_path):
     assert opt == {"a": 1}
 
 
-def test_load_ignores_invalid_lines(tmp_path, capsys):
+def test_load_ignores_invalid_lines(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
     path = tmp_path / "options.cfg"
     path.write_text(
         "# comment\nno separator\n/x=1\n[a=b]\n=1\n[g]\nopt=2\nbad=[\n",
@@ -234,7 +243,9 @@ def test_load_ignores_invalid_lines(tmp_path, capsys):
     assert "Problem in line 7 at option 'g/bad'" in capsys.readouterr().err
 
 
-def test_load_unreadable_file(tmp_path, capsys):
+def test_load_unreadable_file(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
     opt = cfgfile.CfgFile(str(tmp_path), save_at_system_exit=False)
     assert isinstance(opt.load(), IsADirectoryError)
     assert (
@@ -242,7 +253,7 @@ def test_load_unreadable_file(tmp_path, capsys):
     )
 
 
-def test_load_with_default_tidy_and_sort(tmp_path):
+def test_load_with_default_tidy_and_sort(tmp_path: Path) -> None:
     path = tmp_path / "options.cfg"
     path.write_text("b=2\nold=0\na=1\n", encoding="utf-8")
     opt = cfgfile.CfgFile(str(path), save_at_system_exit=False)
@@ -256,7 +267,7 @@ def test_load_with_default_tidy_and_sort(tmp_path):
     assert list(opt) == ["b", "old", "a", "c"]
 
 
-def test_rename_and_reset(tmp_path):
+def test_rename_and_reset(tmp_path: Path) -> None:
     opt = cfgfile.CfgFile(str(tmp_path / "o.cfg"), save_at_system_exit=False)
     opt.rename({"a": "b"})
     opt.update(a=1, c=2)
@@ -268,17 +279,20 @@ def test_rename_and_reset(tmp_path):
     assert opt == {"b": 0, "c": 5}
 
 
-def test_save_rejects_non_string_options(tmp_path):
+def test_save_rejects_non_string_options(tmp_path: Path) -> None:
     path = tmp_path / "options.cfg"
     opt = cfgfile.CfgFile(str(path), save_at_system_exit=False, grouping=False)
-    opt[1] = 1
+    # Deliberately a non-string option
+    opt[1] = 1  # ty: ignore[invalid-assignment]
     assert isinstance(opt.save(), cfgfile.OptionError)
     opt.grouping = True
     assert isinstance(opt.save(), TypeError)
 
 
 @pytest.mark.parametrize("option", [" a", "a=b", "#a", "/a", "[a", "g/[a"])
-def test_save_rejects_invalid_options(tmp_path, option, capsys):
+def test_save_rejects_invalid_options(
+    tmp_path: Path, option: str, capsys: pytest.CaptureFixture[str]
+) -> None:
     path = tmp_path / "options.cfg"
     opt = cfgfile.CfgFile(str(path), save_at_system_exit=False)
     opt[option] = 1

@@ -5,7 +5,9 @@ import os
 import struct
 import sys
 import types
+from collections.abc import Iterator
 from pathlib import PureWindowsPath as WinPath
+from typing import TYPE_CHECKING
 
 import pytest
 
@@ -13,12 +15,17 @@ import ablib
 from ablib import ospath
 from tests.conftest import FakeShellLink
 
+if TYPE_CHECKING:
+    import ablib.winnt
+
 DRIVES = ["A:\\", "C:\\", "D:\\", "E:\\", "F:\\", "G:\\", "H:\\"]
 SHARES = {"Y:": "\\\\server\\share", "Z:": "\\\\Server\\Share"}
 
 
 @pytest.fixture
-def winnt(pywin32, monkeypatch):
+def winnt(
+    pywin32: types.SimpleNamespace, monkeypatch: pytest.MonkeyPatch
+) -> Iterator[types.ModuleType]:
     """Import winnt with stub pywin32 and Windows paths."""
     sys.modules.pop("ablib.winnt", None)
     mod = importlib.import_module("ablib.winnt")
@@ -37,7 +44,7 @@ def winnt(pywin32, monkeypatch):
 
 
 class Window:
-    def GetHandle(self):
+    def GetHandle(self) -> int:
         return 7
 
 
@@ -45,14 +52,14 @@ class Window:
 # Drives and folders
 
 
-def test_drive_unc_map(winnt):
+def test_drive_unc_map(winnt: types.ModuleType) -> None:
     winnt.os.listdrives = lambda: [*DRIVES, "Y:\\", "Z:\\"]
     assert winnt.get_drive_unc_map() == SHARES
     # The last drive of a share point wins
     assert winnt.get_drive_unc_map(swap=True) == {"\\\\server\\share": "Z:"}
 
 
-def test_unc_to_drive(winnt):
+def test_unc_to_drive(winnt: types.ModuleType) -> None:
     winnt.os.listdrives = lambda: ["C:\\", "Z:\\"]
     assert winnt.unc_to_drive("C:\\x") == WinPath("C:\\x")
     assert winnt.unc_to_drive("x\\y") == WinPath("x\\y")
@@ -63,7 +70,7 @@ def test_unc_to_drive(winnt):
     assert winnt.unc_to_drive(other, "C:\\") == WinPath("C:\\")
 
 
-def test_get_drives(winnt):
+def test_get_drives(winnt: types.ModuleType) -> None:
     assert winnt.get_drives() == [
         (WinPath("A:\\"), ospath.DRIVE_FLOPPY),
         (WinPath("C:\\"), ospath.DRIVE_FIXED),
@@ -75,7 +82,11 @@ def test_get_drives(winnt):
     ]
 
 
-def test_get_volume_name(winnt, pywin32, monkeypatch):
+def test_get_volume_name(
+    winnt: types.ModuleType,
+    pywin32: types.SimpleNamespace,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     assert winnt.get_volume_name("C:") == "Data"
     assert pywin32.calls[-1] == ("GetVolumeInformation", "C:\\")
     assert winnt.get_volume_name(WinPath("C:\\dir")) == "Data"
@@ -85,7 +96,9 @@ def test_get_volume_name(winnt, pywin32, monkeypatch):
     assert winnt.get_volume_name("X:") == ""
 
 
-def test_get_special_folders(winnt, monkeypatch):
+def test_get_special_folders(
+    winnt: types.ModuleType, monkeypatch: pytest.MonkeyPatch
+) -> None:
     for var in ("USERPROFILE", "APPDATA", "HOMEDRIVE", "TEMP", "PROGRAMFILES"):
         monkeypatch.delenv(var, raising=False)
     monkeypatch.setenv("ALLUSERSPROFILE", "C:\\ProgramData")
@@ -101,14 +114,18 @@ def test_get_special_folders(winnt, monkeypatch):
     ]
 
 
-def test_get_link_target(winnt, pywin32, monkeypatch):
+def test_get_link_target(
+    winnt: types.ModuleType,
+    pywin32: types.SimpleNamespace,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     assert winnt.get_link_target("C:\\a.lnk") == WinPath("C:\\a.lnk")
     monkeypatch.setattr(ospath, "IS_WIN32", True)
     assert winnt.get_link_target("C:\\a.lnk") == WinPath("C:\\target")
     assert winnt.get_link_target("C:\\a.txt") == WinPath("C:\\a.txt")
 
     # A link without a file system target, e.g. to the control panel
-    def no_target(self, *args):
+    def no_target(self: FakeShellLink, *args: object) -> tuple[str, None]:
         return ("", None)
 
     monkeypatch.setattr(FakeShellLink, "GetPath", no_target, raising=False)
@@ -122,7 +139,9 @@ def test_get_link_target(winnt, pywin32, monkeypatch):
 # Clipboard
 
 
-def test_paths_to_and_from_clipboard(winnt, pywin32):
+def test_paths_to_and_from_clipboard(
+    winnt: types.ModuleType, pywin32: types.SimpleNamespace
+) -> None:
     clipboard = pywin32.win32clipboard
     assert winnt.get_paths_from_clipbrd() == []
     winnt.set_paths_to_clipbrd(["C:\\a", WinPath("C:\\b")])
@@ -137,7 +156,11 @@ def test_paths_to_and_from_clipboard(winnt, pywin32):
     assert clipboard.closed == 3
 
 
-def test_clipboard_busy(winnt, pywin32, capsys):
+def test_clipboard_busy(
+    winnt: types.ModuleType,
+    pywin32: types.SimpleNamespace,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
     pywin32.win32clipboard.busy = 10
     assert winnt.get_paths_from_clipbrd() == []
     assert capsys.readouterr().out.count("Fail to open clipboard!") == 10
@@ -146,7 +169,9 @@ def test_clipboard_busy(winnt, pywin32, capsys):
     assert pywin32.win32clipboard.data
 
 
-def test_dropeffect(winnt, pywin32):
+def test_dropeffect(
+    winnt: types.ModuleType, pywin32: types.SimpleNamespace
+) -> None:
     assert winnt.get_dropeffect_from_clipbrd() is None
     winnt.set_dropeffect_to_clipbrd(move=True)
     assert winnt.get_dropeffect_from_clipbrd() == 2
@@ -160,7 +185,11 @@ def test_dropeffect(winnt, pywin32):
 # Shell file operations
 
 
-def test_del2recycler(winnt, pywin32, monkeypatch):
+def test_del2recycler(
+    winnt: types.ModuleType,
+    pywin32: types.SimpleNamespace,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     assert winnt.del2recycler() is None
     assert winnt.del2recycler(
         "C:\\a", WinPath("C:\\b"), allowundo=True, silent=True
@@ -179,7 +208,11 @@ def test_del2recycler(winnt, pywin32, monkeypatch):
     assert pywin32.calls[-1][1][0] is None
 
 
-def test_insert2dir(winnt, pywin32, monkeypatch):
+def test_insert2dir(
+    winnt: types.ModuleType,
+    pywin32: types.SimpleNamespace,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     assert winnt.insert2dir() is None
     monkeypatch.setattr(winnt, "wx", None)
     winnt.insert2dir("C:\\src\\a", dir="C:\\dst")
@@ -197,14 +230,18 @@ def test_insert2dir(winnt, pywin32, monkeypatch):
 # Processes and links
 
 
-def process(pid, name, parent):
+def process(pid: int, name: str, parent: int) -> types.SimpleNamespace:
     return types.SimpleNamespace(
         ProcessId=pid, Name=name, ParentProcessId=parent
     )
 
 
 @pytest.fixture
-def processes(winnt, pywin32, monkeypatch):
+def processes(
+    winnt: types.ModuleType,
+    pywin32: types.SimpleNamespace,
+    monkeypatch: pytest.MonkeyPatch,
+) -> "ablib.winnt.Process":
     wmi = types.SimpleNamespace(
         _oleobj_="ole",
         ExecQuery=lambda query: [
@@ -219,7 +256,7 @@ def processes(winnt, pywin32, monkeypatch):
     return winnt.Process()
 
 
-def test_process_queries(processes):
+def test_process_queries(processes: "ablib.winnt.Process") -> None:
     assert processes.get_current_pid() == 42
     assert processes.get_names() == ["idle", "init", "shell", "app"]
     assert processes.get_pids() == [0, 1, 2, 3, 4]
@@ -233,7 +270,11 @@ def test_process_queries(processes):
     assert processes.get_child_pids(1) == [2, 3, 4]
 
 
-def test_process_terminate(processes, pywin32, monkeypatch):
+def test_process_terminate(
+    processes: "ablib.winnt.Process",
+    pywin32: types.SimpleNamespace,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     assert processes.terminate("app", 1) is None
     assert processes.terminate(2) is None
     opened = [c for c in pywin32.calls if c[0] == "OpenProcess"]
@@ -244,7 +285,7 @@ def test_process_terminate(processes, pywin32, monkeypatch):
     assert processes.terminate(2) is error
 
 
-def test_link(winnt):
+def test_link(winnt: types.ModuleType) -> None:
     link = winnt.Link("C:\\a.lnk")
     assert link.filename == WinPath("C:\\a.lnk")
     link.set_arguments("-a")

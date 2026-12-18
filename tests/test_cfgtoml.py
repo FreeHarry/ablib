@@ -4,7 +4,9 @@ import importlib.metadata
 import importlib.util
 import os
 import sys
-from typing import ClassVar
+import types
+from pathlib import Path
+from typing import ClassVar, Never
 
 import pytest
 
@@ -27,7 +29,7 @@ class AppConfig(cfgtoml.Config):
     }
 
 
-def test_base_only():
+def test_base_only() -> None:
     cfg = AppConfig(base_files=[BASE])
     assert cfg.map["editor"] == "nano"
     assert cfg.map["work_dir"] == RESOURCES_DIR.resolve() / "work"
@@ -39,12 +41,12 @@ def test_base_only():
     assert cfg.org_map["editor"] == ""
 
 
-def test_lazy_load_by_each_property():
+def test_lazy_load_by_each_property() -> None:
     assert AppConfig([BASE]).org_map["server"]["port"] == 8080
     assert AppConfig([BASE]).source_info["editor"] == BASE
 
 
-def test_merge_and_overwrite():
+def test_merge_and_overwrite() -> None:
     cfg = AppConfig(base_files=[BASE])
     cfg.load([USER, USER, ""])
     assert cfg.map["editor"] == "vim"
@@ -53,12 +55,12 @@ def test_merge_and_overwrite():
     assert cfg.map["colors"] == {"fg": "green"}
 
 
-def test_no_overwrite_prefix():
+def test_no_overwrite_prefix() -> None:
     cfg = cfgtoml.Config([USER], overwrite_prefix="")
     assert cfg.map["!colors"] == {"fg": "green"}
 
 
-def test_source_info():
+def test_source_info() -> None:
     cfg = AppConfig(base_files=[BASE])
     cfg.load([USER])
     assert cfg.source_info["editor"] == USER
@@ -66,7 +68,7 @@ def test_source_info():
     assert cfg.source_info["colors"] == {"fg": USER}
 
 
-def test_update():
+def test_update() -> None:
     cfg = AppConfig(base_files=[BASE])
     cfg.load([USER], update=True)
     assert cfg.map["server"]["port"] == 9090
@@ -79,7 +81,7 @@ def test_update():
     assert cfg.map["server"]["port"] == 8080
 
 
-def test_table_replaces_value(tmp_path):
+def test_table_replaces_value(tmp_path: Path) -> None:
     path = tmp_path / "replace.toml"
     path.write_text('server = "none"\n[colors]\nfg = 1\n', encoding="utf-8")
     other = tmp_path / "other.toml"
@@ -91,27 +93,28 @@ def test_table_replaces_value(tmp_path):
         cfg.load()
 
 
-def test_converter_table_for_missing_values():
+def test_converter_table_for_missing_values() -> None:
     cfg = cfgtoml.Config(converters={"server": {"port": lambda v: v}})
     assert cfg.map == {"server": {"port": (None, None)}}
     cfg = cfgtoml.Config([BASE], converters={"editor": {"x": lambda v: v}})
     assert cfg.map["editor"] == {"x": (None, None)}
 
 
-def test_converter_error():
-    cfg = cfgtoml.Config([BASE], converters={"server": {"host": int}})
+def test_converter_error() -> None:
+    # int rejects the host string, which the error names
+    cfg = cfgtoml.Config([BASE], converters={"server": {"host": int}})  # ty: ignore[invalid-argument-type]
     with pytest.raises(cfgtoml.ConfigCustomizationError, match="'host'"):
         cfg.load()
 
 
-def test_invalid_toml(tmp_path):
+def test_invalid_toml(tmp_path: Path) -> None:
     path = tmp_path / "invalid.toml"
     path.write_text("key = ", encoding="utf-8")
     with pytest.raises(cfgtoml.ConfigError, match="Invalid TOML"):
         cfgtoml.Config([path]).load()
 
 
-def test_expand_path(tmp_path, monkeypatch):
+def test_expand_path(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("CFG_TEST_DIR", str(tmp_path))
     value = cfgtoml.ConfigValue
     assert cfgtoml.expand_path(value("", BASE)) is None
@@ -120,7 +123,7 @@ def test_expand_path(tmp_path, monkeypatch):
     assert cfgtoml.expand_path(value("rel", BASE)) == BASE.parent / "rel"
 
 
-def test_template(tmp_path):
+def test_template(tmp_path: Path) -> None:
     path = tmp_path / "cfgtoml" / "user.toml"
     cfgtoml.create_user_config_template(path, "Test Configuration")
     text = path.read_text(encoding="utf-8")
@@ -135,7 +138,7 @@ def test_template(tmp_path):
 # Package metadata
 
 
-def load_package_copy():
+def load_package_copy() -> types.ModuleType:
     """Execute ``ablib/__init__.py`` again as a separate module."""
     spec = importlib.util.spec_from_file_location("ablib_copy", ablib.__file__)
     assert spec is not None
@@ -145,13 +148,15 @@ def load_package_copy():
     return module
 
 
-def test_package_info():
+def test_package_info() -> None:
     assert ablib.PKG_INFO["name"] == "ablib"
     assert ablib.PKG_INFO["version"] == ablib.VERSION
     assert (ablib.PROJDIR / "pyproject.toml").is_file()
 
 
-def test_frozen_package(tmp_path, monkeypatch):
+def test_frozen_package(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     executable = tmp_path / "app.exe"
     executable.write_bytes(b"")
     os.utime(executable, (0, 1000))
@@ -164,12 +169,14 @@ def test_frozen_package(tmp_path, monkeypatch):
     assert module.VERSION == "9.8.7"
 
 
-def test_missing_version(tmp_path, monkeypatch):
+def test_missing_version(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     (tmp_path / "pyproject.toml").write_text("invalid", encoding="utf-8")
     monkeypatch.setattr(sys, "frozen", True, raising=False)
     monkeypatch.setattr(sys, "executable", str(tmp_path / "missing.exe"))
 
-    def not_found(name):
+    def not_found(name: str) -> Never:
         raise importlib.metadata.PackageNotFoundError(name)
 
     monkeypatch.setattr(importlib.metadata, "version", not_found)

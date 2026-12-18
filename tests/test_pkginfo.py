@@ -34,7 +34,7 @@ VERSIONS = [
 
 
 @pytest.fixture
-def pkgdir(tmp_path):
+def pkgdir(tmp_path: Path) -> Path:
     for subpath in ["a.txt", "b.dat", "sub/c.txt", "sub/deep/d.txt", "x.txt"]:
         path = tmp_path / "pkg" / subpath
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -42,7 +42,7 @@ def pkgdir(tmp_path):
     return tmp_path
 
 
-def test_version_order():
+def test_version_order() -> None:
     versions = [pkginfo.Version(v) for v in VERSIONS]
     assert versions == sorted(versions)
     assert pkginfo.Version("1.1.0.0a1") == pkginfo.Version("1.1a1")
@@ -53,7 +53,7 @@ def test_version_order():
 
 
 @given(st.dates())
-def test_date(date):
+def test_date(date: datetime.date) -> None:
     result = pkginfo.Date(date.isoformat())
     assert isinstance(result, datetime.date)
     assert result == date
@@ -63,12 +63,14 @@ def test_date(date):
     ("datestr", "error"),
     [("1970-01", TypeError), ("aaa", ValueError), ("1970-13-01", ValueError)],
 )
-def test_invalid_date(datestr, error):
+def test_invalid_date(datestr: str, error: type[Exception]) -> None:
     with pytest.raises(error):
         pkginfo.Date(datestr)
 
 
-def test_find_pkg_data_files(pkgdir, monkeypatch):
+def test_find_pkg_data_files(
+    pkgdir: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     monkeypatch.chdir(pkgdir)
     files = pkginfo.find_pkg_data_files(
         {
@@ -87,14 +89,18 @@ def test_find_pkg_data_files(pkgdir, monkeypatch):
     assert files == [(Path("pkg/a.txt"), Path("a.txt"))]
 
 
-def test_find_pkg_data_files_restores_cwd(pkgdir, monkeypatch):
+def test_find_pkg_data_files_restores_cwd(
+    pkgdir: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     monkeypatch.chdir(pkgdir)
     with pytest.raises(FileNotFoundError):
         pkginfo.find_pkg_data_files({"missing": ["include *"]})
     assert Path.cwd() == pkgdir
 
 
-def test_find_pkg_data_files2(pkgdir, monkeypatch):
+def test_find_pkg_data_files2(
+    pkgdir: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     monkeypatch.chdir(pkgdir)
     root = pkgdir / "pkg"
     files = pkginfo.find_pkg_data_files2(
@@ -108,14 +114,18 @@ def test_find_pkg_data_files2(pkgdir, monkeypatch):
     assert files == [(root / "a.txt", Path("x/a.txt"))]
 
 
-def test_find_pkg_data_files2_skips_hidden_names(pkgdir, monkeypatch):
+def test_find_pkg_data_files2_skips_hidden_names(
+    pkgdir: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     monkeypatch.chdir(pkgdir)
     (pkgdir / "pkg" / ".hidden.dat").write_text("", encoding="utf-8")
     files = pkginfo.find_pkg_data_files2({"pkg": ["*.dat"]})
     assert [dst for _src, dst in files] == [Path("b.dat")]
 
 
-def test_find_pkg_data_files2_takes_named_hidden_names(pkgdir, monkeypatch):
+def test_find_pkg_data_files2_takes_named_hidden_names(
+    pkgdir: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     monkeypatch.chdir(pkgdir)
     (pkgdir / "pkg" / ".hidden.dat").write_text("", encoding="utf-8")
     files = pkginfo.find_pkg_data_files2({("pkg", None): [".hidden.dat"]})

@@ -3,8 +3,13 @@
 import atexit
 import io
 import threading
+from collections.abc import Callable, Iterator
+from typing import TYPE_CHECKING, Never
 
 import pytest
+
+if TYPE_CHECKING:
+    import wx
 
 from ablib import echo, lrtscheduler, progressbar
 
@@ -13,11 +18,13 @@ from ablib import echo, lrtscheduler, progressbar
 
 
 @pytest.fixture
-def scheduler_factory():
+def scheduler_factory() -> Iterator[Callable[..., lrtscheduler.LrtScheduler]]:
     schedulers = []
 
-    def create(**kwargs):
-        sched = lrtscheduler.LrtScheduler(**kwargs)
+    def create(
+        skip_preceding: bool = True, interval: float = 0.1
+    ) -> lrtscheduler.LrtScheduler:
+        sched = lrtscheduler.LrtScheduler(skip_preceding, interval)
         schedulers.append(sched)
         return sched
 
@@ -26,14 +33,17 @@ def scheduler_factory():
         sched.terminate(timeout=2)
 
 
-def test_scheduler_runs_all_tasks_in_order(scheduler_factory, caplog):
+def test_scheduler_runs_all_tasks_in_order(
+    scheduler_factory: Callable[..., lrtscheduler.LrtScheduler],
+    caplog: pytest.LogCaptureFixture,
+) -> None:
     sched = scheduler_factory(skip_preceding=False)
     done, calls = threading.Event(), []
 
-    def interrupted():
+    def interrupted() -> Never:
         raise lrtscheduler.TaskInterruption
 
-    def failing():
+    def failing() -> Never:
         raise RuntimeError("task failed")
 
     sched.add(calls.append, 1)
@@ -49,7 +59,9 @@ def test_scheduler_runs_all_tasks_in_order(scheduler_factory, caplog):
     assert sched.is_terminated
 
 
-def test_scheduler_skips_preceding_tasks(scheduler_factory):
+def test_scheduler_skips_preceding_tasks(
+    scheduler_factory: Callable[..., lrtscheduler.LrtScheduler],
+) -> None:
     sched = scheduler_factory(interval=0.3)
     done, calls = threading.Event(), []
     for number in range(3):
@@ -63,7 +75,9 @@ def test_scheduler_skips_preceding_tasks(scheduler_factory):
     assert calls in ([], [9])
 
 
-def test_scheduler_stops_at_queued_termination(scheduler_factory):
+def test_scheduler_stops_at_queued_termination(
+    scheduler_factory: Callable[..., lrtscheduler.LrtScheduler],
+) -> None:
     sched = scheduler_factory(interval=0.3)
     calls = []
     sched.taskqueue.put(None)
@@ -73,15 +87,19 @@ def test_scheduler_stops_at_queued_termination(scheduler_factory):
     assert calls == []
 
 
-def test_scheduler_wx_tasks(scheduler_factory, wx_app, caplog):
+def test_scheduler_wx_tasks(
+    scheduler_factory: Callable[..., lrtscheduler.LrtScheduler],
+    wx_app: "wx.App",
+    caplog: pytest.LogCaptureFixture,
+) -> None:
     wx = pytest.importorskip("wx")
     sched = scheduler_factory(skip_preceding=False)
     calls = []
 
-    def interrupted():
+    def interrupted() -> Never:
         raise lrtscheduler.TaskInterruption
 
-    def failing():
+    def failing() -> Never:
         raise RuntimeError("wx task failed")
 
     with caplog.at_level("DEBUG", logger="ablib.lrtscheduler"):
@@ -102,7 +120,11 @@ def test_scheduler_wx_tasks(scheduler_factory, wx_app, caplog):
     assert "wx task failed" in caplog.text
 
 
-def test_scheduler_interrupt(scheduler_factory, monkeypatch, caplog):
+def test_scheduler_interrupt(
+    scheduler_factory: Callable[..., lrtscheduler.LrtScheduler],
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
     sched = scheduler_factory(skip_preceding=False)
     sched.interrupt()
     with pytest.raises(lrtscheduler.TaskInterruption):
@@ -123,7 +145,10 @@ def test_scheduler_interrupt(scheduler_factory, monkeypatch, caplog):
     sched.interrupt(always=True)
 
 
-def test_scheduler_interrupt_yields(scheduler_factory, wx_app):
+def test_scheduler_interrupt_yields(
+    scheduler_factory: Callable[..., lrtscheduler.LrtScheduler],
+    wx_app: "wx.App",
+) -> None:
     sched = scheduler_factory(skip_preceding=False)
     sched.interrupt(wx_yield=True)
 
@@ -132,7 +157,7 @@ def test_scheduler_interrupt_yields(scheduler_factory, wx_app):
 # Echo
 
 
-def test_file_wrapper_replaces_unencodable_chars():
+def test_file_wrapper_replaces_unencodable_chars() -> None:
     raw = io.BytesIO()
     stream = io.TextIOWrapper(raw, encoding="ascii")
     echo.FileWrapper(stream).write("Größe")
@@ -140,7 +165,7 @@ def test_file_wrapper_replaces_unencodable_chars():
     assert raw.getvalue() == b"Gr\\xf6\\xdfe"
 
 
-def test_iecho(capsys):
+def test_iecho(capsys: pytest.CaptureFixture[str]) -> None:
     out = io.StringIO()
     echo.iecho("a", 1, sep="-", file=out)
     echo.iecho("b")
@@ -151,15 +176,17 @@ def test_iecho(capsys):
 class ManualScheduler(echo.EchoingScheduler):
     """Run the loop in the test thread, not at initialization."""
 
-    def start(self):
+    def start(self) -> None:
         pass
 
 
-def test_echoing_scheduler_reduces_carriage_return_messages(monkeypatch):
+def test_echoing_scheduler_reduces_carriage_return_messages(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     printed = []
     sched = ManualScheduler()
 
-    def record(*objects, **kwargs):
+    def record(*objects: object, **kwargs: object) -> None:
         if objects == ("boom",):
             raise RuntimeError("boom")
         printed.append(objects[0])
@@ -167,19 +194,22 @@ def test_echoing_scheduler_reduces_carriage_return_messages(monkeypatch):
             sched.stop.set()
 
     monkeypatch.setattr(echo, "iecho", record)
-    for objects, kwargs in [
+    queued: list[tuple[tuple[object, ...], echo.PrintKwargs]] = [
         (("boom",), {}),
         (("a",), {"end": "\r"}),
         (("b",), {"end": "\r"}),
         (("c",), {}),
         (("d",), {"end": "\r"}),
-    ]:
+    ]
+    for objects, kwargs in queued:
         sched.echo_queue.put((objects, kwargs))
     sched.run()
     assert printed == ["b", "c", "d"]
 
 
-def test_qecho_join_and_terminate(monkeypatch, capsys):
+def test_qecho_join_and_terminate(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
     registered = []
     monkeypatch.setattr(atexit, "register", registered.append)
     monkeypatch.setattr(echo, "_echoingscheduler", None)
@@ -200,7 +230,7 @@ def test_qecho_join_and_terminate(monkeypatch, capsys):
 # Progress bar
 
 
-def test_value_units():
+def test_value_units() -> None:
     value = progressbar.Value(3 * 10**12)
     assert (value.b, value.kb, value.mb, value.gb, value.tb) == (
         3e12,
@@ -211,7 +241,7 @@ def test_value_units():
     )
 
 
-def test_bar_prints_progress():
+def test_bar_prints_progress() -> None:
     printed = []
     bar = progressbar.Bar(10, scope=10, width=10, printer=printed.append)
     assert bar.set(0.5) is None
@@ -226,7 +256,7 @@ def test_bar_prints_progress():
     ]
 
 
-def test_bar_absolute_values_and_overflow():
+def test_bar_absolute_values_and_overflow() -> None:
     printed = []
     bar = progressbar.Bar(
         100,
@@ -240,7 +270,7 @@ def test_bar_absolute_values_and_overflow():
     assert bar.get() == 100
 
 
-def test_bar_without_maximum_and_gui_values():
+def test_bar_without_maximum_and_gui_values() -> None:
     printed = []
     bar = progressbar.Bar(printer=printed.append, end="", width=3)
     bar.set(1)
@@ -249,7 +279,7 @@ def test_bar_without_maximum_and_gui_values():
     assert printed == ["\r|▒▒▒| 100% |", 25.0]
 
 
-def test_bar_reset_and_finalize():
+def test_bar_reset_and_finalize() -> None:
     printed = []
     bar = progressbar.Bar(10, width=2, end="done", printer=printed.append)
     # The reset adds the current value once more
@@ -266,23 +296,23 @@ def test_bar_reset_and_finalize():
     assert printed[-1] == "\r|--|   0% |!"
 
 
-def test_std_printer(capsys):
+def test_std_printer(capsys: pytest.CaptureFixture[str]) -> None:
     progressbar.std_printer("x")
     assert capsys.readouterr().out == "x"
 
 
 class FakeGauge:
-    def __init__(self):
+    def __init__(self) -> None:
         self.values, self.ranges = [], []
 
-    def SetValue(self, value):
+    def SetValue(self, value: int) -> None:
         self.values.append(value)
 
-    def SetRange(self, value):
+    def SetRange(self, value: int) -> None:
         self.ranges.append(value)
 
 
-def test_gui_bar(wx_app):
+def test_gui_bar(wx_app: "wx.App") -> None:
     gauge = FakeGauge()
     bar = progressbar.GuiBar(10, scope=20, wxgauge=gauge)
     bar.reset(10)
@@ -291,11 +321,11 @@ def test_gui_bar(wx_app):
     assert gauge.values == [0, 10]
 
 
-def test_gui_bar_without_gauge(monkeypatch):
+def test_gui_bar_without_gauge(monkeypatch: pytest.MonkeyPatch) -> None:
     bar = progressbar.GuiBar(4)
     assert bar.set(4)
 
-    def failing(value):
+    def failing(value: int) -> Never:
         raise AttributeError("deleted gauge")
 
     bar.set_guibar(None, str, failing)
@@ -303,8 +333,12 @@ def test_gui_bar_without_gauge(monkeypatch):
     assert bar.rangesetter is None
 
 
-def test_gui_bar_yield_errors_are_logged(wx_app, monkeypatch, caplog):
-    def failing_yield(onlyIfNeeded):
+def test_gui_bar_yield_errors_are_logged(
+    wx_app: "wx.App",
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    def failing_yield(onlyIfNeeded: bool) -> Never:
         raise RuntimeError("yield failed")
 
     monkeypatch.setattr(wx_app, "Yield", failing_yield, raising=False)

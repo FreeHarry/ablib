@@ -5,6 +5,7 @@ import os
 import subprocess
 import types
 from pathlib import Path, PureWindowsPath
+from typing import Any
 
 import pytest
 
@@ -46,14 +47,14 @@ workdir = groupwork
 """
 
 
-def write(path, text, encoding="utf-8"):
+def write(path: Path, text: str, encoding: str = "utf-8") -> Path:
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(text, encoding=encoding)
     return path
 
 
 @pytest.fixture
-def tebis(tmp_path, monkeypatch):
+def tebis(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     """A fictional Tebis installation and configuration below tmp_path."""
     monkeypatch.setenv("ABLIB_PUBLIC", "/public")
     monkeypatch.setenv("HOME", str(tmp_path / "home"))
@@ -73,16 +74,18 @@ def tebis(tmp_path, monkeypatch):
 class FakeProcess:
     pid = 99
 
-    def __init__(self, log, command, **kwargs):
+    def __init__(
+        self, log: list[object], command: list[str], **kwargs: object
+    ) -> None:
         log.append((command, kwargs))
         self.log = log
 
-    def wait(self):
+    def wait(self) -> None:
         self.log.append("wait")
 
 
 @pytest.fixture
-def popen(monkeypatch):
+def popen(monkeypatch: pytest.MonkeyPatch) -> list[Any]:
     """Fake Windows process start; return the log of commands and waits."""
     log = []
     startupinfo = types.SimpleNamespace(dwFlags=0, wShowWindow=1)
@@ -102,7 +105,7 @@ def popen(monkeypatch):
 # Helper functions
 
 
-def test_detect_encoding(tmp_path):
+def test_detect_encoding(tmp_path: Path) -> None:
     bom = tmp_path / "bom.ini"
     bom.write_bytes(codecs.BOM_UTF8 + b"[a]")
     plain = write(tmp_path / "plain.ini", "[a]")
@@ -111,7 +114,7 @@ def test_detect_encoding(tmp_path):
     assert cadenv.detect_encoding(tmp_path / "missing") == "cp1252"
 
 
-def test_read_tebis_version_ini(tmp_path):
+def test_read_tebis_version_ini(tmp_path: Path) -> None:
     write(tmp_path / "version.ini", VERSION_INI, "utf-8-sig")
     info = cadenv.read_tebis_version_ini(tmp_path)
     assert info["APPLICATION"]["displayname"] == "Tebis V4.1"
@@ -120,13 +123,13 @@ def test_read_tebis_version_ini(tmp_path):
 class WinPath(PureWindowsPath):
     """Windows path whose drive Z: is the share point \\\\srv\\share."""
 
-    def samefile(self, other):
+    def samefile(self, other: object) -> bool:
         if (str(self), str(other)) != ("Z:\\", "\\\\srv\\share"):
             raise OSError("other drive")
         return True
 
 
-def test_make_drive_logical(monkeypatch):
+def test_make_drive_logical(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(cadenv, "Path", WinPath)
     monkeypatch.setattr(
         os, "listdrives", lambda: ["C:\\", "Z:\\"], raising=False
@@ -142,7 +145,9 @@ def test_make_drive_logical(monkeypatch):
 # Configuration
 
 
-def test_tebis_config_reads_sections(tebis, tmp_path, caplog):
+def test_tebis_config_reads_sections(
+    tebis: Path, tmp_path: Path, caplog: pytest.LogCaptureFixture
+) -> None:
     config = cadenv.TebisConfig(cadenv.TEBIS_DEFAULT_CONFIG)
     config.add("", str(tmp_path / "missing"), str(tebis))
     assert "Option 'unknown' is not valid" in caplog.text
@@ -164,7 +169,7 @@ def test_tebis_config_reads_sections(tebis, tmp_path, caplog):
     assert repr(config) == str(config)
 
 
-def test_tebis_config_clear_and_empty_add(tebis):
+def test_tebis_config_clear_and_empty_add(tebis: Path) -> None:
     config = cadenv.TebisConfig()
     assert len(config) == 0
     config.add()
@@ -173,13 +178,13 @@ def test_tebis_config_clear_and_empty_add(tebis):
     assert len(config) == 0
 
 
-def test_tebis_config_rejects_multiple_colons():
+def test_tebis_config_rejects_multiple_colons() -> None:
     config = cadenv.TebisConfig()
     with pytest.raises(cadenv.ConfigError, match="Multiple colons"):
         config.set("CCT:a:b", "x", "y")
 
 
-def test_tebis_env_config_and_cct_data(tebis):
+def test_tebis_env_config_and_cct_data(tebis: Path) -> None:
     env = cadenv.TebisEnv(str(tebis))
     config = env.get_config()
     assert env.get_config() is config
@@ -193,7 +198,7 @@ def test_tebis_env_config_and_cct_data(tebis):
     assert env.get_cct_data() == [(None, "y.cct")]
 
 
-def test_tebis_env_uses_cache(tebis, tmp_path):
+def test_tebis_env_uses_cache(tebis: Path, tmp_path: Path) -> None:
     user = write(tmp_path / "user.cfg", "[CCT]\nown = own.cct\n")
     env = cadenv.TebisEnv(tebis, user, tmp_path / "cache")
     assert "own" in env.get_config().options("CCT")
@@ -206,7 +211,12 @@ def test_tebis_env_uses_cache(tebis, tmp_path):
 # Opening cad files
 
 
-def test_popen_cad(tebis, tmp_path, popen, caplog):
+def test_popen_cad(
+    tebis: Path,
+    tmp_path: Path,
+    popen: list[Any],
+    caplog: pytest.LogCaptureFixture,
+) -> None:
     env = cadenv.TebisEnv(str(tebis))
     pid = env.popen_cad(
         "part.tbs",
@@ -241,7 +251,9 @@ def test_popen_cad(tebis, tmp_path, popen, caplog):
     assert usercfg.read_text(encoding="cp1252") == f"home={workdir}\nother=1\n"
 
 
-def test_popen_cad_with_cache_and_existing_user_dir(tebis, tmp_path, popen):
+def test_popen_cad_with_cache_and_existing_user_dir(
+    tebis: Path, tmp_path: Path, popen: list[Any]
+) -> None:
     write(tmp_path / "user" / "Tebis V4.1" / "config" / "tebis.cfg", "x=1\n")
     env = cadenv.TebisEnv(str(tebis), cachedir=str(tmp_path / "cache"))
     assert env.popen_cad("part.tbs", "standard.cct") == 99
@@ -250,7 +262,7 @@ def test_popen_cad_with_cache_and_existing_user_dir(tebis, tmp_path, popen):
     assert "stdout" not in popen[2][1]
 
 
-def test_popen_cad_without_cct_template(tebis):
+def test_popen_cad_without_cct_template(tebis: Path) -> None:
     env = cadenv.TebisEnv(str(tebis))
     with pytest.raises(OSError, match="CCT template"):
         env.popen_cad("part.tbs", "missing.cct")
@@ -260,7 +272,9 @@ def test_popen_cad_without_cct_template(tebis):
         env.popen_cad("part.tbs", None)
 
 
-def test_popen_cad_without_user_configuration(tebis, tmp_path, popen):
+def test_popen_cad_without_user_configuration(
+    tebis: Path, tmp_path: Path, popen: list[Any]
+) -> None:
     (tmp_path / "user" / "Tebis V4.0" / "config" / "tebis.cfg").unlink()
     (tmp_path / "user" / "Tebis V4.0" / "config").rmdir()
     (tmp_path / "user" / "Tebis V4.0").rmdir()

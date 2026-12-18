@@ -2,6 +2,7 @@
 
 import time
 
+import pytest
 import wx
 
 from ablib.ui import aboutdlg
@@ -15,14 +16,14 @@ PKG_INFO = {
 }
 
 
-def test_conv_sec_to_time():
+def test_conv_sec_to_time() -> None:
     expected = time.strftime("%Y", time.localtime(86400))
     assert aboutdlg.conv_sec_to_time(86400, "%Y") == expected
     assert aboutdlg.conv_sec_to_time("") == "Unknown"
     assert aboutdlg.conv_sec_to_time("x", default="-") == "-"
 
 
-def test_get_dlg(frame):
+def test_get_dlg(frame: wx.Frame) -> None:
     dlg = aboutdlg.get_dlg(frame, "About", PKG_INFO)
     msg = dlg.GetMessage()
     assert msg.startswith("Fictional App\n\nAn app")
@@ -36,7 +37,7 @@ def test_get_dlg(frame):
     dlg.Destroy()
 
 
-def test_show(frame, monkeypatch):
+def test_show(frame: wx.Frame, monkeypatch: pytest.MonkeyPatch) -> None:
     shown = []
     monkeypatch.setattr(
         wx.MessageDialog, "ShowModal", lambda dlg: shown.append(dlg)

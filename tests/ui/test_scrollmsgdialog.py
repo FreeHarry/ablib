@@ -2,26 +2,32 @@
 
 import os
 import sys
+from pathlib import Path
 
 import pytest
 import wx
 from wx import stc
 
 from ablib.ui import scrollmsgdialog
-from tests.ui.conftest import FakeEvent, click, gone, modal, pump
+from tests.ui.conftest import FakeEvent, click, fake_event, gone, modal, pump
 
 MODES = ["TEXT", "STC", "HTML", "WEBVIEW"]
 MESSAGE = "First line\nA much longer second line\n"
 
 
-def make(frame, mode, **kwargs):
+def make(
+    frame: wx.Frame,
+    mode: str,
+    readonly: bool = True,
+    pos: wx.Point = wx.DefaultPosition,
+) -> scrollmsgdialog.ScrolledMessageDialog:
     return scrollmsgdialog.ScrolledMessageDialog(
-        frame, "Title", MESSAGE, msgmode=mode, **kwargs
+        frame, "Title", MESSAGE, msgmode=mode, readonly=readonly, pos=pos
     )
 
 
 @pytest.mark.parametrize("mode", MODES)
-def test_messages(frame, mode):
+def test_messages(frame: wx.Frame, mode: str) -> None:
     dlg = make(frame, mode.lower())
     assert dlg.get_view_ctrl() is dlg.textview
     dlg.append_message("Appended")
@@ -33,7 +39,7 @@ def test_messages(frame, mode):
     assert dlg.get_modified_message() == expected
 
 
-def test_editable_stc(frame):
+def test_editable_stc(frame: wx.Frame) -> None:
     dlg = make(frame, "STC", readonly=False)
     dlg.append_message("Appended")
     assert dlg.get_modified_message() == MESSAGE + "Appended"
@@ -42,7 +48,7 @@ def test_editable_stc(frame):
 
 
 @pytest.mark.parametrize("mode", MODES)
-def test_view_and_font(frame, mode):
+def test_view_and_font(frame: wx.Frame, mode: str) -> None:
     dlg = make(frame, mode)
     dlg.set_font(wx.Font(wx.FontInfo(10).Family(wx.FONTFAMILY_TELETYPE)))
     click(dlg.toggle_view_pos_btn)
@@ -54,24 +60,24 @@ def test_view_and_font(frame, mode):
     dlg.set_best_size_to_text(height=50)
 
 
-def test_empty_text_width(frame):
+def test_empty_text_width(frame: wx.Frame) -> None:
     dlg = scrollmsgdialog.ScrolledMessageDialog(frame, "Title")
     assert dlg.get_best_width_to_text(minwidth=120) >= 120
 
 
-def test_editable_text(frame):
+def test_editable_text(frame: wx.Frame) -> None:
     dlg = make(frame, "TEXT", readonly=False, pos=wx.Point(5, 5))
     dlg.textview.SetValue("edited")
     assert dlg.get_modified_message() == "edited"
     assert dlg.get_message() == MESSAGE
 
 
-def test_unknown_mode(frame):
+def test_unknown_mode(frame: wx.Frame) -> None:
     with pytest.raises(Exception, match="'PDF' not supported"):
         make(frame, "pdf")
 
 
-def test_buttons(frame):
+def test_buttons(frame: wx.Frame) -> None:
     dlg = make(frame, "TEXT")
     dlg.show_all_buttons()
     assert dlg.extrabut.IsShown()
@@ -89,13 +95,13 @@ def test_buttons(frame):
 
 
 @pytest.mark.parametrize("button", ["extrabut", "okbut", "cancelbut"])
-def test_modal_results(frame, button):
+def test_modal_results(frame: wx.Frame, button: str) -> None:
     dlg = make(frame, "TEXT")
     btn = getattr(dlg, button)
     assert modal(dlg, lambda: click(btn)) == btn.GetId()
 
 
-def test_close_without_modal(frame):
+def test_close_without_modal(frame: wx.Frame) -> None:
     dlg = make(frame, "TEXT")
     click(dlg.okbut)
     assert pump(lambda: gone(dlg))
@@ -105,20 +111,34 @@ def test_close_without_modal(frame):
     ("mode", "storage", "name"),
     [("TEXT", None, "message.txt"), ("HTML", "dir/page.htm", "page.htm")],
 )
-def test_save(frame, tmp_path, monkeypatch, mode, storage, name):
+def test_save(
+    frame: wx.Frame,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    mode: str,
+    storage: str | None,
+    name: str,
+) -> None:
     dlg = make(frame, mode)
     if storage:
         dlg.set_message_storage(str(tmp_path / storage))
     asked = []
 
     class FakeFileDialog:
-        def __init__(self, parent, title, dname, fname, **kwargs):
+        def __init__(
+            self,
+            parent: wx.Window,
+            title: str,
+            dname: str,
+            fname: str,
+            **kwargs: object,
+        ) -> None:
             asked.append(fname)
 
-        def ShowModal(self):
+        def ShowModal(self) -> int:
             return wx.ID_OK if len(asked) == 1 else wx.ID_CANCEL
 
-        def GetPath(self):
+        def GetPath(self) -> str:
             return str(tmp_path / "saved")
 
     monkeypatch.setattr(wx, "FileDialog", FakeFileDialog)
@@ -128,7 +148,7 @@ def test_save(frame, tmp_path, monkeypatch, mode, storage, name):
     assert (tmp_path / "saved").read_text(encoding="utf-8") == MESSAGE
 
 
-def test_html_window(frame, monkeypatch):
+def test_html_window(frame: wx.Frame, monkeypatch: pytest.MonkeyPatch) -> None:
     dlg = make(frame, "HTML")
     html = dlg.textview
     copied, opened = [], []
@@ -147,12 +167,12 @@ def test_html_window(frame, monkeypatch):
     pump(timeout=0.1)
 
 
-def test_html_fits_page(frame):
+def test_html_fits_page(frame: wx.Frame) -> None:
     page = "<p>" + "word " * 500 + "</p>"
     dlg = scrollmsgdialog.ScrolledMessageDialog(
         frame, "Title", page, msgmode="HTML", size=wx.Size(200, 100)
     )
-    dlg.init_dialog(FakeEvent())
+    dlg.init_dialog(fake_event(wx.InitDialogEvent))
     pump(timeout=0.1)
     size = dlg.GetSize()
     dlg.fit_to_html_page()
@@ -163,20 +183,22 @@ def test_html_fits_page(frame):
     dlg.fit_to_html_page()
 
 
-def test_clipboard_text(monkeypatch):
+def test_clipboard_text(monkeypatch: pytest.MonkeyPatch) -> None:
     texts = []
     monkeypatch.setattr(scrollmsgdialog.clipboard, "set_text", texts.append)
     scrollmsgdialog.set_clipbrd_text("abc")
     assert texts == ["abc"]
 
 
-def test_stc_lexer(frame):
+def test_stc_lexer(frame: wx.Frame) -> None:
     ctrl = scrollmsgdialog.StcTextCtrl(frame)
     ctrl.set_lex_config()
     assert ctrl.GetLexer() == stc.STC_LEX_PROPERTIES
 
 
-def test_webview_workaround(frame, monkeypatch):
+def test_webview_workaround(
+    frame: wx.Frame, monkeypatch: pytest.MonkeyPatch
+) -> None:
     monkeypatch.setattr(sys, "platform", "linux")
     monkeypatch.delenv("WEBKIT_DISABLE_DMABUF_RENDERER", raising=False)
     make(frame, "WEBVIEW")
