@@ -13,7 +13,7 @@ skill. Max 80 lines, one line per entry.
 | Module | Role |
 |---|---|
 | `etc` | Global helpers; lazy gettext `_` imported by most modules |
-| `g11n` | Prepackaged globalization (language setup) |
+| `g11n` | App UI language: translation, locale, language file; wx imported lazily |
 | `logkit` | Logging setup for applications |
 | `cfgfile` | Option files for app settings; legacy `hhConfigParser` |
 | `cfgtoml` | TOML configuration with merged tables and converters |

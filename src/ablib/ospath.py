@@ -64,6 +64,8 @@ def trimname(
         prefix = name[-(width - len(suffix)) :]
     elif side == "L":
         suffix, prefix = name[:width], ""
+    else:
+        raise ValueError(f"Invalid side: {side!r}")
 
     return f"{suffix}{ellipsis}{prefix}"
 

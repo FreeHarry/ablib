@@ -186,22 +186,21 @@ class VListCtrl[T](wx.ListCtrl):
         # Documented as bundles; get_image_width needs them
         self.__bundle_images = cast("list[wx.BitmapBundle]", list(images))
 
-    # The released parameter names differ from wx's
-    def OnGetItemText(self, item_id: int, col: int) -> str:  # ty: ignore[lost-keyword-for-regular-parameter]
+    def OnGetItemText(self, item: int, column: int) -> str:
         """Return the item text on demand; overrides the wx method."""
-        data = self.get_data_from_index(item_id)
-        return self.get_item_text_from_data(data, col)
+        data = self.get_data_from_index(item)
+        return self.get_item_text_from_data(data, column)
 
-    def OnGetItemAttr(self, item_id: int) -> wx.ItemAttr | None:  # ty: ignore[lost-keyword-for-regular-parameter]
+    def OnGetItemAttr(self, item: int) -> wx.ItemAttr | None:
         """Return the item attribute on demand; overrides the wx method."""
-        return self.get_item_attr(item_id)
+        return self.get_item_attr(item)
 
-    # Returns None without state images, as it always did
-    def OnGetItemImage(self, item_id: int) -> int | None:  # ty: ignore[incompatible-method-override]
+    def OnGetItemImage(self, item: int) -> int:
         """Return the item image on demand; overrides the wx method."""
         if self.data_agent_state_images:
-            itemdata = self.data_agents[item_id]
+            itemdata = self.data_agents[item]
             return self.data_agent_state_images[itemdata.img_state]
+        return -1  # wx's "no image"
 
     # ========== #
 

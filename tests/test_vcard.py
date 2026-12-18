@@ -143,6 +143,17 @@ def test_vcard_address_string() -> None:
     assert card.get_address_str() == "Main St 1, Market 2"
 
 
+def test_vcard_address_string_from_parts(cards: list[vcard.Vcard]) -> None:
+    jane, rick = cards
+    assert jane.get_address_str() == "Main St 1 Town 12345 Land"
+    assert rick.get_address_str() == ""
+    jane.set_address(("HOME",), ["", "", "Elm Rd 2", "Village"])
+    jane.set_address(("HOME",), "Box 3")
+    assert jane.get_address_str(" | ") == (
+        "Main St 1 Town 12345 Land | Elm Rd 2 Village | Box 3"
+    )
+
+
 # ============================================================================ #
 # Joining files
 

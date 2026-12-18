@@ -60,6 +60,13 @@ def test_view_and_font(frame: wx.Frame, mode: str) -> None:
     dlg.set_best_size_to_text(height=50)
 
 
+def test_stc_font_reaches_all_styles(frame: wx.Frame) -> None:
+    dlg = make(frame, "STC")
+    dlg.set_font(wx.Font(wx.FontInfo(17).Family(wx.FONTFAMILY_TELETYPE)))
+    for style in (stc.STC_PROPS_KEY, stc.STC_STYLE_DEFAULT):
+        assert dlg.textview.StyleGetSize(style) == 17
+
+
 def test_empty_text_width(frame: wx.Frame) -> None:
     dlg = scrollmsgdialog.ScrolledMessageDialog(frame, "Title")
     assert dlg.get_best_width_to_text(minwidth=120) >= 120

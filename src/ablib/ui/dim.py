@@ -319,12 +319,13 @@ class Dimension(dict[str, Any]):
         self.__register_win(win, idn, auto_save_with_close_event)
         self.__load_dimension_directly(idn, upd_aui_perspective)
         if fit_if_not_exist and not self.has_dim(win):
-            # Bug: an AuiManager has no GetSizer or Fit; fit_if_not_exist fails
-            sizer = win.GetSizer()  # ty: ignore[missing-union-attribute]
+            if isinstance(win, aui.AuiManager):
+                win = win.GetManagedWindow()
+            sizer = win.GetSizer()
             if sizer:
-                sizer.SetSizeHints(win)  # ty: ignore[invalid-argument-type]
+                sizer.SetSizeHints(win)
             else:
-                win.Fit()  # ty: ignore[missing-union-attribute]
+                win.Fit()
 
     def save_dim(self, win: DimWindow) -> None:
         """Save the window dimensions.

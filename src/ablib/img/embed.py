@@ -246,9 +246,12 @@ class SourceNameScanner:
                         # Extract the proper argument
                         try:
                             name = attrs[self.obj_arg_id]
-                            # Bug: a bytes name with an exclusion raises
-                            # TypeError
-                            if not self.is_exclude(name):  # ty: ignore[invalid-argument-type]
+                            text = (
+                                name.decode("utf-8", "replace")
+                                if isinstance(name, bytes)
+                                else name
+                            )
+                            if not self.is_exclude(text):
                                 names.append(name)
                         except IndexError:
                             pass

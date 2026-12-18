@@ -269,7 +269,8 @@ class ScrolledMessageDialog(wx.Dialog):
         if self.msgmode == "TEXT":
             self.textview.SetFont(font)
         elif self.msgmode == "STC":
-            for style in range(self.textview.GetStyleBitsNeeded()):
+            # The lexer styles and the default style for any other text
+            for style in range(stc.STC_STYLE_DEFAULT + 1):
                 self.textview.StyleSetFont(style, font)
         elif self.msgmode == "HTML":
             self.textview.SetStandardFonts(

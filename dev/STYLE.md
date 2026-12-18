@@ -84,7 +84,8 @@ Rules ruff and ty cannot enforce. Line length 80 (ruff).
 1. Method order: magics → nonpublic (`__name`, `_name`) → wx overrides →
    event handlers → own public methods.
 2. Icons: `wx.ArtProvider` or SVG. No Unicode glyphs.
-3. Import `wx` only in `ui/`; entry point imports `ui` lazily (`PLC0415`).
+3. Import `wx` at module level only in `ui/`; elsewhere only inside the
+   functions that need it (`PLC0415`). Entry point imports `ui` lazily.
 
 ## Tests
 

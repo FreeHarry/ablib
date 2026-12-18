@@ -69,7 +69,7 @@ class ListBox(wx.Dialog):
 
         # Events
         self.Bind(wx.EVT_IDLE, self.idle)
-        self.Bind(wx.EVT_CLOSE, self.__close_dialog)
+        self.Bind(wx.EVT_CLOSE, self.close_window)
         self.Bind(wx.EVT_CHAR_HOOK, self.keystroke_all)
         self.lb.Bind(wx.EVT_LEFT_UP, self.list_box)
         self.lb.Bind(wx.EVT_MOUSE_CAPTURE_LOST, self.mouse_capture_lost)
@@ -107,19 +107,22 @@ class ListBox(wx.Dialog):
         self.lb.Thaw()
         evt and evt.Skip()
 
-    def __close_dialog(self, retcode: int | wx.CloseEvent = 0) -> None:
+    def __close_dialog(self, retcode: int = 0) -> None:
         """Release the mouse capture and close the dialog."""
         self.Unbind(wx.EVT_IDLE)
         if self.capturemouse and self.lb.HasCapture():
             self.lb.ReleaseMouse()
         self.capturemouse = False
         if self.IsModal():
-            # Bug: bound to EVT_CLOSE, retcode is the event; EndModal raises
-            wx.CallAfter(self.EndModal, retcode)  # ty: ignore[invalid-argument-type]
+            wx.CallAfter(self.EndModal, retcode)
         else:
             wx.CallAfter(self.Destroy)
 
     # ========== #
+
+    def close_window(self, evt: wx.CloseEvent) -> None:
+        """Close the popuplist without a choice."""
+        self.__close_dialog()
 
     def idle(self, evt: wx.IdleEvent) -> None:
         """Capture mouse clicks outside the popup list within the popup list."""
@@ -166,7 +169,7 @@ class ListBox(wx.Dialog):
 
     def get_string_selection(self) -> str:
         """Return the label of the selected item, or an empty string if none."""
-        if self.choice == wx.NOT_FOUND:
+        selection = self.get_selection()
+        if selection is None or selection == wx.NOT_FOUND:
             return ""
-        # Bug: without a selection yet, the index None raises TypeError
-        return self.choices[self.get_selection()]  # ty: ignore[invalid-argument-type]
+        return self.choices[selection]

@@ -51,6 +51,17 @@ def test_no_selection(frame: wx.Frame) -> None:
     assert box.get_string_selection() == ""
 
 
+def test_string_selection_before_any_choice(frame: wx.Frame) -> None:
+    box = popupbox.ListBox(frame, CHOICES)
+    assert box.get_string_selection() == ""
+    box.Destroy()
+
+
+def test_close_event_ends_modal(frame: wx.Frame) -> None:
+    box = popupbox.ListBox(frame, CHOICES)
+    assert modal(box, lambda: box.Close()) == 0
+
+
 def test_keys_and_mouse(frame: wx.Frame) -> None:
     box = popupbox.ListBox(frame, CHOICES * 10)
     evt = FakeEvent(GetKeyCode=ord("a"))

@@ -159,7 +159,7 @@ class ZipFile(zipfile.ZipFile):
                 if err.errno == 22:
                     err.strerror = f"{err.strerror} (probably file time)"
                     err.filename = filename
-                    raise err
+                raise
 
         # Store special file attributes for windows nt
         if store_winnt_file_attrs and IS_WINNT:

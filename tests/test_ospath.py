@@ -83,6 +83,11 @@ def test_trimname_sides(side: str, expected: str) -> None:
     assert ospath.trimname("abcdefghij", 5, side) == expected
 
 
+def test_trimname_invalid_side() -> None:
+    with pytest.raises(ValueError, match="X"):
+        ospath.trimname("abcdefghij", 5, "X")
+
+
 def test_trimname_short_name_and_long_ellipsis() -> None:
     assert ospath.trimname("abc", 5) == "abc"
     assert ospath.trimname("abcdef", 2) == ".."

@@ -42,7 +42,7 @@ def test_columns(lst: listctrl.VListCtrl[tuple[str, int]]) -> None:
     assert lst.columns[2].sorter is None
     assert lst.OnGetItemText(1, 1) == "3"
     assert lst.get_item_text_from_data_agent(lst.data_agents[0], 0) == "b"
-    assert lst.OnGetItemImage(0) is None
+    assert lst.OnGetItemImage(0) == -1
 
 
 def test_update_with_filter(lst: listctrl.VListCtrl[tuple[str, int]]) -> None:

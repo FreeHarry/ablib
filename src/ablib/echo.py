@@ -99,6 +99,10 @@ class FileWrapper:
             s = s_bytes.decode(self.file.encoding)
             self.file.write(s)
 
+    def flush(self) -> None:
+        """Flush the file object."""
+        self.file.flush()
+
 
 # ============================================================================ #
 

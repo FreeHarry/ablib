@@ -38,6 +38,10 @@ this file.
 ### Changed
 - `txfile.TxfFile.write`: `extra_db` is `tool_db`, the tool db template.
 - `ui.aboutdlg`: support email line only if `author_email` is given.
+- `g11n` imports wx only in the functions that need it; the translation and
+  language-file helpers work without the `gui` extra.
+- `ui.listctrl.VListCtrl.OnGetItem*`: parameters named as in wx (`item`,
+  `column`).
 - `buildimglib` is `img.embed`: one module head, bitmap bundles (`bundle`,
   `bundles`, `size`), parse filter renamed to `SourceNameScanner`.
 - `pkginfo.Version` and `InvalidVersion` come from `packaging` (new dependency):
@@ -107,6 +111,20 @@ this file.
 - `cfgfile.getwritabledir` accepted a file as writable dir.
 - `ui.pathdialog.pathctrl`: relative paths showed as absolute ones below `/`.
 - `ui.copydialog` failed to move files to another file system or share.
+- `echo.iecho(flush=True)` raised an `AttributeError`.
+- `vcard.Vcard.get_address_str` failed for addresses read from files; it
+  joins their non-empty parts with spaces.
+- `img.embed.SourceNameScanner` failed on bytes names with an exclusion.
+- `packer.ZipFile.zip` swallowed file errors and raised `UnboundLocalError`.
+- `ospath.trimname` raised `UnboundLocalError` for an invalid side; now
+  `ValueError`.
+- `ui.popupbox.ListBox`: closing the modal box failed; `get_string_selection`
+  failed before any selection.
+- `ui.dim.load_dim(fit_if_not_exist=True)` failed for an `aui.AuiManager`.
+- `ui.listctrl.VListCtrl.OnGetItemImage` returned `None` instead of `-1`
+  without state images.
+- `ui.scrollmsgdialog` STC view: the font missed the default style; no more
+  deprecated `GetStyleBitsNeeded`.
 
 ### Removed
 - `cfgparse` (use `cfgtoml`).

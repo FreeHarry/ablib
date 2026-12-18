@@ -173,6 +173,13 @@ def test_iecho(capsys: pytest.CaptureFixture[str]) -> None:
     assert capsys.readouterr().out == "b\n"
 
 
+def test_iecho_flush() -> None:
+    raw = io.BytesIO()
+    stream = io.TextIOWrapper(raw, encoding="utf-8")
+    echo.iecho("a", file=stream, flush=True)
+    assert raw.getvalue() == b"a\n"
+
+
 class ManualScheduler(echo.EchoingScheduler):
     """Run the loop in the test thread, not at initialization."""
 

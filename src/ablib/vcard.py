@@ -259,8 +259,15 @@ class Vcard:
 
     def get_address_str(self, sep: str = ", ") -> str:
         """Returns a string of all addresses."""
-        # Bug: addresses read from files are lists, which join can't join
-        return self.__join_values(self.address, sep)  # ty: ignore[invalid-argument-type]
+        # Addresses read from files are lists of parts
+        texts = {
+            key: [
+                adr if isinstance(adr, str) else " ".join(filter(None, adr))
+                for adr in values
+            ]
+            for key, values in self.address.items()
+        }
+        return self.__join_values(texts, sep)
 
     def get_phone(self) -> dict[TypeKey, list[str]]:
         """Returns a dict of phone numbers."""

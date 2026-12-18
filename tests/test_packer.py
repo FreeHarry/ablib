@@ -123,6 +123,14 @@ def test_zip_invalid_file_time(
     assert excinfo.value.filename == source
 
 
+def test_zip_missing_file(tmp_path: Path) -> None:
+    with (
+        packer.ZipFile(tmp_path / "a.zip", "w") as fzip,
+        pytest.raises(FileNotFoundError),
+    ):
+        fzip.zip(tmp_path / "missing.txt")
+
+
 def test_io_agent(tmp_path: Path) -> None:
     path = tmp_path / "agent.txt"
     sizes = []

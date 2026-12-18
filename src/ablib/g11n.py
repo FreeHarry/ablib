@@ -1,4 +1,12 @@
-"""Prepackaged globalisation: simple i18n and l10n support."""
+"""Set up an application's user interface language.
+
+Apps call it once at start: :class:`Translation` reads the chosen language
+from a language file, installs the gettext translation (``_`` and friends) and
+sets the matching Python locale; GUI apps then create the ``wx.Locale``.
+
+wx is imported only by the functions that need it, so CLI tools can use the
+translation helpers without the ``gui`` extra.
+"""
 
 import contextlib
 import gettext
@@ -6,10 +14,12 @@ import locale
 import logging
 from collections.abc import Iterable, Sequence
 from pathlib import Path
-
-import wx
+from typing import TYPE_CHECKING
 
 from ablib.etc import StrPath
+
+if TYPE_CHECKING:
+    import wx
 
 logger = logging.getLogger(__name__)
 
@@ -32,11 +42,11 @@ for name in [
 
 
 def init_locale(lang: int | str = "", category: int = locale.LC_ALL) -> bool:
-    """Initialize the locale; return True if the language's locale was set.
+    """Set the Python locale for a language; return True on success.
 
-    The locale follows the given arguments. If the corresponding locale name
-    cannot be set, the function tries to set a similar locale for the given
-    language.
+    Used to format numbers and dates in the UI language. wx's language
+    database maps the language to locale names; if the exact name cannot be
+    set, a similar one for the language is tried. Needs wx.
     """
     langinfo = get_wx_language_info(lang)
     if langinfo is not None:
@@ -79,10 +89,11 @@ def init_translation(
     languages: str | Sequence[str] | None = None,
     fallback: bool = True,
 ) -> bool:
-    """Initialise the translation; return True if the language is found.
+    """Install the gettext translation; return True if the language is found.
 
-    It installs the functions `_(), ngettext(), pgettext(), npgettext()` into
-    the builtin namespace.
+    Used to translate the app's texts: installs ``_()``, ``ngettext()``,
+    ``pgettext()`` and ``npgettext()`` into the builtin namespace. Needs no
+    wx.
     """
     if isinstance(languages, str):
         languages = [languages]
@@ -96,9 +107,10 @@ def init_translation(
 def get_languages_from_file(
     path: StrPath, default: Sequence[str] = (), sep: str = ";"
 ) -> list[str]:
-    """Return the list of languages read from a language file.
+    """Return the languages stored in a language file.
 
-    The list is extended at least by the given default languages.
+    Used to read the user's language choice; the list is extended at least
+    by the given default languages. Needs no wx.
     """
     try:
         text = Path(path).read_text(encoding="utf-8")
@@ -113,13 +125,19 @@ def get_languages_from_file(
 def set_languages_to_file(
     path: StrPath, languages: Iterable[str], sep: str = ";"
 ) -> None:
-    """Write a list of languages to a specific language file."""
+    """Store the user's language choice in a language file; needs no wx."""
     with contextlib.suppress(OSError):
         Path(path).write_text(sep.join(languages), encoding="utf-8")
 
 
-def get_wx_language_info(lang: int | str) -> wx.LanguageInfo:
-    """Return a `wx.Locale.GetLanguageInfo` object."""
+def get_wx_language_info(lang: int | str) -> "wx.LanguageInfo":
+    """Return wx's language info for a language id or name; needs wx.
+
+    Used for the locale names and the English language name; ``None`` for an
+    unknown language.
+    """
+    import wx  # noqa: PLC0415 - wx only for the functions that need it
+
     if isinstance(lang, int):
         return wx.Locale.GetLanguageInfo(lang)
     else:
@@ -133,7 +151,7 @@ class Translation:
     def __init__(
         self, langfile: StrPath, localedir: StrPath | None, domain: str
     ) -> None:
-        """Set the translation object.
+        """Manage an app's UI language from start to a user's switch.
 
         :param langfile: Path to the language config file.
         :param localedir: Directory of the locale folder.
@@ -147,14 +165,11 @@ class Translation:
         self._language: str | None = None
 
     def init_translation(self) -> None:
-        """Initialize internationalization and localization.
+        """Set the translation and the locale of the stored language; needs wx.
 
-        If setting internationalization (translation) failed, the gettext
-        fallback mechanism is used inside. If it also failed and no translation
-        is provided, the default language is set as locale (either from this
-        class or if failed again, from system). This allows to set the
-        translation according to the given language if necassary, even though
-        the locale couldn't got set in the same way.
+        Called once at the app's start. If the translation is missing, the
+        gettext fallback is used and the locale falls back to the default
+        language, so texts and formats stay consistent.
         """
         language = self.read_language()
         is_succeeded = [
@@ -166,21 +181,29 @@ class Translation:
             init_locale(language)
         self._language = language
 
-    def init_wx_locale(self) -> wx.Locale:
-        """Initialize the ``wx.Locale`` object and return it."""
+    def init_wx_locale(self) -> "wx.Locale":
+        """Create the ``wx.Locale`` for wx's own texts; needs wx.
+
+        GUI apps call it after creating the ``wx.App`` and keep the object.
+        """
+        import wx  # noqa: PLC0415 - wx only for the functions that need it
+
         wx_locale = wx.Locale(self.wx_language_info.Language)
         return wx_locale
 
     def read_language(self) -> str:
-        """Read language from specific config file and return it."""
+        """Read the stored language from the language file."""
         return get_languages_from_file(self.langfile, [self._default])[0]
 
     def write_language(self, language: str) -> None:
-        """Write language to specific config file."""
+        """Store the language in the language file."""
         set_languages_to_file(self.langfile, [language])
 
     def set_language(self, language: str, write_to_file: bool = False) -> None:
-        """Set the given language and write it optionally to the config file."""
+        """Set the UI language, e.g. after a user's switch; optionally store it.
+
+        The new language takes effect at the next start.
+        """
         self._language = language
         if write_to_file:
             self.write_language(language)
@@ -196,13 +219,13 @@ class Translation:
 
     @property
     def language_name(self) -> str:
-        """Returns the english name of the language."""
+        """Return the English name of the language, e.g. for menus; needs wx."""
         langinfo = get_wx_language_info(self.language)
         if langinfo is None:
             return self.language
         return langinfo.Description
 
     @property
-    def wx_language_info(self) -> wx.LanguageInfo:
-        """Return language as a `wx.Locale.GetLanguageInfo` object."""
+    def wx_language_info(self) -> "wx.LanguageInfo":
+        """Return wx's language info of the UI language; needs wx."""
         return get_wx_language_info(self.language)

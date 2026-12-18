@@ -62,6 +62,14 @@ def test_scanner_with_regex_and_last_argument(tmp_path: Path) -> None:
     assert not scanner.is_exclude("x")
 
 
+def test_scanner_excludes_bytes_names(tmp_path: Path) -> None:
+    pyfile = write(
+        tmp_path / "app.py", 'a = bmp(b"skip_me")\nb = bmp(b"keep")\n'
+    )
+    scanner = embed.SourceNameScanner("bmp(", ")", exclude="skip")
+    assert scanner.findall(pyfile) == [b"keep"]
+
+
 def test_scanner_without_end(tmp_path: Path) -> None:
     pyfile = write(tmp_path / "app.py", 'bmp("open"')
     assert embed.SourceNameScanner("bmp(", ")").findall(pyfile) == []

@@ -3,6 +3,8 @@
 import builtins
 import locale
 import struct
+import subprocess
+import sys
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -52,6 +54,16 @@ def localedir(tmp_path: Path) -> Path:
     path.mkdir(parents=True)
     (path / "app.mo").write_bytes(EMPTY_MO)
     return tmp_path / "locale"
+
+
+def test_import_and_translation_need_no_wx(localedir: Path) -> None:
+    code = (
+        "import sys, ablib.g11n as g;"
+        f"g.init_translation('app', {str(localedir)!r}, 'de');"
+        "sys.exit('wx' in sys.modules)"
+    )
+    proc = subprocess.run([sys.executable, "-c", code], check=False)
+    assert proc.returncode == 0
 
 
 def test_categories() -> None:
@@ -160,6 +172,7 @@ def test_translation_names(
     translation: g11n.Translation,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    wx = pytest.importorskip("wx")
     translation.set_language("xx-nonsense")
     assert translation.language_name == "xx-nonsense"
     assert translation.wx_language_info is None
@@ -173,8 +186,8 @@ def test_translation_names(
         def __init__(self, language: int) -> None:
             created.append(language)
 
-        FindLanguageInfo = staticmethod(g11n.wx.Locale.FindLanguageInfo)
+        FindLanguageInfo = staticmethod(wx.Locale.FindLanguageInfo)
 
-    monkeypatch.setattr(g11n.wx, "Locale", FakeLocale)
+    monkeypatch.setattr(wx, "Locale", FakeLocale)
     assert isinstance(translation.init_wx_locale(), FakeLocale)
     assert created == [info.Language]

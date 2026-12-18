@@ -153,6 +153,16 @@ def test_aui_manager(manager: aui.AuiManager) -> None:
     dims.load_dim(manager, upd_aui_perspective=True)
 
 
+def test_aui_manager_fit_if_not_exist(manager: aui.AuiManager) -> None:
+    # The managed frame's sizer is the AuiManager's own layout
+    frame = manager.GetManagedWindow()
+    assert frame.GetMinSize() == wx.DefaultSize
+    dims = dim.Dimension()
+    dims.load_dim(manager, fit_if_not_exist=True)
+    assert frame.GetMinSize() != wx.DefaultSize
+    assert not dims.has_dim(manager)
+
+
 def test_remove(frame: wx.Frame, splitter: wx.SplitterWindow) -> None:
     dims = dim.Dimension()
     dims.save_dim(frame)
