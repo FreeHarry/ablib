@@ -4,14 +4,17 @@ import contextlib
 import gettext
 import locale
 import logging
+from collections.abc import Iterable, Sequence
 from pathlib import Path
 
 import wx
 
+from ablib.etc import StrPath
+
 logger = logging.getLogger(__name__)
 
 # Map locale category ids to its descriptive name.
-CATEGORIES = {}
+CATEGORIES: dict[int, str] = {}
 for name in [
     "LC_ALL",
     "LC_COLLATE",
@@ -28,7 +31,7 @@ for name in [
 # ============================================================================ #
 
 
-def init_locale(lang="", category=locale.LC_ALL):
+def init_locale(lang: int | str = "", category: int = locale.LC_ALL) -> bool:
     """Initialize the locale; return True if the language's locale was set.
 
     The locale follows the given arguments. If the corresponding locale name
@@ -70,7 +73,12 @@ def init_locale(lang="", category=locale.LC_ALL):
     return False
 
 
-def init_translation(domain, localedir=None, languages=None, fallback=True):
+def init_translation(
+    domain: str,
+    localedir: StrPath | None = None,
+    languages: str | Sequence[str] | None = None,
+    fallback: bool = True,
+) -> bool:
     """Initialise the translation; return True if the language is found.
 
     It installs the functions `_(), ngettext(), pgettext(), npgettext()` into
@@ -85,7 +93,9 @@ def init_translation(domain, localedir=None, languages=None, fallback=True):
     return isinstance(translation, gettext.GNUTranslations)
 
 
-def get_languages_from_file(path, default=(), sep=";"):
+def get_languages_from_file(
+    path: StrPath, default: Sequence[str] = (), sep: str = ";"
+) -> list[str]:
     """Return the list of languages read from a language file.
 
     The list is extended at least by the given default languages.
@@ -100,13 +110,15 @@ def get_languages_from_file(path, default=(), sep=";"):
     return languages
 
 
-def set_languages_to_file(path, languages, sep=";"):
+def set_languages_to_file(
+    path: StrPath, languages: Iterable[str], sep: str = ";"
+) -> None:
     """Write a list of languages to a specific language file"""
     with contextlib.suppress(OSError):
         Path(path).write_text(sep.join(languages), encoding="utf-8")
 
 
-def get_wx_language_info(lang):
+def get_wx_language_info(lang: int | str) -> wx.LanguageInfo:
     """Return a `wx.Locale.GetLanguageInfo` object"""
     if isinstance(lang, int):
         return wx.Locale.GetLanguageInfo(lang)
@@ -118,7 +130,9 @@ def get_wx_language_info(lang):
 
 
 class Translation:
-    def __init__(self, langfile, localedir, domain):
+    def __init__(
+        self, langfile: StrPath, localedir: StrPath | None, domain: str
+    ) -> None:
         """Set the translation object.
 
         :param langfile: Path to the language config file.
@@ -130,9 +144,9 @@ class Translation:
         self.domain = domain
 
         self._default = "en"  # the language in the source code
-        self._language = None
+        self._language: str | None = None
 
-    def init_translation(self):
+    def init_translation(self) -> None:
         """Initialize internationalization and localization.
 
         If setting internationalization (translation) failed, the gettext
@@ -152,20 +166,20 @@ class Translation:
             init_locale(language)
         self._language = language
 
-    def init_wx_locale(self):
+    def init_wx_locale(self) -> wx.Locale:
         """Initialize the ``wx.Locale`` object and return it."""
         wx_locale = wx.Locale(self.wx_language_info.Language)
         return wx_locale
 
-    def read_language(self):
+    def read_language(self) -> str:
         """Read language from specific config file and return it"""
         return get_languages_from_file(self.langfile, [self._default])[0]
 
-    def write_language(self, language):
+    def write_language(self, language: str) -> None:
         """Write language to specific config file"""
         set_languages_to_file(self.langfile, [language])
 
-    def set_language(self, language, write_to_file=False):
+    def set_language(self, language: str, write_to_file: bool = False) -> None:
         """Set the given language and write it optionally to the config file"""
         self._language = language
         if write_to_file:
@@ -174,14 +188,14 @@ class Translation:
     # ========== #
 
     @property
-    def language(self):
+    def language(self) -> str:
         """Return the user interface language"""
         if self._language is None:
             raise ValueError("Not yet initialized language found.")
         return self._language
 
     @property
-    def language_name(self):
+    def language_name(self) -> str:
         """Returns the english name of the language"""
         langinfo = get_wx_language_info(self.language)
         if langinfo is None:
@@ -189,6 +203,6 @@ class Translation:
         return langinfo.Description
 
     @property
-    def wx_language_info(self):
+    def wx_language_info(self) -> wx.LanguageInfo:
         """Return language as a `wx.Locale.GetLanguageInfo` object"""
         return get_wx_language_info(self.language)

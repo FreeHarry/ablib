@@ -6,14 +6,19 @@ import os
 import time
 import zipfile
 import zlib
+from collections.abc import Callable, Iterator
 from pathlib import Path
+from typing import IO, Any, Literal, Self, cast
 
-from ablib.etc import ProcessBreak
+from ablib.etc import ProcessBreak, StrPath
 
 # Specific filename forming. We import it for offering it inside this module.
 from ablib.ospath import fnform  # noqa: F401
 
 IS_WINNT = os.name == "nt"
+
+# Called with the number of bytes read or written
+type Callback = Callable[[int], object]
 
 
 # ============================================================================ #
@@ -26,32 +31,41 @@ class IOAgent:
     being the path.
     """
 
-    def __init__(self, callback, path, *args, **kwargs):
+    def __init__(
+        self,
+        callback: Callback | None,
+        path: StrPath,
+        mode: str = "r",
+        buffering: int = -1,
+        encoding: str | None = None,
+        errors: str | None = None,
+        newline: str | None = None,
+    ) -> None:
         self.__callback = callback
         self.__path = Path(path)
-        self.__args = args
-        self.__kwargs = kwargs
+        self.__args = (mode, buffering, encoding, errors, newline)
 
-    def __enter__(self):
-        self.__file_obj = self.__path.open(*self.__args, **self.__kwargs)
+    def __enter__(self) -> Self:
+        self.__file_obj: IO[Any] = self.__path.open(*self.__args)
         return self
 
-    def __exit__(self, *args):
+    def __exit__(self, *args: object) -> None:
         self.__file_obj.close()
 
-    def __getattr__(self, attr):
+    # Proxies any attribute of the open file, like IO[Any] does
+    def __getattr__(self, attr: str) -> Any:  # noqa: ANN401
         return getattr(self.__file_obj, attr)
 
-    def __iter__(self):
+    def __iter__(self) -> Iterator[Any]:
         return iter(self.__file_obj)
 
-    def write(self, data):
+    def write(self, data: bytes | str) -> None:
         if data:
             self.__file_obj.write(data)
             if self.__callback:
                 self.__callback(len(data))
 
-    def read(self, size=-1):
+    def read(self, size: int = -1) -> bytes | str:
         data = self.__file_obj.read(size)
         if self.__callback:
             self.__callback(len(data))
@@ -68,7 +82,13 @@ class ZipFile(zipfile.ZipFile):
     function.
     """
 
-    def __init__(self, file, mode="r", compr_level=7, allow_zip64=True):
+    def __init__(
+        self,
+        file: StrPath | IO[bytes],
+        mode: Literal["r", "w", "x", "a"] = "r",
+        compr_level: int = 7,
+        allow_zip64: bool = True,
+    ) -> None:
         """Open the zip file.
 
         :param file: Same as in module zipfile.
@@ -79,12 +99,13 @@ class ZipFile(zipfile.ZipFile):
         compr_method = self.__set_compression_level(compr_level)
         super().__init__(file, mode, compr_method, allow_zip64)
 
-    def __set_compression_level(self, level):
+    def __set_compression_level(self, level: int) -> int:
         """Set the level for zip compression.
 
         :param level: Compression level 0-9; 0 is low, 9 is high.
         """
-        zlib.Z_DEFAULT_COMPRESSION = level
+        # zipfile reads this constant when it compresses; it isn't Final
+        zlib.Z_DEFAULT_COMPRESSION = level  # ty: ignore[invalid-assignment]
         if level > 0 and level < 10:
             return zipfile.ZIP_DEFLATED
         elif level == 0:
@@ -94,14 +115,16 @@ class ZipFile(zipfile.ZipFile):
 
     # ========== #
 
-    def get_archive_comment(self, encoding="utf-8"):
+    def get_archive_comment(self, encoding: str = "utf-8") -> str:
         """Return the comment of the zip archive.
 
         :param encoding: Default is utf-8.
         """
         return self.comment.decode(encoding)
 
-    def set_archive_comment(self, comment, encoding="utf-8"):
+    def set_archive_comment(
+        self, comment: str, encoding: str = "utf-8"
+    ) -> None:
         """Set the comment of the zip archive.
 
         :param comment: Comment to set.
@@ -111,11 +134,11 @@ class ZipFile(zipfile.ZipFile):
 
     def zip(
         self,
-        filename,
-        arcmember=None,
-        callback=None,
-        store_winnt_file_attrs=False,
-    ):
+        filename: StrPath,
+        arcmember: str | zipfile.ZipInfo | None = None,
+        callback: Callback | None = None,
+        store_winnt_file_attrs: bool = False,
+    ) -> bool | None:
         """Put the bytes from a file into the archive.
 
         :param filename: File or dir name.
@@ -155,7 +178,8 @@ class ZipFile(zipfile.ZipFile):
                 IOAgent(callback, filename, "rb") as f,
             ):
                 while True:
-                    buf = f.read(64 * 1024)
+                    # Opened binary
+                    buf = cast("bytes", f.read(64 * 1024))
                     if not buf:
                         break
                     zwf.write(buf)
@@ -164,8 +188,13 @@ class ZipFile(zipfile.ZipFile):
         return True
 
     def unzip(
-        self, arcmember, filename, callback=None, pwd=None, restore_mdate=False
-    ):
+        self,
+        arcmember: str | zipfile.ZipInfo,
+        filename: StrPath,
+        callback: Callback | None = None,
+        pwd: bytes | None = None,
+        restore_mdate: bool = False,
+    ) -> bool | None:
         """Extract the archive member.
 
         :param arcmember: Name or zinfo object.
@@ -182,23 +211,23 @@ class ZipFile(zipfile.ZipFile):
         else:
             zinfo = self.getinfo(arcmember)
 
-        filename = Path(filename)
+        path = Path(filename)
         # If filename is a directory, create it and return
         if zinfo.is_dir():
-            filename.mkdir(parents=True, exist_ok=True)
+            path.mkdir(parents=True, exist_ok=True)
             return True
 
         # Create necessary directory tree for file writing
-        filename.parent.mkdir(parents=True, exist_ok=True)
+        path.parent.mkdir(parents=True, exist_ok=True)
 
         # Remove an existing file before rewriting
-        filename.unlink(missing_ok=True)
+        path.unlink(missing_ok=True)
 
         # Write data from zipfile to filesystem
         try:
             with (
                 self.open(zinfo, mode="r", pwd=pwd) as zef,
-                IOAgent(callback, filename, "wb") as f,
+                IOAgent(callback, path, "wb") as f,
             ):
                 while True:
                     buf = zef.read(64 * 1024)
@@ -207,11 +236,11 @@ class ZipFile(zipfile.ZipFile):
                     f.write(buf)
         except ProcessBreak:
             with contextlib.suppress(Exception):
-                filename.unlink()
+                path.unlink()
             return
 
         # Restore the original file date
         if restore_mdate:
             mtime = time.mktime((*zinfo.date_time, -1, -1, -1))
-            os.utime(filename, (time.time(), mtime))
+            os.utime(path, (time.time(), mtime))
         return True

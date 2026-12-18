@@ -6,20 +6,24 @@ import builtins
 import configparser
 import datetime
 import hashlib
+import os
 import re
 import string
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from pathlib import Path
-from typing import Any
+from typing import Any, cast, overload
 
 CFGFILE_ENCODING = "utf-8"
 WIN_ENCODING = "cp1252"
 
+# Path arguments: a string or any path-like object
+type StrPath = str | os.PathLike[str]
+
 # ============================================================================ #
 
 
-def _(s):
+def _(s: str) -> str:
     """Translate the string with the gettext service installed at call time.
 
     It uses an installed translation service even if a module is loaded
@@ -31,7 +35,7 @@ def _(s):
 # ============================================================================ #
 
 
-def timeit_decorator(func):
+def timeit_decorator[**P, R](func: Callable[P, R]) -> Callable[P, R]:
     """This decorator provides a simple way to time a function.
 
     You can use it like ...::
@@ -41,7 +45,7 @@ def timeit_decorator(func):
             [...]
     """
 
-    def wrapper(*args, **kwargs):
+    def wrapper(*args: P.args, **kwargs: P.kwargs) -> R:
         start = time.perf_counter()
         result = func(*args, **kwargs)
         runtime = time.perf_counter() - start
@@ -58,7 +62,9 @@ def timeit_decorator(func):
 # arguments are passed at all.
 
 
-def rfunc(function, *args, **kwargs):
+def rfunc[R](
+    function: Callable[..., R], *args: object, **kwargs: object
+) -> Callable[..., R]:
     """Bind ``args`` on the right of the calling arguments.
 
     The call is ``function(*call_args, *args, **kwargs | call_kwargs)``;
@@ -67,7 +73,7 @@ def rfunc(function, *args, **kwargs):
         self.Bind(wx.EVT_MENU, rfunc(self.on_open, 3), item)  # on_open(evt, 3)
     """
 
-    def execute(*rest, **kwrest):
+    def execute(*rest: object, **kwrest: object) -> R:
         combi = dict(kwargs)
         combi.update(kwrest)
         return function(*rest + args, **combi)
@@ -75,7 +81,9 @@ def rfunc(function, *args, **kwargs):
     return execute
 
 
-def lfunc(function, *args, **kwargs):
+def lfunc[R](
+    function: Callable[..., R], *args: object, **kwargs: object
+) -> Callable[..., R]:
     """Bind ``args`` on the left of the calling arguments.
 
     The call is ``function(*args, *call_args, **kwargs | call_kwargs)``;
@@ -84,7 +92,7 @@ def lfunc(function, *args, **kwargs):
         self.Bind(wx.EVT_MENU, lfunc(self.on_open, 3), item)  # on_open(3, evt)
     """
 
-    def execute(*rest, **kwrest):
+    def execute(*rest: object, **kwrest: object) -> R:
         combi = dict(kwargs)
         combi.update(kwrest)
         return function(*args + rest, **combi)
@@ -92,7 +100,9 @@ def lfunc(function, *args, **kwargs):
     return execute
 
 
-def ffunc(function, *args, **kwargs):
+def ffunc[R](
+    function: Callable[..., R], *args: object, **kwargs: object
+) -> Callable[..., R]:
     """Freeze the call to ``function(*args, **kwargs)``.
 
     Calling arguments are ignored. E.g. a wx handler without event::
@@ -100,7 +110,7 @@ def ffunc(function, *args, **kwargs):
         self.Bind(wx.EVT_MENU, ffunc(self.on_open, 3), item)  # on_open(3)
     """
 
-    def execute(*rest, **kwrest):
+    def execute(*rest: object, **kwrest: object) -> R:
         return function(*args, **kwargs)
 
     return execute
@@ -116,7 +126,9 @@ class ProcessBreak(Exception):
 # ============================================================================ #
 
 
-def insert_hash(s, index="", form="_{h}", inp=None):
+def insert_hash(
+    s: str, index: int | str = "", form: str = "_{h}", inp: str | None = None
+) -> str:
     """Return the string combined with an md5 hash of itself or of ``inp``.
 
     :param s: String.
@@ -134,7 +146,11 @@ def insert_hash(s, index="", form="_{h}", inp=None):
     return s[:index] + form.format(h=hashvalue) + s[index:]
 
 
-def bracespan(s, braces="()", checker=(lambda pos: True)):
+def bracespan(
+    s: str,
+    braces: str = "()",
+    checker: Callable[[int], bool] = (lambda pos: True),
+) -> tuple[int, int]:
     """Return the first span (start, end) inside braces.
 
     :param s: String.
@@ -158,7 +174,9 @@ def bracespan(s, braces="()", checker=(lambda pos: True)):
     return 0, 0
 
 
-def splitcsv(s, delmiter=";", quotechar='"', fillchars=" "):
+def splitcsv(
+    s: str, delmiter: str = ";", quotechar: str = '"', fillchars: str = " "
+) -> list[str]:
     """Split a line in csv format and return a list of values.
 
     :param s: Line string.
@@ -181,7 +199,7 @@ def splitcsv(s, delmiter=";", quotechar='"', fillchars=" "):
     return values
 
 
-def save_eval(expr_str, is_raw=False):
+def save_eval(expr_str: str, is_raw: bool = False) -> object:
     """Safely evaluate a Python literal or container display string.
 
     If ``is_raw`` is False, the string is cast as a raw string first. It uses
@@ -192,7 +210,7 @@ def save_eval(expr_str, is_raw=False):
     return ast.literal_eval(expr_str)
 
 
-def getweekdays(y, w):
+def getweekdays(y: int, w: int) -> list[time.struct_time]:
     """Return a list of time tuples, one for each day of the week.
 
     :param y: Year.
@@ -208,7 +226,11 @@ def getweekdays(y, w):
     return weekdays
 
 
-def dec2lat(number):
+@overload
+def dec2lat(number: int) -> str: ...
+@overload
+def dec2lat(number: str) -> int | str: ...
+def dec2lat(number: int | str) -> int | str:
     """Convert between Roman numeral strings and decimal numbers.
 
     A number is converted to a Roman numeral string, a string to a number.
@@ -281,11 +303,11 @@ def dec2lat(number):
 
 
 def encode_number(
-    number,
-    basetable=string.ascii_lowercase,
-    length=None,
-    negative_number_sign="-",
-):
+    number: int,
+    basetable: str = string.ascii_lowercase,
+    length: int | None = None,
+    negative_number_sign: str = "-",
+) -> str:
     """Encode ``number`` in ``basetable``, padded to ``length``."""
     if negative_number_sign in basetable:
         raise ValueError("negative number sign may not be in basetable")
@@ -301,8 +323,10 @@ def encode_number(
 
 
 def decode_number(
-    codestr, basetable=string.ascii_lowercase, negative_number_sign="-"
-):
+    codestr: str,
+    basetable: str = string.ascii_lowercase,
+    negative_number_sign: str = "-",
+) -> int:
     """Decode ``codestr`` in ``basetable`` and return its number."""
     if negative_number_sign in basetable:
         raise ValueError("negative number sign may not be in basetable")
@@ -320,7 +344,7 @@ def decode_number(
     return (op and number) or -number
 
 
-def escape_replstr(replstr):
+def escape_replstr(replstr: str) -> str:
     """Escape the backslashes in a replacement string, keeping \\g groups.
 
     Group definitions like \\g<number> or \\g<name> are preserved; others
@@ -344,7 +368,7 @@ def escape_replstr(replstr):
     return group_tolerant_replstr
 
 
-def read_text_compat(path):
+def read_text_compat(path: StrPath) -> str:
     """Read a text file as utf-8, falling back to the Windows encoding.
 
     The fallback reads files written before with the platform default
@@ -372,30 +396,33 @@ class Comparable:
     # Implemented by the subclass
     _cmpkey: Callable[[], Any]
 
-    def _compare(self, other, method):
+    def _compare(
+        self, other: object, method: Callable[[Any, Any], bool]
+    ) -> bool:
         try:
-            return method(self._cmpkey(), other._cmpkey())
+            # Without _cmpkey on other, the AttributeError below says so
+            return method(self._cmpkey(), cast("Comparable", other)._cmpkey())
         except (AttributeError, TypeError):
             # _cmpkey not implemented, or return different type,
             # so I can't compare with "other".
             return NotImplemented
 
-    def __lt__(self, other):
+    def __lt__(self, other: object) -> bool:
         return self._compare(other, lambda s, o: s < o)
 
-    def __le__(self, other):
+    def __le__(self, other: object) -> bool:
         return self._compare(other, lambda s, o: s <= o)
 
-    def __eq__(self, other):
+    def __eq__(self, other: object) -> bool:
         return self._compare(other, lambda s, o: s == o)
 
-    def __ge__(self, other):
+    def __ge__(self, other: object) -> bool:
         return self._compare(other, lambda s, o: s >= o)
 
-    def __gt__(self, other):
+    def __gt__(self, other: object) -> bool:
         return self._compare(other, lambda s, o: s > o)
 
-    def __ne__(self, other):
+    def __ne__(self, other: object) -> bool:
         return self._compare(other, lambda s, o: s != o)
 
 
@@ -408,7 +435,7 @@ class ArgparseHelpFormatter(argparse.RawTextHelpFormatter):
         flags=re.MULTILINE,
     )
 
-    def format_help(self):
+    def format_help(self) -> str:
         """Format the help like the original, but with uppercase section titles.
 
         A title is defined as the first word in the help text with a
@@ -420,7 +447,7 @@ class ArgparseHelpFormatter(argparse.RawTextHelpFormatter):
         """
         helpmsg = super().format_help()
 
-        def optimize_line(matchobj):
+        def optimize_line(matchobj: re.Match[str]) -> str:
             title = matchobj.group("title")
             info = matchobj.group("info1")
             if title:
@@ -430,6 +457,8 @@ class ArgparseHelpFormatter(argparse.RawTextHelpFormatter):
             elif info:
                 msg = matchobj.group("info2").capitalize()
                 return matchobj.group("info1") + msg
+            # Unreachable: the pattern matches a title or an info line
+            return matchobj[0]
 
         return self._find_line.sub(optimize_line, helpmsg)
 
@@ -457,25 +486,32 @@ class Config:
     Python literals.
     """
 
-    def __init__(self):
-        self.parser = None
-        self.raw = {}
-        self.modified = {}
+    def __init__(self) -> None:
+        self.parser: configparser.ConfigParser | None = None
+        self.raw: dict[str, dict[str, str]] = {}
+        self.modified: dict[str, dict[str, object]] = {}
 
-    def __add(self, section, option, value):
+    def __add(self, section: str, option: str, value: str) -> None:
         self.raw.setdefault(section, {})[option] = value
-        value = save_eval(value) if value else ""
+        evaluated = save_eval(value) if value else ""
 
-        ret = self.convert(section, option, value)
+        ret = self.convert(section, option, evaluated)
         self.modified.setdefault(ret[0], {})[ret[1]] = ret[2]
 
     # ========== #
 
-    def convert(self, section, option, value):
+    def convert(
+        self, section: str, option: str, value: object
+    ) -> tuple[str, str, object]:
         """Return the arguments untouched; override it in a subclass."""
         return section, option, value
 
-    def load(self, filenames, update=False, encoding=CFGFILE_ENCODING):
+    def load(
+        self,
+        filenames: Iterable[StrPath | None],
+        update: bool = False,
+        encoding: str | None = CFGFILE_ENCODING,
+    ) -> list[Exception]:
         """Load the configuration from a list of ``filenames``.
 
         If ``encoding`` is None, the default platform encoding is used. The
@@ -499,18 +535,17 @@ class Config:
             self.modified.clear()
 
         # Ensure unique files, remove duplicates.
-        paths = []
+        paths: list[Path] = []
         for name in filenames:
             if name:
                 path = Path(name).resolve()
                 if path not in paths:
                     paths.append(path)
-        filenames = paths
 
         # Read the file(s)
-        errors = []
+        errors: list[Exception] = []
         self.parser.optionxform = lambda optionstr: optionstr
-        for fname in filenames:
+        for fname in paths:
             try:
                 self.parser.read(fname, encoding=encoding)
             except Exception as err:

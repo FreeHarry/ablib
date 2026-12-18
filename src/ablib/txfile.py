@@ -2,6 +2,7 @@
 
 import ast
 import atexit
+import configparser
 import contextlib
 import copy
 import os
@@ -11,8 +12,9 @@ import shutil
 import tempfile
 import time
 import urllib.parse
+from collections.abc import Callable, Iterable, Iterator
 from pathlib import Path
-from typing import Any
+from typing import IO, Any, cast
 
 from ablib.ospath import StrPath
 
@@ -22,7 +24,7 @@ from ablib.ospath import StrPath
 # You can additional define a list of strings, that act as a subpath. Then the
 # end of the complete variable-path will be check to this subpath for excluding.
 # {excluding variable: None or excluding subpath, ...}
-EXCLUDE = [
+EXCLUDE: list[tuple[str, list[str] | None]] = [
     ("/", None),
     ("Layer", None),
     ("Comment", None),
@@ -30,6 +32,15 @@ EXCLUDE = [
     ("Tool", ["Toolmagazine"]),
     ("Tool", ["Tooltable"]),
 ]
+
+# Tree path of an object: the names from the root
+type TreePath = tuple[str, ...]
+
+# Data line of an object: (key, value)
+type DataLine = tuple[str, str]
+
+# Called with the number of lines or characters processed
+type ProgressFunc = Callable[[int], object]
 
 # Key names that presents a bundled object
 BUNDLE = ["ToolSet"]
@@ -73,7 +84,7 @@ if USE_CACHE:
     _db = shelve.open(_db_name, "n", protocol=-1)  # noqa: S301, SIM115
     _id = [0]
 
-    def close_db():
+    def close_db() -> None:
         _db.close()
 
     atexit.register(close_db)
@@ -83,14 +94,16 @@ if USE_CACHE:
 # Helper functions
 
 
-def get_line_format(indent=KEY_LENGTH):
+def get_line_format(indent: int | None = KEY_LENGTH) -> str:
     """Returns a line formatter for key/value pairs with specific indentation"""
     if indent is None:
         indent = KEY_LENGTH
     return "".join(["{:", str(indent), "s}: {}", LINEEND])
 
 
-def update_header(headerlines, remove_tool_db_info=False):
+def update_header(
+    headerlines: Iterable[str], remove_tool_db_info: bool = False
+) -> list[str]:
     """Update the date and time in given header lines, if possible.
 
     :param remove_tool_db_info: Drop the keys that define the tool db shipped
@@ -113,7 +126,9 @@ def update_header(headerlines, remove_tool_db_info=False):
     return newlines
 
 
-def get_part_start(obj, lform=None, multi_comment=False):
+def get_part_start(
+    obj: "BaseData", lform: str | None = None, multi_comment: bool = False
+) -> str:
     """Return the formatted starting lines of an object, with line ends.
 
     :param obj: Part or folder object.
@@ -144,7 +159,11 @@ def get_part_start(obj, lform=None, multi_comment=False):
     return buf
 
 
-def get_part_end(obj_or_name, close_part_typ, lform=None):
+def get_part_end(
+    obj_or_name: "BaseData | str",
+    close_part_typ: int | None,
+    lform: str | None = None,
+) -> str:
     """Return the formatted ending lines of an object, with line ends.
 
     :param obj_or_name: Object or name string.
@@ -166,7 +185,7 @@ def get_part_end(obj_or_name, close_part_typ, lform=None):
         return lform.format("End", f"'{name}'")
 
 
-def unquote_url_id(s, encoding=ENCODING):
+def unquote_url_id(s: str, encoding: str = ENCODING) -> str:
     """Replace "%xx" escapes by their single-character equivalent.
 
     :param encoding: Encoding of the quoted string; cp1252 for txf files.
@@ -174,7 +193,7 @@ def unquote_url_id(s, encoding=ENCODING):
     return urllib.parse.unquote(s, encoding=encoding)
 
 
-def quote_url_id(s, encoding=ENCODING):
+def quote_url_id(s: str, encoding: str = ENCODING) -> str:
     """Replace special characters in a string using the "%xx" escape.
 
     :param encoding: Encoding of the quoted string; cp1252 for txf files.
@@ -189,7 +208,7 @@ def quote_url_id(s, encoding=ENCODING):
 class TxfSectionError(Exception):
     """Raised if a txfreader section can't closed"""
 
-    def __init__(self, key, lineno, start, end):
+    def __init__(self, key: str, lineno: int, start: str, end: str) -> None:
         super().__init__(
             f"Incongruent section: can not close '{key}' "
             f"at line {lineno}:  '{start.rstrip()}' !=  '{end.rstrip()}'"
@@ -199,21 +218,21 @@ class TxfSectionError(Exception):
 class TxfLineFormatError(Exception):
     """Raised if txf line format is invalid"""
 
-    def __init__(self, lineno, line):
+    def __init__(self, lineno: int, line: str) -> None:
         super().__init__(f"Invalid format at line {lineno}: '{line.rstrip()}'")
 
 
 class ReplaceDataError(Exception):
     """Raised if txf line format is invalid"""
 
-    def __init__(self, lineno, line):
+    def __init__(self, lineno: int, line: str) -> None:
         super().__init__(f"Invalid format at line {lineno}: '{line.rstrip()}'")
 
 
 class MissingVersionError(Exception):
     """Raised if txf file has no version information"""
 
-    def __init__(self):
+    def __init__(self) -> None:
         super().__init__(
             "Missing version information in the header of the txf file!"
         )
@@ -226,7 +245,7 @@ class ToolDbMissingError(Exception):
 class DifferentClosePartTypes(Exception):
     """Raised if txf file has different closing part types"""
 
-    def __init__(self, lineno, line):
+    def __init__(self, lineno: int, line: str) -> None:
         super().__init__(
             "Different closing part types in txffile at line "
             f"{lineno}: '{line.rstrip()}'"
@@ -236,7 +255,7 @@ class DifferentClosePartTypes(Exception):
 class UpdateChildError(Exception):
     """Raised if a tree object is update with an unequal object typ"""
 
-    def __init__(self, key, objtyp1, objtyp2):
+    def __init__(self, key: str, objtyp1: type, objtyp2: type) -> None:
         super().__init__(
             f"Can not update key '{objtyp1}'. "
             f"Objecttyp '{objtyp2}' unequal '{key}'."
@@ -246,7 +265,7 @@ class UpdateChildError(Exception):
 class RenameChildError(Exception):
     """Raised if a tree object can not renamed"""
 
-    def __init__(self, typ, name):
+    def __init__(self, typ: str, name: str) -> None:
         super().__init__(
             f"Can not rename '{typ}'. Name '{name}' already exists!"
         )
@@ -256,21 +275,24 @@ class RenameChildError(Exception):
 
 
 class BaseData:
-    def __init__(self, typ=None, name=None, desc=""):
+    def __init__(
+        self, typ: str | None = None, name: str | None = None, desc: str = ""
+    ) -> None:
         """Represent the base structure of Part, Folder, Tree, etc.
 
         :param typ: Component type.
         :param name: Component name.
         :param desc: Component description.
         """
-        self.children = {}
+        self.children: dict[str, BaseData] = {}
 
-        self.data = []  # list of tuples like (key, value)
-        self.typ = typ
-        self.name = name
+        self.data: list[DataLine] = []
+        # None only for the root Tree; every child gets a type and name
+        self.typ = cast("str", typ)
+        self.name = cast("str", name)
         self.desc = desc
 
-        self.lformat: Any = None  # set by setlineformat
+        self.lformat = ""  # set by setlineformat
         self.setlineformat(None)
 
         self.sortid = -1  # default sort index
@@ -280,18 +302,20 @@ class BaseData:
 
     # ========== #
 
-    def __bool__(self):
+    def __bool__(self) -> bool:
         return True
 
-    def __iter__(self):
+    def __iter__(self) -> Iterator[tuple[TreePath, "BaseData"]]:
         return self.iterate(True)
 
-    def __len__(self):
+    def __len__(self) -> int:
         return len(list(self.iterate(True)))
 
     # ========== #
 
-    def iterate(self, recursive=False, path=()):
+    def iterate(
+        self, recursive: bool = False, path: TreePath = ()
+    ) -> Iterator[tuple[TreePath, "BaseData"]]:
         """Iterate over the children; yield a (path, child) tuple per element.
 
         :param recursive: Iterate recursively.
@@ -303,17 +327,17 @@ class BaseData:
             if recursive:
                 yield from child.iterate(recursive, childpath)
 
-    def update(self, obj):
+    def update(self, obj: "BaseData") -> None:
         """Update from other instance of this object"""
         self.__dict__.update(obj.__dict__)
 
     # ========== #
 
-    def getdict(self):
+    def getdict(self) -> dict[str, Any]:
         """Return the class dict"""
         return self.__dict__
 
-    def getdata(self):
+    def getdata(self) -> list[DataLine]:
         """Get all data to this object as a list of tuples like (key, value)"""
         if USE_CACHE:
             if str(self.__db_id) not in _db:
@@ -322,7 +346,7 @@ class BaseData:
         else:
             return self.data
 
-    def getdatastr(self):
+    def getdatastr(self) -> str:
         """Get all data as string to this object"""
         s = ""
         if USE_CACHE:
@@ -333,7 +357,7 @@ class BaseData:
                 s += self.lformat.format(key, values)
         return s
 
-    def getwritedatastr(self):
+    def getwritedatastr(self) -> str:
         """Get data to this object as datastream for writing"""
         s = ""
         if USE_CACHE:
@@ -344,7 +368,7 @@ class BaseData:
                 s += self.lformat.format(" " + key, values)
         return s
 
-    def getdatadict(self, lowercase_keys=False):
+    def getdatadict(self, lowercase_keys: bool = False) -> dict[str, str]:
         """Return the vars and values of the data as an ordered dict.
 
         Doubled vars get an ascending id for each new key, like 'var-id'.
@@ -364,7 +388,7 @@ class BaseData:
 
         return datadict
 
-    def appenddata(self, data):
+    def appenddata(self, data: DataLine) -> None:
         """Append a new data line (a tuple like (key, value)"""
         if USE_CACHE:
             currentdata = self.getdata()
@@ -372,49 +396,51 @@ class BaseData:
         else:
             self.data.append(data)
 
-    def appendcomment(self, desc):
+    def appendcomment(self, desc: str) -> None:
         """Append comment to multiline comment"""
         if self.desc:
             self.desc += LINEEND + desc
         else:
             self.desc = desc
 
-    def setdata(self, data):
+    def setdata(self, data: list[DataLine]) -> None:
         """Set complete data to this object"""
         if USE_CACHE:
             _db[str(self.__db_id)] = data
         else:
             self.data = data
 
-    def setlineformat(self, indent):
+    def setlineformat(self, indent: int | None) -> None:
         """Set line format for dataline indentation"""
         self.lformat = get_line_format(indent)
 
-    def setsortid(self, idn):
+    def setsortid(self, idn: int) -> None:
         """Set sort id to object"""
         self.sortid = idn
 
-    def getsortid(self):
+    def getsortid(self) -> int:
         """Returns the sort id of object"""
         return self.sortid
 
     # ========== #
 
-    def haschildren(self):
+    def haschildren(self) -> bool:
         """Returns True if object has children"""
         return bool(self.children)
 
-    def existchild(self, name):
+    def existchild(self, name: str) -> bool:
         """Returns True if name exist as child"""
         keyname = name.lower()
         return keyname in self.children
 
-    def deletechild(self, name):
+    def deletechild(self, name: str) -> "BaseData":
         """Delete child with name"""
         keyname = name.lower()
         return self.children.pop(keyname)
 
-    def setchild(self, name, child, update=True):
+    def setchild(
+        self, name: str, child: "BaseData", update: bool = True
+    ) -> "BaseData":
         """Set a specific child.
 
         :param name: Child name.
@@ -439,14 +465,16 @@ class BaseData:
                 # Set sort id automatically, if default
                 child.setsortid(len(self.children))
             self.children[keyname] = child
-        return self.getchild(keyname)
+        return self.children[keyname]
 
-    def getchild(self, name, default=None):
+    def getchild[T](
+        self, name: str, default: T | None = None
+    ) -> "BaseData | T | None":
         """Get child object to name; if doesn't exist return default"""
         keyname = name.lower()
         return self.children.get(keyname, default)
 
-    def updatechildren(self, child):
+    def updatechildren(self, child: "BaseData") -> None:
         """Update the children from another child object.
 
         Children of a Part or SubPart are never updated.
@@ -455,14 +483,14 @@ class BaseData:
             # Update children only if not part or subpart
             self.children.update(child.children)
 
-    def getchildren(self):
+    def getchildren(self) -> list["BaseData"]:
         """Returns children of object as list"""
         items = self.children.values()
         if SORT_ALPHA:
             return sorted(items, key=lambda x: x.name)
         return sorted(items, key=lambda x: x.getsortid() + 1 or x.name)
 
-    def getchilditems(self):
+    def getchilditems(self) -> list[tuple[str, "BaseData"]]:
         """Returns children items (pair of name and child) of object as list"""
         items = ((c.name, c) for c in self.children.values())
         if SORT_ALPHA:
@@ -471,7 +499,9 @@ class BaseData:
 
 
 class SubPart(BaseData):
-    def __init__(self, typ=None, name=None, desc=""):
+    def __init__(
+        self, typ: str | None = None, name: str | None = None, desc: str = ""
+    ) -> None:
         """Represent a subpart object, e.g. tool components.
 
         :param typ: Component type.
@@ -480,13 +510,15 @@ class SubPart(BaseData):
         """
         super().__init__(typ, name, desc)
 
-    def getsubparts(self):
+    def getsubparts(self) -> list["SubPart"]:
         """Return always an empty list; a SubPart has no subparts itself."""
         return []
 
 
 class Part(BaseData):
-    def __init__(self, typ=None, name=None, desc=""):
+    def __init__(
+        self, typ: str | None = None, name: str | None = None, desc: str = ""
+    ) -> None:
         """Represent a part object, e.g. a tool, holder, set, etc.
 
         :param typ: Component type.
@@ -494,22 +526,22 @@ class Part(BaseData):
         :param desc: Component description.
         """
         super().__init__(typ, name, desc)
-        self.subparts = []
+        self.subparts: list[SubPart] = []
 
-    def addsubpart(self, subpart):
+    def addsubpart(self, subpart: SubPart) -> None:
         """Adds a subpart object to this object"""
         subpart.setsortid(len(self.subparts))  # set sort id automatically
         self.subparts.append(subpart)
 
-    def hassubparts(self):
+    def hassubparts(self) -> bool:
         """Return True if objects has subparts"""
         return bool(self.subparts)
 
-    def getsubparts(self):
+    def getsubparts(self) -> list[SubPart]:
         """Returns all subparts of this object as a list"""
         return sorted(self.subparts, key=lambda x: x.getsortid())
 
-    def appenddata(self, data, subpart=None):
+    def appenddata(self, data: DataLine, subpart: int | None = None) -> None:
         """Append a data line to this object or to a specific subpart.
 
         :param data: Data line; a tuple like (key, value).
@@ -529,13 +561,14 @@ class Part(BaseData):
             else:
                 self.data.append(data)
 
-    def appendcomment(self, desc, subpart=None):
+    def appendcomment(self, desc: str, subpart: int | None = None) -> None:
         """Append a comment to this object or to a specific subpart.
 
         :param desc: Comment string.
         :param subpart: Subpart name; if given and the subpart exists, the
             comment goes to this subpart.
         """
+        dataobj: BaseData
         if self.subparts and subpart is not None:
             dataobj = self.subparts[subpart]
         else:
@@ -548,7 +581,7 @@ class Part(BaseData):
 
 
 class Folder(BaseData):
-    def __init__(self, typ="Folder", name=None):
+    def __init__(self, typ: str = "Folder", name: str | None = None) -> None:
         """Represent a folder object.
 
         :param typ: Component type; normally always 'Folder'.
@@ -558,13 +591,13 @@ class Folder(BaseData):
 
 
 class Tree(BaseData):
-    def __init__(self):
+    def __init__(self) -> None:
         """Represents a tree object, a complete txf structure."""
         super().__init__()
 
     # ========== #
 
-    def __get_new_name(self, path, name):
+    def __get_new_name(self, path: TreePath, name: str) -> TreePath:
         """Return a name not yet existing in the directory.
 
         :param path: Directory path.
@@ -581,7 +614,13 @@ class Tree(BaseData):
                     break
         return newpath
 
-    def __form_name(self, name, datadict, searchdict, pattern):
+    def __form_name(
+        self,
+        name: str,
+        datadict: dict[str, str],
+        searchdict: dict[str, str],
+        pattern: str,
+    ) -> str:
         """Form a new name from the pattern, with variables from datadict.
 
         :param name: Current name of the object.
@@ -592,11 +631,11 @@ class Tree(BaseData):
         if not pattern:
             return name
 
-        def _var_repl(matchobj):
+        def _var_repl(matchobj: re.Match[str]) -> str:
             pattern = matchobj.group(1).strip() + ",,"
             # Split variable and format and searcher part
-            var, form, searcher = [p.strip() for p in pattern.split(",")][:3]
-            searcher = searchdict.get(searcher)
+            var, form, searchname = [p.strip() for p in pattern.split(",")][:3]
+            searcher = searchdict.get(searchname)
 
             # Modify value with searcher
             value = datadict.get(var, "~")
@@ -638,49 +677,58 @@ class Tree(BaseData):
 
     # ========== #
 
-    def set(self, path, obj, update=True):
+    def set(self, path: TreePath, obj: BaseData, update: bool = True) -> None:
         """set data to path"""
-        node = self
+        node: BaseData = self
         if path:
             for dname in path[:-1]:
                 # If dir not exists, set folder
                 node = node.setchild(dname, Folder(), False)
             node.setchild(path[-1], obj, update)
 
-    def get(self, path):
+    def get(self, path: Iterable[str]) -> BaseData | None:
         """get data from path"""
-        node = self
+        node: BaseData | None = self
         for dname in path:
             try:
-                node = node.getchild(dname)
+                # A missing child is None; its getchild ends the search
+                node = node.getchild(dname)  # ty: ignore[missing-union-attribute]
             except AttributeError:
                 break
         return node
 
-    def getcopy(self, path_or_obj):
+    def getcopy(self, path_or_obj: TreePath | BaseData) -> BaseData | None:
         """get a deep data copy from path"""
         if isinstance(path_or_obj, tuple):
             return copy.deepcopy(self.get(path_or_obj))
         else:
             return copy.deepcopy(path_or_obj)
 
-    def pop(self, path):
+    def pop(self, path: TreePath) -> BaseData | None:
         """Deletes a path from data object and return it"""
         if path:
             data = self.get(path[:-1])
-            return data.deletechild(path[-1])
+            # A missing parent raises the AttributeError of None
+            return data.deletechild(path[-1])  # ty: ignore[missing-union-attribute]
+        return None
 
-    def exist(self, path=()):
+    def exist(self, path: Iterable[str] = ()) -> bool:
         """test existence from path"""
         return bool(self.get(path))
 
-    def setnewsortid(self, path):
+    def setnewsortid(self, path: Iterable[str]) -> None:
         """Reset sort id of children in path"""
         data = self.get(path)
-        for i, child in enumerate(data.getchildren()):
+        # A missing path raises the AttributeError of None
+        for i, child in enumerate(data.getchildren()):  # ty: ignore[missing-union-attribute]
             child.setsortid(i)
 
-    def rename_parts(self, configp, path=(), log=False):
+    def rename_parts(
+        self,
+        configp: configparser.ConfigParser,
+        path: TreePath = (),
+        log: bool = False,
+    ) -> None:
         """Rename the underlying Part names inside a specific path.
 
         :param configp: ConfigParser object; see the structure below.
@@ -722,7 +770,8 @@ class Tree(BaseData):
 
                 # Rename old path to new path name
                 newpath = self.__get_new_name(dname, newname)
-                self.set(newpath, self.pop(subpath))
+                # Not None: subpath is an existing child
+                self.set(newpath, cast("BaseData", self.pop(subpath)))
                 if log:
                     print(f"{child.typ}: '{name}' => '{newname}'")
 
@@ -731,7 +780,7 @@ class Tree(BaseData):
 
 
 class TxfFile:
-    def __init__(self, fname: StrPath):
+    def __init__(self, fname: StrPath) -> None:
         """Initialise a reader and writer for a txf file.
 
         :param fname: Name of the txf file.
@@ -741,15 +790,23 @@ class TxfFile:
         # Following attributes are initialized at first self.read() call
         self.lib: Any = None  # instance of class Tree()
         self.header: Any = None  # list of lines (without line ends!)
-        self.typ = None  # txt type string (e.g. Tool, NcSet, NcJob, ...)
-        self.version = None  # txf version string
-        self.sepindent = None  # key/value separator
+        # txt type string (e.g. Tool, NcSet, NcJob, ...)
+        self.typ: str | None = None
+        self.version: str | None = None  # txf version string
+        self.sepindent: int | None = None  # key/value separator
 
-        self.close_part_type = None
+        self.close_part_type: int | None = None
 
     # ========== #
 
-    def __isnewpart(self, key, values, keypath, lineno, line):
+    def __isnewpart(
+        self,
+        key: str,
+        values: str,
+        keypath: list[str],
+        lineno: int,
+        line: str,
+    ) -> bool | None:
         """Returns True if key and values represents the start of an new part"""
         if not key:
             return
@@ -770,7 +827,16 @@ class TxfFile:
             except TxfLineFormatError:
                 return
 
-    def __is_end_obj(self, keypath, sep, key, values, lineno, line, bundle):
+    def __is_end_obj(
+        self,
+        keypath: list[str],
+        sep: str,
+        key: str,
+        values: str,
+        lineno: int,
+        line: str,
+        bundle: str | None,
+    ) -> bool | None:
         """Return True if a line finishes a specific part.
 
         :param keypath: Current key path.
@@ -800,13 +866,13 @@ class TxfFile:
                 self.close_part_type = CLOSE_PART_TYP_T3_5
                 return True
 
-    def __split_line(self, line):
+    def __split_line(self, line: str) -> tuple[str, str, str, str, str]:
         """Split the line into specific parts"""
         orgkey, sep, orgvalues = line.partition(":")
         key, values = orgkey.strip(), orgvalues.strip()
         return key, values, orgkey, sep, orgvalues
 
-    def __extract_value(self, lineno, line):
+    def __extract_value(self, lineno: int, line: str) -> str:
         """Extract the value from the current line.
 
         :param lineno: Line number of the line.
@@ -817,7 +883,9 @@ class TxfFile:
             raise TxfLineFormatError(lineno, line)
         return match.group(1)
 
-    def __extract_value_and_desc(self, lineno, line):
+    def __extract_value_and_desc(
+        self, lineno: int, line: str
+    ) -> tuple[str, str]:
         """Extract the value and description from the current line.
 
         :param lineno: Line number of the line.
@@ -826,11 +894,13 @@ class TxfFile:
         match = FIND_NAME_AND_DESC.search(line)
         if not match:
             raise TxfLineFormatError(lineno, line)
-        return match.group(1, 2)
+        return cast("tuple[str, str]", match.group(1, 2))
 
     # ========== #
 
-    def iterate(self, recursive=False, path=()):
+    def iterate(
+        self, recursive: bool = False, path: TreePath = ()
+    ) -> Iterator[tuple[TreePath, BaseData]]:
         """Iterate over the tree; yield a (path, child) tuple per element.
 
         :param recursive: Iterate recursively.
@@ -838,14 +908,14 @@ class TxfFile:
         """
         return self.lib.get(path).iterate(recursive, path)
 
-    def update(self, obj):
+    def update(self, obj: object) -> None:
         """Update object dict with other object dict"""
         if isinstance(obj, TxfFile):
             fname = self.fname  # save fname
             self.__dict__.update(obj.__dict__)
             self.fname = fname  # set old fname; not reset by update
 
-    def read(self, progressfunc=None):
+    def read(self, progressfunc: ProgressFunc | None = None) -> None:
         """Read the txf file.
 
         :param progressfunc: See :meth:`readfobj`.
@@ -853,7 +923,9 @@ class TxfFile:
         with self.fname.open(encoding=ENCODING) as fobj:
             self.readfobj(fobj, progressfunc)
 
-    def readfobj(self, fobj, progressfunc=None):
+    def readfobj(
+        self, fobj: IO[str], progressfunc: ProgressFunc | None = None
+    ) -> None:
         """Read the txf file object and save all parts in a Tree instance.
 
         :param progressfunc: Function called as ``progressfunc(buffer length)``.
@@ -864,16 +936,16 @@ class TxfFile:
 
         # Variables
         lib = Tree()
-        header = []
+        header: list[str] = []
         sepindent = 0
 
-        folder = None
-        pdata = None
-        path = []
-        keypath = []
+        folder: Folder | None = None
+        pdata: Part | None = None
+        path: list[str] = []
+        keypath: list[str] = []
         pathindent = 0
-        bundle = None
-        initvalues = {}  # {path:initial lines, ...}
+        bundle: str | None = None
+        initvalues: dict[TreePath, str] = {}  # {path:initial lines, ...}
 
         # Create lib
         for lineno, line in enumerate(fobj):
@@ -910,7 +982,8 @@ class TxfFile:
 
                 if len(path) - 1 == pathindent:
                     # Add part object
-                    lib.set(tuple(path), pdata)
+                    # The part line set pdata before its end line
+                    lib.set(tuple(path), cast("Part", pdata))
                     pdata = None
 
                 elif len(path) == pathindent:
@@ -1028,7 +1101,7 @@ class TxfFile:
     def write(
         self,
         fname: StrPath | None = None,
-        progressfunc=None,
+        progressfunc: ProgressFunc | None = None,
         tool_db: StrPath = TOOL_DB_AUTO,
     ) -> Path | None:
         """Write this object to the txf file 'self.fname'.
@@ -1093,7 +1166,7 @@ class TxfFile:
                 self.writefobj(
                     fobj,
                     progressfunc,
-                    remove_tool_db_info=(db_fname and not old_db_fname),
+                    remove_tool_db_info=bool(db_fname and not old_db_fname),
                 )
 
             self.fname.unlink(missing_ok=True)
@@ -1111,13 +1184,18 @@ class TxfFile:
         copy_tool_db(src_db_fname, db_fname)
         return None
 
-    def writefobj(self, fobj, progressfunc=None, remove_tool_db_info=False):
+    def writefobj(
+        self,
+        fobj: IO[str],
+        progressfunc: ProgressFunc | None = None,
+        remove_tool_db_info: bool = False,
+    ) -> None:
         """Write this object to the given file object.
 
         :param progressfunc: Function called as ``progressfunc(increment)``.
         :param remove_tool_db_info: See :func:`update_header`.
         """
-        curdir: tuple = ()
+        curdir: TreePath = ()
 
         # Write head
         self.update_header(remove_tool_db_info)
@@ -1128,10 +1206,11 @@ class TxfFile:
             progressfunc and progressfunc(1)
 
             while curdir != path[: len(curdir)]:
-                # Write folder end
+                # Write folder end; an empty curdir always equals the slice
                 fobj.write(
                     self.get_part_end(
-                        curdir[-1], get_line_format(self.sepindent)
+                        curdir[-1],  # ty: ignore[index-out-of-bounds]
+                        get_line_format(self.sepindent),
                     )
                 )
                 curdir = curdir[:-1]
@@ -1174,21 +1253,21 @@ class TxfFile:
             )
             curdir = curdir[:-1]
 
-    def getheaderstr(self):
+    def getheaderstr(self) -> str:
         """Returns the current header as string."""
         headerstr = LINEEND.join(self.header)
         if not headerstr.endswith(LINEEND):
             headerstr += LINEEND
         return headerstr
 
-    def update_header(self, remove_tool_db_info=False):
+    def update_header(self, remove_tool_db_info: bool = False) -> None:
         """Update the date and time in the current header.
 
         :param remove_tool_db_info: See :func:`update_header`.
         """
         self.header = update_header(self.header, remove_tool_db_info)
 
-    def setheader(self, header):
+    def setheader(self, header: str | list[str]) -> None:
         """Set the current header and detect its type and version.
 
         Accepts a header string or a list of header lines.
@@ -1245,7 +1324,7 @@ class TxfFile:
     def fname(self, value: StrPath) -> None:
         self._fname = Path(value)
 
-    def get_part_start(self, obj, lform=None):
+    def get_part_start(self, obj: BaseData, lform: str | None = None) -> str:
         """Return the formatted starting lines of an object, with line ends.
 
         :param obj: Part or folder object.
@@ -1254,7 +1333,9 @@ class TxfFile:
         multi_comment = self.close_part_type == CLOSE_PART_TYP_T3_5
         return get_part_start(obj, lform, multi_comment)
 
-    def get_part_end(self, obj_or_name, lform=None):
+    def get_part_end(
+        self, obj_or_name: BaseData | str, lform: str | None = None
+    ) -> str:
         """Return the formatted ending lines of an object, with line ends.
 
         :param obj_or_name: Object or name string.
@@ -1266,7 +1347,7 @@ class TxfFile:
 # ============================================================================ #
 
 
-def copy_tool_db(src_name, dst_name):
+def copy_tool_db(src_name: StrPath, dst_name: StrPath) -> None:
     """Copy the tool db (Version >= 2.3) from src to dst"""
     shutil.copy2(src_name, dst_name)
 
@@ -1276,13 +1357,13 @@ def find_tool_db_template() -> Path | None:
 
     It searches the Windows program files; None if there is none.
     """
-    found = set()
+    found: set[Path] = set()
     for var in ("ProgramW6432", "ProgramFiles", "ProgramFiles(x86)"):
         root = os.environ.get(var)
         if root:
             found.update(Path(root).glob(TOOL_DB_SEARCH))
 
-    def version(path):
+    def version(path: Path) -> list[int]:
         tebis_dir = path.parents[1].name
         return [int(n) for n in re.findall(r"\d+", tebis_dir)]
 
@@ -1332,7 +1413,7 @@ def provide_tool_db(
     return None
 
 
-def missing_tool_db_lines(db_fname, hint):
+def missing_tool_db_lines(db_fname: StrPath, hint: str) -> list[str]:
     """Return the warning lines for a tool db not written for lack of template.
 
     :param hint: How to set the template in the app, e.g. "set it in the

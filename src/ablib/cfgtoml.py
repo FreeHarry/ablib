@@ -23,10 +23,12 @@ import copy
 import logging
 import tomllib
 from collections import namedtuple
+from collections.abc import Callable, Iterable
 from pathlib import Path
-from typing import ClassVar
+from typing import Any, ClassVar
 
 from ablib import ospath
+from ablib.etc import StrPath
 
 logger = logging.getLogger(__name__)
 
@@ -38,6 +40,12 @@ CFGFILE_ENCODING = "utf-8"
 # is missing in all files).
 ConfigValue = namedtuple("ConfigValue", "data src")
 
+# Converters mirroring the TOML tables, see `Config`
+type Converters = dict[str, Callable[[ConfigValue], object] | Converters]
+
+# A TOML table; its values are TOML data or, customized, any object
+type Table = dict[str, Any]
+
 # The default prefix of table names, which overwrite a table as a unit instead
 # of merging it into the table of the previously loaded files.
 TABLE_OVERWRITE_PREFIX = "!"
@@ -45,7 +53,7 @@ TABLE_OVERWRITE_PREFIX = "!"
 # ============================================================================ #
 
 
-def expand_path(value):
+def expand_path(value: ConfigValue) -> Path | None:
     """Convert a `ConfigValue` to a `Path`, user and variables expanded.
 
     A relative path is resolved against the dir of its source file. An empty
@@ -59,7 +67,7 @@ def expand_path(value):
     return path
 
 
-def create_user_config_template(fname, title):
+def create_user_config_template(fname: StrPath, title: str) -> None:
     """Create the template ``fname`` with a comment header if missing or empty.
 
     Missing parent dirs are created.
@@ -111,14 +119,14 @@ class Config:
     ``CONVERTERS`` of a subclass or give them as argument.
     """
 
-    CONVERTERS: ClassVar[dict] = {}
+    CONVERTERS: ClassVar[Converters] = {}
 
     def __init__(
         self,
-        base_files=(),
-        converters=None,
-        overwrite_prefix=TABLE_OVERWRITE_PREFIX,
-    ):
+        base_files: Iterable[StrPath] = (),
+        converters: Converters | None = None,
+        overwrite_prefix: str = TABLE_OVERWRITE_PREFIX,
+    ) -> None:
         """Initialise the configuration.
 
         :param base_files: Default configuration file(s), always loaded
@@ -132,23 +140,24 @@ class Config:
         self.converters = self.CONVERTERS if converters is None else converters
         self.overwrite_prefix = overwrite_prefix
 
-        self._map = {}  # The customized map
-        self._org_map = {}  # The original map
-        self._source_info = {}  # Maps each config-value to its sourcefile.
+        self._map: Table = {}  # The customized map
+        self._org_map: Table = {}  # The original map
+        # Maps each config-value to its sourcefile.
+        self._source_info: Table = {}
 
         # Will be set to 'True', after the first successful load.
         self._loaded = False
 
-    def _merge_file(self, fname):
+    def _merge_file(self, fname: Path) -> None:
         """Merge the configuration of file ``fname`` into the existing one."""
         prefix = self.overwrite_prefix
 
-        def sources(value):
+        def sources(value: object) -> Path | Table:
             if isinstance(value, dict):
                 return {k: sources(v) for k, v in value.items()}
             return fname
 
-        def merge(source, target, source_info):
+        def merge(source: Table, target: Table, source_info: Table) -> None:
             for key, value in source.items():
                 if isinstance(value, dict):
                     if prefix and key.startswith(prefix):
@@ -170,10 +179,12 @@ class Config:
                 raise ConfigError(f"Invalid TOML in '{fname}': {err}") from err
         merge(data, self._org_map, self._source_info)
 
-    def _customize(self):
+    def _customize(self) -> None:
         """Customize the current configuration with the converters."""
 
-        def customize(converters, target, source_info):
+        def customize(
+            converters: Converters, target: Table, source_info: Table
+        ) -> None:
             for key, converter in converters.items():
                 if isinstance(converter, dict):
                     if not isinstance(target.get(key), dict):
@@ -195,7 +206,7 @@ class Config:
         customize(self.converters, self._map, self._source_info)
 
     @property
-    def map(self):
+    def map(self) -> Table:
         """The customized config values.
 
         If :meth:`load` didn't happen before, the base configuration is loaded
@@ -206,7 +217,7 @@ class Config:
         return self._map
 
     @property
-    def org_map(self):
+    def org_map(self) -> Table:
         """The original config values.
 
         Without a previous :meth:`load`, the base configuration is loaded.
@@ -216,7 +227,7 @@ class Config:
         return self._org_map
 
     @property
-    def source_info(self):
+    def source_info(self) -> Table:
         """Map each config value to its source file, structured as ``org_map``.
 
         Without a previous :meth:`load`, the base configuration is loaded.
@@ -227,13 +238,15 @@ class Config:
 
     # ========== #
 
-    def clear(self):
+    def clear(self) -> None:
         """Clear the current configuration and all its stored data."""
         for map_ in (self._map, self._org_map, self._source_info):
             map_.clear()
         self._loaded = False
 
-    def load(self, filenames=(), update=False):
+    def load(
+        self, filenames: Iterable[StrPath | None] = (), update: bool = False
+    ) -> Table:
         """Load the configuration from the given ``filenames``.
 
         The files are read in the given order, with last value found taking
@@ -252,16 +265,16 @@ class Config:
         The original values are stored in ``org_map``, the values customized
         by the converters in ``map``. Returns ``map``.
         """
-        filenames = list(filenames)
+        names: list[StrPath | None] = list(filenames)
         if not update or not self._loaded:
-            filenames = self.base_files + filenames
+            names = [*self.base_files, *names]
             self.clear()
-        elif not filenames:
+        elif not names:
             return self._map
 
         # Ensure unique files, remove duplicates.
-        paths = []
-        for name in filenames:
+        paths: list[Path] = []
+        for name in names:
             if name:
                 path = Path(name).resolve()
                 if path not in paths:

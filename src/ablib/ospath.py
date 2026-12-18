@@ -11,22 +11,24 @@ import stat
 import subprocess
 import sys
 import webbrowser
-from collections.abc import Callable, Iterable, Iterator
+from collections.abc import Callable, Iterable, Iterator, Sequence
 from pathlib import Path
+from typing import NoReturn, Self
 
 import ablib.etc
+from ablib.etc import StrPath
 
 logger = logging.getLogger(__name__)
 
 IS_WIN32 = sys.platform == "win32"
 
-# Path arguments: a string or any path-like object
-type StrPath = str | os.PathLike[str]
-
 # Wildcards of path patterns; brackets are no wildcards, they match literally
 IS_WILDCARD = re.compile(r"[*?]")
 
 RE_TYPE = re.Pattern
+
+# Filter patterns, see `Filter`
+type FilterPattern = bool | str | re.Pattern[str] | Sequence[str] | None
 
 # ============================================================================ #
 # Various mixed functions
@@ -38,7 +40,9 @@ def _expand_text(text: str) -> str:
     return os.path.expanduser(os.path.expandvars(text))  # noqa: PTH111
 
 
-def trimname(name, maxlen=260, side="L", ellipsis="..."):
+def trimname(
+    name: str, maxlen: int = 260, side: str = "L", ellipsis: str = "..."
+) -> str:
     """Return the name trimmed to the given maximum length.
 
     :param name: Name string.
@@ -237,7 +241,7 @@ def open_in_file_manager(path: StrPath) -> None:
         startfile(path.parent)
 
 
-def can_trash():
+def can_trash() -> bool:
     """Return True if trash() moves the paths to the trash (posix: 'gio')"""
     return IS_WIN32 or bool(shutil.which("gio"))
 
@@ -258,9 +262,10 @@ def trash(paths: Iterable[StrPath], allowundo: bool = True) -> list[str]:
         # Lazy: winnt imports ospath and needs pywin32
         from ablib import winnt  # noqa: PLC0415
 
+        # Not None: paths aren't empty
         code, _aborted = winnt.del2recycler(
             *paths, allowundo=allowundo, silent=True
-        )
+        ) or (0, False)
         if code:
             msg = ablib.etc._("Deleting failed (error code {code})")
             return [msg.format(code=code)]
@@ -305,7 +310,7 @@ def strip_link_ext(name: StrPath) -> str:
     return name[: -len(LINK_EXT)] if is_link(name) else name
 
 
-def open_default_webbrowser(url):
+def open_default_webbrowser(url: str) -> None:
     """Try to open an url in the default system webbrowser."""
     if os.name == "nt":
         # On windows we prioritize ``os.startfile`` directly. Opening via the
@@ -327,7 +332,7 @@ def open_default_webbrowser(url):
 _ARGV0 = str(Path(sys.argv[0]).absolute()) if sys.argv and sys.argv[0] else ""
 
 
-def restart_app(args=None):
+def restart_app(args: list[str] | None = None) -> NoReturn:
     """Restart the application; never returns.
 
     Call it at the end, after the GUI main loop has ended and all resources
@@ -538,7 +543,7 @@ def get_special_folders() -> list[tuple[str, Path]]:
 SIZE_UNITS = {"B": 1, "KB": 10**3, "MB": 10**6, "GB": 10**9, "TB": 10**12}
 
 
-def __getfilesize(path_or_int):
+def __getfilesize(path_or_int: float | StrPath) -> float:
     """Return a usable size.
 
     :param path_or_int: File or file size.
@@ -556,7 +561,9 @@ def __getfilesize(path_or_int):
         return path_or_int
 
 
-def _format_size(path_or_int, unit, precision=0):
+def _format_size(
+    path_or_int: float | StrPath, unit: str, precision: int = 0
+) -> str:
     """Return the size as string in the given unit (a key of SIZE_UNITS).
 
     A size between 0 and 1 unit shows at least the smallest value of the
@@ -571,7 +578,7 @@ def _format_size(path_or_int, unit, precision=0):
     return "{:.{}f} {}".format(size, precision, unit)
 
 
-def b(path_or_int):
+def b(path_or_int: float | StrPath) -> str:
     """Return the size as bytes string (B).
 
     :param path_or_int: File or file size.
@@ -579,27 +586,27 @@ def b(path_or_int):
     return f"{__getfilesize(path_or_int)} B"
 
 
-def kb(path_or_int, precision=0):
+def kb(path_or_int: float | StrPath, precision: int = 0) -> str:
     """Return size as kilo bytes string (KB), see _format_size"""
     return _format_size(path_or_int, "KB", precision)
 
 
-def mb(path_or_int, precision=0):
+def mb(path_or_int: float | StrPath, precision: int = 0) -> str:
     """Return size as mega bytes string (MB), see _format_size"""
     return _format_size(path_or_int, "MB", precision)
 
 
-def gb(path_or_int, precision=0):
+def gb(path_or_int: float | StrPath, precision: int = 0) -> str:
     """Return size as giga bytes string (GB), see _format_size"""
     return _format_size(path_or_int, "GB", precision)
 
 
-def tb(path_or_int, precision=0):
+def tb(path_or_int: float | StrPath, precision: int = 0) -> str:
     """Return size as tera bytes string (TB), see _format_size"""
     return _format_size(path_or_int, "TB", precision)
 
 
-def ab(path_or_int, with_bytes=False):
+def ab(path_or_int: float | StrPath, with_bytes: bool = False) -> str:
     """Return the size as string in auto format B, KB, MB, GB or TB.
 
     :param path_or_int: File or file size.
@@ -625,7 +632,7 @@ def ab(path_or_int, with_bytes=False):
 # Filter functions
 
 
-def get_optimize_filterstr(filterstr):
+def get_optimize_filterstr(filterstr: str) -> str:
     """Return the filter string for fnmatch.
 
     A string without wildcards (*, ?) is enclosed in '*', so that it matches
@@ -636,12 +643,12 @@ def get_optimize_filterstr(filterstr):
     return filterstr
 
 
-def _escape_brackets(pattern):
+def _escape_brackets(pattern: str) -> str:
     """Escape the brackets of a fnmatch pattern, so they match literally"""
     return re.sub(r"[][]", lambda m: f"[{m[0]}]", pattern)
 
 
-def get_filter2pattern(pattern):
+def get_filter2pattern(pattern: str) -> "Filter":
     """Return a Filter object from a filter pattern string.
 
     :param pattern: Filter pattern string; an empty string matches all.
@@ -695,7 +702,9 @@ def get_dirs2pattern(pattern: StrPath, normalize: bool = False) -> list[Path]:
     return [p for p in anchor.glob(rest) if p.is_dir()]
 
 
-def get_info2pattern(pattern, normalize=False):
+def get_info2pattern(
+    pattern: str, normalize: bool = False
+) -> tuple["Info", bool]:
     """Return a tuple of (Info object, is_excluded) for a path pattern.
 
     The Info object searches all paths of the pattern's roots recursively.
@@ -755,7 +764,9 @@ def get_info2pattern(pattern, normalize=False):
 
 
 class Filter:
-    def __init__(self, include, exclude=None):
+    def __init__(
+        self, include: FilterPattern, exclude: FilterPattern = None
+    ) -> None:
         """Represent a path filter.
 
         :param include: None, a boolean, a shell pattern string, a list of
@@ -771,7 +782,9 @@ class Filter:
         if self.exclude and not self.include:
             self.include = True
 
-    def __compile_pattern(self, pattern):
+    def __compile_pattern(
+        self, pattern: FilterPattern
+    ) -> bool | re.Pattern[str]:
         """Compile a pattern"""
         if not pattern:
             return False
@@ -823,7 +836,7 @@ class Entry:
         typ: int = 0,
         st: os.stat_result | None = None,
         name: str | None = None,
-    ):
+    ) -> None:
         """Represent a path entry, nearly identical to os.DirEntry.
 
         :param path: Path.
@@ -836,16 +849,16 @@ class Entry:
         self.st = st or self.path.lstat()
         self.name = name or self.path.name
 
-    def is_dir(self):
+    def is_dir(self) -> bool:
         return self.typ > 0
 
-    def is_empty_dir(self):
+    def is_empty_dir(self) -> bool:
         return self.typ == 2
 
-    def is_file(self):
+    def is_file(self) -> bool:
         return not self.typ
 
-    def stat(self):
+    def stat(self) -> os.stat_result:
         return self.st
 
 
@@ -853,11 +866,11 @@ class Info:
     def __init__(
         self,
         *roots: StrPath,
-        fp="*",
-        dp="*",
-        subdir=True,
-        match_whole_path=True,
-    ):
+        fp: FilterPattern | Filter = "*",
+        dp: FilterPattern | Filter = "*",
+        subdir: bool = True,
+        match_whole_path: bool = True,
+    ) -> None:
         """Represent the path information of a set of roots.
 
         :param roots: Top roots; environment variables are allowed, empty
@@ -871,8 +884,8 @@ class Info:
         """
         # Path("") would be the working directory
         self.roots = [expand(r) for r in roots if os.fspath(r)]
-        self.file_filter = (isinstance(fp, Filter) and fp) or Filter(fp)
-        self.dir_filter = (isinstance(dp, Filter) and dp) or Filter(dp)
+        self.file_filter = fp if isinstance(fp, Filter) else Filter(fp)
+        self.dir_filter = dp if isinstance(dp, Filter) else Filter(dp)
         self.subdir = subdir
         self.match_whole_path = match_whole_path
 
@@ -887,7 +900,7 @@ class Info:
         """Iterate recursively through all the given roots. See self.walk"""
         return iter(self.walk())
 
-    def __is_match(self, entry):
+    def __is_match(self, entry: Entry) -> bool:
         """Check if the given entry is matched to the corresponding filter"""
         name = entry.path if self.match_whole_path else entry.name
         if entry.is_dir():
@@ -907,7 +920,7 @@ class Info:
 
         # os.scandir, unlike Path.walk, gives each entry's stat without an
         # extra call on Windows, which is much faster on network drives
-        def scantree(parent, level=0):
+        def scantree(parent: Entry, level: int = 0) -> Iterator[Entry]:
             try:
                 entries = os.scandir(parent.path)
             except OSError as err:
@@ -975,15 +988,15 @@ class Info:
             elif not stat.S_ISLNK(st.st_mode):
                 yield from scantree(Entry(root, typ=1, st=st))
 
-    def update(self):
+    def update(self) -> Self:
         """Update all class buffers and return the class itself"""
-        self._emptydirs = {}
-        self._dirs = {}
-        self._files = {}
-        self._errors = {}
+        self._emptydirs: dict[Path, Entry] = {}
+        self._dirs: dict[Path, Entry] = {}
+        self._files: dict[Path, Entry] = {}
+        self._errors: dict[Path, OSError] = {}
         self._size = 0
 
-        def onerror(err):
+        def onerror(err: OSError) -> None:
             if err.filename is not None:
                 self._errors[Path(err.filename)] = err
 
@@ -1039,7 +1052,9 @@ class Info:
 
 
 class FileCache:
-    def __init__(self, cachedir: StrPath | None, auto_create: bool = True):
+    def __init__(
+        self, cachedir: StrPath | None, auto_create: bool = True
+    ) -> None:
         """Represent a file cache.
 
         It helps to open network files faster by using cached files on a local
@@ -1056,7 +1071,7 @@ class FileCache:
 
         self.file_stats: dict[Path, tuple[float, int]] = {}
 
-    def __file_stat(self, path):
+    def __file_stat(self, path: StrPath | None) -> tuple[float, int] | None:
         """Return a tuple of mtime and size of the path, or None if invalid."""
         if not path:
             return None

@@ -15,8 +15,9 @@ import sys
 import tempfile
 import time
 from collections import OrderedDict, UserDict, namedtuple
-from collections.abc import Iterable
+from collections.abc import Callable, Collection, Iterable, Mapping
 from pathlib import Path
+from typing import Any, cast
 
 import wx
 
@@ -26,6 +27,14 @@ from ablib.ospath import StrPath
 _TransformTableValues = namedtuple(
     "TransformTableValues",
     ["name", "typ", "py2json", "json2py"],
+)
+
+# Converters of a transform type; each takes the registered type's data
+type Converter = Callable[[Any], object]
+
+# JSON-serialisable data
+type JsonData = (
+    str | int | float | bool | list[JsonData] | dict[str, JsonData] | None
 )
 
 # ============================================================================ #
@@ -86,7 +95,7 @@ def load_legacy(fname: StrPath, sep: str = "=") -> dict:
     except UnicodeDecodeError:
         text = data.decode("latin-1")  # very old files are latin-1 encoded
 
-    buf = []
+    buf: list[list[Any]] = []
     for lineno, line in enumerate(text.splitlines(), 1):
         line = line.strip()
         if line and not line.startswith(("*", "#")):
@@ -103,7 +112,7 @@ def load_legacy(fname: StrPath, sep: str = "=") -> dict:
     return {key: ast.literal_eval(value) for key, value in buf}
 
 
-def _split_legacy_option(line, sep):
+def _split_legacy_option(line: str, sep: str) -> tuple[object, str]:
     """Return the key and the value string of a legacy option line.
 
     The key is a Python literal, so the line is split at the first separator
@@ -151,19 +160,19 @@ class TransformTableError(ConfigFileError):
 
 
 class TransformTable:
-    def __init__(self):
+    def __init__(self) -> None:
         """Mediate between Python structures and JSON-serialisable ones.
 
         It helps to serialise Python objects that JSON normally excludes.
         """
-        self._py2json_table = {}
-        self._json2py_table = {}
+        self._py2json_table: dict[type, _TransformTableValues] = {}
+        self._json2py_table: dict[str, _TransformTableValues] = {}
         for args in self._defaults():
             self.register_transform_type(*args)
 
-    def _defaults(self):
+    def _defaults(self) -> list[tuple[str, type, Converter, Converter]]:
         """Return the default transform values/instructions"""
-        return [
+        defaults: list[tuple[str, type, Converter, Converter]] = [
             # Name, type, py2json, json2py
             ("bytes", bytes, lambda b: b.decode(), lambda s: s.encode()),
             ("Path", Path, lambda x: x.as_posix(), Path),
@@ -179,10 +188,14 @@ class TransformTable:
             ),
             ("wx.Point", wx.Point, list, wx.Point),
             ("wx.Rect", wx.Rect, list, wx.Rect),
-            ("wx.Size", wx.Size, list, wx.Size),
+            # The stubs miss the constructor from a sequence
+            ("wx.Size", wx.Size, list, cast("Converter", wx.Size)),
         ]
+        return defaults
 
-    def register_transform_type(self, name, typ, py2json, json2py):
+    def register_transform_type(
+        self, name: str, typ: type, py2json: Converter, json2py: Converter
+    ) -> None:
         """Register a transform type and its values.
 
         :param name: Data name; it appears in the JSON stream and identifies
@@ -202,31 +215,32 @@ class TransformTable:
             raise TransformTableError(f"Name '{name}' already registered")
         self._json2py_table[name] = values
 
-    def has_type(self, typ):
+    def has_type(self, typ: type) -> bool:
         """Return `True` if the given data type is registered in table"""
         return typ in self._py2json_table
 
-    def has_name(self, name):
+    def has_name(self, name: str) -> bool:
         """Return `True` if the given data name is registered in table"""
         return name in self._json2py_table
 
-    def get_values_to_type(self, typ):
+    def get_values_to_type(self, typ: type) -> _TransformTableValues:
         """Return the table values to the given data type"""
         return self._py2json_table[typ]
 
-    def get_values_to_name(self, name):
+    def get_values_to_name(self, name: str) -> _TransformTableValues:
         """Return the table values to the given data name"""
         return self._json2py_table[name]
 
-    def get_supertype(self, typ):
+    def get_supertype(self, typ: type) -> type | None:
         """Return the registered superclass of typ, or None."""
         for supertyp in self._py2json_table:
             if issubclass(typ, supertyp):
                 return supertyp
+        return None
 
 
 class DataTransformer:
-    def __init__(self, ttable=None):
+    def __init__(self, ttable: TransformTable | None = None) -> None:
         """Transform between the Python and the JSON format.
 
         The transformation follows the given transform table.
@@ -235,16 +249,16 @@ class DataTransformer:
         """
         self.ttable = ttable or TransformTable()
 
-    def __prep2json(self, data):
+    def __prep2json(self, data: object) -> JsonData:
         """Prepare the given data for serializing into json"""
         # This buffer holds the supertypes to the visited data types.
         # A supertype is the first matching type inside the transform table
         # from which the given data type is a subclass. It will be
         # filled dynamical and storing it improves the speed perceptible.
-        supertypes = {}
+        supertypes: dict[type, type | str | None] = {}
 
         # Recursive transform function
-        def transform(data):
+        def transform(data: object) -> JsonData:
             typ = type(data)
 
             # Perform data type translations to registered types in transform
@@ -259,7 +273,7 @@ class DataTransformer:
             if supertyp == "-":
                 supertyp = self.ttable.get_supertype(typ)
                 supertypes[typ] = supertyp
-            if supertyp is not None:
+            if isinstance(supertyp, type):
                 values = self.ttable.get_values_to_type(supertyp)
                 return {values.name: transform(values.py2json(data))}
 
@@ -276,7 +290,7 @@ class DataTransformer:
         transform_data = transform(data)
         return transform_data
 
-    def __transform2py(self, dic):
+    def __transform2py(self, dic: dict[str, Any]) -> object:
         """Json object hook for transform back to the python format"""
         if len(dic) == 1:
             name, value = next(iter(dic.items()))
@@ -287,11 +301,11 @@ class DataTransformer:
             return self.ttable.get_values_to_name(name).json2py(value)
         raise TransformError("Type not identifiable; to much keys in object")
 
-    def to_json(self, py_data):
+    def to_json(self, py_data: object) -> str:
         """Transform the given python data to a json string"""
         return json.dumps(self.__prep2json(py_data), ensure_ascii=False)
 
-    def to_py(self, json_string):
+    def to_py(self, json_string: str) -> object:
         """Transform the given json string to python data"""
         return json.loads(json_string, object_hook=self.__transform2py)
 
@@ -299,15 +313,16 @@ class DataTransformer:
 # ============================================================================ #
 
 
-class CfgFile(dict):
+# Option values are any data the transform table supports
+class CfgFile(dict[str, Any]):
     def __init__(
         self,
-        fname,
-        title="",
-        save_at_system_exit=True,
-        ttable=None,
-        grouping=True,
-    ):
+        fname: StrPath,
+        title: str = "",
+        save_at_system_exit: bool = True,
+        ttable: TransformTable | None = None,
+        grouping: bool = True,
+    ) -> None:
         """Initialise the option file, a dict.
 
         :param fname: File name.
@@ -329,7 +344,7 @@ class CfgFile(dict):
 
         # Temporary instance buffer for discarded options; it is used at
         # calling self.tidy
-        self.discarded = {}
+        self.discarded: dict[str, Any] = {}
 
         # Marker definitions
         self.separator = "="
@@ -339,12 +354,12 @@ class CfgFile(dict):
 
         self.__register_exit_func()
 
-    def __register_exit_func(self):
+    def __register_exit_func(self) -> None:
         """Register the exit function"""
         if self.save_at_system_exit:
             atexit.register(self.save)
 
-    def __check_fname_ext(self, fname):
+    def __check_fname_ext(self, fname: Path) -> None:
         """Rename an existing file without extension to fname.
 
         Applies if fname has an extension and only the file without one
@@ -359,20 +374,22 @@ class CfgFile(dict):
             with contextlib.suppress(OSError):
                 fname_wo_ext.rename(fname)
 
-    def __remove_file(self, fname):
+    def __remove_file(self, fname: StrPath | None) -> None:
         """Remove the given file silently and suppress exceptions"""
         if fname:
             with contextlib.suppress(OSError):
                 Path(fname).unlink(missing_ok=True)
 
-    def __warning(self, err, category, details=""):
+    def __warning(
+        self, err: Exception, category: str, details: str = ""
+    ) -> None:
         """Output an warning to stderr"""
         warning = f"Warning in module {__name__} at {category}: {err!r}"
         if details:
             warning += f". {details}"
         sys.stderr.write(f"{warning}\n")
 
-    def __get_file_header(self):
+    def __get_file_header(self) -> str:
         """Build and return the option file header"""
         appname = (self.title and f" of {self.title}") or ""
         border = "{a}{l}{a}".format(a=self.annotator, l="=" * 77)
@@ -388,7 +405,7 @@ class CfgFile(dict):
 
     # ========== #
 
-    def rename(self, old2new):
+    def rename(self, old2new: Mapping[str, str]) -> None:
         """Rename options.
 
         :param old2new: Dict like {old_option_name: new_option_name}.
@@ -398,7 +415,7 @@ class CfgFile(dict):
                 if old in self and old != new:
                     self[new] = self.pop(old)
 
-    def tidy(self, default, sort=False):
+    def tidy(self, default: Collection[str], sort: bool = False) -> None:
         """Discard all options not in default.
 
         Discarded options go to the instance buffer self.discarded.
@@ -412,7 +429,7 @@ class CfgFile(dict):
         if sort:
             self.sort(default)
 
-    def sort(self, default):
+    def sort(self, default: Iterable[str]) -> None:
         """Sort all options to the given default.
 
         Other options are appended at the end.
@@ -427,7 +444,7 @@ class CfgFile(dict):
             self.clear()
         self.update(sorted_dict)
 
-    def reset(self, default, *names):
+    def reset(self, default: Mapping[str, Any], *names: str) -> None:
         """Reset the options from the default dict.
 
         :param default: Dict of the default options.
@@ -437,7 +454,12 @@ class CfgFile(dict):
             if not names or opt in names:
                 self[opt] = default[opt]
 
-    def load(self, default=None, tidy=False, sort=False):
+    def load(
+        self,
+        default: Mapping[str, Any] | None = None,
+        tidy: bool = False,
+        sort: bool = False,
+    ) -> Exception | None:
         """Load data from the physical file.
 
         It returns None or an error object if the operation failed.
@@ -447,7 +469,7 @@ class CfgFile(dict):
         :param sort: With default, sort all options to default.
         """
         # Load options from file
-        error = None
+        error: Exception | None = None
         try:
             self.clear()
             if self.fname.exists():
@@ -506,12 +528,12 @@ class CfgFile(dict):
 
         return error
 
-    def save(self):
+    def save(self) -> Exception | None:
         """Save the data back to the physical file.
 
         It returns `None` or an error object if the operation failed.
         """
-        error = None
+        error: Exception | None = None
         temp_fname = None
         try:
             fdir = self.fname.parent
@@ -527,7 +549,7 @@ class CfgFile(dict):
 
                 # This sorter is very important for a correct
                 # saving/loading process!
-                def opt_sorter(key):
+                def opt_sorter(key: str) -> bool:
                     return self.grouping and self.categorator in key
 
                 fobj.write(self.__get_file_header())

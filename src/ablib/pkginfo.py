@@ -3,12 +3,16 @@
 import datetime
 import glob
 import os
+from collections.abc import Iterable, Mapping
 from pathlib import Path
+from typing import Self
 
 # The versions are handled by 'packaging' (PEP 440); offered here for the
 # applications, which compare their config versions.
 from packaging.version import VERSION_PATTERN, InvalidVersion, Version
 from setuptools.command.egg_info import FileList
+
+from ablib.etc import StrPath
 
 __all__ = [
     "VERSION_PATTERN",
@@ -19,10 +23,15 @@ __all__ = [
     "find_pkg_data_files2",
 ]
 
+# Package data map: {root or (root, subdir): [manifest lines or patterns]}
+type DataMap = Mapping[StrPath | tuple[StrPath, StrPath | None], Iterable[str]]
+
 # ============================================================================ #
 
 
-def find_pkg_data_files(data_map, subdir=""):
+def find_pkg_data_files(
+    data_map: DataMap, subdir: StrPath = ""
+) -> list[tuple[Path, Path]]:
     """Return the package data files as (source, destination subpath) tuples.
 
     Both are paths; the source is relative to the working directory.
@@ -62,7 +71,9 @@ def find_pkg_data_files(data_map, subdir=""):
     return files
 
 
-def find_pkg_data_files2(data_map, subdir=""):
+def find_pkg_data_files2(
+    data_map: DataMap, subdir: StrPath = ""
+) -> list[tuple[Path, Path]]:
     """Return the package data files as (source, destination subpath) tuples.
 
     The source is the complete path of the data file; the destination subpath
@@ -79,12 +90,12 @@ def find_pkg_data_files2(data_map, subdir=""):
         _subdir = subdir
         if isinstance(root, tuple):
             root, _subdir = root
-        root = Path(root).absolute()
+        rootpath = Path(root).absolute()
         for pattern in patternlist:
             # Path.glob matches hidden names also by wildcards
-            found = glob.glob(pattern, root_dir=root, recursive=True)  # noqa: PTH207
+            found = glob.glob(pattern, root_dir=rootpath, recursive=True)  # noqa: PTH207
             for subroot in map(Path, sorted(found)):
-                files.append((root / subroot, Path(_subdir or "", subroot)))
+                files.append((rootpath / subroot, Path(_subdir or "", subroot)))
     return files
 
 
@@ -92,7 +103,7 @@ def find_pkg_data_files2(data_map, subdir=""):
 
 
 class Date(datetime.date):
-    def __new__(cls, datestr):
+    def __new__(cls, datestr: str) -> Self:
         """Stores the package date info.
 
         It takes a date string in form of 'YYYY-MM-DD'.

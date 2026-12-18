@@ -10,15 +10,16 @@ of this config file.
 
 import sys
 
+from ablib.etc import StrPath
 from ablib.img import embed
 
 
-def build(fname):
+def build(fname: StrPath) -> None:
     """Run build of image library."""
     embed.build_image_db_from_cfg(fname)
 
 
-def launch():
+def launch() -> None:
     """Run as cli-tool."""
     argv = sys.argv[1:]
     if len(argv) != 1:

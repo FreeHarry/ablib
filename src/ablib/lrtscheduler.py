@@ -4,6 +4,8 @@ import contextlib
 import logging
 import queue
 import threading
+from collections.abc import Callable
+from typing import Any
 
 import wx
 
@@ -23,7 +25,9 @@ class LrtScheduler(threading.Thread):
     the other, or only the last one within one loop interval.
     """
 
-    def __init__(self, skip_preceding=True, interval=0.1):
+    def __init__(
+        self, skip_preceding: bool = True, interval: float = 0.1
+    ) -> None:
         """Initialise the scheduler.
 
         :param skip_preceding: Skip all preceding tasks queued within one loop
@@ -37,14 +41,17 @@ class LrtScheduler(threading.Thread):
         self.skip_preceding = skip_preceding
         self.interval = interval
         self.stop = threading.Event()
-        self.taskqueue = queue.Queue()
+        # Tasks: [func, is_wx, args, kwargs]; None terminates the loop
+        self.taskqueue: queue.Queue[list[Any] | None] = queue.Queue()
         self.is_terminated = False
 
         # Set the start parameters
         self.daemon = True
         self.start()
 
-    def __call(self, func, *args, **kwargs):
+    def __call(
+        self, func: Callable[..., object], *args: object, **kwargs: object
+    ) -> None:
         try:
             func(*args, **kwargs)
         except TaskInterruption:
@@ -54,7 +61,7 @@ class LrtScheduler(threading.Thread):
         finally:
             self.stop.set()
 
-    def run(self):
+    def run(self) -> None:
         """Presents the scheduler loop"""
         while not self.skip_preceding or not self.stop.wait(self.interval):
             try:
@@ -93,7 +100,9 @@ class LrtScheduler(threading.Thread):
 
         self.is_terminated = True
 
-    def add(self, func, *args, **kwargs):
+    def add(
+        self, func: Callable[..., object], *args: object, **kwargs: object
+    ) -> None:
         """Add a new task to the scheduler queue.
 
         :param func: Task function.
@@ -103,7 +112,9 @@ class LrtScheduler(threading.Thread):
         task = [func, False, args, kwargs]
         self.taskqueue.put(task)
 
-    def add_wx(self, func, *args, **kwargs):
+    def add_wx(
+        self, func: Callable[..., object], *args: object, **kwargs: object
+    ) -> None:
         """Add a new wxPython task to the scheduler queue.
 
         It uses wx.CallAfter() internally. The wx module has to be loaded in
@@ -116,11 +127,11 @@ class LrtScheduler(threading.Thread):
         task = [func, True, args, kwargs]
         self.taskqueue.put(task)
 
-    def empty(self):
+    def empty(self) -> bool:
         """Returns True if the task queue is currently empty"""
         return self.taskqueue.empty()
 
-    def interrupt(self, always=False, wx_yield=False):
+    def interrupt(self, always: bool = False, wx_yield: bool = False) -> None:
         """Interrupt the current task within the scheduler loop.
 
         It interrupts if there is a new task in the queue or argument
@@ -140,7 +151,7 @@ class LrtScheduler(threading.Thread):
             if always or not self.empty():
                 raise TaskInterruption
 
-    def terminate(self, timeout=0):
+    def terminate(self, timeout: float = 0) -> None:
         """Terminate the task scheduler.
 
         :param timeout: Same meaning as in threading.Thread().join().

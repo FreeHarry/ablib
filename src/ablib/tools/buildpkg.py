@@ -37,6 +37,7 @@ from contextlib import contextmanager
 from pathlib import Path
 
 import ablib
+from ablib.etc import StrPath
 from ablib.tools import builddoc
 
 HERE = Path(__file__).resolve().parent
@@ -133,7 +134,7 @@ def remove_path(*paths: Path) -> None:
             path.unlink()
 
 
-def zip_dir(zip_fname: Path, root_dir) -> None:
+def zip_dir(zip_fname: Path, root_dir: StrPath) -> None:
     """Zip ``root_dir`` into a zip file.
 
     If the module variable ``clean_zipped_dirs`` is True, the directory is
@@ -194,7 +195,7 @@ def create_iss_duplicate(project_path: Path, iss_file_org: Path) -> Path:
         "MyAppInstallerMarker": INSTALLER_MARKER,
     }
 
-    def _replacer(matchobj):
+    def _replacer(matchobj: re.Match[str]) -> str:
         """Insert the correct value from the replace-map."""
         full = matchobj.group(0)
         key = matchobj.group("key")
@@ -423,7 +424,7 @@ def build(
     print(f"Completed! Distribution collection is on path '{output_path}'.")
 
 
-def launch():
+def launch() -> None:
     """Run as cli-tool."""
     argv = sys.argv[1:]
     if not argv:

@@ -2,13 +2,25 @@
 
 import logging
 import sys
+from collections.abc import Callable
+from typing import Any, Protocol, Self
 
 from ablib.ospath import SIZE_UNITS
 
 logger = logging.getLogger(__name__)
 
+# Printer of the bar output: a string, or a number with width 0
+type Printer = Callable[[Any], object]
 
-def std_printer(value):
+
+class Gauge(Protocol):
+    """A GUI progress bar like ``wx.Gauge``."""
+
+    def SetValue(self, pos: int, /) -> object: ...
+    def SetRange(self, range: int, /) -> object: ...
+
+
+def std_printer(value: str) -> None:
     """Prints the value to the standard output"""
     sys.stdout.write(value)
     sys.stdout.flush()
@@ -25,27 +37,27 @@ class Value(float):
     """
 
     @property
-    def b(self):
+    def b(self) -> Self:
         """Output byte value as B"""
         return self
 
     @property
-    def kb(self):
+    def kb(self) -> float:
         """Output byte value as KB"""
         return self / SIZE_UNITS["KB"]
 
     @property
-    def mb(self):
+    def mb(self) -> float:
         """Output byte value as MB"""
         return self / SIZE_UNITS["MB"]
 
     @property
-    def gb(self):
+    def gb(self) -> float:
         """Output byte value as GB"""
         return self / SIZE_UNITS["GB"]
 
     @property
-    def tb(self):
+    def tb(self) -> float:
         """Output byte value as TB"""
         return self / SIZE_UNITS["TB"]
 
@@ -53,18 +65,18 @@ class Value(float):
 class Bar:
     def __init__(
         self,
-        maxval=0,
-        curval=0,
-        scope=100,
-        width=30,
-        bar="▒▒-",
-        prefix="\r",
-        suffix="",
-        end="\n",
-        template="|{bar:}| {p:>3.0f}% |",
-        value_container=Value,
-        printer=std_printer,
-    ):
+        maxval: float = 0,
+        curval: float = 0,
+        scope: int = 100,
+        width: int = 30,
+        bar: str = "▒▒-",
+        prefix: str = "\r",
+        suffix: str = "",
+        end: str | float = "\n",
+        template: str = "|{bar:}| {p:>3.0f}% |",
+        value_container: type[float] = Value,
+        printer: Printer = std_printer,
+    ) -> None:
         """Print a progress bar to a command line.
 
         :param maxval: Maximal value.
@@ -100,7 +112,9 @@ class Bar:
 
     # ========== #
 
-    def __reset_values(self, maxval=0, curval=0, **kwargs):
+    def __reset_values(
+        self, maxval: float = 0, curval: float = 0, **kwargs: object
+    ) -> None:
         """Reset the progress bar values; arguments as in the class."""
         self.finalized = False
         self.cval = float(curval)  # current progress value
@@ -110,7 +124,7 @@ class Bar:
         self.nlev = min(self.cval + self.step, self.mval)  # next progress level
         self.__dict__.update(kwargs)  # update/reset remaining attributes
 
-    def __calc_pval(self, cval, mval):
+    def __calc_pval(self, cval: float, mval: float) -> float:
         """Return the percentage of the current to the maximal value."""
         if mval:
             pval = 100.0 * (cval / mval)
@@ -122,7 +136,9 @@ class Bar:
 
     # ========== #
 
-    def set(self, value, incremental=True, enforce=False):
+    def set(
+        self, value: float, incremental: bool = True, enforce: bool = False
+    ) -> bool | None:
         """Add the value to the current progress state.
 
         Return True if the progress bar was actually updated, else False.
@@ -194,7 +210,7 @@ class Bar:
             self.finalized = True
         return True
 
-    def reset(self, *args, **kwargs):
+    def reset(self, *args: float, **kwargs: object) -> None:
         """Reset the progress bar values and the printer to its initial state.
 
         For the argument definition see the initializing of the class.
@@ -202,11 +218,11 @@ class Bar:
         self.__reset_values(*args, **kwargs)
         self.set(self.cval, enforce=True)  # initialize the printer, too
 
-    def get(self):
+    def get(self) -> float:
         """Return the current value"""
         return self.cval
 
-    def finalize(self, msg=None):
+    def finalize(self, msg: str | float | None = None) -> None:
         """Finalise the progress bar if necessary.
 
         :param msg: Final message added to the progress bar; None uses the
@@ -224,7 +240,13 @@ class Bar:
 
 
 class GuiBar(Bar):
-    def __init__(self, maxval=0, curval=0, scope=100, wxgauge=None):
+    def __init__(
+        self,
+        maxval: float = 0,
+        curval: float = 0,
+        scope: int = 100,
+        wxgauge: Gauge | None = None,
+    ) -> None:
         """Print the progress to a GUI progress bar.
 
         For the other arguments see the class Bar.
@@ -235,12 +257,12 @@ class GuiBar(Bar):
             maxval, curval, scope, 0, end=maxval, printer=lambda x: str(x)
         )
 
-        self.guibar = None
-        self.rangesetter = None
+        self.guibar: object = None
+        self.rangesetter: Callable[[int], object] | None = None
         if wxgauge:
             self.set_wxgauge(wxgauge)
 
-    def reset(self, *args, **kwargs):
+    def reset(self, *args: float, **kwargs: object) -> None:
         """Reset the GUI progress bar; arguments as in the class.
 
         The scope is used as range, because a GUI range may have a limited
@@ -253,7 +275,12 @@ class GuiBar(Bar):
         except AttributeError:
             self.rangesetter = None
 
-    def set_guibar(self, guibar, printer, rangesetter):
+    def set_guibar(
+        self,
+        guibar: object,
+        printer: Printer,
+        rangesetter: Callable[[int], object] | None,
+    ) -> None:
         """Set and initialise the GUI bar.
 
         :param guibar: GUI bar window, e.g. wx.Gauge.
@@ -264,7 +291,7 @@ class GuiBar(Bar):
         self.printer = printer
         self.rangesetter = rangesetter
 
-    def set_wxgauge(self, guibar):
+    def set_wxgauge(self, guibar: Gauge) -> None:
         """Set and initialise a wx.Gauge bar at once.
 
         The wx module has to be loaded in one of the parent modules!
@@ -273,7 +300,7 @@ class GuiBar(Bar):
         """
         wxyield = sys.modules["wx"].GetApp().Yield
 
-        def gui_printer(x):
+        def gui_printer(x: float) -> None:
             guibar.SetValue(int(x))
             try:
                 wxyield(onlyIfNeeded=False)

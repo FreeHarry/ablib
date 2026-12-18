@@ -54,7 +54,12 @@ import importlib.util
 import os
 import subprocess
 import sys
+import types
+from collections.abc import Sequence
 from pathlib import Path
+from typing import Any, TypedDict, Unpack
+
+from ablib.etc import StrPath
 
 IS_WINNT = os.name == "nt"
 
@@ -88,7 +93,14 @@ DEFAULT_CONFIG = {
 # ============================================================================ #
 
 
-def load_config(path):
+class RunOptions(TypedDict, total=False):
+    """Options of `run_process`, passed to `subprocess.run`."""
+
+    capture_output: bool
+    text: bool
+
+
+def load_config(path: StrPath) -> types.ModuleType:
     """Load the configuration from the given python file."""
     spec = importlib.util.spec_from_file_location("builddoc_makepy", path)
     if spec is None or spec.loader is None:
@@ -102,7 +114,7 @@ def load_config(path):
     return config
 
 
-def get_default_sphinx_env():
+def get_default_sphinx_env() -> dict[str, str]:
     """Get the default environment for running sphinx as subprocess."""
     env = os.environ.copy()
     bin = "Scripts" if IS_WINNT else "bin"
@@ -112,13 +124,15 @@ def get_default_sphinx_env():
     return env
 
 
-def get_full_builddir(builder, lang=""):
+def get_full_builddir(builder: str, lang: str = "") -> Path:
     """Return the build dir for the given language"""
     subdir = f"{builder}-{lang}" if lang not in ["", "en"] else builder
     return Path(BUILDDIR, subdir)
 
 
-def run_process(command, **kwargs):
+def run_process(
+    command: Sequence[StrPath], **kwargs: Unpack[RunOptions]
+) -> subprocess.CompletedProcess[Any]:
     """Run the specified command in a subprocess"""
     sys.stdout.flush()  # Do flushing possible pending messages!
     # Build tools of the project's own configuration
@@ -126,7 +140,7 @@ def run_process(command, **kwargs):
     return p
 
 
-def cli_build(builder, languages=""):
+def cli_build(builder: str, languages: str = "") -> None:
     """Build to command line options, using the ``-M`` mode (make-mode)."""
     command: list[str | Path] = [SPHINXBUILD]
     if builder:
@@ -142,7 +156,7 @@ def cli_build(builder, languages=""):
         run_process(command)
 
 
-def auto_build(config):
+def auto_build(config: types.ModuleType) -> None:
     """Build with builder ``auto``, using the ``-b`` mode."""
     translations = ["en", *config.translations]
     for lang in translations:
@@ -192,7 +206,7 @@ def auto_build(config):
 # ============================================================================ #
 
 
-def build(make_py, *args):
+def build(make_py: StrPath, *args: str) -> None:
     """Build the documentation as configured in ``make_py``.
 
     The ``*args`` control the build process.
@@ -231,7 +245,7 @@ def build(make_py, *args):
         os.chdir(cwd)
 
 
-def launch():
+def launch() -> None:
     """Run as cli-tool."""
     argv = sys.argv[1:]
     if not argv:

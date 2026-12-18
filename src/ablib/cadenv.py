@@ -12,9 +12,9 @@ import os
 import re
 import shutil
 import subprocess
-from collections.abc import Mapping
+from collections.abc import Iterator, Mapping
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 import ablib.etc
 import ablib.ospath
@@ -24,7 +24,10 @@ logger = logging.getLogger(__name__)
 
 # This is the default configuration buffer for the Tebis-Cad-System. It
 # designates all necessary sections and options.
-TEBIS_DEFAULT_CONFIG = {
+# Sections of options; values are strings or [regex, replacement] pairs
+type Sections = dict[str, dict[str, Any]]
+
+TEBIS_DEFAULT_CONFIG: Sections = {
     "General": {
         "appdir": "",
         "cnfbuilder": "",
@@ -95,16 +98,16 @@ class ConfigError(Exception):
     pass
 
 
-class TebisConfig(Mapping):
-    def __init__(self, default=None):
+class TebisConfig(Mapping[str, dict[str, Any]]):
+    def __init__(self, default: Sections | None = None) -> None:
         """Contain the Tebis configuration loaded from one or more files."""
         # Initialize the default structure; the hierarchy is the same as
         # in module configparser
         self.default = {} if default is None else default
-        self.config = {}
+        self.config: Sections = {}
         self.clear()
 
-    def __str__(self):
+    def __str__(self) -> str:
         lines = []
         for section in self.sections():
             lines.append(section)
@@ -112,53 +115,56 @@ class TebisConfig(Mapping):
                 lines.append(f"  {option:20s}: {value}")
         return "\n".join(lines)
 
-    def __repr__(self):
+    def __repr__(self) -> str:
         return str(self)
 
-    def __getitem__(self, key):
+    def __getitem__(self, key: str) -> dict[str, Any]:
         return self.config[key]
 
-    def __len__(self):
+    def __len__(self) -> int:
         return len(self.config)
 
-    def __iter__(self):
+    def __iter__(self) -> Iterator[str]:
         return iter(self.config)
 
     # ========== #
 
-    def clear(self):
+    def clear(self) -> None:
         """Clear the config dictionary"""
         self.config.clear()
         self.config.update(copy.deepcopy(self.default))
 
-    def add(self, *paths):
+    def add(self, *paths: StrPath | None) -> None:
         """Add the configuration from the given paths in their order.
 
         Options of later files overwrite earlier ones.
         """
         # Reject empty and invalid paths; Path("") would be the working dir
-        paths = [p for p in paths if p and Path(p).exists()]
-        if not paths:
+        valid = [p for p in paths if p and Path(p).exists()]
+        if not valid:
             return
 
         # Read config files
         cfgfile = configparser.ConfigParser(strict=False, interpolation=None)
-        cfgfile.read(paths, encoding="utf-8")
+        cfgfile.read(valid, encoding="utf-8")
         for section in cfgfile.sections():
             for option, value in cfgfile.items(section):
                 self.set(section.strip(), option.strip(), value.strip())
 
-    def set(self, section, option, value):
+    def set(self, section: str, option: str, value: str) -> None:
         """Set the value to the section and option"""
+        item: object = value
         if section == "General":
             if option not in self.default["General"]:
                 logger.warning("Option '%s' is not valid", option)
                 return
-            value = os.path.expandvars(value)
+            item = os.path.expandvars(value)
         elif section == "ReplaceTable":
-            findstr, replstr = ablib.etc.save_eval(value)
+            findstr, replstr = cast(
+                "tuple[str, str]", ablib.etc.save_eval(value)
+            )
             findregex = re.compile(findstr, flags=re.M)
-            value = [findregex, replstr]
+            item = [findregex, replstr]
         elif section.startswith("CCT"):
             if value.startswith("#"):
                 return
@@ -167,26 +173,26 @@ class TebisConfig(Mapping):
             section = ":".join(
                 [e.strip() for e in section.split(":")]
             )  # normalize it!
-            value = os.path.expandvars(value)
+            item = os.path.expandvars(value)
 
         options = self.config.setdefault(section, {})
-        options[option] = value
+        options[option] = item
 
-    def sections(self):
+    def sections(self) -> list[str]:
         """Return the list of sections"""
         return list(self.config.keys())
 
     # Public API: per section, unlike Mapping.items
-    def items(self, section):  # ty: ignore[incompatible-method-override]
+    def items(self, section: str) -> list[tuple[str, Any]]:  # ty: ignore[incompatible-method-override]
         """Return the list of items to the given section"""
         return list(self.config[section].items())
 
-    def options(self, section):
+    def options(self, section: str) -> list[str]:
         """Return the list of options to the given section"""
         return list(self.config[section].keys())
 
     # Public API: per section, unlike Mapping.values
-    def values(self, section):  # ty: ignore[incompatible-method-override]
+    def values(self, section: str) -> list[Any]:  # ty: ignore[incompatible-method-override]
         """Return the list of values to the given section"""
         return list(self.config[section].values())
 
@@ -197,7 +203,7 @@ class TebisEnv:
         cfgpath: StrPath,
         cfgpath_user: StrPath = "",
         cachedir: StrPath | None = None,
-    ):
+    ) -> None:
         """Initialise the Tebis environment for opening Tebis CAD files.
 
         :param cfgpath: Common configuration file.
@@ -211,9 +217,9 @@ class TebisEnv:
         self.filecache = ablib.ospath.FileCache(self.cachedir)
 
         # Holds the current active configuration
-        self._configbuf = None
+        self._configbuf: TebisConfig | None = None
 
-    def get_config(self):
+    def get_config(self) -> TebisConfig:
         """Return the current configuration buffer.
 
         It is updated automatically if the underlying config files change.
@@ -222,9 +228,14 @@ class TebisEnv:
             self.cfgpath, self.cfgpath_user
         ):
             self.reset_config(self.cfgpath, self.cfgpath_user)
-        return self._configbuf
+        # Set by reset_config
+        return cast("TebisConfig", self._configbuf)
 
-    def reset_config(self, cfgpath=None, cfgpath_user=None):
+    def reset_config(
+        self,
+        cfgpath: StrPath | None = None,
+        cfgpath_user: StrPath | None = None,
+    ) -> None:
         """Clear the configuration buffer; optionally reset the config files."""
         if cfgpath is not None:
             self.cfgpath = cfgpath
@@ -245,9 +256,9 @@ class TebisEnv:
             cfgpath or self.cfgpath, cfgpath_user or self.cfgpath_user
         )
 
-    def get_cct_data(self):
+    def get_cct_data(self) -> list[tuple[str | None, str]]:
         """Return a list of cctgroup/cctfile pairs."""
-        cctpairs = []
+        cctpairs: list[tuple[str | None, str]] = []
         config = self.get_config()
         general_options = config["General"]
         for section in config.sections():

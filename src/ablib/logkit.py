@@ -11,8 +11,12 @@ import re
 import sys
 import time
 from collections import deque
+from collections.abc import Mapping
+from io import TextIOWrapper
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal, TextIO
+
+from ablib.etc import StrPath
 
 # Some variables
 HOSTNAME = platform.node()
@@ -35,7 +39,7 @@ LOGGING_IS_INITIALIZED = False
 
 # Logged messages by level name, e.g. ``log_collector.get("ERROR")``. Each
 # value is a deque of the flat messages (see `flatten_message`).
-log_collector = {}
+log_collector: dict[str, deque[str]] = {}
 
 # Default date time formatting
 dt_format_str = "%Y-%m-%d %H:%M:%S"
@@ -52,7 +56,7 @@ _STDOUT: Any = object()
 # ============================================================================ #
 
 
-def init_sys_stderr_redirecting():
+def init_sys_stderr_redirecting() -> None:
     """Redirect sys.stderr to a logfile next to the application path.
 
     You can use 'ERRORLOGFILE' as environment variable for defining the logfile
@@ -77,14 +81,14 @@ def init_sys_stderr_redirecting():
 
 
 def init_logging(
-    logstream=_STDOUT,
-    logfile=None,
-    level=None,
-    logstream_level=logging.DEBUG,
-    logfile_level=logging.DEBUG,
-    logstream_fmt=None,
-    title=None,
-):
+    logstream: TextIO | None = _STDOUT,
+    logfile: StrPath | None = None,
+    level: int | str | None = None,
+    logstream_level: int | str = logging.DEBUG,
+    logfile_level: int | str = logging.DEBUG,
+    logstream_fmt: str | None = None,
+    title: str | None = None,
+) -> None:
     """Initialise logging to ``logstream`` and/or ``logfile``.
 
     ``logstream`` defaults to `sys.stdout`. A value of `None` disables the one
@@ -182,7 +186,7 @@ def init_logging(
     LOGGING_IS_INITIALIZED = True
 
 
-def reset_log_collector():
+def reset_log_collector() -> None:
     """Remove all messages from the `log_collector`.
 
     The dict object stays the same, so references to it remain valid.
@@ -190,12 +194,12 @@ def reset_log_collector():
     log_collector.clear()
 
 
-def flatten_message(message):
+def flatten_message(message: str) -> str:
     """Return ``message`` stripped at the end, newlines as `NEWLINE_SYMBOL`."""
     return REPLACE_NL_REGEX.sub(NEWLINE_SYMBOL, message.rstrip())
 
 
-def _normalize_level(level):
+def _normalize_level(level: int | str) -> int | str:
     """Return ``level`` as accepted by ``Handler.setLevel``.
 
     A number stays as it is, a level name is upper-cased.
@@ -219,7 +223,7 @@ class LogfileError(OSError):
 class RedirectStderrFileHandler:
     _granularity = 1  # max-distance in seconds to glue error messages together
 
-    def __init__(self, header, caption, indent=0):
+    def __init__(self, header: str, caption: str, indent: int = 0) -> None:
         """Special error logging IO agent acting as a file object.
 
         :param header: Header line of the file.
@@ -229,10 +233,10 @@ class RedirectStderrFileHandler:
         self.header = header
         self.caption = caption
         self.indent = indent
-        self._file = None
-        self._last_time_stamp = 0
+        self._file: TextIO | None = None
+        self._last_time_stamp = 0.0
 
-    def write(self, s):
+    def write(self, s: str) -> None:
         if _stderr_org:
             # Write also to default/system stderr stream.
             _stderr_org.write(s)
@@ -263,11 +267,11 @@ class RedirectStderrFileHandler:
             self._file.write("\n".join(lines).rstrip(" "))
             self._file.flush()
 
-    def flush(self):
+    def flush(self) -> None:
         if self._file:
             self._file.flush()
 
-    def close(self):
+    def close(self) -> None:
         if self._file:
             try:
                 self._file.flush()
@@ -277,12 +281,24 @@ class RedirectStderrFileHandler:
 
 
 class RotatingFileHandlerWithHeader(logging.handlers.RotatingFileHandler):
-    def __init__(self, header, *args, **kwargs):
+    def __init__(
+        self,
+        header: str,
+        filename: StrPath,
+        mode: str = "a",
+        maxBytes: int = 0,
+        backupCount: int = 0,
+        encoding: str | None = None,
+        delay: bool = False,
+        errors: str | None = None,
+    ) -> None:
         """Extend the default handler with a file ``header``."""
         self.header = header
-        super().__init__(*args, **kwargs)
+        super().__init__(
+            filename, mode, maxBytes, backupCount, encoding, delay, errors
+        )
 
-    def _open(self):
+    def _open(self) -> TextIOWrapper:
         """Return the base file opened with the original mode and encoding.
 
         :raises LogfileError: If opening fails.
@@ -296,7 +312,7 @@ class RotatingFileHandlerWithHeader(logging.handlers.RotatingFileHandler):
             raise LogfileError(err) from err
         return f
 
-    def emit(self, record):
+    def emit(self, record: logging.LogRecord) -> None:
         """Rewrite the header if another program cleared or deleted the file."""
         if self.stream:
             try:
@@ -317,7 +333,7 @@ class LogCollectorHandler(logging.Handler):
     of a run.
     """
 
-    def emit(self, record):
+    def emit(self, record: logging.LogRecord) -> None:
         try:
             message = flatten_message(record.getMessage())
         except Exception:
@@ -335,8 +351,16 @@ class LogCollectorHandler(logging.Handler):
 
 class MultilineFormatter(logging.Formatter):
     def __init__(
-        self, *args, subsequent_indent=2, multiline_marker="", **kwargs
-    ):
+        self,
+        fmt: str | None = None,
+        datefmt: str | None = None,
+        style: Literal["%", "{", "$"] = "%",
+        validate: bool = True,
+        *,
+        defaults: Mapping[str, object] | None = None,
+        subsequent_indent: int | str = 2,
+        multiline_marker: str = "",
+    ) -> None:
         """A multiline logging formatter based on logging.Formatter.
 
         :param subsequent_indent: Indentation of subsequent lines: a number
@@ -345,26 +369,27 @@ class MultilineFormatter(logging.Formatter):
         :param multiline_marker: Marker string added before each subsequent
             line.
         """
-        super().__init__(*args, **kwargs)
+        super().__init__(fmt, datefmt, style, validate, defaults=defaults)
         self.set_subsequent_indent(subsequent_indent, multiline_marker)
 
     @property
-    def subsequent_indent(self):
+    def subsequent_indent(self) -> int | re.Pattern[str]:
         return self._subsequent_indent
 
     @subsequent_indent.setter
-    def subsequent_indent(self, pos):
+    def subsequent_indent(self, pos: int | str) -> None:
+        self._subsequent_indent: int | re.Pattern[str]
         if isinstance(pos, int):
             self._subsequent_indent = pos
         else:
             self._subsequent_indent = re.compile(pos)
 
-    def set_subsequent_indent(self, pos, marker=""):
+    def set_subsequent_indent(self, pos: int | str, marker: str = "") -> None:
         """Set position and marker of the subsequent indentation at once."""
         self.subsequent_indent = pos
         self.multiline_marker = marker
 
-    def format(self, record):
+    def format(self, record: logging.LogRecord) -> str:
         """Extend logging.Formatter.format to form the multiline message.
 
         The output is shaped according to the options of this formatter.
@@ -397,7 +422,7 @@ class LogfileFormatter(MultilineFormatter):
     a record around the formatted output.
     """
 
-    def format(self, record):
+    def format(self, record: logging.LogRecord) -> str:
         output = super().format(record)
         insert_before = getattr(record, "insert_before", None)
         if insert_before:
@@ -412,7 +437,7 @@ class LogfileFormatter(MultilineFormatter):
 
 
 class _LogfileFormatterFilter(logging.Filter):
-    def filter(self, record):
+    def filter(self, record: logging.LogRecord) -> bool:
         """Set the attribute ``flat_message`` in ``record``.
 
         See `flatten_message`. Skip records with an empty message, unless they
