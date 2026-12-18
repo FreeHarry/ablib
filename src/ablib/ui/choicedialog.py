@@ -3,6 +3,8 @@
 ChoiceDialog.get_selection_objects returns the objects themselves.
 """
 
+from collections.abc import Iterable, Sequence
+
 import wx
 
 from ablib.etc import _  # init gettext translation
@@ -12,14 +14,14 @@ from ablib.ui import scaling, top_window
 class ChoiceDialog(wx.Dialog):
     def __init__(
         self,
-        parent,
-        title,
-        text="",
-        choices=None,
-        pos=(-1, -1),
-        size=(-1, -1),
-        style=0,
-    ):
+        parent: wx.Window | None,
+        title: str,
+        text: str = "",
+        choices: Sequence[object] | None = None,
+        pos: tuple[int, int] = (-1, -1),
+        size: scaling.SizeSpec = (-1, -1),
+        style: int = 0,
+    ) -> None:
         """Create the choice dialog.
 
         :param parent: Parent window.
@@ -41,14 +43,14 @@ class ChoiceDialog(wx.Dialog):
         self.SetIcon(top_window().GetIcon())
 
         self.parent = parent
-        self.choices = [] if choices is None else choices
+        self.choices: Sequence[object] = [] if choices is None else choices
 
         # Create widgets
-        choices = list(map(str, self.choices))
+        labels = list(map(str, self.choices))
         if text:
             self.st1 = wx.StaticText(self, -1, text)
         self.lb1 = wx.ListBox(
-            self, -1, choices=choices, style=wx.LB_EXTENDED | wx.LB_HSCROLL
+            self, -1, choices=labels, style=wx.LB_EXTENDED | wx.LB_HSCROLL
         )
         self.Bind(wx.EVT_LISTBOX_DCLICK, self.commit, self.lb1)
 
@@ -86,16 +88,16 @@ class ChoiceDialog(wx.Dialog):
 
     # ========== #
 
-    def set_selection(self, items):
+    def set_selection(self, items: Iterable[int]) -> None:
         """Set a list of selection ids"""
         for i in items:
             self.lb1.Select(i)
 
-    def get_selection(self):
+    def get_selection(self) -> list[int]:
         """Returns a list of selection ids"""
         return self.lb1.GetSelections()
 
-    def get_selection_objects(self):
+    def get_selection_objects(self) -> list[object]:
         """Returns a list of selected objects"""
         sels = self.lb1.GetSelections()
         selstrings = []
@@ -103,11 +105,11 @@ class ChoiceDialog(wx.Dialog):
             selstrings.append(self.choices[sel])
         return selstrings
 
-    def commit(self, evt):
+    def commit(self, evt: wx.CommandEvent) -> None:
         """The function to the Ok button"""
         self.close_window(evt, wx.ID_OK)
 
-    def close_window(self, evt, return_id=None):
+    def close_window(self, evt: wx.Event, return_id: int | None = None) -> None:
         """The function to the close button"""
         if self.parent and self.IsModal():
             if return_id is None:

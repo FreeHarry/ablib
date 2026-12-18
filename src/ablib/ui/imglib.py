@@ -7,6 +7,7 @@
 # ruff: noqa: I001 (the import order fits to the applications)
 import base64
 import io
+from typing import Any
 
 import wx
 from ablib.ui import scaling
@@ -16,11 +17,11 @@ from ablib.ui import scaling
 OUTLINE_COLOR = b"#444445"
 OUTLINE_COLOR_DARK = b"#d0d0d0"
 
-catalog = {}
-_bundles = {}
+catalog: dict[str, list[Any]] = {}  # name: [pos, b64 data]
+_bundles: dict[tuple[str, bool, bool], wx.BitmapBundle] = {}
 
 
-def add(name, data):
+def add(name: str, data: bytes) -> None:
     # Contained images will be collected to the catalog in the order of
     # definition. Additional images can be added later. Existing entries are
     # overwritten!
@@ -33,24 +34,24 @@ def add(name, data):
 # the catalog. The images are scaled to the system font.
 
 
-def size():
+def size() -> wx.Size:
     # In DIP; the bitmap bundles convert it to pixels
     return scaling.icon_size()
 
 
-def data(name):
+def data(name: str) -> bytes:
     b64data = catalog[name][1]
     return base64.b64decode(b64data)
 
 
-def pos(name, disabled=False):
+def pos(name: str, disabled: bool = False) -> int:
     pos = catalog[name][0]
     if disabled:
         pos += len(catalog)
     return pos
 
 
-def bundle(name, disabled=False):
+def bundle(name: str, disabled: bool = False) -> wx.BitmapBundle:
     is_dark = wx.SystemSettings.GetAppearance().IsDark()
     key = (name, disabled, is_dark)
     if key not in _bundles:
@@ -58,7 +59,12 @@ def bundle(name, disabled=False):
         if imgdata.lstrip().startswith((b"<svg", b"<?xml")):
             if is_dark:
                 imgdata = imgdata.replace(OUTLINE_COLOR, OUTLINE_COLOR_DARK)
-            bundle = wx.BitmapBundle.FromSVG(imgdata, size())
+            # The stubs miss the bytes data and the Size operators
+            bundle = (
+                wx.BitmapBundle.FromSVG(  # ty: ignore[no-matching-overload]
+                    imgdata, size()
+                )
+            )
         else:
             # wx accepts a Python stream; the stubs only know wx.InputStream
             stream = io.BytesIO(imgdata)
@@ -69,7 +75,9 @@ def bundle(name, disabled=False):
             bundle = wx.BitmapBundle.FromBitmaps(
                 [
                     wx.Bitmap(
-                        bundle.GetBitmap(size() * factor)
+                        bundle.GetBitmap(
+                            size() * factor  # ty: ignore[unsupported-operator]
+                        )
                         .ConvertToImage()
                         .ConvertToDisabled(brightness)
                     )
@@ -80,27 +88,27 @@ def bundle(name, disabled=False):
     return _bundles[key]
 
 
-def bundles():
+def bundles() -> list[wx.BitmapBundle]:
     # The order corresponds to the function 'pos'
     return [bundle(name, d) for d in (False, True) for name in catalog]
 
 
-def wximagelist():
+def wximagelist() -> wx.ImageList:
     imagelist = wx.ImageList(*size())
     for item in bundles():
         imagelist.Add(item.GetBitmap(size()))
     return imagelist
 
 
-def bmp(name, disabled=False):
+def bmp(name: str, disabled: bool = False) -> wx.Bitmap:
     return bundle(name, disabled).GetBitmap(size())
 
 
-def img(name, disabled=False):
+def img(name: str, disabled: bool = False) -> wx.Image:
     return bmp(name, disabled).ConvertToImage()
 
 
-def icon(name, disabled=False):
+def icon(name: str, disabled: bool = False) -> wx.Icon:
     icon = wx.Icon()
     icon.CopyFromBitmap(bmp(name, disabled))
     return icon

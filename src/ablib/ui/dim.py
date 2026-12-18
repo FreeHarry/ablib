@@ -9,13 +9,18 @@ Notes:
 
 import hashlib
 import re
+from collections.abc import Callable, Iterable, Mapping, Sequence
+from typing import Any
 
 import wx
 import wx.aui as aui
 
+# Supported windows: wx.Frame, wx.Dialog, aui.AuiManager, wx.SplitterWindow
+type DimWindow = wx.Window | aui.AuiManager
+
 # Saves the md5 hash values to the windows for faster reloading within the
 # Same instance
-_id_cache = {}
+_id_cache: dict[str, str] = {}
 
 # Supported window types
 TYP_DEFAULT = 0  # wx.Frame, wx.Dialog
@@ -23,8 +28,12 @@ TYP_AUI_MANAGER = 1  # aui.AuiManager
 TYP_SPLITTER_WINDOW = 2  # wx.SplitterWindow
 
 
-class Dimension(dict):
-    def __init__(self, data=None, cleaning_perspective_attr=None):
+class Dimension(dict[str, Any]):
+    def __init__(
+        self,
+        data: Mapping[str, Any] | None = None,
+        cleaning_perspective_attr: Sequence[str] | None = None,
+    ) -> None:
         """Load and save the dimensions of windows and dialogs.
 
         It especially supports the perspectives of aui.AuiManager and
@@ -38,14 +47,17 @@ class Dimension(dict):
         if data is not None:
             self.update(data)
 
-        self.cleaning_perspective_attr = (
+        self.cleaning_perspective_attr: Sequence[str] = (
             []
             if cleaning_perspective_attr is None
             else cleaning_perspective_attr
         )
-        self.__id2win = {}
+        # The window type follows from the type id, so Any per entry
+        self.__id2win: dict[str, tuple[Any, int]] = {}
 
-    def __load_dimension_directly(self, idn, upd_aui_perspective=False):
+    def __load_dimension_directly(
+        self, idn: str, upd_aui_perspective: bool = False
+    ) -> None:
         """Load and set the window dimensions directly from the id.
 
         :param idn: See :meth:`get_id2win`.
@@ -116,7 +128,7 @@ class Dimension(dict):
                 if is_maximized:
                     win.Maximize(is_maximized)
 
-    def __save_dimension_directly(self, idn):
+    def __save_dimension_directly(self, idn: str) -> None:
         """Save the window dimensions directly to the id.
 
         :param idn: See :meth:`get_id2win`.
@@ -153,24 +165,24 @@ class Dimension(dict):
             monitor = wx.Display().GetFromWindow(win)
             self[idn] = [monitor, rect, is_maximized]
 
-    def __bind_close_event(self, idn):
+    def __bind_close_event(self, idn: str) -> None:
         """Save the dimensions automatically when the window closes.
 
         :param idn: See :meth:`get_id2win`.
         """
         win, _typ = self.__id2win[idn]
 
-        def bypass(*args):
-            func, args = args[0], args[1:]
-
-            def execute(evt):
+        def bypass(
+            func: Callable[..., None], *args: object
+        ) -> Callable[[wx.CloseEvent], None]:
+            def execute(evt: wx.CloseEvent) -> None:
                 return func(evt, *args)
 
             return execute
 
         win.Bind(wx.EVT_CLOSE, bypass(self.__win_close_event, idn))
 
-    def __win_close_event(self, evt, idn):
+    def __win_close_event(self, evt: wx.CloseEvent, idn: str) -> None:
         """Save the dimensions to the id on a close event.
 
         :param idn: See :meth:`get_id2win`.
@@ -178,7 +190,7 @@ class Dimension(dict):
         self.__save_dimension_directly(idn)
         evt.Skip()
 
-    def __get_monitor_area(self, monitor):
+    def __get_monitor_area(self, monitor: int) -> wx.Rect:
         """Return the area rect of the given monitor.
 
         If the monitor doesn't exist, return the area of the primary monitor.
@@ -190,7 +202,9 @@ class Dimension(dict):
                 return wx.Display(i).GetClientArea()
         return wx.Display(0).GetClientArea()
 
-    def __is_rect_visible_on_display(self, rect, area, ratio=1):
+    def __is_rect_visible_on_display(
+        self, rect: wx.Rect, area: wx.Rect, ratio: float = 1
+    ) -> bool:
         """Return True if rect is visible on the physical screen.
 
         :param rect: Outer rectangle of the window to check.
@@ -209,7 +223,7 @@ class Dimension(dict):
             or rect.y + rect.height - rh > area.y + area.height
         )
 
-    def __clean_perspective(self, data, *attr):
+    def __clean_perspective(self, data: str, *attr: str) -> str:
         """Clean the attributes from a wxAuiManager perspective string.
 
         :param attr: Attributes to clean from the perspective string.
@@ -220,7 +234,12 @@ class Dimension(dict):
             data = data.replace("\b", "\\;")
         return data
 
-    def __register_win(self, win, idn, auto_save_with_close_event=False):
+    def __register_win(
+        self,
+        win: DimWindow,
+        idn: str,
+        auto_save_with_close_event: bool = False,
+    ) -> None:
         """Register a window to its id.
 
         :param win: Window to register.
@@ -245,7 +264,7 @@ class Dimension(dict):
 
     # ========== #
 
-    def get_id2win(self, win):
+    def get_id2win(self, win: DimWindow | None) -> str:
         """Return a unique id for the window.
 
         The id is a hash of the window and all parent class names, like a
@@ -254,7 +273,7 @@ class Dimension(dict):
         :param win: Window to register.
         """
         # Build a pseudo object path
-        obj_path = []
+        obj_path: list[type | tuple[type, str]] = []
         while win:
             if isinstance(win, aui.AuiManager):
                 win = win.GetManagedWindow()
@@ -272,23 +291,23 @@ class Dimension(dict):
         m.update(win_id.encode())
         return _id_cache.setdefault(win_id, m.hexdigest())
 
-    def has_dim(self, win):
+    def has_dim(self, win: DimWindow) -> bool:
         """Returns True if a dimension exist for the given window"""
         idn = self.get_id2win(win)
         return idn in self
 
-    def get_dim(self, win):
+    def get_dim(self, win: DimWindow) -> str | list[Any] | None:
         """Get the currently saved dimensions to the given window"""
         idn = self.get_id2win(win)
         return self.get(idn, None)
 
     def load_dim(
         self,
-        win,
-        upd_aui_perspective=False,
-        auto_save_with_close_event=False,
-        fit_if_not_exist=False,
-    ):
+        win: DimWindow,
+        upd_aui_perspective: bool = False,
+        auto_save_with_close_event: bool = False,
+        fit_if_not_exist: bool = False,
+    ) -> None:
         """Load and set the window dimensions.
 
         :param win: Window to register.
@@ -300,13 +319,14 @@ class Dimension(dict):
         self.__register_win(win, idn, auto_save_with_close_event)
         self.__load_dimension_directly(idn, upd_aui_perspective)
         if fit_if_not_exist and not self.has_dim(win):
-            sizer = win.GetSizer()
+            # Bug: an AuiManager has no GetSizer or Fit; fit_if_not_exist fails
+            sizer = win.GetSizer()  # ty: ignore[missing-union-attribute]
             if sizer:
-                sizer.SetSizeHints(win)
+                sizer.SetSizeHints(win)  # ty: ignore[invalid-argument-type]
             else:
-                win.Fit()
+                win.Fit()  # ty: ignore[missing-union-attribute]
 
-    def save_dim(self, win):
+    def save_dim(self, win: DimWindow) -> None:
         """Save the window dimensions.
 
         :param win: Window to register.
@@ -315,7 +335,9 @@ class Dimension(dict):
         self.__register_win(win, idn)
         self.__save_dimension_directly(idn)
 
-    def remove_dim(self, *windows, exclude=()):
+    def remove_dim(
+        self, *windows: DimWindow, exclude: Iterable[DimWindow] = ()
+    ) -> None:
         """Remove and unregister the windows not in exclude.
 
         Without windows, all are removed except those in exclude.

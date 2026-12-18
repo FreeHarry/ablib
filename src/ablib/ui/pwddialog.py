@@ -8,8 +8,12 @@ from ablib.ui import imglib, scaling, top_window
 
 class PwdField(wx.Panel):
     def __init__(
-        self, parent, password="", show_pwd=False, size=wx.DefaultSize
-    ):
+        self,
+        parent: wx.Window,
+        password: str = "",
+        show_pwd: bool = False,
+        size: wx.Size | tuple[int, int] = wx.DefaultSize,
+    ) -> None:
         """Initialise a password field panel.
 
         :param parent: Parent window.
@@ -39,8 +43,8 @@ class PwdField(wx.Panel):
         self.show_pwd_btn.SetValue(not show_pwd)
         self.show_pwd_btn.SetToolTip(_("Show/hide password"))
         # Exact fit is too narrow for the padding of some GTK themes
-        size = self.show_pwd_btn.GetBestSize()
-        self.show_pwd_btn.SetMinSize(wx.Size(max(size.width, size.height), -1))
+        best = self.show_pwd_btn.GetBestSize()
+        self.show_pwd_btn.SetMinSize(wx.Size(max(best.width, best.height), -1))
         self.Bind(wx.EVT_TOGGLEBUTTON, self.show_pwd, self.show_pwd_btn)
 
         # Sizing
@@ -56,7 +60,7 @@ class PwdField(wx.Panel):
         self.Layout()
         wx.CallAfter(self.pwd_view1.SetInsertionPointEnd)
 
-    def show_pwd(self, evt):
+    def show_pwd(self, evt: wx.CommandEvent) -> None:
         state = evt.IsChecked()
         if state:
             insertp = self.pwd_view2.GetInsertionPoint()
@@ -77,12 +81,12 @@ class PwdField(wx.Panel):
         self.Refresh()
         evt.Skip()
 
-    def set_password(self, password=""):
+    def set_password(self, password: str = "") -> None:
         """Set the password"""
         self.pwd_view1.SetValue(password)
         self.pwd_view2.SetValue(password)
 
-    def get_password(self):
+    def get_password(self) -> str:
         """Get the password"""
         if self.pwd_view1.IsShown():
             return self.pwd_view1.GetValue()
@@ -92,14 +96,14 @@ class PwdField(wx.Panel):
 class PwdDialog(wx.Dialog):
     def __init__(
         self,
-        parent,
-        title,
-        password="",
-        message="",
-        pos=wx.DefaultPosition,
-        size=wx.DefaultSize,
-        style=wx.DEFAULT_DIALOG_STYLE,
-    ):
+        parent: wx.Window | None,
+        title: str,
+        password: str = "",
+        message: str = "",
+        pos: wx.Point | tuple[int, int] = wx.DefaultPosition,
+        size: wx.Size | tuple[int, int] = wx.DefaultSize,
+        style: int = wx.DEFAULT_DIALOG_STYLE,
+    ) -> None:
         """Show a password dialog.
 
         :param parent: Parent window.
@@ -166,38 +170,38 @@ class PwdDialog(wx.Dialog):
 
     # ========== #
 
-    def enter_text_view(self, evt):
+    def enter_text_view(self, evt: wx.CommandEvent) -> None:
         evt.SetId(wx.ID_OK)
         self.close_window(evt)
 
-    def set_ok_button_text(self, text):
+    def set_ok_button_text(self, text: str) -> None:
         """Set the button text"""
         self.okbut.SetLabel(text)
         self.Update()
 
-    def show_cancel_button(self, state=True):
+    def show_cancel_button(self, state: bool = True) -> None:
         """Show a cancel button"""
         self.cancelbut.Show(state)
         self.Update()
 
-    def show_ok_button(self, state=True):
+    def show_ok_button(self, state: bool = True) -> None:
         """Show a cancel button"""
         self.okbut.Show(state)
         self.Update()
 
-    def set_password(self, password=""):
+    def set_password(self, password: str = "") -> None:
         """Set the password"""
         self.pwd_field.set_password(password)
 
-    def get_password(self):
+    def get_password(self) -> str:
         """Get the password"""
         return self.pwd_field.get_password()
 
-    def commit(self, evt):
+    def commit(self, evt: wx.CommandEvent) -> None:
         """The function to the Ok button"""
         self.close_window(evt)
 
-    def close_window(self, evt):
+    def close_window(self, evt: wx.Event) -> None:
         """The function to the close button"""
         if self.parent and self.IsModal():
             self.EndModal(evt.GetId())

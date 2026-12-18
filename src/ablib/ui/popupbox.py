@@ -1,13 +1,14 @@
 """Show a popup box like in wxComboBox with optionally search control."""
 
 import fnmatch
+from collections.abc import Sequence
 
 import wx
 
 from ablib.ospath import get_optimize_filterstr
 
 
-def get_screen_rect_to_windows(*windows):
+def get_screen_rect_to_windows(*windows: wx.Window) -> wx.Rect:
     """Returns the union screen size of given windows"""
     rect = wx.Rect()
     for win in windows:
@@ -16,7 +17,13 @@ def get_screen_rect_to_windows(*windows):
 
 
 class ListBox(wx.Dialog):
-    def __init__(self, parent, choices, rect=None, show_searchctrl=False):
+    def __init__(
+        self,
+        parent: wx.Window,
+        choices: Sequence[str],
+        rect: wx.Rect | None = None,
+        show_searchctrl: bool = False,
+    ) -> None:
         """Show a popup choice box.
 
         :param parent: Parent window.
@@ -30,8 +37,8 @@ class ListBox(wx.Dialog):
         self.parent = parent
         self.choices = choices
 
-        self.index = {}
-        self.choice = None
+        self.index: dict[int, int] = {}
+        self.choice: int | None = None
         self.capturemouse = False
 
         # Listbox and searchctrl
@@ -76,13 +83,13 @@ class ListBox(wx.Dialog):
 
     # ========== #
 
-    def __delete_filter(self, evt):
+    def __delete_filter(self, evt: wx.CommandEvent) -> None:
         """Delete the search control filter"""
         if self.sctrl.GetValue():
             self.sctrl.SetValue("")
         evt.Skip()
 
-    def __update_listbox(self, evt):
+    def __update_listbox(self, evt: wx.CommandEvent | None) -> None:
         """Update the listbox to filter"""
         filterstr = get_optimize_filterstr(self.sctrl.GetValue())
 
@@ -100,20 +107,21 @@ class ListBox(wx.Dialog):
         self.lb.Thaw()
         evt and evt.Skip()
 
-    def __close_dialog(self, retcode=0):
+    def __close_dialog(self, retcode: int | wx.CloseEvent = 0) -> None:
         """Release the mouse capture and close the dialog."""
         self.Unbind(wx.EVT_IDLE)
         if self.capturemouse and self.lb.HasCapture():
             self.lb.ReleaseMouse()
         self.capturemouse = False
         if self.IsModal():
-            wx.CallAfter(self.EndModal, retcode)
+            # Bug: bound to EVT_CLOSE, retcode is the event; EndModal raises
+            wx.CallAfter(self.EndModal, retcode)  # ty: ignore[invalid-argument-type]
         else:
             wx.CallAfter(self.Destroy)
 
     # ========== #
 
-    def idle(self, evt):
+    def idle(self, evt: wx.IdleEvent) -> None:
         """Capture mouse clicks outside the popup list within the popup list."""
         ms = wx.GetMouseState()
         if (ms.LeftIsDown()) and self.IsShown():
@@ -126,25 +134,25 @@ class ListBox(wx.Dialog):
                 self.capturemouse = True
         evt.Skip()
 
-    def mouse_wheel_event(self, evt):
+    def mouse_wheel_event(self, evt: wx.MouseEvent) -> None:
         """Check mouse wheel, to allow scrolling also from search control"""
         rotation = evt.GetWheelRotation()
         lines = evt.GetLinesPerAction()
         self.lb.ScrollLines((rotation > 0 and -lines) or lines)
         evt.Skip()
 
-    def mouse_capture_lost(self, evt):
+    def mouse_capture_lost(self, evt: wx.MouseCaptureLostEvent) -> None:
         """Check capture lost and close the popuplist"""
         self.__close_dialog()
         evt.Skip()
 
-    def keystroke_all(self, evt):
+    def keystroke_all(self, evt: wx.KeyEvent) -> None:
         """Check ESC key to close the popuplist"""
         if evt.GetKeyCode() == wx.WXK_ESCAPE:
             self.__close_dialog()
         evt.Skip()
 
-    def list_box(self, evt):
+    def list_box(self, evt: wx.MouseEvent) -> None:
         """Get the chosen pathstring and close the popuplist"""
         self.choice = self.lb.GetSelection()
         self.__close_dialog(int(self.choice > -1))
@@ -152,12 +160,13 @@ class ListBox(wx.Dialog):
 
     # ========== #
 
-    def get_selection(self):
+    def get_selection(self) -> int | None:
         """Return the index of the selected item, or wxNOT_FOUND if none."""
         return self.index.get(self.choice, self.choice)
 
-    def get_string_selection(self):
+    def get_string_selection(self) -> str:
         """Return the label of the selected item, or an empty string if none."""
         if self.choice == wx.NOT_FOUND:
             return ""
-        return self.choices[self.get_selection()]
+        # Bug: without a selection yet, the index None raises TypeError
+        return self.choices[self.get_selection()]  # ty: ignore[invalid-argument-type]

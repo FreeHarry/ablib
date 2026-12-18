@@ -1,5 +1,7 @@
 """Shows a optimized wxPython message dialog."""
 
+from collections.abc import Sequence
+
 import wx
 
 from ablib.etc import _  # init gettext translation
@@ -7,7 +9,7 @@ from ablib.img.wxbmp import BitmapPanel
 from ablib.ui import top_window
 
 # Message id's to art id's
-ICON_STYLES = {
+ICON_STYLES: dict[int, str | None] = {
     wx.ICON_NONE: None,
     wx.ICON_EXCLAMATION: wx.ART_WARNING,
     wx.ICON_ERROR: wx.ART_ERROR,
@@ -21,15 +23,15 @@ ICON_STYLES = {
 class MsgDlg(wx.Dialog):
     def __init__(
         self,
-        parent,
-        message,
-        caption="Message box",
-        checks=(),
-        mutually_exclusive=False,
-        extra_buttons=(),
-        style=wx.OK | wx.CANCEL,
-        bmp=None,
-    ):
+        parent: wx.Window | None,
+        message: str,
+        caption: str = "Message box",
+        checks: Sequence[tuple[str, bool]] = (),
+        mutually_exclusive: bool = False,
+        extra_buttons: Sequence[tuple[int, str | None] | None] = (),
+        style: int = wx.OK | wx.CANCEL,
+        bmp: wx.Bitmap | str | None = None,
+    ) -> None:
         """Create the message dialog.
 
         :param parent: Parent window.
@@ -73,7 +75,7 @@ class MsgDlg(wx.Dialog):
             sizer2.Add(st, 1, wx.EXPAND | wx.ALL, 2)
 
         # Checkboxes
-        self.checkboxes = {}
+        self.checkboxes: dict[int, wx.CheckBox] = {}
         if checks:
             for i, data in enumerate(checks):
                 text, state = data
@@ -88,11 +90,11 @@ class MsgDlg(wx.Dialog):
         # Buttons
         sizer3 = wx.BoxSizer(wx.HORIZONTAL)
         for data in extra_buttons:
-            if data is None or data[1] is None:
+            idn, text = (0, None) if data is None else data
+            if text is None:
                 stline = wx.StaticLine(self, style=wx.LI_VERTICAL)
                 sizer3.Add(stline, 1, wx.EXPAND | wx.ALL, 5)
                 continue
-            idn, text = data
             but = wx.Button(self, int(idn), text)
             self.Bind(wx.EVT_BUTTON, self.close_window, but)
             sizer3.Add(but, 0, wx.EXPAND | wx.ALL, 3)
@@ -143,7 +145,7 @@ class MsgDlg(wx.Dialog):
 
     # ========== #
 
-    def keystroke_all(self, evt):
+    def keystroke_all(self, evt: wx.KeyEvent) -> None:
         key = evt.GetKeyCode()
         if key == wx.WXK_ESCAPE:
             evt.SetId(wx.ID_CANCEL)
@@ -151,7 +153,7 @@ class MsgDlg(wx.Dialog):
         else:
             evt.Skip()
 
-    def check_box(self, evt):
+    def check_box(self, evt: wx.CommandEvent) -> None:
         if not self.mutually_exclusive:
             evt.Skip()
             return
@@ -161,17 +163,19 @@ class MsgDlg(wx.Dialog):
                 if cb != cur_cb:
                     cb.SetValue(False)
 
-    def get_check_box(self, idn):
+    def get_check_box(self, idn: int) -> wx.CheckBox | None:
         return self.checkboxes.get(idn, None)
 
-    def get_check_box_state(self, idn):
+    def get_check_box_state(self, idn: int) -> bool:
         # An unknown idn raises AttributeError, as it always did
         return self.checkboxes.get(idn, None).GetValue()  # ty: ignore[missing-union-attribute]
 
-    def get_check_states(self):
+    def get_check_states(self) -> list[bool]:
         return [cb.GetValue() for n, cb in sorted(self.checkboxes.items())]
 
-    def set_buttons_style(self, style=None, align=None):
+    def set_buttons_style(
+        self, style: int | None = None, align: int | None = None
+    ) -> None:
         # last sub sizer
         sizer = self.GetSizer()
         button_sizer_item = list(sizer.GetChildren())[-1]
@@ -187,7 +191,7 @@ class MsgDlg(wx.Dialog):
         if align is not None:
             button_sizer_item.SetFlag(align)
 
-    def close_window(self, evt):
+    def close_window(self, evt: wx.Event) -> None:
         idn = evt.GetId()
         if self.parent and self.IsModal():
             self.EndModal(idn)

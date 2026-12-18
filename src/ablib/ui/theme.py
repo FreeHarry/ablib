@@ -7,6 +7,7 @@ restart (see 'watch_system_theme').
 """
 
 import re
+from collections.abc import Callable, Mapping
 
 import wx
 import wx.aui as aui
@@ -17,7 +18,10 @@ from ablib.ui import restart, scaling
 
 # The color definitions like {name: (light theme, dark theme)}, filled by the
 # applications. Instead of a rgb value a system color id can be given.
-COLORS = {}
+# A colour: an rgb(a) tuple or a system colour id (wx.SYS_COLOUR_*)
+type ColorSpec = tuple[int, ...] | int
+
+COLORS: dict[str, tuple[ColorSpec, ColorSpec]] = {}
 
 # The selectable themes like {option value: wx appearance}
 THEMES = {
@@ -49,7 +53,7 @@ HTML_COLORS_DARK = {
 INDIC_SMART_HIGHLIGHT = 0
 
 
-def add_colors(colors):
+def add_colors(colors: Mapping[str, tuple[ColorSpec, ColorSpec]]) -> None:
     """Register colours of an application.
 
     :param colors: A dict like {name: (light theme, dark theme)}.
@@ -57,12 +61,12 @@ def add_colors(colors):
     COLORS.update(colors)
 
 
-def is_dark():
+def is_dark() -> bool:
     """Returns True if the system uses currently a dark theme"""
     return wx.SystemSettings.GetAppearance().IsDark()
 
 
-def get_color(name):
+def get_color(name: str) -> wx.Colour:
     """Returns the color to the given name according the current theme"""
     value = COLORS[name][is_dark()]
     if isinstance(value, tuple):
@@ -70,26 +74,26 @@ def get_color(name):
     return wx.SystemSettings.GetColour(value)
 
 
-def get_contrast_color(bgcolor):
+def get_contrast_color(bgcolor: wx.Colour | str) -> wx.Colour:
     """Returns black or white, whichever is better readable on the color"""
     if wx.Colour(bgcolor).GetLuminance() > 0.5:
         return wx.Colour(0, 0, 0)
     return wx.Colour(255, 255, 255)
 
 
-def get_stc_color(color):
+def get_stc_color(color: wx.Colour | str) -> wx.Colour:
     """Return the StyledTextCtrl text color as shown with the current theme.
 
     See 'set_stc_colors'.
     """
-    color = wx.Colour(color)
+    colour = wx.Colour(color)
     if is_dark():
-        html = color.GetAsString(wx.C2S_HTML_SYNTAX).upper()
-        color = wx.Colour(STC_COLORS_DARK.get(html, html))
-    return color
+        html = colour.GetAsString(wx.C2S_HTML_SYNTAX).upper()
+        colour = wx.Colour(STC_COLORS_DARK.get(html, html))
+    return colour
 
 
-def get_state():
+def get_state() -> tuple[bool, int, int]:
     """Return a comparable value that changes when the system theme does."""
     return (
         is_dark(),
@@ -101,7 +105,7 @@ def get_state():
 # ============================================================================ #
 
 
-def set_fg(win, name):
+def set_fg(win: wx.Window, name: str | None) -> None:
     """Set the foreground colour of the window.
 
     :param name: A name in COLORS, or None to reset to the default colour.
@@ -109,12 +113,14 @@ def set_fg(win, name):
     win.SetForegroundColour(get_color(name) if name else wx.NullColour)
 
 
-def set_bg(win, name):
+def set_bg(win: wx.Window, name: str | None) -> None:
     """Same as 'set_fg' for the background color"""
     win.SetBackgroundColour(get_color(name) if name else wx.NullColour)
 
 
-def set_stc_colors(ctrl, styles=None):
+def set_stc_colors(
+    ctrl: stc.StyledTextCtrl, styles: dict[int, str] | None = None
+) -> None:
     """Set the colors of a StyledTextCtrl according to the system theme.
 
     The font of the default style is used for all styles; the styles are
@@ -125,7 +131,8 @@ def set_stc_colors(ctrl, styles=None):
     :param styles: A dict like {style number: style spec}, defined for a light
         theme.
     """
-    ctrl.theme_stc = styles or {}
+    # Own attribute on the control
+    ctrl.theme_stc = styles or {}  # ty: ignore[missing-attribute]
     dark = is_dark()
     fg = wx.SystemSettings.GetColour(wx.SYS_COLOUR_WINDOWTEXT)
     bg = wx.SystemSettings.GetColour(wx.SYS_COLOUR_WINDOW)
@@ -161,14 +168,14 @@ def set_stc_colors(ctrl, styles=None):
     ctrl.IndicatorSetOutlineAlpha(INDIC_SMART_HIGHLIGHT, 200)
 
     # Syntax colors
-    for number, spec in ctrl.theme_stc.items():
+    for number, spec in ctrl.theme_stc.items():  # ty: ignore[missing-attribute]
         if dark:
             for light, dark_color in STC_COLORS_DARK.items():
                 spec = spec.replace(light, dark_color)
         ctrl.StyleSetSpec(number, spec)
 
 
-def adapt_html(html):
+def adapt_html(html: str) -> str:
     """Returns the html code with colors suitable to the current theme"""
     if is_dark():
         for light, dark in HTML_COLORS_DARK.items():
@@ -185,7 +192,7 @@ def adapt_html(html):
     return html.replace("<body>", body, 1)
 
 
-def get_dock_art(win):
+def get_dock_art(win: wx.Window) -> aui.AuiDefaultDockArt:
     """Return a new art provider for an AuiManager of the given window.
 
     The pane captions get enough space for an icon (see 'scaling.icon_size')
@@ -212,8 +219,12 @@ def get_dock_art(win):
 
 
 def watch_system_theme(
-    frame, app_name, restart_func=None, is_busy=None, option="system"
-):
+    frame: wx.Window,
+    app_name: str,
+    restart_func: Callable[[], object] | None = None,
+    is_busy: Callable[[], bool] | None = None,
+    option: str = "system",
+) -> None:
     """Show a message if the user switches the system theme while running.
 
     The new theme is used after a restart. Adapting all windows
@@ -233,14 +244,15 @@ def watch_system_theme(
     """
     if option != "system" and option in THEMES:
         return
-    frame.theme_state = get_state()
+    # Own attribute on the window
+    frame.theme_state = get_state()  # ty: ignore[missing-attribute]
 
-    def check():
+    def check() -> None:
         if not frame:
             return  # destroyed meanwhile
         state = get_state()
-        if state != frame.theme_state:
-            frame.theme_state = state  # show the message only once
+        if state != frame.theme_state:  # ty: ignore[missing-attribute]
+            frame.theme_state = state  # show the message only once  # ty: ignore[invalid-assignment]
             msg = _(
                 "The system theme was changed.\nThe new theme is used "
                 "after restarting the {app}."
@@ -259,11 +271,11 @@ def watch_system_theme(
                     is_busy,
                 )
 
-    def sys_colour_changed(evt):
+    def sys_colour_changed(evt: wx.SysColourChangedEvent) -> None:
         wx.CallAfter(check)
         evt.Skip()
 
-    def activate(evt):
+    def activate(evt: wx.ActivateEvent) -> None:
         if evt.GetActive():
             wx.CallAfter(check)  # not all platforms are sending an event
         evt.Skip()

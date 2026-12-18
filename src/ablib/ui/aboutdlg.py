@@ -2,16 +2,22 @@
 
 import textwrap
 import time
+from collections.abc import Mapping
+from typing import Any
 
 import wx
 
 
-class _SafeDict(dict):
-    def __missing__(self, key):
+class _SafeDict(dict[str, Any]):
+    def __missing__(self, key: str) -> str:
         return "{" + key + "}"
 
 
-def conv_sec_to_time(sec, fmt="%a-%d-%b-%Y-%H:%M:%S", default="Unknown"):
+def conv_sec_to_time(
+    sec: float | str | None,
+    fmt: str = "%a-%d-%b-%Y-%H:%M:%S",
+    default: str = "Unknown",
+) -> str:
     """Convert a time given in seconds since the epoch as a time string."""
     if not sec:
         return default
@@ -21,7 +27,9 @@ def conv_sec_to_time(sec, fmt="%a-%d-%b-%Y-%H:%M:%S", default="Unknown"):
         return default
 
 
-def get_dlg(parent, caption, pkg_info):
+def get_dlg(
+    parent: wx.Window | None, caption: str, pkg_info: Mapping[str, Any]
+) -> wx.MessageDialog:
     """Return an about dialog.
 
     :param parent: Parent window.
@@ -31,7 +39,7 @@ def get_dlg(parent, caption, pkg_info):
     safe_pkg_info = _SafeDict(pkg_info)
     safe_pkg_info["buildtimestr"] = conv_sec_to_time(safe_pkg_info["build"])
     description = textwrap.fill(safe_pkg_info["description"])
-    msg = [
+    lines = [
         "{title}",
         "",
         description,
@@ -41,16 +49,18 @@ def get_dlg(parent, caption, pkg_info):
         "Author: {author}",
     ]
     if pkg_info.get("author_email"):
-        msg.append("Support: {author_email}")
-    msg += ["", "{copyright}"]
-    msg = "\n".join(msg).format_map(safe_pkg_info)
+        lines.append("Support: {author_email}")
+    lines += ["", "{copyright}"]
+    msg = "\n".join(lines).format_map(safe_pkg_info)
     dlg = wx.MessageDialog(
         parent, msg, caption, style=wx.OK | wx.ICON_INFORMATION
     )
     return dlg
 
 
-def show(*args):
+def show(
+    parent: wx.Window | None, caption: str, pkg_info: Mapping[str, Any]
+) -> None:
     """Show the about dialog; the arguments are those of `get_dlg`."""
-    dlg = get_dlg(*args)
+    dlg = get_dlg(parent, caption, pkg_info)
     dlg.ShowModal()

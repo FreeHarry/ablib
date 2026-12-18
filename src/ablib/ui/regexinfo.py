@@ -11,7 +11,7 @@ from ablib.ui import scaling, scrollmsgdialog, theme
 
 
 class InfoDialog(scrollmsgdialog.ScrolledMessageDialog):
-    def __init__(self, parent):
+    def __init__(self, parent: wx.Window) -> None:
         """Show an info window about using regular expressions.
 
         :param parent: Parent window.
@@ -30,7 +30,7 @@ class InfoDialog(scrollmsgdialog.ScrolledMessageDialog):
 
         self.Bind(wx.EVT_CHAR_HOOK, self.keystroke_all)
 
-    def keystroke_all(self, evt):
+    def keystroke_all(self, evt: wx.KeyEvent) -> None:
         if evt.GetKeyCode() == wx.WXK_ESCAPE:
             if self.IsModal():
                 self.EndModal(0)
@@ -40,7 +40,9 @@ class InfoDialog(scrollmsgdialog.ScrolledMessageDialog):
 
 
 class InfoButton(wx.StaticBitmap):
-    def __init__(self, parent, size=(-1, -1)):
+    def __init__(
+        self, parent: wx.Window, size: scaling.SizeSpec = (-1, -1)
+    ) -> None:
         """Show a regular expression info button.
 
         :param parent: Parent window.
@@ -52,20 +54,20 @@ class InfoButton(wx.StaticBitmap):
         super().__init__(parent, -1, bmp, size=size)
 
         self.parent = parent
-        self.dlg = None
+        self.dlg: InfoDialog | None = None
         self._visit_cursor = wx.Cursor(wx.CURSOR_HAND)
 
         self.Bind(wx.EVT_MOTION, self.mouse_motion_event)
         self.Bind(wx.EVT_LEFT_DOWN, self.show_regex_help)
 
-    def mouse_motion_event(self, evt):
+    def mouse_motion_event(self, evt: wx.MouseEvent) -> None:
         if evt.Moving():
             self.SetCursor(self._visit_cursor)
         else:
             self.SetCursor(wx.NullCursor)
         evt.Skip()
 
-    def show_regex_help(self, evt):
+    def show_regex_help(self, evt: wx.MouseEvent) -> None:
         if not self.dlg:
             self.dlg = InfoDialog(self)
             self.dlg.CenterOnParent()
@@ -309,7 +311,7 @@ RE_INFO = r"""
 """.strip()
 
 
-def get_re_info():
+def get_re_info() -> str:
     """Returns the info page with colors suitable to the system theme"""
     colors: dict[str, object]
     if theme.is_dark():

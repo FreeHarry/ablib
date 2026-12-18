@@ -11,18 +11,18 @@ from pathlib import Path
 import wx
 
 from ablib import ospath
-from ablib.etc import _  # init gettext translation
+from ablib.etc import StrPath, _  # init gettext translation
 from ablib.ui import scaling
 
 # ============================================================================ #
 
 
-def is_absolute(origin):
+def is_absolute(origin: StrPath) -> bool:
     """Return True if the link origin is an absolute path when expanded."""
     return ospath.expand(origin).is_absolute()
 
 
-def describe(origin):
+def describe(origin: str) -> str:
     """Return a short description of the link origin (kind and state)"""
     origin = origin.strip()
     if not origin:
@@ -40,7 +40,14 @@ def describe(origin):
 
 
 class LinkDialog(wx.Dialog):
-    def __init__(self, parent, title, name="", origin="", curdir=None):
+    def __init__(
+        self,
+        parent: wx.Window | None,
+        title: str,
+        name: str = "",
+        origin: str = "",
+        curdir: StrPath | None = None,
+    ) -> None:
         """Dialog to set the name and the origin of an own link.
 
         :param parent: Parent window.
@@ -121,15 +128,15 @@ class LinkDialog(wx.Dialog):
 
     # ========== #
 
-    def __origin_changed(self, evt=None):
+    def __origin_changed(self, evt: wx.CommandEvent | None = None) -> None:
         self.info.SetLabel(describe(self.origin_ctrl.GetValue()))
         self.Layout()
 
-    def __take_curdir(self, evt):
+    def __take_curdir(self, evt: wx.CommandEvent) -> None:
         self.set_origin(str(self.curdir))
 
-    def __browse(self, evt):
-        start = ospath.expand(self.origin_ctrl.GetValue().strip())
+    def __browse(self, evt: wx.CommandEvent) -> None:
+        start: StrPath = ospath.expand(self.origin_ctrl.GetValue().strip())
         if not start.is_absolute() and self.curdir:
             start = self.curdir / start
         if not start.is_dir():
@@ -139,7 +146,7 @@ class LinkDialog(wx.Dialog):
             self.set_origin(dlg.GetPath())
         dlg.Destroy()
 
-    def __ok(self, evt):
+    def __ok(self, evt: wx.CommandEvent) -> None:
         name, origin = self.get_link()
         if not origin:
             wx.MessageBox(
@@ -156,13 +163,13 @@ class LinkDialog(wx.Dialog):
 
     # ========== #
 
-    def set_origin(self, origin):
+    def set_origin(self, origin: str) -> None:
         """Set the origin; an empty name is set to the default name"""
         self.origin_ctrl.SetValue(origin)
         if not self.name_ctrl.GetValue().strip():
             self.name_ctrl.SetValue(self.default_name(origin))
 
-    def get_link(self):
+    def get_link(self) -> list[str]:
         """Return the link as [name, origin]"""
         return [
             self.name_ctrl.GetValue().strip(),
@@ -170,7 +177,7 @@ class LinkDialog(wx.Dialog):
         ]
 
     @staticmethod
-    def default_name(origin):
+    def default_name(origin: StrPath) -> str:
         """Return the default name of the origin (its base name)"""
         path = Path(os.path.normpath(ospath.expand(origin)))
         return path.name or str(path)

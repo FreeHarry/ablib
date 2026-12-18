@@ -1,7 +1,7 @@
 """Editor, inherited and partially extend from wx.stc."""
 
 import re
-from typing import Any
+from typing import Any, TypedDict, Unpack
 
 import wx
 from wx import stc as stc
@@ -16,19 +16,42 @@ NONE_WORD_CHARS = re.escape(
     """\t\n\x0b\x0c\r !"#$%&'()*+,-./:;<=>?@[\\]^`{|}~"""
 )
 
+# ============================================================================ #
+# Types
+
+
+class NameOption(TypedDict, total=False):
+    """The window name; omitted, wx uses its default."""
+
+    name: str
+
+
+# ============================================================================ #
+
 
 class Stc(stc.StyledTextCtrl):
-    def __init__(self, *args, **kwargs):
-        super().__init__(*args, **kwargs)
+    def __init__(
+        self,
+        parent: wx.Window,
+        id: int = wx.ID_ANY,
+        pos: wx.Point | tuple[int, int] = wx.DefaultPosition,
+        size: wx.Size | tuple[int, int] = wx.DefaultSize,
+        style: int = 0,
+        **kwargs: Unpack[NameOption],
+    ) -> None:
+        super().__init__(parent, id, pos, size, style, **kwargs)
 
         # Special state variables
         self.act_margin_text_length = 0
-        self.act_view_state = None
+        self.act_view_state: tuple[tuple[int, int], tuple[int, int]] | None = (
+            None
+        )
         self.view_change_pending = False
         self.break_smart_highlighting = False
 
         # Smart highlighting indicators
-        self.indicators = {}
+        # Per indicator: the text length, then (position, length) tuples
+        self.indicators: dict[int, list[Any]] = {}
 
         # Own options
         self.comment_marker = ""
@@ -89,7 +112,7 @@ class Stc(stc.StyledTextCtrl):
 
     # ========== #
 
-    def __smart_highlighting(self, firstline, endline):
+    def __smart_highlighting(self, firstline: int, endline: int) -> None:
         # Clear last temporary smart highlighting
         self.clear_indicators(INDIC_SMART_HIGHLIGHT)
 
@@ -141,14 +164,14 @@ class Stc(stc.StyledTextCtrl):
                 )
                 indic.append((linepos + i, j - i))
 
-    def __visible_view_is_changed_now(self):
+    def __visible_view_is_changed_now(self) -> None:
         if self:  # not destroyed in between
             self.view_change_pending = False
             self.visible_view_is_changed()
 
     # ========== #
 
-    def show_popup(self, evt):
+    def show_popup(self, evt: wx.MouseEvent) -> None:
         # Set caret to popup menu position, if no selection
         if not self.get_selection_length():
             pos = self.PositionFromPoint(evt.GetPosition())
@@ -170,12 +193,12 @@ class Stc(stc.StyledTextCtrl):
         item = wx.MenuItem(popupmenu, -1, _("Cut"))
         popupmenu.Append(item)
         self.Bind(wx.EVT_MENU, ffunc(self.Cut), item)
-        item.Enable(self.get_selection_length())
+        item.Enable(bool(self.get_selection_length()))
 
         item = wx.MenuItem(popupmenu, -1, _("Copy"))
         popupmenu.Append(item)
         self.Bind(wx.EVT_MENU, ffunc(self.Copy), item)
-        item.Enable(self.get_selection_length())
+        item.Enable(bool(self.get_selection_length()))
 
         item = wx.MenuItem(popupmenu, -1, _("Paste"))
         popupmenu.Append(item)
@@ -185,7 +208,7 @@ class Stc(stc.StyledTextCtrl):
         item = wx.MenuItem(popupmenu, -1, _("Delete"))
         popupmenu.Append(item)
         self.Bind(wx.EVT_MENU, ffunc(self.Clear), item)
-        item.Enable(self.get_selection_length())
+        item.Enable(bool(self.get_selection_length()))
 
         popupmenu.AppendSeparator()
         item = wx.MenuItem(popupmenu, -1, _("Select all"))
@@ -225,23 +248,23 @@ class Stc(stc.StyledTextCtrl):
         self.Update()
         evt.Skip()
 
-    def extend_popup(self, popupmenu):
+    def extend_popup(self, popupmenu: wx.Menu) -> None:
         """Override this function to extend standard popup menu"""
         pass
 
     # ========== #
 
-    def update_ui(self, evt):
+    def update_ui(self, evt: stc.StyledTextEvent) -> None:
         if self.show_matched_braces:
             self.mark_matched_braces()
         self.visible_view_is_changed_later()
         evt.Skip()
 
-    def painted(self, evt):
+    def painted(self, evt: stc.StyledTextEvent) -> None:
         self.visible_view_is_changed_later()
         evt.Skip()
 
-    def keystroke_all(self, evt):
+    def keystroke_all(self, evt: wx.KeyEvent) -> None:
         key = evt.GetKeyCode()
         if not evt.AltDown():
             if evt.ControlDown() and evt.ShiftDown():
@@ -259,7 +282,7 @@ class Stc(stc.StyledTextCtrl):
                 self.next_bookmark()
         evt.Skip()
 
-    def margin_click(self, evt):
+    def margin_click(self, evt: stc.StyledTextEvent) -> None:
         margin = evt.GetMargin()
         if margin == 1:
             curline = self.LineFromPosition(evt.GetPosition())
@@ -283,7 +306,7 @@ class Stc(stc.StyledTextCtrl):
 
     # ========== #
 
-    def visible_view_is_changed_later(self):
+    def visible_view_is_changed_later(self) -> None:
         # Scintilla sends its update and painted events while painting. On GTK
         # indicators set at this time are not drawn until the next repaint
         # (e.g. by scrolling), so the smart highlighting is done afterwards.
@@ -291,7 +314,7 @@ class Stc(stc.StyledTextCtrl):
             self.view_change_pending = True
             wx.CallAfter(self.__visible_view_is_changed_now)
 
-    def visible_view_is_changed(self, reset=False):
+    def visible_view_is_changed(self, reset: bool = False) -> None:
         self.break_smart_highlighting = True
         area = self.get_visible_area()
         curstate = (area, self.GetSelection())
@@ -308,7 +331,9 @@ class Stc(stc.StyledTextCtrl):
 
     # ========== #
 
-    def set_line_wrapping(self, state=True, indentation=-1):
+    def set_line_wrapping(
+        self, state: bool = True, indentation: int = -1
+    ) -> None:
         if state:
             self.SetWrapMode(stc.STC_WRAP_WORD)
         else:
@@ -325,13 +350,15 @@ class Stc(stc.StyledTextCtrl):
 
     # ========== #
 
-    def set_show_matched_braces(self, state=True):
+    def set_show_matched_braces(self, state: bool = True) -> None:
         self.show_matched_braces = state
 
-    def set_comment_marker(self, marker):
+    def set_comment_marker(self, marker: str) -> None:
         self.comment_marker = marker
 
-    def set_smart_highlighting(self, state=True, only_words=True):
+    def set_smart_highlighting(
+        self, state: bool = True, only_words: bool = True
+    ) -> None:
         self.smart_highlighting = state
         self.smart_highlighting_word = only_words
         if state:
@@ -342,58 +369,64 @@ class Stc(stc.StyledTextCtrl):
 
     # ========== #
 
-    def is_word(self, start, end, checker=None):
+    def is_word(
+        self, start: int, end: int, checker: re.Pattern[str] | None = None
+    ) -> re.Match[str] | None:
         # Is sel?
         if start == end:
-            return
+            return None
 
         # Is multiline?
         curline = self.LineFromPosition(start)
         if curline != self.LineFromPosition(end):
-            return
+            return None
 
         # Check char before selection
         if (
             self.PositionFromLine(curline) < start
             and self.GetTextRange(start - 1, start) not in NONE_WORD_CHARS
         ):
-            return
+            return None
 
         # Check char after selection
         if (
             self.GetLineEndPosition(curline) > end
             and self.GetTextRange(end, end + 1) not in NONE_WORD_CHARS
         ):
-            return
+            return None
 
         # Check selected text
         if not checker:
             checker = re.compile(rf"^[^{NONE_WORD_CHARS}]+$")
         return checker.match(self.GetTextRange(start, end))
 
-    def select_word(self):
+    def select_word(self) -> None:
         self.WordLeft()
         self.WordRightEndExtend()
 
-    def select_whole_line(self, startline, endline=None):
+    def select_whole_line(
+        self, startline: int, endline: int | None = None
+    ) -> None:
         if endline is None:
             endline = startline
         self.SetSelection(
             self.PositionFromLine(startline), self.GetLineEndPosition(endline)
         )
 
-    def select_whole_line_to_pos(self, start, end=None):
+    def select_whole_line_to_pos(
+        self, start: int, end: int | None = None
+    ) -> None:
         if end is None:
             end = start
         self.select_whole_line(
             self.LineFromPosition(start), self.LineFromPosition(end)
         )
 
-    def get_selection_length(self):
+    def get_selection_length(self) -> int:
         p1, p2 = self.GetSelection()
         return p2 - p1
 
-    def get_rect_selection_cols(self):
+    def get_rect_selection_cols(self) -> tuple[int, int] | None:
         if self.SelectionIsRectangle():
             start = self.GetRectangularSelectionAnchor()
             end = self.GetRectangularSelectionCaret()
@@ -406,8 +439,9 @@ class Stc(stc.StyledTextCtrl):
                 start_col = self.GetColumn(start) + anchorspace
                 end_col = self.GetColumn(end) + caretspace
             return start_col, end_col
+        return None
 
-    def get_select_lines(self, extend_selection=False):
+    def get_select_lines(self, extend_selection: bool = False) -> list[int]:
         start, end = self.GetSelection()
         startline = self.LineFromPosition(start)
         endline = self.LineFromPosition(end)
@@ -415,24 +449,26 @@ class Stc(stc.StyledTextCtrl):
             self.select_whole_line(startline, endline)
         return list(range(startline, endline + 1))
 
-    def get_select_text_lines(self, extend_selection=False):
+    def get_select_text_lines(
+        self, extend_selection: bool = False
+    ) -> list[str]:
         return [
             self.GetLine(ln) for ln in self.get_select_lines(extend_selection)
         ]
 
-    def get_visible_area(self):
+    def get_visible_area(self) -> tuple[int, int]:
         pos = self.PositionFromPoint(wx.Point(0, 0))
         firstline = self.LineFromPosition(pos)
         pos = self.PositionFromPoint(wx.Point(0, self.GetSize().GetHeight()))
         endline = self.LineFromPosition(pos)
         return firstline, endline
 
-    def set_visible_area(self, firstline, endline):
+    def set_visible_area(self, firstline: int, endline: int) -> None:
         self.ScrollToLine(firstline)
         self.ScrollToLine(endline)
         self.ScrollToLine(firstline)
 
-    def clear_indicators(self, indic):
+    def clear_indicators(self, indic: int) -> None:
         # Clear last temporary smart indicators
         if indic in self.indicators:
             cur_text_lenght = self.GetTextLength()
@@ -448,7 +484,7 @@ class Stc(stc.StyledTextCtrl):
 
             del self.indicators[indic]
 
-    def ensure_visible_intelligent(self, pos=None):
+    def ensure_visible_intelligent(self, pos: int | None = None) -> None:
         if pos is None:
             pos = self.GetCurrentPos()
 
@@ -458,7 +494,7 @@ class Stc(stc.StyledTextCtrl):
 
     # ========== #
 
-    def set_line_num_margin_auto_width(self):
+    def set_line_num_margin_auto_width(self) -> None:
         line = self.get_visible_area()[1]
 
         textlength = len(str(line + 1)) + 1
@@ -472,13 +508,13 @@ class Stc(stc.StyledTextCtrl):
 
     # ========== #
 
-    def next_bookmark(self):
+    def next_bookmark(self) -> None:
         self.jump_to_bookmark(1)
 
-    def previous_bookmark(self):
+    def previous_bookmark(self) -> None:
         self.jump_to_bookmark(-1)
 
-    def jump_to_bookmark(self, direction=1):
+    def jump_to_bookmark(self, direction: int = 1) -> None:
         # Set search attr
         if direction == -1:
             searcher = self.MarkerPrevious
@@ -504,12 +540,12 @@ class Stc(stc.StyledTextCtrl):
         self.ensure_visible_intelligent(nextpos)
         self.SetSelection(nextpos, nextpos)
 
-    def delete_all_bookmarks(self):
+    def delete_all_bookmarks(self) -> None:
         self.MarkerDeleteAll(MARKER_NUMBER)
 
     # ========== #
 
-    def mark_next(self, wrap=True):
+    def mark_next(self, wrap: bool = True) -> bool:
         """Mark next volatile word"""
         if not self.get_selection_length():
             self.select_word()
@@ -533,7 +569,7 @@ class Stc(stc.StyledTextCtrl):
         self.ensure_visible_intelligent()
         return True
 
-    def mark_prev(self, wrap=True):
+    def mark_prev(self, wrap: bool = True) -> bool:
         """Mark previous volatile word"""
         if not self.get_selection_length():
             self.select_word()
@@ -559,7 +595,7 @@ class Stc(stc.StyledTextCtrl):
 
     # ========== #
 
-    def comment_block(self):
+    def comment_block(self) -> None:
         """Comment/uncomment a selected block"""
         if not self.comment_marker:
             return
@@ -585,7 +621,7 @@ class Stc(stc.StyledTextCtrl):
         self.SetSelection(start, end)
         self.EndUndoAction()
 
-    def move_lines_up(self):
+    def move_lines_up(self) -> None:
         """Move lines up"""
         # Extend selection to whole lines
         lines = self.get_select_lines(True)
@@ -613,7 +649,7 @@ class Stc(stc.StyledTextCtrl):
 
         self.EndUndoAction()
 
-    def move_lines_down(self):
+    def move_lines_down(self) -> None:
         """Move lines down"""
         # Extend selection to whole lines
         lines = self.get_select_lines(True)
@@ -644,7 +680,7 @@ class Stc(stc.StyledTextCtrl):
 
         self.EndUndoAction()
 
-    def fold_all(self):
+    def fold_all(self) -> None:
         """Expand/close all folds"""
         line_count = self.GetLineCount()
         expanding = True
@@ -676,7 +712,14 @@ class Stc(stc.StyledTextCtrl):
 
             lineno = lineno + 1
 
-    def expand_fold(self, line, doExpand, force=False, vis_levels=0, level=-1):
+    def expand_fold(
+        self,
+        line: int,
+        doExpand: bool,
+        force: bool = False,
+        vis_levels: int = 0,
+        level: int = -1,
+    ) -> int:
         """Expand/close one fold"""
         last_child = self.GetLastChild(line, level)
         line = line + 1
@@ -718,7 +761,7 @@ class Stc(stc.StyledTextCtrl):
 
         return line
 
-    def mark_matched_braces(self):
+    def mark_matched_braces(self) -> None:
         """Mark matched braces"""
         # Check for matching braces
         brace_at_caret = -1
@@ -747,7 +790,7 @@ class Stc(stc.StyledTextCtrl):
         else:
             self.BraceHighlight(brace_at_caret, brace_opposite)
 
-    def modify_digits(self):
+    def modify_digits(self) -> None:
         """Shows an dialog to modify digits in [selected] text"""
         # Open dialog
         dlg = CalcDlg(self, _("Modify digits..."))
@@ -760,9 +803,9 @@ class Stc(stc.StyledTextCtrl):
         dlg.Destroy()
 
         ### subfunction ###
-        counter = [None]
+        counter: list[int | None] = [None]
 
-        def do_op(bytstr):
+        def do_op(bytstr: bytes) -> bytes:
             """Execute the operation and return the result in original format"""
             try:
                 # Find the digit position
@@ -904,8 +947,11 @@ _lastvalues: list[Any] = ["", False]
 
 class CalcDlg(wx.Dialog):
     def __init__(
-        self, parent, title, style=wx.DEFAULT_DIALOG_STYLE | wx.RESIZE_BORDER
-    ):
+        self,
+        parent: wx.Window | None,
+        title: str,
+        style: int = wx.DEFAULT_DIALOG_STYLE | wx.RESIZE_BORDER,
+    ) -> None:
         super().__init__(parent, -1, title, size=(-1, -1), style=style)
         self.SetIcon(top_window().GetIcon())
 
@@ -959,7 +1005,7 @@ class CalcDlg(wx.Dialog):
 
     # ========== #
 
-    def get_help_str(self, evt=None):
+    def get_help_str(self, evt: wx.MouseEvent | None = None) -> wx.TipWindow:
         helpstr = _(
             "Follow operators are possible ...\n"
             "\n"
@@ -973,13 +1019,13 @@ class CalcDlg(wx.Dialog):
         tip = wx.TipWindow(self, helpstr, 500)
         return tip
 
-    def get_operation(self):
+    def get_operation(self) -> str:
         return self.textctrl1.GetValue().strip().replace(",", ".")
 
-    def is_minus_ignore(self):
+    def is_minus_ignore(self) -> bool:
         return self.cb1.GetValue()
 
-    def close_window(self, evt):
+    def close_window(self, evt: wx.Event) -> None:
         _lastvalues[0] = self.get_operation()
         _lastvalues[1] = self.is_minus_ignore()
         _lastpos[0] = self.GetPosition()

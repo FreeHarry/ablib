@@ -4,6 +4,9 @@ It retrieves the data from an underlying data buffer, given when creating or
 updating the listctrl.
 """
 
+from collections.abc import Callable, Iterable, Iterator, Sequence
+from typing import Any, cast
+
 import wx
 import wx.lib.newevent
 
@@ -12,16 +15,24 @@ from ablib.ui import scaling
 LIST_STATE_SELFOC = wx.LIST_STATE_SELECTED | wx.LIST_STATE_FOCUSED
 EVT_LIST_ITEM_STATE_IMG_CHANGED = wx.PyEventBinder(wx.NewEventType(), 1)
 
+# Item colours as wx accepts them
+type ColourSpec = (
+    wx.Colour | tuple[int, int, int] | tuple[int, int, int, int] | str
+)
+
+# Sort key function of a column; its keys only need to be comparable
+type Sorter[T] = Callable[[T], Any]
+
 
 class StateImageChangedEvent(wx.PyCommandEvent):
-    def __init__(self, win, item_id, state):
+    def __init__(self, win: wx.Window, item_id: int, state: int) -> None:
         """Event for a state image change when the user clicks on it."""
         super().__init__(EVT_LIST_ITEM_STATE_IMG_CHANGED.typeId, win.GetId())
         self.win = win
         self.item_id = item_id
         self.state = state
 
-    def do_post_event(self):
+    def do_post_event(self) -> None:
         """Do post this event directly"""
         self.SetEventObject(self.win)
         wx.PostEvent(self.win.GetEventHandler(), self)
@@ -30,8 +41,8 @@ class StateImageChangedEvent(wx.PyCommandEvent):
 # ============================================================================ #
 
 
-class DataAgent:
-    def __init__(self, data, data_id):
+class DataAgent[T]:
+    def __init__(self, data: T, data_id: int) -> None:
         """Agent between the user data and the listctrl item.
 
         This is mainly used module-internally.
@@ -47,8 +58,16 @@ class DataAgent:
         self.img_state = 0
 
 
-class Column:
-    def __init__(self, label, width, align, getter, sorter=None, image=None):
+class Column[T]:
+    def __init__(
+        self,
+        label: str,
+        width: int,
+        align: int,
+        getter: Callable[[T], str],
+        sorter: Sorter[T] | Sequence[Sorter[T]] | None = None,
+        image: int | None = None,
+    ) -> None:
         """Contain column data and the item getter and sorter functions.
 
         :param width: Initial width in dialog units (see 'scaling.dlu'), so it
@@ -72,9 +91,11 @@ class Column:
         #
         # If no sorter is given but sorting is enabled in the listctrl, it is
         # done naturally according to the order of the given data.
-        self.sorter = sorter
-        if self.sorter and not isinstance(self.sorter, (list, tuple)):
-            self.sorter = [self.sorter]
+        self.sorter: Sequence[Sorter[T]] | None
+        if sorter and not isinstance(sorter, (list, tuple)):
+            self.sorter = [cast("Sorter[T]", sorter)]
+        else:
+            self.sorter = cast("Sequence[Sorter[T]] | None", sorter)
 
         # Represents the image id according the corresponding imagelist of
         # the listctrl. If is None only text is shown.
@@ -84,15 +105,15 @@ class Column:
 # ============================================================================ #
 
 
-class VListCtrl(wx.ListCtrl):
+class VListCtrl[T](wx.ListCtrl):
     def __init__(
         self,
-        parent,
-        columns,
-        pos=wx.DefaultPosition,
-        size=wx.DefaultSize,
-        style=0,
-    ):
+        parent: wx.Window,
+        columns: Sequence[Column[T]],
+        pos: wx.Point | tuple[int, int] = wx.DefaultPosition,
+        size: wx.Size | tuple[int, int] = wx.DefaultSize,
+        style: int = 0,
+    ) -> None:
         super().__init__(
             parent, -1, pos, size, style=style | wx.LC_REPORT | wx.LC_VIRTUAL
         )
@@ -106,15 +127,15 @@ class VListCtrl(wx.ListCtrl):
         # List of data agents [DataAgent, ..]. It carries the item data in
         # association to the listctrl item. The position within this list
         # represent the item_id (zero-based item position) in the wx.ListCtrl.
-        self.data_agents = []
+        self.data_agents: list[DataAgent[T]] = []
 
         # List of image-ids to an associated imagelist representing the
         # available data agent image states. This can be used to work with
         # different check states representing by the image.
-        self.data_agent_state_images = []
+        self.data_agent_state_images: Sequence[int] = []
 
         # Holds extra text attributes dynamical (e.g item colors, ..)
-        self.attr = {}
+        self.attr: dict[str, wx.ItemAttr] = {}
 
         # True if images were set as bitmap bundles instead of an imagelist
         self.has_bundle_images = False
@@ -127,15 +148,18 @@ class VListCtrl(wx.ListCtrl):
                 self.SetColumnImage(i, dataobj.image)
 
         # Implement alternating row colors (zebra striping)
-        self.alternate_row_colors = None
+        self.alternate_row_colors: (
+            tuple[ColourSpec | None, ColourSpec | None] | None
+        ) = None
 
         # Implement sorting
-        self.sort_col = None  # if None, sorting is disabled
-        self.sort_flags = {}  # saves the last sort flags to its columns
-        self.sort_images = []  # image-ids to an associated imagelist
+        self.sort_col: int | None = None  # if None, sorting is disabled
+        # Saves the last sort flags to its columns
+        self.sort_flags: dict[int, bool | None] = {}
+        self.sort_images: list[int] = []  # image-ids to an associated imagelist
 
         # Implement column-width automatic
-        self.auto_resize_cols = []
+        self.auto_resize_cols: list[int] = []
         self.column_is_dragging = False
 
         # Events
@@ -150,26 +174,30 @@ class VListCtrl(wx.ListCtrl):
 
     # ========== #
 
-    def SetSmallImages(self, images):
+    def SetSmallImages(
+        self, images: list[wx.BitmapBundle | wx.Bitmap | wx.Icon | wx.Image]
+    ) -> None:
         """Set a list of bitmap bundles; overrides the wx method.
 
         The bundles are not visible in GetImageList.
         """
         super().SetSmallImages(images)
         self.has_bundle_images = bool(images)
-        self.__bundle_images = list(images)
+        # Documented as bundles; get_image_width needs them
+        self.__bundle_images = cast("list[wx.BitmapBundle]", list(images))
 
     # The released parameter names differ from wx's
-    def OnGetItemText(self, item_id, col):  # ty: ignore[lost-keyword-for-regular-parameter]
+    def OnGetItemText(self, item_id: int, col: int) -> str:  # ty: ignore[lost-keyword-for-regular-parameter]
         """Return the item text on demand; overrides the wx method."""
         data = self.get_data_from_index(item_id)
         return self.get_item_text_from_data(data, col)
 
-    def OnGetItemAttr(self, item_id):  # ty: ignore[lost-keyword-for-regular-parameter]
+    def OnGetItemAttr(self, item_id: int) -> wx.ItemAttr | None:  # ty: ignore[lost-keyword-for-regular-parameter]
         """Return the item attribute on demand; overrides the wx method."""
         return self.get_item_attr(item_id)
 
-    def OnGetItemImage(self, item_id):  # ty: ignore[lost-keyword-for-regular-parameter]
+    # Returns None without state images, as it always did
+    def OnGetItemImage(self, item_id: int) -> int | None:  # ty: ignore[incompatible-method-override]
         """Return the item image on demand; overrides the wx method."""
         if self.data_agent_state_images:
             itemdata = self.data_agents[item_id]
@@ -177,7 +205,7 @@ class VListCtrl(wx.ListCtrl):
 
     # ========== #
 
-    def __key_down(self, evt):
+    def __key_down(self, evt: wx.KeyEvent) -> None:
         """Handles the default keyboard shortcuts"""
         key = evt.GetKeyCode()
         if (
@@ -191,14 +219,14 @@ class VListCtrl(wx.ListCtrl):
                 self.select_all()
         evt.Skip()
 
-    def __mouse_wheel(self, evt):
+    def __mouse_wheel(self, evt: wx.MouseEvent) -> None:
         """Handles the horizontal scrolling of the list"""
         if evt.ControlDown():
             step = evt.GetWheelRotation()
             self.ScrollList(-step, -1)
         evt.Skip()
 
-    def __left_down(self, evt):
+    def __left_down(self, evt: wx.MouseEvent) -> None:
         """Handles the check state switching (via state images)"""
         item_id, flags = self.HitTest(evt.GetPosition())
         if flags == wx.LIST_HITTEST_ONITEMICON and self.data_agent_state_images:
@@ -217,26 +245,26 @@ class VListCtrl(wx.ListCtrl):
         else:
             evt.Skip()
 
-    def __size_change(self, evt):
+    def __size_change(self, evt: wx.SizeEvent) -> None:
         """Handles the column-width automatic"""
         if self.auto_resize_cols and not self.column_is_dragging:
             wx.CallAfter(self.do_auto_resize)
         evt.Skip()
 
-    def __column_begin_drag(self, evt):
+    def __column_begin_drag(self, evt: wx.ListEvent) -> None:
         """Handles the column-width automatic"""
         if self.auto_resize_cols:
             self.column_is_dragging = True
         evt.Skip()
 
-    def __column_end_drag(self, evt):
+    def __column_end_drag(self, evt: wx.ListEvent) -> None:
         """Handles the column-width automatic"""
         if self.auto_resize_cols:
             self.column_is_dragging = False
             wx.CallAfter(self.do_auto_resize)
         evt.Skip()
 
-    def __column_click(self, evt):
+    def __column_click(self, evt: wx.ListEvent) -> None:
         """Handles the item sorting per column"""
         if self.sort_col is not None:
             col = evt.GetColumn()
@@ -249,13 +277,13 @@ class VListCtrl(wx.ListCtrl):
     # ========== #
     # Column-width automatic
 
-    def get_default_column_width(self, col):
+    def get_default_column_width(self, col: int) -> int:
         """Return the initial column width; Column.width is in dialog units"""
         width = self.columns[col].width
         # Negative values are special wx flags (e.g. wx.LIST_AUTOSIZE)
         return width if width < 0 else scaling.dlu(self, width)
 
-    def do_auto_resize(self):
+    def do_auto_resize(self) -> None:
         """Do auto resize the width of the specified columns"""
         if not self or self.GetSize().height < 32:
             return
@@ -285,7 +313,7 @@ class VListCtrl(wx.ListCtrl):
                 round_gap -= 1
         self.Thaw()
 
-    def set_auto_resize_columns(self, *cols):
+    def set_auto_resize_columns(self, *cols: int) -> None:
         """Set the columns for auto resizing; negative values are allowed.
 
         Without columns, auto resizing is disabled.
@@ -302,7 +330,9 @@ class VListCtrl(wx.ListCtrl):
     # ========== #
     # Sorting methods
 
-    def column_sort_wrapper(self, dataagent, column_sorter):
+    def column_sort_wrapper(
+        self, dataagent: DataAgent[T], column_sorter: Sorter[T]
+    ) -> object:
         """Return the sort key of the column sorter for a data agent.
 
         By default it calls the column sorter with the data object of the
@@ -316,14 +346,16 @@ class VListCtrl(wx.ListCtrl):
         else:
             return value
 
-    def set_sort_images(self, img_normal, img_reverse):
+    def set_sort_images(self, img_normal: int, img_reverse: int) -> None:
         """Set the normal and reverse sort image.
 
         The images are ids in the associated imagelist.
         """
         self.sort_images = [img_normal, img_reverse]
 
-    def set_sort_state(self, col, reverse=False):
+    def set_sort_state(
+        self, col: int | None, reverse: bool | None = False
+    ) -> None:
         """Set the sort state of the column and the reverse mode.
 
         A column of None disables sorting. A reverse mode of None sorts the
@@ -336,7 +368,9 @@ class VListCtrl(wx.ListCtrl):
             self.sort_flags[col] = reverse
         self.sort_col = col
 
-    def sort_list_items(self, col, reverse=False):
+    def sort_list_items(
+        self, col: int | None, reverse: bool | None = False
+    ) -> None:
         """Sort list items to the given column and reverse mode"""
         prev_col = self.sort_col
         if self.GetItemCount() and col is not None:
@@ -344,34 +378,37 @@ class VListCtrl(wx.ListCtrl):
 
             # Used to embed the columnsortwrapper inside a key function as it
             # is expected for python's sorted()
-            def _build_keyfunc(column_sorter):
-                def keyfunc(key):
+            def _build_keyfunc(
+                column_sorter: Sorter[T],
+            ) -> Callable[[DataAgent[T]], Any]:
+                def keyfunc(key: DataAgent[T]) -> object:
                     return self.column_sort_wrapper(key, column_sorter)
 
                 return keyfunc
 
             # Build sort key functions
-            key_functions = []
-            if self.columns[col].sorter is None or reverse is None:
+            key_functions: list[Callable[[DataAgent[T]], Any]] = []
+            sorters = self.columns[col].sorter
+            if sorters is None or reverse is None:
                 # Prepare for natural sorting based on original object order
-                def keyfunc(x):
+                def keyfunc(x: DataAgent[T]) -> int:
                     return x.id
 
                 key_functions.append(keyfunc)
             else:
                 # Prepare for specific sorting based on the column sorter
-                for sorter in reversed(self.columns[col].sorter):
+                for sorter in reversed(sorters):
                     key_functions.append(_build_keyfunc(sorter))
 
             # Do sorting
             agents = self.data_agents
             for key_function in key_functions:
-                agents = sorted(agents, key=key_function, reverse=reverse)
+                agents = sorted(agents, key=key_function, reverse=bool(reverse))
             self.data_agents = agents
 
             # Update selection
             for i, data_agent in enumerate(self.data_agents):
-                mode = data_agent in sel_data_agents and LIST_STATE_SELFOC
+                mode = int(data_agent in sel_data_agents and LIST_STATE_SELFOC)
                 self.SetItemState(i, mode, LIST_STATE_SELFOC)
 
             # Update sort images
@@ -402,39 +439,41 @@ class VListCtrl(wx.ListCtrl):
     # ========== #
     # Image state methods used to set/get item specific check states
 
-    def set_item_state_images(self, images):
+    def set_item_state_images(self, images: Sequence[int]) -> None:
         """Set the item state images.
 
         They can represent different check states.
         """
         self.data_agent_state_images = images
 
-    def get_item_image_state(self, item_id):
+    def get_item_image_state(self, item_id: int) -> int:
         """Return the image state of the item_id.
 
         This is the position of the current image within the state images.
         """
         return self.data_agents[item_id].img_state
 
-    def set_item_image_state(self, item_id, img_state=0):
+    def set_item_image_state(self, item_id: int, img_state: int = 0) -> None:
         """Set the image state to the given item_id"""
         self.data_agents[item_id].img_state = img_state
 
     # ========== #
 
-    def iter_data(self):
+    def iter_data(self) -> Iterator[tuple[int, T]]:
         """Iterate the list and return tuples of (item_id, data object)"""
         for item_id in range(self.GetItemCount()):
             yield item_id, self.get_data_from_index(item_id)
 
-    def iter_data_agents(self):
+    def iter_data_agents(self) -> Iterator[tuple[int, DataAgent[T]]]:
         """Iterate the list and return tuples of (item_id, data agent)"""
         for item_id in range(self.GetItemCount()):
             yield item_id, self.get_data_agent_from_index(item_id)
 
     # ========== #
 
-    def find_items(self, state=wx.LIST_STATE_SELECTED):
+    def find_items(
+        self, state: int = wx.LIST_STATE_SELECTED
+    ) -> list[wx.ListItem]:
         """Return the listctrl items to the given item state"""
         res = []
         item_id = -1
@@ -445,7 +484,7 @@ class VListCtrl(wx.ListCtrl):
             res.append(self.GetItem(item_id))
         return res
 
-    def find_item_ids(self, state=wx.LIST_STATE_SELECTED):
+    def find_item_ids(self, state: int = wx.LIST_STATE_SELECTED) -> list[int]:
         """Return the item_ids to the given item state"""
         res = []
         item_id = -1
@@ -456,7 +495,7 @@ class VListCtrl(wx.ListCtrl):
             res.append(item_id)
         return res
 
-    def find_item_names(self, state=wx.LIST_STATE_SELECTED):
+    def find_item_names(self, state: int = wx.LIST_STATE_SELECTED) -> list[str]:
         """Return the item names to the given item state"""
         res = []
         item_id = -1
@@ -467,7 +506,7 @@ class VListCtrl(wx.ListCtrl):
             res.append(self.GetItemText(item_id))
         return res
 
-    def find_data(self, state=wx.LIST_STATE_SELECTED):
+    def find_data(self, state: int = wx.LIST_STATE_SELECTED) -> list[T]:
         """Return the data objects to the given item state"""
         res = []
         item_id = -1
@@ -478,7 +517,9 @@ class VListCtrl(wx.ListCtrl):
             res.append(self.get_data_from_index(item_id))
         return res
 
-    def find_data_tuples(self, state=wx.LIST_STATE_SELECTED):
+    def find_data_tuples(
+        self, state: int = wx.LIST_STATE_SELECTED
+    ) -> list[tuple[int, T]]:
         """Return tuples of (item_id, data object) to the given item state"""
         res = []
         item_id = -1
@@ -489,7 +530,9 @@ class VListCtrl(wx.ListCtrl):
             res.append((item_id, self.get_data_from_index(item_id)))
         return res
 
-    def find_data_agents(self, state=wx.LIST_STATE_SELECTED):
+    def find_data_agents(
+        self, state: int = wx.LIST_STATE_SELECTED
+    ) -> list[DataAgent[T]]:
         """Return the data agents to the given item state"""
         res = []
         item_id = -1
@@ -502,108 +545,117 @@ class VListCtrl(wx.ListCtrl):
 
     # ========== #
 
-    def get_selection(self):
+    def get_selection(self) -> int | None:
         """Return the first selected item_id"""
         item_id = self.GetNextItem(-1, wx.LIST_NEXT_ALL, wx.LIST_STATE_SELECTED)
         if item_id != -1:
             return item_id
+        return None
 
-    def get_selections(self):
+    def get_selections(self) -> list[int]:
         """Return all selected item_ids"""
         return self.find_item_ids()
 
-    def get_selection_name(self):
+    def get_selection_name(self) -> str | None:
         """Return the first selected item name"""
         item_id = self.GetNextItem(-1, wx.LIST_NEXT_ALL, wx.LIST_STATE_SELECTED)
         if item_id != -1:
             return self.GetItemText(item_id)
+        return None
 
-    def get_selections_names(self):
+    def get_selections_names(self) -> list[str]:
         """Return all selected item names"""
         return self.find_item_names()
 
-    def get_selection_data(self):
+    def get_selection_data(self) -> T | None:
         """Return the first selected item data object"""
         item_id = self.GetNextItem(-1, wx.LIST_NEXT_ALL, wx.LIST_STATE_SELECTED)
         if item_id != -1:
             return self.get_data_from_index(item_id)
+        return None
 
-    def get_selections_data(self):
+    def get_selections_data(self) -> list[T]:
         """Return all selected item data objects"""
         return self.find_data()
 
-    def get_selection_data_tuple(self):
+    def get_selection_data_tuple(self) -> tuple[int, T] | None:
         """Return the first selected tuple of (item_id, data object)"""
         item_id = self.GetNextItem(-1, wx.LIST_NEXT_ALL, wx.LIST_STATE_SELECTED)
         if item_id != -1:
             return (item_id, self.get_data_from_index(item_id))
+        return None
 
-    def get_selections_data_tuple(self):
+    def get_selections_data_tuple(self) -> list[tuple[int, T]]:
         """Return all selected tuples of (item_id, data object)"""
         return self.find_data_tuples()
 
-    def get_selection_data_agent(self):
+    def get_selection_data_agent(self) -> DataAgent[T] | None:
         """Return the first selected tuple of (item_id, data agent)"""
         item_id = self.GetNextItem(-1, wx.LIST_NEXT_ALL, wx.LIST_STATE_SELECTED)
         if item_id != -1:
             return self.get_data_agent_from_index(item_id)
+        return None
 
-    def get_selections_data_agents(self):
+    def get_selections_data_agents(self) -> list[DataAgent[T]]:
         """Return all selected tuples of (item_id, data agent)"""
         return self.find_data_agents()
 
     # ========== #
 
-    def select_all(self, mode=True):
+    def select_all(self, mode: bool = True) -> None:
         """Dependent on the given mode select or deselect all"""
-        mode = mode and LIST_STATE_SELFOC
+        state = int(mode and LIST_STATE_SELFOC)
         for item_id in range(self.GetItemCount()):
-            self.SetItemState(item_id, mode, LIST_STATE_SELFOC)
+            self.SetItemState(item_id, state, LIST_STATE_SELFOC)
 
-    def select_by_function(self, test_func, mode=True):
+    def select_by_function(
+        self, test_func: Callable[[T], object], mode: bool = True
+    ) -> None:
         """Select items by the given function.
 
         The function takes the data object as first argument and selects the
         corresponding item if the function returns True.
         """
-        mode = mode and LIST_STATE_SELFOC
+        state = int(mode and LIST_STATE_SELFOC)
         for item_id, data in self.iter_data():
             if test_func(data):
-                self.SetItemState(item_id, mode, LIST_STATE_SELFOC)
+                self.SetItemState(item_id, state, LIST_STATE_SELFOC)
 
-    def select_names(self, *names, col=0):
+    def select_names(self, *names: str, col: int = 0) -> None:
         """Select the items having the given names"""
         item_id = self.GetNextItem(-1, wx.LIST_NEXT_ALL)
         while item_id != -1:
-            mode = (
+            mode = int(
                 self.GetItemText(item_id, col=col) in names
                 and LIST_STATE_SELFOC
             )
             self.SetItemState(item_id, mode, LIST_STATE_SELFOC)
             item_id = self.GetNextItem(item_id, wx.LIST_NEXT_ALL)
 
-    def select_data(self, *data):
+    def select_data(self, *data: T) -> None:
         """Select the items having the given data"""
         item_id = self.GetNextItem(-1, wx.LIST_NEXT_ALL)
         while item_id != -1:
-            mode = (
+            mode = int(
                 self.get_data_from_index(item_id) in data and LIST_STATE_SELFOC
             )
             self.SetItemState(item_id, mode, LIST_STATE_SELFOC)
             item_id = self.GetNextItem(item_id, wx.LIST_NEXT_ALL)
 
-    def select_data_agents(self, *dataagents):
+    def select_data_agents(self, *dataagents: DataAgent[T]) -> None:
         """Select the items having the given data agents"""
         item_id = self.GetNextItem(-1, wx.LIST_NEXT_ALL)
         while item_id != -1:
-            mode = (
+            mode = int(
                 self.get_data_agent_from_index(item_id) in dataagents
                 and LIST_STATE_SELFOC
             )
             self.SetItemState(item_id, mode, LIST_STATE_SELFOC)
             item_id = self.GetNextItem(item_id, wx.LIST_NEXT_ALL)
 
-    def select_item_from_point(self, point, on_item_label=False):
+    def select_item_from_point(
+        self, point: wx.Point, on_item_label: bool = False
+    ) -> list[int] | None:
         """Select the item on the given window point.
 
         If on_item_label is True the item is only selected if the point is over
@@ -627,14 +679,14 @@ class VListCtrl(wx.ListCtrl):
             self.SetItemState(item_id, LIST_STATE_SELFOC, LIST_STATE_SELFOC)
         return self.get_selections()
 
-    def rotate_select_unselect_all(self):
+    def rotate_select_unselect_all(self) -> None:
         """Rotate select all and unselect all"""
         if self.GetItemCount() == self.GetSelectedItemCount():
             self.select_all(False)
         else:
             self.select_all(True)
 
-    def invert_selection(self):
+    def invert_selection(self) -> None:
         """Invert the current selection"""
         for item_id in range(self.GetItemCount()):
             if self.IsSelected(item_id):
@@ -642,7 +694,7 @@ class VListCtrl(wx.ListCtrl):
             else:
                 self.SetItemState(item_id, LIST_STATE_SELFOC, LIST_STATE_SELFOC)
 
-    def ensure_selection_visible(self, ontop=True):
+    def ensure_selection_visible(self, ontop: bool = True) -> None:
         """Ensure the current selection is visible.
 
         If ontop is True, the selection is justified at the top of the control.
@@ -653,7 +705,7 @@ class VListCtrl(wx.ListCtrl):
                 self.EnsureVisible(self.GetItemCount() - 1)
             self.EnsureVisible(item_id)
 
-    def post_item_selected_event(self, item_id=wx.NOT_FOUND):
+    def post_item_selected_event(self, item_id: int = wx.NOT_FOUND) -> None:
         """Post a wx.EVT_LIST_ITEM_SELECTED event directly.
 
         With item_id wx.NOT_FOUND it uses the first selected item.
@@ -669,33 +721,35 @@ class VListCtrl(wx.ListCtrl):
 
     # ========== #
 
-    def get_all_data(self):
+    def get_all_data(self) -> list[T]:
         """Return all data objects"""
         return [data for item_id, data in self.iter_data()]
 
-    def get_all_data_tuples(self):
+    def get_all_data_tuples(self) -> list[tuple[int, T]]:
         """Return all tuples of (item_id, data object)"""
         return list(self.iter_data())
 
-    def get_all_data_agents(self):
+    def get_all_data_agents(self) -> list[DataAgent[T]]:
         """Return all tuples of (item_id, data agent)"""
         return [dataagent for item_id, dataagent in self.iter_data_agents()]
 
-    def get_data_from_index(self, item_id):
+    def get_data_from_index(self, item_id: int) -> T:
         """Return the linked data object to the given item_id"""
         return self.data_agents[item_id].data
 
-    def get_data_agent_from_index(self, item_id):
+    def get_data_agent_from_index(self, item_id: int) -> DataAgent[T]:
         """Return the linked data agent to the given item_id"""
         return self.data_agents[item_id]
 
-    def get_item_text_from_data(self, data, col):
+    def get_item_text_from_data(self, data: T, col: int) -> str:
         """Return the item text from the data object to the given column"""
         func = self.columns[col].getter
         text = func(data)
         return text
 
-    def get_item_text_from_data_agent(self, dataagent, col):
+    def get_item_text_from_data_agent(
+        self, dataagent: DataAgent[T], col: int
+    ) -> str:
         """Return the item text from the data agent to the given column"""
         func = self.columns[col].getter
         text = func(dataagent.data)
@@ -703,15 +757,23 @@ class VListCtrl(wx.ListCtrl):
 
     # ========== #
 
-    def set_data_to_index(self, item_id, data):
+    def set_data_to_index(self, item_id: int, data: T) -> None:
         """Set/update the data object to the given item_id"""
         self.data_agents[item_id].data = data
 
-    def set_data_agent_to_index(self, item_id, data_agent):
+    def set_data_agent_to_index(
+        self, item_id: int, data_agent: DataAgent[T]
+    ) -> None:
         """Set/update the data agent to the given item_id"""
         self.data_agents[item_id] = data_agent
 
-    def get_item_attr(self, item_id, fgcolor=None, bgcolor=None, font=None):
+    def get_item_attr(
+        self,
+        item_id: int,
+        fgcolor: ColourSpec | None = None,
+        bgcolor: ColourSpec | None = None,
+        font: wx.Font | None = None,
+    ) -> wx.ItemAttr | None:
         """Return the item attribute for the given arguments.
 
         Attributes are cached, so the same one is never created twice.
@@ -726,7 +788,7 @@ class VListCtrl(wx.ListCtrl):
                 bgcolor = self.alternate_row_colors[1]
 
         if fgcolor is None and bgcolor is None and font is None:
-            return
+            return None
         key = repr((fgcolor, bgcolor, font))
         if key not in self.attr:
             self.attr[key] = attr = wx.ItemAttr()
@@ -744,7 +806,7 @@ class VListCtrl(wx.ListCtrl):
 
     # ========== #
 
-    def has_image_list(self):
+    def has_image_list(self) -> bool | wx.ImageList:
         """Returns True if there is an imagelist associated"""
         return (
             self.has_bundle_images
@@ -752,7 +814,7 @@ class VListCtrl(wx.ListCtrl):
             or self.GetImageList(wx.IMAGE_LIST_SMALL)
         )
 
-    def get_image_width(self):
+    def get_image_width(self) -> int:
         """Returns the width of the item images or 16 if there are none"""
         if self.has_bundle_images:
             return (
@@ -763,7 +825,7 @@ class VListCtrl(wx.ListCtrl):
             return imagelist.GetSize(0)[0]
         return self.FromDIP(scaling.icon_size()).width
 
-    def enable_grid_style(self, state=True):
+    def enable_grid_style(self, state: bool = True) -> None:
         """Show a grid styled list if state is True"""
         style = self.GetWindowStyleFlag()
         gridstyle = wx.LC_HRULES | wx.LC_VRULES
@@ -774,7 +836,7 @@ class VListCtrl(wx.ListCtrl):
         elif self.HasFlag(gridstyle):
             self.ToggleWindowStyle(gridstyle)
 
-    def get_default_zebra_color(self):
+    def get_default_zebra_color(self) -> tuple[int, int, int]:
         """Return the default alternating colour for the system theme.
 
         It is (247, 247, 247) for black text on a white background, like in
@@ -782,12 +844,18 @@ class VListCtrl(wx.ListCtrl):
         """
         bg = wx.SystemSettings.GetColour(wx.SYS_COLOUR_LISTBOX)
         fg = wx.SystemSettings.GetColour(wx.SYS_COLOUR_LISTBOXTEXT)
-        return tuple(
+        red, green, blue = (
             int(b + (f - b) * 0.03)
             for b, f in zip(bg.Get(False), fg.Get(False), strict=False)
         )
+        return red, green, blue
 
-    def enable_zebra_style(self, state=True, color1=None, color2=None):
+    def enable_zebra_style(
+        self,
+        state: bool = True,
+        color1: ColourSpec | None = None,
+        color2: ColourSpec | None = None,
+    ) -> None:
         """Show a zebra styled list if state is True.
 
         Without colours, the default alternating colours are used.
@@ -799,7 +867,11 @@ class VListCtrl(wx.ListCtrl):
 
     # ========== #
 
-    def update_list(self, data=None, filter_func=None):
+    def update_list(
+        self,
+        data: Iterable[T] | None = None,
+        filter_func: Callable[[T], object] | None = None,
+    ) -> None:
         """Update the whole list and set the underlying data objects.
 
         The filter function can filter the data before it is set.
@@ -824,7 +896,7 @@ class VListCtrl(wx.ListCtrl):
 
     # ========== #
 
-    def append_virtual_item(self, dataobj, select=True):
+    def append_virtual_item(self, dataobj: T, select: bool = True) -> int:
         """Append an item for the data object; select it if select is True."""
         data_id = 0
         if self.data_agents:
@@ -838,7 +910,9 @@ class VListCtrl(wx.ListCtrl):
             self.EnsureVisible(item_id)
         return item_id
 
-    def insert_virtual_item(self, item_id, dataobj, select=True):
+    def insert_virtual_item(
+        self, item_id: int, dataobj: T, select: bool = True
+    ) -> int:
         """Insert an item for the data object at the item index.
 
         The item is selected if select is True.
@@ -864,7 +938,7 @@ class VListCtrl(wx.ListCtrl):
             self.EnsureVisible(item_id)
         return item_id
 
-    def delete_virtual_item(self, item_id):
+    def delete_virtual_item(self, item_id: int) -> DataAgent[T]:
         """Delete the item_id from the list and dereference its data object."""
         self.DeleteItem(item_id)
         return self.data_agents.pop(item_id)

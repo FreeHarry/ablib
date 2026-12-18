@@ -7,13 +7,17 @@ its queries, e.g. for saving) and sets the restart request with 'request'. The
 launcher restarts it after the main loop has ended (see 'main_loop').
 """
 
+from collections.abc import Callable
+
 import wx
 
 import ablib.ospath
 from ablib.etc import _  # init gettext translation
 
 
-def is_quiet(frame, is_busy=None):
+def is_quiet(
+    frame: wx.Window | None, is_busy: Callable[[], bool] | None = None
+) -> bool:
     """Return True if the application is quiet.
 
     Quiet means: the main window is usable, no process is running (yielding),
@@ -34,13 +38,17 @@ def is_quiet(frame, is_busy=None):
     return not (is_busy and is_busy())
 
 
-def call_when_quiet(frame, func, is_busy=None):
+def call_when_quiet(
+    frame: wx.Window,
+    func: Callable[[], object],
+    is_busy: Callable[[], bool] | None = None,
+) -> None:
     """Call the function without arguments at the next quiet moment.
 
     See 'is_quiet'.
     """
 
-    def idle(evt):
+    def idle(evt: wx.IdleEvent) -> None:
         evt.Skip()
         if not frame:
             return  # destroyed meanwhile
@@ -52,7 +60,7 @@ def call_when_quiet(frame, func, is_busy=None):
     wx.WakeUpIdle()  # cause an idle event, if the application is quiet now
 
 
-def ask(parent, msg):
+def ask(parent: wx.Window | None, msg: str) -> bool:
     """Show the message and return True if the user wants to restart now"""
     dlg = wx.MessageDialog(
         parent, msg, _("Information"), wx.YES_NO | wx.ICON_INFORMATION
@@ -63,7 +71,12 @@ def ask(parent, msg):
     return answer == wx.ID_YES
 
 
-def offer(frame, msg, restart_func, is_busy=None):
+def offer(
+    frame: wx.Window,
+    msg: str,
+    restart_func: Callable[[], object],
+    is_busy: Callable[[], bool] | None = None,
+) -> None:
     """Show the message at the next quiet moment and offer to restart now.
 
     Only one message is pending at a time.
@@ -78,17 +91,18 @@ def offer(frame, msg, restart_func, is_busy=None):
     """
     if getattr(frame, "restart_offer_pending", False):
         return
-    frame.restart_offer_pending = True
+    # Own flag attribute on the window
+    frame.restart_offer_pending = True  # ty: ignore[missing-attribute]
 
-    def show():
-        frame.restart_offer_pending = False
+    def show() -> None:
+        frame.restart_offer_pending = False  # ty: ignore[missing-attribute]
         if ask(frame, msg):
             restart_func()
 
     call_when_quiet(frame, show, is_busy)
 
 
-def request():
+def request() -> None:
     """Request the restart.
 
     Call it while closing the main window, right before it is destroyed.
@@ -97,7 +111,7 @@ def request():
     wx.GetApp().restart = True  # ty: ignore[missing-attribute]
 
 
-def main_loop(app):
+def main_loop(app: wx.App) -> None:
     """Run the main loop, then restart the application if requested.
 
     See 'request'. The application's attribute 'instance' (a
@@ -106,5 +120,6 @@ def main_loop(app):
     """
     app.MainLoop()
     if getattr(app, "restart", False):
-        app.instance = None  # release the single instance lock
+        # Own attribute of the app, see 'main_loop'
+        app.instance = None  # release the single instance lock  # ty: ignore[missing-attribute]
         ablib.ospath.restart_app()

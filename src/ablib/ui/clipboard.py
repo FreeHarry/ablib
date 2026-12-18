@@ -7,11 +7,13 @@ access is tried several times without showing wx error messages.
 """
 
 import time
+from collections.abc import Callable, Iterable
 from pathlib import Path
 
 import wx
 
 from ablib import ospath
+from ablib.etc import StrPath
 
 if ospath.IS_WIN32:
     from ablib import winnt
@@ -21,10 +23,10 @@ RETRIES = 10
 DELAY = 0.025
 
 # Cut paths of the file clipboard (posix only)
-_cut_paths = []
+_cut_paths: list[Path] = []
 
 
-def _retry(func):
+def _retry(func: Callable[[], bool]) -> bool:
     """Call func until it returns True. Returns False if it never did."""
     nolog = wx.LogNull()  # noqa: F841 - suppress wx error messages meanwhile
     for _i in range(RETRIES):
@@ -34,7 +36,7 @@ def _retry(func):
     return False
 
 
-def set_data(data, flush=True):
+def set_data(data: wx.DataObject, flush: bool = True) -> bool:
     """Set a wx.DataObject to the clipboard; return True on success.
 
     :param flush: Keep the data in the clipboard after the application exits.
@@ -51,7 +53,7 @@ def set_data(data, flush=True):
     return result
 
 
-def get_data(data):
+def get_data(data: wx.DataObject) -> bool:
     """Fill the wx.DataObject with the clipboard data; True on success."""
     clipboard = wx.TheClipboard
     if not _retry(clipboard.Open):
@@ -62,7 +64,7 @@ def get_data(data):
         clipboard.Close()
 
 
-def set_text(text, flush=True):
+def set_text(text: str, flush: bool = True) -> bool:
     """Set the text to the clipboard; return True on success.
 
     :param flush: Keep the text in the clipboard after the application exits.
@@ -70,7 +72,7 @@ def set_text(text, flush=True):
     return set_data(wx.TextDataObject(text), flush)
 
 
-def get_text():
+def get_text() -> str:
     """Returns the text of the clipboard or an empty string"""
     data = wx.TextDataObject()
     if get_data(data):
@@ -78,7 +80,7 @@ def get_text():
     return ""
 
 
-def flush_data():
+def flush_data() -> bool:
     """Keep the current clipboard data after the application exits.
 
     The clipboard must not be open, otherwise 'OleFlushClipboard' fails on
@@ -98,7 +100,7 @@ def flush_data():
 # File paths; on windows the windows shell clipboard formats are used
 
 
-def get_paths():
+def get_paths() -> list[Path]:
     """Return the list of paths in the clipboard"""
     if ospath.IS_WIN32:
         return winnt.get_paths_from_clipbrd()
@@ -108,7 +110,7 @@ def get_paths():
     return []
 
 
-def set_paths(paths, cut=False):
+def set_paths(paths: Iterable[StrPath], cut: bool = False) -> None:
     """Set the paths to the clipboard.
 
     :param paths: List of paths.
@@ -118,21 +120,21 @@ def set_paths(paths, cut=False):
         winnt.set_paths_to_clipbrd(paths)
         winnt.set_dropeffect_to_clipbrd(move=cut)
         return
-    paths = [Path(p) for p in paths]
+    pathlist = [Path(p) for p in paths]
     data = wx.FileDataObject()
-    for path in paths:
+    for path in pathlist:
         data.AddFile(str(path))
     set_data(data)
-    _cut_paths[:] = paths if cut else []
+    _cut_paths[:] = pathlist if cut else []
 
 
-def is_cut(paths):
+def is_cut(paths: Iterable[StrPath]) -> bool:
     """Return True if the given clipboard paths were cut"""
     if ospath.IS_WIN32:
         return winnt.get_dropeffect_from_clipbrd() == 2
     return bool(_cut_paths) and [Path(p) for p in paths] == _cut_paths
 
 
-def reset_cut():
+def reset_cut() -> None:
     """Reset the cut state after moving (posix only)"""
     _cut_paths[:] = []

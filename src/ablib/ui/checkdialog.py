@@ -4,6 +4,7 @@ CheckDialog.get_selection_objects returns the objects themselves.
 """
 
 import fnmatch
+from collections.abc import Container, Sequence
 
 import wx
 
@@ -16,14 +17,14 @@ from ablib.ui.checklist import CheckList
 class CheckDialog(wx.Dialog):
     def __init__(
         self,
-        parent,
-        title,
-        text,
-        choices=None,
-        pos=(-1, -1),
-        size=(-1, -1),
-        style=0,
-    ):
+        parent: wx.Window | None,
+        title: str,
+        text: str,
+        choices: Sequence[object] | None = None,
+        pos: tuple[int, int] = (-1, -1),
+        size: scaling.SizeSpec = (-1, -1),
+        style: int = 0,
+    ) -> None:
         """Create the check dialog.
 
         :param parent: Parent window.
@@ -45,13 +46,13 @@ class CheckDialog(wx.Dialog):
         self.SetIcon(top_window().GetIcon())
 
         self.parent = parent
-        self.choices = choices = [] if choices is None else choices
-        self.choices_len = len(choices)
+        self.choices: Sequence[object] = [] if choices is None else choices
+        self.choices_len = len(self.choices)
 
         # Create widgets
-        choices = list(map(str, self.choices))
+        labels = list(map(str, self.choices))
         self.st1 = wx.StaticText(self, -1, text)
-        self.lcb1 = CheckList(self, -1, choices=choices)
+        self.lcb1 = CheckList(self, -1, choices=labels)
         self.lcb1.Bind(wx.EVT_CHECKLISTBOX, self.check_list_box)
 
         self.cb1 = wx.CheckBox(self, -1, "0|0", style=wx.CHK_3STATE)
@@ -82,8 +83,8 @@ class CheckDialog(wx.Dialog):
         self.btn_sub.SetToolTip(_("Unselect hits"))
         # Exact fit is too narrow for the padding of some GTK themes
         for btn in (self.btn_add, self.btn_sub):
-            size = btn.GetBestSize()
-            btn.SetMinSize(wx.Size(max(size.width, size.height), -1))
+            best = btn.GetBestSize()
+            btn.SetMinSize(wx.Size(max(best.width, best.height), -1))
 
         # Ok and cancel buttons
         self.btn_ok = wx.Button(self, wx.ID_OK, _("Ok"))
@@ -135,7 +136,7 @@ class CheckDialog(wx.Dialog):
 
     # ========== #
 
-    def check_list_box(self, evt=None):
+    def check_list_box(self, evt: wx.CommandEvent | None = None) -> None:
         sel = self.lcb1.GetCheckedItems()
         if not sel:
             self.cb1.Set3StateValue(wx.CHK_UNCHECKED)
@@ -146,23 +147,23 @@ class CheckDialog(wx.Dialog):
         evt and evt.Skip()
         wx.CallAfter(self.set_check_box_text)
 
-    def check_box(self, evt):
+    def check_box(self, evt: wx.CommandEvent) -> None:
         evt.Skip()
         for i in range(self.choices_len):
             self.lcb1.Check(i, evt.IsChecked())
         wx.CallAfter(self.set_check_box_text)
 
-    def select_hits(self, evt):
+    def select_hits(self, evt: wx.CommandEvent) -> None:
         evt.Skip()
         filterstr = get_optimize_filterstr(self.sc1.GetValue())
         self.select_to_pattern(filterstr, True)
 
-    def unselect_hits(self, evt):
+    def unselect_hits(self, evt: wx.CommandEvent) -> None:
         evt.Skip()
         filterstr = get_optimize_filterstr(self.sc1.GetValue())
         self.select_to_pattern(filterstr, False)
 
-    def set_check_box_text(self):
+    def set_check_box_text(self) -> None:
         all_items = self.choices_len
         sel_items = len(self.lcb1.GetCheckedStrings())
         self.cb1.SetLabel(f"{sel_items}|{all_items}")
@@ -170,7 +171,7 @@ class CheckDialog(wx.Dialog):
 
     # ========== #
 
-    def select_to_pattern(self, pattern, state=True):
+    def select_to_pattern(self, pattern: str, state: bool = True) -> None:
         """(Un)select all matching items in list to given pattern"""
         if pattern:
             for index, s in enumerate(self.choices):
@@ -178,16 +179,16 @@ class CheckDialog(wx.Dialog):
                     self.lcb1.Check(index, state)
             self.check_list_box()
 
-    def set_selection(self, items):
+    def set_selection(self, items: Container[int]) -> None:
         """Set a list of check ids"""
         self.lcb1.SetCheckedItems(items)
         self.check_list_box()
 
-    def get_selection(self):
+    def get_selection(self) -> list[int]:
         """Returns a list of check ids"""
         return self.lcb1.GetCheckedItems()
 
-    def get_selection_objects(self):
+    def get_selection_objects(self) -> list[object]:
         """Returns a list of checked objects"""
         sels = self.lcb1.GetCheckedItems()
         selstrings = []
@@ -195,11 +196,11 @@ class CheckDialog(wx.Dialog):
             selstrings.append(self.choices[sel])
         return selstrings
 
-    def commit(self, evt):
+    def commit(self, evt: wx.CommandEvent) -> None:
         """The function to the Ok button"""
         self.close_window(evt, wx.ID_OK)
 
-    def close_window(self, evt, return_id=None):
+    def close_window(self, evt: wx.Event, return_id: int | None = None) -> None:
         """The function to the close button"""
         if self.parent and self.IsModal():
             if return_id is None:

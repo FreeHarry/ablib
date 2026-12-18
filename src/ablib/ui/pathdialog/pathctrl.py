@@ -6,12 +6,14 @@ Integrated from the predecessor library hhlib (module hhPathCtrl).
 """
 
 import os
+from collections.abc import Iterable, Sequence
 from pathlib import Path
+from typing import Any, cast
 
 import wx
 
 import ablib.etc
-from ablib.etc import _  # init gettext translation
+from ablib.etc import StrPath, _  # init gettext translation
 from ablib.ui import clipboard, theme
 
 # Scrolling modes for children in the path panel (class PathCtrl)
@@ -25,18 +27,18 @@ EVT_BUTTON_PATH = wx.PyEventBinder(myEVT_BUTTON_PATH, 1)
 
 
 class PathEvent(wx.PyCommandEvent):
-    def __init__(self, evt_type, id):
+    def __init__(self, evt_type: int, id: int) -> None:
         """Event for the buttons in the class 'PathCtrl'"""
         super().__init__(evt_type, id)
-        self.path = None
+        self.path: Path | None = None
 
     # ========== #
 
-    def SetPath(self, path):
+    def SetPath(self, path: Path | None) -> None:
         """Set the path of the event"""
         self.path = path
 
-    def GetPath(self):
+    def GetPath(self) -> Path | None:
         """Get the path of the event"""
         return self.path
 
@@ -45,14 +47,14 @@ class PathEvent(wx.PyCommandEvent):
 
 
 class PopupPathlist(wx.Dialog):
-    def __init__(self, parent, choices):
+    def __init__(self, parent: wx.Window, choices: Sequence[str]) -> None:
         """Popup path list to choose a path.
 
         :param parent: Parent window.
         :param choices: List of paths.
         """
         super().__init__(parent, -1, style=wx.SIMPLE_BORDER)
-        self.path = None
+        self.path: str | None = None
         self.paths = choices
         self.capturemouse = False
 
@@ -71,19 +73,19 @@ class PopupPathlist(wx.Dialog):
 
     # ========== #
 
-    def __release_mouse(self):
+    def __release_mouse(self) -> None:
         """Release the captured mouse"""
         if self.capturemouse and self.lb.HasCapture():
             self.lb.ReleaseMouse()
 
-    def __key_down(self, evt):
+    def __key_down(self, evt: wx.KeyEvent) -> None:
         """Check ESC key to close the popup list"""
         if evt.GetKeyCode() == wx.WXK_ESCAPE:
             self.__release_mouse()
             self.EndModal(False)
         evt.Skip()
 
-    def __list_box(self, evt):
+    def __list_box(self, evt: wx.MouseEvent) -> None:
         """Get the chosen path and close the popup list"""
         index = self.lb.GetSelection()
         if index > -1:
@@ -91,7 +93,7 @@ class PopupPathlist(wx.Dialog):
         self.__release_mouse()
         self.EndModal(index > -1)
 
-    def __idle(self, evt):
+    def __idle(self, evt: wx.IdleEvent) -> None:
         """Close the popup list on a mouse click outside of it."""
         ms = wx.GetMouseState()
         if ms.LeftIsDown() and self.IsShown():
@@ -110,13 +112,13 @@ class PopupPathlist(wx.Dialog):
 class PathPanel(wx.ScrolledWindow):
     def __init__(
         self,
-        parent,
-        id=-1,
-        pos=wx.DefaultPosition,
-        size=wx.DefaultSize,
-        style=wx.TAB_TRAVERSAL,
-        name="scrolledpanel",
-    ):
+        parent: wx.Window,
+        id: int = -1,
+        pos: wx.Point | tuple[int, int] = wx.DefaultPosition,
+        size: wx.Size | tuple[int, int] = wx.DefaultSize,
+        style: int = wx.TAB_TRAVERSAL,
+        name: str = "scrolledpanel",
+    ) -> None:
         """A horizontally scrolled panel for the path buttons.
 
         Modified from 'wx.lib.scrolledpanel.ScrolledPanel'.
@@ -126,7 +128,9 @@ class PathPanel(wx.ScrolledWindow):
 
     # ========== #
 
-    def setup_scrolling(self, scroll_x=True, scroll_y=False):
+    def setup_scrolling(
+        self, scroll_x: bool = True, scroll_y: bool = False
+    ) -> None:
         """Set up the event handling needed for proper scrolling.
 
         Call it once the controls of the panel are constructed, so the size of
@@ -146,7 +150,7 @@ class PathPanel(wx.ScrolledWindow):
             self.SetVirtualSize((w, h))
         self.SetScrollRate(rate_x, rate_y)
 
-    def make_child_visible(self, child=None):
+    def make_child_visible(self, child: wx.Window | None = None) -> None:
         """If the child is not visible, scroll enough to see it"""
         if not child:
             return
@@ -175,16 +179,16 @@ class PathPanel(wx.ScrolledWindow):
 class PathCtrl(wx.Panel):
     def __init__(
         self,
-        parent,
-        id=-1,
-        path=None,
-        pathlist=None,
-        pos=wx.DefaultPosition,
-        size=wx.DefaultSize,
-        highlight_colour=None,
-        scrollmode=SCROLL_MODE_MOTION,
-        num_of_paths=50,
-    ):
+        parent: wx.Window,
+        id: int = -1,
+        path: StrPath | None = None,
+        pathlist: Iterable[str] | None = None,
+        pos: wx.Point | tuple[int, int] = wx.DefaultPosition,
+        size: wx.Size | tuple[int, int] = wx.DefaultSize,
+        highlight_colour: wx.Colour | str | None = None,
+        scrollmode: int = SCROLL_MODE_MOTION,
+        num_of_paths: int = 50,
+    ) -> None:
         """A control to choose a path with the buttons of the path panel.
 
         It saves the chosen paths in a path list.
@@ -200,7 +204,8 @@ class PathCtrl(wx.Panel):
         """
         super().__init__(parent, id, pos, size)
 
-        self.path = path
+        # Set as Path by set_path below
+        self.path: Path | None = None if path is None else Path(path)
         self.pathlist = list(pathlist or [])
         if highlight_colour:
             self.highlight_colour = wx.Colour(highlight_colour)
@@ -216,12 +221,12 @@ class PathCtrl(wx.Panel):
             )
         self.scrollmode = scrollmode
         self.num_of_paths = num_of_paths
-        self.pressed_button = None
+        self.pressed_button: wx.Button | None = None
         self.scrolled_by_drag = False
         self.scrolled_by_motion = False
         self.last_mouse_x = 0
-        self.lastpath = None
-        self.buttons = {}  # index: [button, path]
+        self.lastpath: Path | None = None
+        self.buttons: dict[int, list[Any]] = {}  # index: [button, path]
         self.lastpath_index = 0
 
         height = self.FromDIP(24)
@@ -267,13 +272,13 @@ class PathCtrl(wx.Panel):
 
     # ========== #
 
-    def __destroy(self, evt):
+    def __destroy(self, evt: wx.WindowDestroyEvent) -> None:
         """Stop the timer, if the control is destroyed"""
         if evt.GetEventObject() is self:
             self.timer.Stop()
         evt.Skip()
 
-    def __check_button_visible(self, evt):
+    def __check_button_visible(self, evt: wx.TimerEvent) -> None:
         """Make the active button visible, if the mouse is outside the panel"""
         if self.scrollmode == SCROLL_MODE_MOTION and self.scrolled_by_motion:
             ms = wx.GetMouseState()
@@ -282,7 +287,7 @@ class PathCtrl(wx.Panel):
                 self.button_panel.make_child_visible(self.pressed_button)
                 self.scrolled_by_motion = False
 
-    def __popup_scroll_mode(self, evt):
+    def __popup_scroll_mode(self, evt: wx.MouseEvent) -> None:
         """Popup menu of the button panel"""
         if self.scrolled_by_drag:
             self.scrolled_by_drag = False
@@ -320,11 +325,12 @@ class PathCtrl(wx.Panel):
         )
         item.Check(self.scrollmode == SCROLL_MODE_LEFTRIGHT_DOWN)
 
-        button = evt.GetEventObject()
+        # Bound to the button panel and the path buttons only
+        button = cast("wx.Window", evt.GetEventObject())
         button.PopupMenu(popupmenu, evt.GetPosition())
         popupmenu.Destroy()
 
-    def __motion_path_panel(self, evt):
+    def __motion_path_panel(self, evt: wx.MouseEvent) -> None:
         """Scroll to the right button position"""
         win_width = self.button_panel.GetSize()[0]
         scroll_width = self.button_panel.GetVirtualSize()[0]
@@ -333,7 +339,8 @@ class PathCtrl(wx.Panel):
             return
         # Auto scrolling, if mouse moves in window
         elif self.scrollmode == SCROLL_MODE_MOTION:
-            button = evt.GetEventObject()
+            # Bound to the path buttons only
+            button = cast("wx.Window", evt.GetEventObject())
             mouse_pos_x = button.GetPosition()[0] + evt.GetX()
             mouse_pos_x_fac = float(scroll_width) / win_width
             x_width_fac = float(mouse_pos_x) / (win_width - 4)
@@ -360,7 +367,9 @@ class PathCtrl(wx.Panel):
                 self.last_mouse_x = mouse_pos_x
                 self.scrolled_by_drag = True
 
-    def __pressed_path_button(self, evt, index=None):
+    def __pressed_path_button(
+        self, evt: wx.Event, index: int | None = None
+    ) -> None:
         """Called if a path button was clicked"""
         if self.scrolled_by_drag:
             self.scrolled_by_drag = False
@@ -376,34 +385,38 @@ class PathCtrl(wx.Panel):
 
     # ========== #
 
-    def copy_path_to_clipboard(self, evt=None):
+    def copy_path_to_clipboard(
+        self, evt: wx.CommandEvent | None = None
+    ) -> None:
         """Copy the current path to the clipboard"""
         path = self.get_path()
         clipboard.set_text(str(path))
 
-    def set_path_from_clipboard(self, evt=None):
+    def set_path_from_clipboard(
+        self, evt: wx.CommandEvent | None = None
+    ) -> None:
         """Set the path from the clipboard"""
         path = clipboard.get_text().strip()
         if path and Path(path).exists():
             self.set_path(path)
 
-    def choose_scroll_mode(self, evt, mode):
+    def choose_scroll_mode(self, evt: wx.CommandEvent, mode: int) -> None:
         """Change the scroll mode"""
         self.scrollmode = mode
 
-    def create_panel_buttons(self, path):
+    def create_panel_buttons(self, path: StrPath | None) -> None:
         """Create or update the path buttons"""
         if path is None:
             return
-        path = Path(path)
+        newpath = Path(path)
         # A drive 'C:' is drive-relative on windows; use its root 'C:\'
-        if path.drive and not path.root:
-            path = Path(path.drive + os.sep)
-        path = Path(os.path.normpath(path.absolute()))
-        parts = path.parts
+        if newpath.drive and not newpath.root:
+            newpath = Path(newpath.drive + os.sep)
+        newpath = Path(os.path.normpath(newpath.absolute()))
+        parts = newpath.parts
         # Keep the buttons after the path, if it is a part of the last path
         keep_forward = bool(
-            self.lastpath and self.lastpath.is_relative_to(path)
+            self.lastpath and self.lastpath.is_relative_to(newpath)
         )
         if not keep_forward:
             # Delete obsolete buttons
@@ -435,10 +448,11 @@ class PathCtrl(wx.Panel):
 
         # Update
         if not keep_forward:
-            self.lastpath = path
-        self.update_path(button, path)
+            self.lastpath = newpath
+        # An absolute path has at least one part, so a button
+        self.update_path(cast("wx.Button", button), newpath)
 
-    def update_path(self, button, path):
+    def update_path(self, button: wx.Button, path: Path | None) -> None:
         """Update the path and raise the path event"""
         self.path = path
         # Update scroll panel
@@ -461,36 +475,38 @@ class PathCtrl(wx.Panel):
         evt.SetPath(path)
         self.GetEventHandler().ProcessEvent(evt)
 
-    def update_pathlist(self, path):
+    def update_pathlist(self, path: StrPath | None) -> None:
         """Update the current path list; it keeps strings for the config"""
         if path:
-            path = str(path)
-            others = [p for p in self.pathlist if p != path]
-            self.pathlist = [path, *others[: self.num_of_paths - 1]]
+            pathstr = str(path)
+            others = [p for p in self.pathlist if p != pathstr]
+            self.pathlist = [pathstr, *others[: self.num_of_paths - 1]]
 
-    def set_pathlist(self, pathlist):
+    def set_pathlist(self, pathlist: Iterable[str]) -> None:
         """Set a new path list"""
         self.pathlist = list(pathlist)
 
-    def get_pathlist(self):
+    def get_pathlist(self) -> list[str]:
         """Get the current path list"""
         return self.pathlist
 
-    def set_path_by_popup_list(self, evt=None):
+    def set_path_by_popup_list(self, evt: wx.Event | None = None) -> None:
         """Set the new path by the popup path list"""
         dlg = PopupPathlist(self, self.pathlist)
         if dlg.ShowModal() and dlg.path:
             self.set_path(dlg.path, True)
         dlg.Destroy()
 
-    def set_last_path(self, evt=None):
+    def set_last_path(self, evt: wx.Event | None = None) -> None:
         """Set the last visited path"""
         if self.lastpath_index < len(self.pathlist):
             path = self.pathlist[self.lastpath_index]
             self.lastpath_index += 1
             self.set_path(path, False)
 
-    def set_path(self, path, reset_last_index=True):
+    def set_path(
+        self, path: StrPath | None, reset_last_index: bool = True
+    ) -> None:
         """Set a new path.
 
         :param path: New path; None shows the drives.
@@ -501,13 +517,13 @@ class PathCtrl(wx.Panel):
             self.update_path(self.button_home, path)
             self.lastpath_index = 0
         else:
-            path = Path(path)
-            if path.is_file():
-                path = path.parent
-            self.create_panel_buttons(path)
+            newpath = Path(path)
+            if newpath.is_file():
+                newpath = newpath.parent
+            self.create_panel_buttons(newpath)
             if reset_last_index:
                 self.lastpath_index = 1
 
-    def get_path(self):
+    def get_path(self) -> Path | None:
         """Get the current path; None if the drives are shown"""
         return self.path

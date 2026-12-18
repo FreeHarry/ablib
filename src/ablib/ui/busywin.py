@@ -13,16 +13,16 @@ logger = logging.getLogger(__name__)
 class BusyWindow(wx.Dialog):
     def __init__(
         self,
-        parent,
-        msg,
-        timeout=0,
-        show2mouse=False,
-        blocking=False,
-        close_on_loosing_focus=False,
-        border=30,
-        pos=None,
-        transparency=None,
-    ):
+        parent: wx.Window | None,
+        msg: str,
+        timeout: float = 0,
+        show2mouse: bool = False,
+        blocking: bool = False,
+        close_on_loosing_focus: bool = False,
+        border: int = 30,
+        pos: wx.Point | tuple[int, int] | None = None,
+        transparency: int | None = None,
+    ) -> None:
         """Show a busy window.
 
         Without 'timeout' and 'close_on_loosing_focus', the caller must close
@@ -90,12 +90,12 @@ class BusyWindow(wx.Dialog):
             self.Update()
             self.__yield()
 
-    def __loose_focus(self, evt):
+    def __loose_focus(self, evt: wx.FocusEvent) -> None:
         """Set window to closing state"""
         self.__close = True
         evt.Skip()
 
-    def __yield(self):
+    def __yield(self) -> None:
         """Do safely control pending messages in the windowing system"""
         try:
             # wx accepts None as window; the stubs don't
@@ -104,7 +104,7 @@ class BusyWindow(wx.Dialog):
         except Exception as err:
             logger.debug(err)
 
-    def __close_window(self):
+    def __close_window(self) -> None:
         """Close the window at timeout, unless it closes on losing focus."""
         remain, interval = (self.timeout or float("inf")), 0.5
         while not self.__close and remain > 0:

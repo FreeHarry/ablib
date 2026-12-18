@@ -1,5 +1,7 @@
 """Shows a replace dialog with four buttons."""
 
+from collections.abc import Sequence
+
 import wx
 
 from ablib.etc import _  # init gettext translation
@@ -9,8 +11,13 @@ from ablib.ui import top_window
 
 class ReplDialog(wx.Dialog):
     def __init__(
-        self, parent, title, size=wx.DefaultSize, msg="", buttontext=()
-    ):
+        self,
+        parent: wx.Window | None,
+        title: str,
+        size: wx.Size | tuple[int, int] = wx.DefaultSize,
+        msg: str = "",
+        buttontext: Sequence[str] = (),
+    ) -> None:
         """Create the replace dialog.
 
         :param parent: Parent window.
@@ -84,32 +91,32 @@ class ReplDialog(wx.Dialog):
 
     # ========== #
 
-    def set_message(self, msg=""):
+    def set_message(self, msg: str = "") -> None:
         """Set a new Message"""
         self.st1.SetLabel(msg)
         self.st1.Refresh()
 
-    def replace(self, evt):
+    def replace(self, evt: wx.CommandEvent) -> None:
         """The function to the first button. Return wx.ID_YES"""
         self.close_window(wx.ID_YES)
 
-    def replace_all(self, evt):
+    def replace_all(self, evt: wx.CommandEvent) -> None:
         """The function to the second button. Return wx.ID_YESTOALL"""
         self.close_window(wx.ID_YESTOALL)
 
-    def replace_not(self, evt):
+    def replace_not(self, evt: wx.CommandEvent) -> None:
         """The function to the third button. Return wx.ID_NO"""
         self.close_window(wx.ID_NO)
 
-    def replace_nothing(self, evt):
+    def replace_nothing(self, evt: wx.CommandEvent) -> None:
         """The function to the fourth button. Return wx.ID_NOTOALL"""
         self.close_window(wx.ID_NOTOALL)
 
-    def cancel(self, evt):
+    def cancel(self, evt: wx.CloseEvent) -> None:
         """The function to the close button. Return wx.ID_CANCEL"""
         self.close_window(wx.ID_CANCEL)
 
-    def close_window(self, state):
+    def close_window(self, state: int) -> None:
         """The function to end the dialog"""
         if self.parent and self.IsModal():
             self.EndModal(state)

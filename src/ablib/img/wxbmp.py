@@ -11,7 +11,8 @@ from pathlib import Path
 import wx
 
 from ablib import ospath
-from ablib.etc import _  # init gettext translation
+from ablib.etc import StrPath, _  # init gettext translation
+from ablib.ui.scaling import SizeSpec, size_tuple
 
 if ospath.IS_WIN32:
     from ablib.ui import filetype
@@ -20,7 +21,7 @@ if ospath.IS_WIN32:
 # Conversion
 
 
-def to_bitmap(icon, size):
+def to_bitmap(icon: wx.Icon | wx.Bitmap, size: SizeSpec) -> wx.Bitmap:
     """Return the icon or bitmap as bitmap in the exact size, scaled if needed.
 
     An invalid icon results in an empty bitmap.
@@ -38,7 +39,7 @@ def to_bitmap(icon, size):
     return bmp
 
 
-def art_bitmap(art_id, size):
+def art_bitmap(art_id: str, size: SizeSpec) -> wx.Bitmap:
     """Return a bitmap of the art provider in the exact size"""
     bmp = wx.ArtProvider.GetBitmap(art_id, wx.ART_LIST, wx.Size(*size))
     return to_bitmap(bmp, size)
@@ -48,7 +49,7 @@ def art_bitmap(art_id, size):
 # Bitmaps of paths
 
 
-def get_base_bitmaps(size):
+def get_base_bitmaps(size: SizeSpec) -> list[wx.Bitmap]:
     """Return the base bitmaps of a path image list.
 
     Order: folder, floppy, hard disk, CD, server, removable, missing drive,
@@ -57,7 +58,7 @@ def get_base_bitmaps(size):
     if ospath.IS_WIN32:
         shell_icons = [3, 6, 8, 11, 9, 7, 10, 205]
         bitmaps = [
-            to_bitmap(filetype.get_shell_icon(i, tuple(size)), size)
+            to_bitmap(filetype.get_shell_icon(i, size_tuple(size)), size)
             for i in shell_icons
         ]
     else:
@@ -77,17 +78,19 @@ def get_base_bitmaps(size):
     return bitmaps
 
 
-def get_file_bitmap_and_type(path, size):
+def get_file_bitmap_and_type(
+    path: StrPath, size: SizeSpec
+) -> tuple[wx.Bitmap, str]:
     """Return the bitmap and the type description of the file"""
     if ospath.IS_WIN32:
         ftype = filetype.FileTyp(path)
-        icon = ftype.get_icon_from_extension(tuple(size), True)
+        icon = ftype.get_icon_from_extension(size_tuple(size), True)
         return to_bitmap(icon, size), ftype.get_description()
 
     ext = Path(path).suffix.lower()
     if ext:
         ftype = wx.TheMimeTypesManager.GetFileTypeFromExtension(ext[1:])
-        description = (ftype and ftype.GetDescription()) or ""
+        description = (ftype.GetDescription() if ftype else "") or ""
         description = description or _("{} file").format(ext[1:].upper())
     else:
         description = _("File")
@@ -103,7 +106,9 @@ def get_file_bitmap_and_type(path, size):
 
 
 class BitmapPanel(wx.Panel):
-    def __init__(self, parent, bmp=wx.ART_INFORMATION):
+    def __init__(
+        self, parent: wx.Window, bmp: wx.Bitmap | str = wx.ART_INFORMATION
+    ) -> None:
         """Panel showing a bitmap, e.g. the icon of a dialog.
 
         :param parent: Parent window.

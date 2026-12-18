@@ -14,14 +14,15 @@ import fnmatch
 import os
 import re
 import stat
+from collections.abc import Callable, Iterable, MutableMapping, Sequence
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 import wx
 
 import ablib.etc
 from ablib import ospath
-from ablib.etc import _  # init gettext translation
+from ablib.etc import StrPath, _  # init gettext translation
 from ablib.ui import clipboard, copydialog, imglib, scaling
 from ablib.ui.pathdialog import linkdialog, pathctrl, pathdata, pathlist
 
@@ -52,8 +53,11 @@ RETURN_FILES = 2**20  # default
 RETURN_DIRS = 2**21
 SHOW_ONLY_DIRS = 2**22
 
+# A wildcard string or (name, pattern) tuples, see PathDialog
+type Wildcard = str | list[tuple[str, str]] | tuple[tuple[str, str], ...] | None
+
 # Fallback storage of the settings, if no config is given
-_session_config = {}
+_session_config: dict[str, Any] = {}
 
 # Wildcard characters of a relative link
 _MAGIC_CHECK = re.compile("[*?[]")
@@ -61,7 +65,7 @@ _MAGIC_CHECK = re.compile("[*?[]")
 # ============================================================================ #
 
 
-def parse_link(link):
+def parse_link(link: str | Sequence[Any]) -> list[str] | None:
     """Return the own link as [name, origin], or None if it is invalid.
 
     The origin is an absolute path or a path relative to the current dir. The
@@ -90,15 +94,15 @@ def parse_link(link):
 
 
 class FileDropTarget(wx.FileDropTarget):
-    def __init__(self, parent):
+    def __init__(self, parent: "PathDialog") -> None:
         """Drop target of the file list"""
         super().__init__()
         self.parent = parent
-        self.drageffect = None
+        self.drageffect: wx.DragResult | int | None = None
 
     # ========== #
 
-    def OnDropFiles(self, x, y, filenames):
+    def OnDropFiles(self, x: int, y: int, filenames: list[str]) -> bool:
         """Overwrites original wx-method"""
         if filenames:
             self.parent.insert_paths(
@@ -107,26 +111,30 @@ class FileDropTarget(wx.FileDropTarget):
         self.drageffect = None
         return False
 
-    def OnDragOver(self, x, y, defResult):
+    def OnDragOver(
+        self, x: int, y: int, defResult: wx.DragResult | int
+    ) -> wx.DragResult:
         """Overwrites original wx-method"""
         self.drageffect = defResult
         if self.parent.drop_source_list1_active:
             return wx.DragNone
-        return defResult
+        # wx passes a DragResult
+        return cast("wx.DragResult", defResult)
 
 
 class TextDropTarget(wx.TextDropTarget):
-    def __init__(self, parent, window):
+    def __init__(self, parent: "PathDialog", window: wx.ListCtrl) -> None:
         """Drop target of the link list, to reorder the links"""
         super().__init__()
         self.parent = parent
         self.window = window
         self.lastindex = -1  # the marked row
-        self.lastcolors = None  # (background, text) colour of the marked row
+        # (background, text) colour of the marked row
+        self.lastcolors: tuple[wx.Colour, wx.Colour] | None = None
 
     # ========== #
 
-    def OnDropText(self, x, y, data):
+    def OnDropText(self, x: int, y: int, data: str) -> bool:
         """Override the wx method to move only links of the own list.
 
         The dropped link takes the place of the target link.
@@ -145,7 +153,9 @@ class TextDropTarget(wx.TextDropTarget):
         self.parent.update_link_list(select=index)
         return False
 
-    def OnDragOver(self, x, y, defResult):
+    def OnDragOver(
+        self, x: int, y: int, defResult: wx.DragResult | int
+    ) -> wx.DragResult:
         """Overwrites original wx-method"""
         if (
             self.parent.drop_source_list1_active
@@ -160,13 +170,13 @@ class TextDropTarget(wx.TextDropTarget):
                 self.__mark_row(index)
         return wx.DragMove
 
-    def OnLeave(self):
+    def OnLeave(self) -> None:
         """Overwrites original wx-method"""
         self.__restore_row()
 
     # ========== #
 
-    def __mark_row(self, index):
+    def __mark_row(self, index: int) -> None:
         """Show the row in the highlight colours"""
         bg = self.window.GetItemBackgroundColour(index)
         if not bg.IsOk():
@@ -184,7 +194,7 @@ class TextDropTarget(wx.TextDropTarget):
         )
         self.window.EnsureVisible(index)
 
-    def __restore_row(self):
+    def __restore_row(self) -> None:
         """Restore the colours of the marked row"""
         if self.lastcolors and 0 <= self.lastindex < self.window.GetItemCount():
             bg, fg = self.lastcolors
@@ -203,14 +213,14 @@ _DEFAULT_MESSAGE = _("Choose a file")
 class PathDialog(wx.Dialog):
     def __init__(
         self,
-        parent,
-        message=_DEFAULT_MESSAGE,
-        defaultDir=None,
-        defaultFile="",
-        wildcard=None,
-        style=OPEN,
-        config=None,
-    ):
+        parent: wx.Window | None,
+        message: str = _DEFAULT_MESSAGE,
+        defaultDir: StrPath | None = None,
+        defaultFile: StrPath = "",
+        wildcard: Wildcard = None,
+        style: int = OPEN,
+        config: MutableMapping[str, Any] | None = None,
+    ) -> None:
         """Take the arguments of wx.FileDialog plus config.
 
         :param parent: Parent window.
@@ -232,7 +242,9 @@ class PathDialog(wx.Dialog):
         )
 
         # Options
-        self.config = _session_config if config is None else config
+        self.config: MutableMapping[str, Any] = (
+            _session_config if config is None else config
+        )
         self.opt = dict(DEFAULT_OPTIONS)
         self.opt.update(
             (key, self.config[key])
@@ -244,22 +256,23 @@ class PathDialog(wx.Dialog):
         self.parent = parent
         self.cur_dir = self.normalize_dir(defaultDir, check_if_dir=True)
         self.dstyle = style
-        self.filter = []  # (name, pattern) tuples, see __set_filters
-        self.filter_str = []  # the patterns of the current filter
-        self.sys_folders = []
+        # (name, pattern) tuples, see __set_filters
+        self.filter: list[tuple[str, str]] = []
+        self.filter_str: list[str] = []  # the patterns of the current filter
+        self.sys_folders: list[Path] = []
         self.links = [
             link
             for link in map(parse_link, self.opt["link_mru"])
             if link is not None
         ]
-        self.last_visit_files = list(self.opt["file_mru"])
-        self.labels2select = []
+        self.last_visit_files: list[str] = list(self.opt["file_mru"])
+        self.labels2select: list[str] = []
         self.ignore_mouse_pos_by_rename = False
         self.drop_source_list1_active = False
-        self.drag_link_index = None
+        self.drag_link_index: int | None = None
         self.tooltip_link_index = -1
-        self.last_valid_dir = None
-        self.last_cache_selection = None
+        self.last_valid_dir: Path | None = None
+        self.last_cache_selection: list[int] | None = None
 
         # Test style flags, and evt. set default
         if not self.has_any_style(RETURN_FILES | RETURN_DIRS):
@@ -279,7 +292,8 @@ class PathDialog(wx.Dialog):
         # Program icon
         if self.parent:
             with contextlib.suppress(Exception):
-                self.SetIcon(self.parent.GetIcon())
+                # Any parent; one without an icon is skipped
+                self.SetIcon(self.parent.GetIcon())  # ty: ignore[missing-attribute]
 
         # Controls; the creation order is the tab order
         self.__create_path_row()
@@ -303,7 +317,12 @@ class PathDialog(wx.Dialog):
     # ========== #
     # Creation of the controls
 
-    def __bitmap_button(self, art_id, handler, tooltip):
+    def __bitmap_button(
+        self,
+        art_id: str,
+        handler: Callable[[wx.CommandEvent], object],
+        tooltip: str,
+    ) -> wx.BitmapButton:
         """Return a new bitmap button of the art provider"""
         bmp = wx.ArtProvider.GetBitmapBundle(art_id, wx.ART_BUTTON)
         button = wx.BitmapButton(self, -1, bmp, size=(self.FromDIP(26), -1))
@@ -311,7 +330,9 @@ class PathDialog(wx.Dialog):
         button.SetToolTip(tooltip)
         return button
 
-    def __create_side_list(self, label, imglist, style=0):
+    def __create_side_list(
+        self, label: str, imglist: wx.ImageList, style: int = 0
+    ) -> wx.ListCtrl:
         """Return a new list of the left side (system folders, own links)"""
         listctrl = wx.ListCtrl(
             self,
@@ -323,7 +344,7 @@ class PathDialog(wx.Dialog):
         listctrl.InsertColumn(0, label, wx.LIST_FORMAT_LEFT)
         return listctrl
 
-    def __create_path_row(self):
+    def __create_path_row(self) -> None:
         """Create the path control and its buttons"""
         # The first path event is sent before it is bound; the file list is
         # filled by set_filter at the end of the constructor
@@ -342,7 +363,7 @@ class PathDialog(wx.Dialog):
             wx.ART_REPORT_VIEW, self.__popup_view_button, _("Change view")
         )
 
-    def __create_lists(self):
+    def __create_lists(self) -> None:
         """Create the file list, the system folder list and the link list"""
         imglist = self.buf.get_imglist(self.small_icon_size)
 
@@ -395,7 +416,7 @@ class PathDialog(wx.Dialog):
         self.main_list.SetDropTarget(FileDropTarget(self))
         self.list3.SetDropTarget(TextDropTarget(self, self.list3))
 
-    def __create_file_rows(self, filename, wildcard):
+    def __create_file_rows(self, filename: str, wildcard: Wildcard) -> None:
         """Create the file name row, the filter row and the options button"""
         # File row
         self.static1 = wx.StaticText(self, -1, _("File name:"))
@@ -427,7 +448,7 @@ class PathDialog(wx.Dialog):
         self.button3.SetBitmap(imglib.bundle("options"))
         self.Bind(wx.EVT_TOGGLEBUTTON, self.expand_options, self.button3)
 
-    def __create_options_box(self):
+    def __create_options_box(self) -> None:
         """Create the box of the advanced options"""
         # Create the box before its children (wx.StaticBoxSizer requirement)
         self.static3 = wx.StaticBox(self, -1, _("Advanced options"))
@@ -455,7 +476,7 @@ class PathDialog(wx.Dialog):
         if not ospath.IS_WIN32:
             self.checkb4.Hide()  # always the own copy dialog
 
-    def __do_layout(self):
+    def __do_layout(self) -> None:
         """Create the sizers"""
         path_row = wx.BoxSizer(wx.HORIZONTAL)
         path_row.Add(self.panel, 1, wx.EXPAND | wx.ALL, 0)
@@ -513,7 +534,7 @@ class PathDialog(wx.Dialog):
         self.SetSizer(self.main_box)
         self.Layout()
 
-    def __restore_geometry(self):
+    def __restore_geometry(self) -> None:
         """Set the minimum size and the saved position and size"""
         minsize = scaling.dlu(self, (300, 215))
         self.SetMinSize(minsize)
@@ -525,7 +546,7 @@ class PathDialog(wx.Dialog):
             self.SetSize(minsize)
             self.CentreOnParent()
 
-    def __set_filters(self, wildcard):
+    def __set_filters(self, wildcard: Wildcard) -> None:
         """Set the filter list and the filter choices; see SetWildcard"""
         self.filter = self.get_wildcard_filter_list(wildcard) or [
             (_("All files"), "*")
@@ -538,67 +559,67 @@ class PathDialog(wx.Dialog):
     # ========== #
     # Methods with the same interface as wx.FileDialog
 
-    def GetDirectory(self):
+    def GetDirectory(self) -> Path | None:
         """Return the current directory; None if the drives are shown"""
         return self.cur_dir
 
-    def GetFilename(self):
+    def GetFilename(self) -> str:
         """Return the current file name"""
         return self.cb1.GetValue().strip()
 
-    def GetFilenames(self):
+    def GetFilenames(self) -> list[str]:
         """Return the current file names"""
         text = self.GetFilename().strip('"')
         return text.split('" "')
 
-    def GetFilterIndex(self):
+    def GetFilterIndex(self) -> int:
         """Return the index of the current filter"""
         return self.cb2.GetSelection()
 
-    def GetMessage(self):
+    def GetMessage(self) -> str:
         """Return the dialog title"""
         return self.GetTitle()
 
-    def GetPath(self):
+    def GetPath(self) -> Path | None:
         """Return the chosen path"""
         paths = self.GetPaths()
         return paths[0] if paths else None
 
-    def GetPaths(self):
+    def GetPaths(self) -> list[Path] | None:
         """Return the chosen paths"""
         dname = self.GetDirectory()
         if dname is None:
             return None
         return [dname / name for name in self.GetFilenames()]
 
-    def GetWildcard(self):
+    def GetWildcard(self) -> str:
         """Return the wildcard string"""
         return "|".join(["|".join(s) for s in self.filter])
 
-    def SetDirectory(self, dname):
+    def SetDirectory(self, dname: StrPath | None) -> None:
         """Set the current directory"""
         self.set_current_dir(dname)
 
-    def SetFilename(self, name):
+    def SetFilename(self, name: str) -> None:
         """Set the current file name"""
         self.cb1.SetValue(name)
 
-    def SetFilterIndex(self, index):
+    def SetFilterIndex(self, index: int) -> None:
         """Set the current filter by index"""
         self.cb2.SetSelection(index)
         self.set_filter(self.filter[index][1])
 
-    def SetMessage(self, title):
+    def SetMessage(self, title: str) -> None:
         """Set the dialog title"""
         self.SetTitle(title)
 
-    def SetPath(self, path):
+    def SetPath(self, path: StrPath) -> None:
         """Set the current directory and file name"""
-        path = Path(path)
-        self.set_current_dir(path.parent)
-        self.SetFilename(path.name)
+        newpath = Path(path)
+        self.set_current_dir(newpath.parent)
+        self.SetFilename(newpath.name)
 
-    def SetWildcard(self, wildcard):
+    def SetWildcard(self, wildcard: Wildcard) -> None:
         """Set the wildcard string (or a list of (name, pattern) tuples)"""
         self.__set_filters(wildcard)
         self.set_filter(self.filter[0][1])
@@ -606,30 +627,30 @@ class PathDialog(wx.Dialog):
     # ========== #
     # Event handlers
 
-    def __show_system_files(self, evt):
+    def __show_system_files(self, evt: wx.CommandEvent) -> None:
         self.opt["show_system_files"] = bool(evt.GetInt())
         self.reload_current_dir()
 
-    def __show_hidden_files(self, evt):
+    def __show_hidden_files(self, evt: wx.CommandEvent) -> None:
         self.opt["show_hidden_files"] = bool(evt.GetInt())
         self.reload_current_dir()
 
-    def __show_only_dirs(self, evt):
+    def __show_only_dirs(self, evt: wx.CommandEvent) -> None:
         self.opt["show_only_dirs"] = self.show_only_dirs = bool(evt.GetInt())
         self.reload_current_dir()
 
-    def __own_copy_dialog(self, evt):
+    def __own_copy_dialog(self, evt: wx.CommandEvent) -> None:
         self.opt["own_copy_dialog"] = bool(evt.GetInt())
 
-    def __activate(self, evt):
+    def __activate(self, evt: wx.ActivateEvent) -> None:
         if self.parent and evt.GetActive() and self.IsIconized():
             self.Iconize(False)
         evt.Skip()
 
-    def __popup_view_button(self, evt):
+    def __popup_view_button(self, evt: wx.CommandEvent) -> None:
         """Popup menu to choose the view style of the file list"""
 
-        def setstyle(evt, typ):
+        def setstyle(evt: wx.CommandEvent, typ: int) -> None:
             self.main_list.set_view_style(typ)
 
         popupmenu = wx.Menu()
@@ -646,7 +667,7 @@ class PathDialog(wx.Dialog):
         self.bmp_button2.PopupMenu(popupmenu, (0, h))
         popupmenu.Destroy()
 
-    def __list1_popup_item(self, evt):
+    def __list1_popup_item(self, evt: wx.ListEvent) -> None:
         """Popup menu of an item of the file list"""
         index = evt.GetIndex()
 
@@ -687,7 +708,7 @@ class PathDialog(wx.Dialog):
         popupmenu.Destroy()
         evt.Skip()
 
-    def __list1_popup(self, evt):
+    def __list1_popup(self, evt: wx.MouseEvent) -> None:
         """Popup menu of the file list background"""
         pos = evt.GetPosition()
         index = self.__item_at(self.main_list, pos)
@@ -732,7 +753,7 @@ class PathDialog(wx.Dialog):
             self.main_list.PopupMenu(popupmenu, pos)
             popupmenu.Destroy()
 
-    def __list1_edit_label_begin(self, evt):
+    def __list1_edit_label_begin(self, evt: wx.ListEvent) -> None:
         if self.cur_dir is None:
             evt.Veto()
         # Test, if the mouse is over the text
@@ -743,19 +764,23 @@ class PathDialog(wx.Dialog):
                 evt.Veto()
         self.ignore_mouse_pos_by_rename = False
 
-    def __list1_edit_label_end(self, evt):
+    def __list1_edit_label_end(self, evt: wx.ListEvent) -> None:
         newname = evt.GetLabel()
         if not newname or evt.IsEditCancelled():
             evt.Veto()
             return
-        info = self.main_list.get_data_from_index(evt.GetIndex())
+        # Editing is vetoed while the drives are shown
+        info = cast(
+            "pathdata.PathInfo",
+            self.main_list.get_data_from_index(evt.GetIndex()),
+        )
         error = info.rename(newname)
         if error:
             evt.Veto()
             wx.CallAfter(self.show_error, error)
         wx.CallAfter(self.main_list.Refresh)
 
-    def __list1_key(self, evt):
+    def __list1_key(self, evt: wx.KeyEvent) -> None:
         key = evt.GetKeyCode()
         if evt.ControlDown():
             if key == ord("A") and self.has_style(MULTIPLE):
@@ -774,7 +799,7 @@ class PathDialog(wx.Dialog):
                 self.rename_path(None, sel[0])
         evt.Skip()
 
-    def __list1_drag(self, evt):
+    def __list1_drag(self, evt: wx.ListEvent) -> None:
         if self.cur_dir is not None:
             self.drop_source_list1_active = True
             data = wx.FileDataObject()
@@ -785,7 +810,7 @@ class PathDialog(wx.Dialog):
             drop_source.DoDragDrop(wx.Drag_AllowMove)
             self.drop_source_list1_active = False
 
-    def __list1_cache_hint(self, evt):
+    def __list1_cache_hint(self, evt: wx.ListEvent) -> None:
         """Set the selected names as file name"""
         evt.Skip()
         if self.cur_dir is None:
@@ -811,7 +836,7 @@ class PathDialog(wx.Dialog):
                 self.SetFilename(" ".join(f'"{n}"' for n in names))
         self.last_cache_selection = sel
 
-    def __list1_activate(self, evt):
+    def __list1_activate(self, evt: wx.ListEvent) -> None:
         info = self.main_list.get_data_from_index(evt.GetIndex())
         path = info.path
         if path.is_dir():
@@ -822,7 +847,7 @@ class PathDialog(wx.Dialog):
             return
         # Follow the windows link, if folder
         if info.objType == pathdata.OBJ_LINK:
-            lpath = info.get("lpath")
+            lpath = cast("Path | None", info.get("lpath"))
             if not lpath:
                 self.set_current_dir(None)  # shows the drives
                 return
@@ -834,15 +859,15 @@ class PathDialog(wx.Dialog):
                 return
         self.__ok()
 
-    def __list2_activate(self, evt):
+    def __list2_activate(self, evt: wx.ListEvent) -> None:
         self.set_current_dir(self.sys_folders[evt.GetIndex()])
 
-    def __list3_popup_item(self, evt):
+    def __list3_popup_item(self, evt: wx.ListEvent) -> None:
         """Popup menu of an item of the link list"""
         self.__list3_menu(evt.GetPoint(), evt.GetIndex())
         evt.Skip()
 
-    def __list3_popup(self, evt):
+    def __list3_popup(self, evt: wx.MouseEvent) -> None:
         """Popup menu of the link list background"""
         pos = evt.GetPosition()
         index = self.__item_at(self.list3, pos)
@@ -852,7 +877,7 @@ class PathDialog(wx.Dialog):
         pathlist.select_all(self.list3, False)
         self.__list3_menu(pos, None)
 
-    def __list3_menu(self, pos, index):
+    def __list3_menu(self, pos: wx.Point, index: int | None) -> None:
         """Show the link menu; index is the link under the mouse or None"""
         popupmenu = wx.Menu()
         item = popupmenu.Append(-1, _("Create link..."))
@@ -869,7 +894,7 @@ class PathDialog(wx.Dialog):
         self.list3.PopupMenu(popupmenu, pos)
         popupmenu.Destroy()
 
-    def __list3_motion(self, evt):
+    def __list3_motion(self, evt: wx.MouseEvent) -> None:
         """Show the origin of the link under the mouse as tool tip"""
         index = -1
         if evt.GetEventType() != wx.wxEVT_LEAVE_WINDOW:
@@ -881,7 +906,7 @@ class PathDialog(wx.Dialog):
                 self.list3.SetToolTip(self.get_link_tooltip(index))
         evt.Skip()
 
-    def __list3_key(self, evt):
+    def __list3_key(self, evt: wx.KeyEvent) -> None:
         if evt.GetKeyCode() == wx.WXK_DELETE:
             self.delete_links()
         elif evt.GetKeyCode() == wx.WXK_F2:
@@ -890,7 +915,7 @@ class PathDialog(wx.Dialog):
                 self.edit_link(None, sel[0])
         evt.Skip()
 
-    def __list3_drag(self, evt):
+    def __list3_drag(self, evt: wx.ListEvent) -> None:
         self.drag_link_index = evt.GetIndex()
         data = wx.TextDataObject(str(evt.GetIndex()))
         drop_source = wx.DropSource(self)
@@ -898,13 +923,13 @@ class PathDialog(wx.Dialog):
         drop_source.DoDragDrop(wx.Drag_DefaultMove)
         self.drag_link_index = None
 
-    def __list3_activate(self, evt):
+    def __list3_activate(self, evt: wx.ListEvent) -> None:
         self.open_link(evt.GetIndex())
 
-    def __path_button(self, evt):
+    def __path_button(self, evt: pathctrl.PathEvent) -> None:
         self.update_file_list(evt.GetPath())
 
-    def __combo_text_enter(self, evt):
+    def __combo_text_enter(self, evt: wx.CommandEvent) -> None:
         text = evt.GetString().strip()
         if not text:
             return
@@ -937,24 +962,24 @@ class PathDialog(wx.Dialog):
         # Accept the file name(s)
         self.__ok()
 
-    def __combo_selection_change(self, evt):
+    def __combo_selection_change(self, evt: wx.CommandEvent) -> None:
         path = Path(evt.GetString())
         if path.parent.is_dir():
             selnames = [ospath.strip_link_ext(path.name)]
             self.set_current_dir(path.parent, selnames=selnames)
 
-    def __filter_change(self, evt):
+    def __filter_change(self, evt: wx.CommandEvent) -> None:
         self.set_filter(self.filter[evt.GetSelection()][1])
         cur_name = self.GetFilename()
         if "*" in cur_name or "?" in cur_name:
             self.SetFilename("")
 
-    def __key_all(self, evt):
+    def __key_all(self, evt: wx.KeyEvent) -> None:
         if evt.GetKeyCode() == wx.WXK_F5:
             self.reload_current_dir()
         evt.Skip()
 
-    def __ok(self, evt=None):
+    def __ok(self, evt: wx.CommandEvent | None = None) -> None:
         name = self.GetFilename()
         if self.cur_dir is None or not name:
             return
@@ -964,7 +989,8 @@ class PathDialog(wx.Dialog):
             return
         # Ask user to overwrite the file, if the overwrite flag is set
         if not self.has_style(OPEN) and self.has_style(OVERWRITE_PROMPT):
-            savepath = self.GetPath()
+            # A path, as there are a dir and a name
+            savepath = cast("Path", self.GetPath())
             if savepath.is_file():
                 msg = _("Shall the file '{}' be overwritten?").format(savepath)
                 answer = wx.MessageBox(
@@ -975,7 +1001,7 @@ class PathDialog(wx.Dialog):
 
         # If change dir flag
         if self.has_style(CHANGE_DIR):
-            os.chdir(self.GetDirectory())
+            os.chdir(cast("Path", self.GetDirectory()))
 
         # Add selected file to last visited file list; strings for the config
         paths = self.GetPaths()
@@ -986,16 +1012,18 @@ class PathDialog(wx.Dialog):
 
         self.close_dialog(wx.ID_OK)
 
-    def __cancel(self, evt=None):
+    def __cancel(self, evt: wx.Event | None = None) -> None:
         self.close_dialog(wx.ID_CANCEL)
 
-    def __set_clipbrd_paths(self, cut):
+    def __set_clipbrd_paths(self, cut: bool) -> None:
         """Set the selected items to the file clipboard"""
         if self.cur_dir is None:
             return
         paths = []
         sel = set(self.get_selection_ids(self.main_list))
-        for index, info in enumerate(self.main_list.get_all_data()):
+        # A dir shows path infos only
+        infos = cast("list[pathdata.PathInfo]", self.main_list.get_all_data())
+        for index, info in enumerate(infos):
             selected = index in sel
             info.cut = pathdata.CUT_STATE if cut and selected else 0
             if selected:
@@ -1003,28 +1031,30 @@ class PathDialog(wx.Dialog):
         self.main_list.Refresh()
         clipboard.set_paths(paths, cut=cut)
 
-    def __item_at(self, listctrl, pos):
+    def __item_at(self, listctrl: wx.ListCtrl, pos: wx.Point) -> int:
         """Return the item at the position (also beside its text) or -1"""
         index, flags = listctrl.HitTest(pos)
         return -1 if flags & wx.LIST_HITTEST_NOWHERE else index
 
-    def __goto_path(self, path):
+    def __goto_path(self, path: StrPath) -> None:
         """Show the dir or select the file in its dir"""
-        path = Path(path)
-        if path.is_dir():
-            self.set_current_dir(path)
+        target = Path(path)
+        if target.is_dir():
+            self.set_current_dir(target)
         else:
-            selnames = [ospath.strip_link_ext(path.name)]
-            self.set_current_dir(path.parent, selnames=selnames)
+            selnames = [ospath.strip_link_ext(target.name)]
+            self.set_current_dir(target.parent, selnames=selnames)
 
-    def __show_missing(self):
+    def __show_missing(self) -> None:
         """Show the message, that an object doesn't exist"""
         self.show_info(_("The object doesn't exist or the access is denied!"))
 
     # ========== #
     # Own methods
 
-    def get_wildcard_filter_list(self, list_or_str):
+    def get_wildcard_filter_list(
+        self, list_or_str: Wildcard
+    ) -> list[tuple[str, str]]:
         """Return the filter list of a wildcard string"""
         if not list_or_str:
             return []
@@ -1033,7 +1063,9 @@ class PathDialog(wx.Dialog):
         parts = list_or_str.split("|")
         return list(zip(parts[::2], parts[1::2], strict=False))
 
-    def expand_options(self, evt=None, state=None):
+    def expand_options(
+        self, evt: wx.CommandEvent | None = None, state: bool | None = None
+    ) -> None:
         """Show or hide the advanced options"""
         if state is None:
             state = not self.main_box.IsShown(self.options_box)
@@ -1049,15 +1081,15 @@ class PathDialog(wx.Dialog):
             self.main_list.SetFocus()
             self.Layout()
 
-    def show_info(self, msg):
+    def show_info(self, msg: str) -> None:
         """Show an information message"""
         wx.MessageBox(msg, _("Information"), wx.OK | wx.ICON_INFORMATION, self)
 
-    def show_error(self, msg):
+    def show_error(self, msg: str) -> None:
         """Show an error message"""
         wx.MessageBox(msg, _("Error"), wx.OK | wx.ICON_ERROR, self)
 
-    def open_path(self, evt, index):
+    def open_path(self, evt: wx.CommandEvent, index: int) -> None:
         """Open the dir in the dialog or the file with its application"""
         path = self.main_list.get_data_from_index(index).path
         if path.is_dir():
@@ -1068,20 +1100,23 @@ class PathDialog(wx.Dialog):
             except OSError as err:
                 self.show_error(str(err))
 
-    def open_in_file_manager(self, evt, index):
+    def open_in_file_manager(
+        self, evt: wx.CommandEvent, index: int | None
+    ) -> None:
         """Open the current dir or the item in the file manager"""
         if index is None:
-            path = self.cur_dir
+            # Offered for a shown dir only
+            path = cast("Path", self.cur_dir)
         else:
             path = self.main_list.get_data_from_index(index).path
         ospath.open_in_file_manager(path)
 
-    def rename_path(self, evt, index):
+    def rename_path(self, evt: wx.CommandEvent | None, index: int) -> None:
         """Start to rename the item"""
         self.ignore_mouse_pos_by_rename = True
         self.main_list.EditLabel(index)
 
-    def __remove_paths(self, paths, allowundo):
+    def __remove_paths(self, paths: list[Path], allowundo: bool) -> None:
         """Delete the paths.
 
         On Windows the shell dialog is used; otherwise the user is asked and
@@ -1106,7 +1141,7 @@ class PathDialog(wx.Dialog):
             if errors:
                 self.show_error("\n".join(errors))
 
-    def delete_paths(self, evt=None):
+    def delete_paths(self, evt: wx.CommandEvent | None = None) -> None:
         """Delete the selected items; with shift they are deleted directly"""
         if self.cur_dir is None:
             return
@@ -1137,15 +1172,20 @@ class PathDialog(wx.Dialog):
         self.main_list.set_select_all(False)
         self.main_list.Refresh()
 
-    def cut_paths(self, evt=None):
+    def cut_paths(self, evt: wx.CommandEvent | None = None) -> None:
         """Cut the selected items to the file clipboard"""
         self.__set_clipbrd_paths(cut=True)
 
-    def copy_paths(self, evt=None):
+    def copy_paths(self, evt: wx.CommandEvent | None = None) -> None:
         """Copy the selected items to the file clipboard"""
         self.__set_clipbrd_paths(cut=False)
 
-    def insert_paths(self, evt, objects=None, move=None):
+    def insert_paths(
+        self,
+        evt: wx.CommandEvent | None,
+        objects: Sequence[StrPath] | None = None,
+        move: bool | None = None,
+    ) -> None:
         """Copy or move the paths into the current dir.
 
         :param objects: List of paths.
@@ -1200,21 +1240,28 @@ class PathDialog(wx.Dialog):
             self.set_selection_by_name(self.main_list, newlabels)
         self.main_list.SetFocus()
 
-    def __link_dialog(self, title, name="", origin=""):
+    def __link_dialog(
+        self, title: str, name: str = "", origin: str = ""
+    ) -> list[str] | None:
         """Show the link dialog; return [name, origin] or None"""
         dlg = linkdialog.LinkDialog(self, title, name, origin, self.cur_dir)
         link = dlg.get_link() if dlg.ShowModal() == wx.ID_OK else None
         dlg.Destroy()
         return link
 
-    def create_link(self, evt=None, name="", origin=""):
+    def create_link(
+        self,
+        evt: wx.CommandEvent | None = None,
+        name: str = "",
+        origin: str = "",
+    ) -> None:
         """Create a new link with the link dialog"""
         link = self.__link_dialog(_("Create link"), name, origin)
         if link:
             self.links.append(link)
             self.update_link_list(select=len(self.links) - 1)
 
-    def edit_link(self, evt, index):
+    def edit_link(self, evt: wx.CommandEvent | None, index: int | None) -> None:
         """Edit the name and the origin of the link with the link dialog"""
         if index is None or not 0 <= index < len(self.links):
             return
@@ -1223,32 +1270,35 @@ class PathDialog(wx.Dialog):
             self.links[index] = link
             self.update_link_list(select=index)
 
-    def delete_links(self, evt=None):
+    def delete_links(self, evt: wx.CommandEvent | None = None) -> None:
         """Delete the selected links"""
         for i in reversed(self.get_selection_ids(self.list3)):
             self.list3.DeleteItem(i)
             del self.links[i]
 
-    def add_path_to_links(self, evt, index):
+    def add_path_to_links(
+        self, evt: wx.CommandEvent | None, index: int | None
+    ) -> None:
         """Create a link to the current dir (index None) or item via dialog."""
         if index is None:
-            path = self.cur_dir
+            # Offered for a shown dir only
+            path = cast("Path", self.cur_dir)
             base = path.name or str(path)
         else:
             info = self.main_list.get_data_from_index(index)
             path, base = info.path, info.base
             # Follow the windows link and set the target as origin
             if info.objType == pathdata.OBJ_LINK:
-                path = info.get("lpath") or path
+                path = cast("Path | None", info.get("lpath")) or path
                 base = ospath.strip_link_ext(base)
         self.create_link(name=base, origin=str(path))
 
-    def get_link_tooltip(self, index):
+    def get_link_tooltip(self, index: int) -> str:
         """Return the tool tip of the link: its origin and its kind"""
         origin = self.links[index][1]
         return f"{origin}\n{linkdialog.describe(origin)}"
 
-    def open_link(self, index):
+    def open_link(self, index: int) -> None:
         """Open the link.
 
         An absolute origin is opened directly; a relative one is searched from
@@ -1264,13 +1314,13 @@ class PathDialog(wx.Dialog):
         else:
             self.__show_missing()
 
-    def open_relative_link(self, link):
+    def open_relative_link(self, link: str) -> None:
         """Search and open the relative link (wildcards are allowed)"""
         if self.cur_dir is None:
             return
         curdir = self.cur_dir.absolute()
         rel_parts = list(Path(os.path.normpath(link)).parts)
-        paths = []
+        paths: list[Path] = []
         while rel_parts:
             paths += curdir.glob(str(Path(*rel_parts)))
             part = rel_parts.pop(0)
@@ -1297,7 +1347,7 @@ class PathDialog(wx.Dialog):
                 return
         self.__goto_path(path)
 
-    def set_system_folders(self):
+    def set_system_folders(self) -> None:
         """Fill the system folder list"""
         self.list2.DeleteAllItems()
         self.sys_folders = []
@@ -1306,7 +1356,7 @@ class PathDialog(wx.Dialog):
             self.sys_folders.append(path)
         self.list2.SetColumnWidth(0, wx.LIST_AUTOSIZE_USEHEADER)
 
-    def update_link_list(self, select=None):
+    def update_link_list(self, select: int | None = None) -> None:
         """Fill the link list.
 
         :param select: Index of the link to select and scroll to.
@@ -1321,7 +1371,7 @@ class PathDialog(wx.Dialog):
             )
             self.list3.EnsureVisible(select)
 
-    def get_link_icon(self, origin):
+    def get_link_icon(self, origin: str) -> int:
         """Return the image id of the link origin"""
         if not linkdialog.is_absolute(origin):
             return pathdata.IMG_RELATIVE
@@ -1335,7 +1385,7 @@ class PathDialog(wx.Dialog):
             return self.buf.get_icon_and_ftype(path, self.small_icon_size)[1]
         return pathdata.IMG_MISSING
 
-    def update_file_list(self, path=None):
+    def update_file_list(self, path: StrPath | None = None) -> None:
         """Update only the file list, not the path control.
 
         To change the path control, use self.set_current_dir instead.
@@ -1347,7 +1397,8 @@ class PathDialog(wx.Dialog):
                 objects = self.find_drives()
                 self.main_list.update_list(objects, pathlist.LABEL_MODE_DRIVE)
             else:
-                objects = self.find_dirs_files(self.cur_dir)
+                # Not None, as path isn't
+                objects = self.find_dirs_files(cast("Path", self.cur_dir))
                 if objects is not None:
                     self.main_list.update_list(
                         objects, pathlist.LABEL_MODE_PATH
@@ -1359,7 +1410,12 @@ class PathDialog(wx.Dialog):
             self.main_list.Show()
         self.main_list.SetFocus()
 
-    def set_current_dir(self, dname, selnames=None, reset_last_index=True):
+    def set_current_dir(
+        self,
+        dname: StrPath | None,
+        selnames: Iterable[str] | None = None,
+        reset_last_index: bool = True,
+    ) -> None:
         """Set the current dir in the path control and update the file list.
 
         :param dname: The dir; None shows the drives.
@@ -1369,12 +1425,12 @@ class PathDialog(wx.Dialog):
         self.labels2select = list(selnames or [])
         self.panel.set_path(dname, reset_last_index)
 
-    def reload_current_dir(self):
+    def reload_current_dir(self) -> None:
         """Reload the current dir and keep the selection"""
         labels = self.get_selection_names(self.main_list)
         self.set_current_dir(self.cur_dir, selnames=labels)
 
-    def set_filter(self, filterstr):
+    def set_filter(self, filterstr: str) -> None:
         """Set the file filter like '*.txt;*.csv'"""
         self.filter_str = filterstr.split(";")
 
@@ -1393,53 +1449,57 @@ class PathDialog(wx.Dialog):
 
         self.update_file_list(self.cur_dir)
 
-    def normalize_dir(self, curdir, check_if_dir=False):
+    def normalize_dir(
+        self, curdir: StrPath | None, check_if_dir: bool = False
+    ) -> Path | None:
         """Return the normalized dir or None"""
         if curdir is None:
             return None
-        curdir = Path(os.path.normpath(curdir))
+        dname = Path(os.path.normpath(curdir))
         # A drive 'C:' is drive-relative on windows; use its root 'C:\'
-        if curdir.drive and not curdir.root:
-            curdir = Path(curdir.drive + os.sep)
+        if dname.drive and not dname.root:
+            dname = Path(dname.drive + os.sep)
         if check_if_dir:
-            if curdir.is_file():
-                curdir = curdir.parent
-            elif not curdir.exists():
-                curdir = None
-        return curdir
+            if dname.is_file():
+                return dname.parent
+            elif not dname.exists():
+                return None
+        return dname
 
-    def has_style(self, styles):
+    def has_style(self, styles: int) -> bool:
         """Return True if the dialog has all the styles"""
         return self.dstyle & styles == styles
 
-    def has_any_style(self, styles):
+    def has_any_style(self, styles: int) -> bool:
         """Return True if the dialog has one of the styles"""
         return bool(self.dstyle & styles)
 
-    def find_drives(self):
+    def find_drives(self) -> list[pathdata.DriveInfo]:
         """Return the drive infos"""
         return [
             pathdata.DriveInfo(path, kind) for path, kind in ospath.get_drives()
         ]
 
-    def find_dirs_files(self, curpath):
+    def find_dirs_files(
+        self, curpath: StrPath
+    ) -> list[pathdata.PathInfo] | None:
         """Return the path infos of the dir or None if it failed"""
         infos = []
-        curpath = Path(curpath)
-        if curpath.is_file():
-            curpath = curpath.parent
+        dname = Path(curpath)
+        if dname.is_file():
+            dname = dname.parent
         try:
             # os.scandir gives the stat for free on Windows network drives
-            with os.scandir(curpath) as entries:
+            with os.scandir(dname) as entries:
                 for entry in entries:
                     try:
                         st = entry.stat()
                     except OSError:
                         st = entry.stat(follow_symlinks=False)
-                    info = pathdata.PathInfo(curpath, entry.name, st, self.buf)
+                    info = pathdata.PathInfo(dname, entry.name, st, self.buf)
                     if self.match_object(info):
                         infos.append(info)
-            self.last_valid_dir = curpath
+            self.last_valid_dir = dname
             return infos
         except OSError as err:
             self.show_info(err.strerror or str(err))
@@ -1451,7 +1511,7 @@ class PathDialog(wx.Dialog):
             wx.CallAfter(self.set_current_dir, lastdir, None, False)
             return None
 
-    def match_object(self, info):
+    def match_object(self, info: pathdata.PathInfo) -> bool:
         """Return True if the object should be shown"""
         # Proof system objects
         if (
@@ -1473,11 +1533,11 @@ class PathDialog(wx.Dialog):
                 return True
         return False
 
-    def add_list_item(self, info):
+    def add_list_item(self, info: pathdata.ObjInfo) -> int:
         """Add the path info to the file list; returns the item id"""
         return self.main_list.append_data(info)
 
-    def create_new_folder(self, evt=None):
+    def create_new_folder(self, evt: wx.CommandEvent | None = None) -> None:
         """Create a new folder and start to rename it"""
         if self.cur_dir is None:
             return
@@ -1498,53 +1558,59 @@ class PathDialog(wx.Dialog):
         self.main_list.EnsureVisible(index)
         self.rename_path(None, index)
 
-    def get_selection_ids(self, listctrl, state=wx.LIST_STATE_SELECTED):
+    def get_selection_ids(
+        self, listctrl: wx.ListCtrl, state: int = wx.LIST_STATE_SELECTED
+    ) -> list[int]:
         """Return the ids of the selected items"""
         return pathlist.find_item_ids(listctrl, state)
 
-    def get_selection_names(self, listctrl, state=wx.LIST_STATE_SELECTED):
+    def get_selection_names(
+        self, listctrl: wx.ListCtrl, state: int = wx.LIST_STATE_SELECTED
+    ) -> list[str]:
         """Return the texts of the selected items"""
         return [
             listctrl.GetItemText(i)
             for i in self.get_selection_ids(listctrl, state)
         ]
 
-    def get_selection_objects(self):
+    def get_selection_objects(self) -> list[pathdata.ObjInfo]:
         """Return the path infos of the selected items"""
         return self.main_list.find_data()
 
-    def get_all_items_as_path(self):
+    def get_all_items_as_path(self) -> list[Path]:
         """Return the paths of all items"""
         return [info.path for info in self.main_list.get_all_data()]
 
-    def set_selection_by_name(self, listctrl, labels):
+    def set_selection_by_name(
+        self, listctrl: wx.ListCtrl, labels: Sequence[str]
+    ) -> list[int] | None:
         """Select the items with the given labels"""
         if not labels:
-            return
-        labels = [label.lower() for label in labels]
+            return None
+        wanted = [label.lower() for label in labels]
         sel_ids = []
         for index in range(listctrl.GetItemCount()):
             text = listctrl.GetItemText(index).lower()
-            if text in labels:
+            if text in wanted:
                 listctrl.SetItemState(
                     index, wx.LIST_STATE_SELECTED, wx.LIST_STATE_SELECTED
                 )
                 sel_ids.append(index)
-                labels.remove(text)
-                if not labels:
+                wanted.remove(text)
+                if not wanted:
                     break
         if sel_ids:
             listctrl.EnsureVisible(sel_ids[0])
         return sel_ids
 
-    def get_text_width(self, listctrl, item):
+    def get_text_width(self, listctrl: wx.ListCtrl, item: int) -> int:
         """Return the width of the item text"""
         if item == -1:
             return 0
         width = listctrl.GetTextExtent(listctrl.GetItemText(item)).width
         return width + self.FromDIP(20)
 
-    def save_options(self):
+    def save_options(self) -> None:
         """Save the options to the config mapping"""
         pos, size = self.GetPosition(), self.GetSize()
         self.opt["pos_size"] = (pos.Get(), size.Get())
@@ -1560,7 +1626,7 @@ class PathDialog(wx.Dialog):
         self.opt["file_mru"] = list(self.last_visit_files)
         self.config.update(self.opt)
 
-    def close_dialog(self, returnstate=wx.ID_CANCEL):
+    def close_dialog(self, returnstate: int = wx.ID_CANCEL) -> None:
         """Save the options and close the dialog"""
         self.save_options()
         if self.IsModal():

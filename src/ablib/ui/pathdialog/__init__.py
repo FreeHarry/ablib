@@ -5,7 +5,7 @@ It has many additional features; see module pathdialog.
 Integrated from the predecessor library hhlib (package hhPathDialog).
 """
 
-from ablib.ui.pathdialog.pathdialog import (  # noqa: F401
+from ablib.ui.pathdialog.pathdialog import (
     CHANGE_DIR,
     MULTIPLE,
     OPEN,
@@ -17,3 +17,16 @@ from ablib.ui.pathdialog.pathdialog import (  # noqa: F401
     PathDialog,
     parse_link,
 )
+
+__all__ = [
+    "CHANGE_DIR",
+    "MULTIPLE",
+    "OPEN",
+    "OVERWRITE_PROMPT",
+    "RETURN_DIRS",
+    "RETURN_FILES",
+    "SAVE",
+    "SHOW_ONLY_DIRS",
+    "PathDialog",
+    "parse_link",
+]

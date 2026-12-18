@@ -10,10 +10,11 @@ import win32gui  # ty: ignore[import-not-found] - pywin32 has no stubs
 import wx
 
 from ablib import ospath, winnt
-from ablib.etc import _  # init gettext translation
+from ablib.etc import StrPath, _  # init gettext translation
+from ablib.ui.scaling import SizeSpec, size_tuple
 
 # A cache for faster reloading already touched icons
-_icon_buf = {}
+_icon_buf: dict[tuple[int | str, int, int] | str, wx.Icon] = {}
 
 # Module variables
 SPECIAL_FILE_EXT = (".exe", ".scr", ".ico", ospath.LINK_EXT, ".dll")
@@ -32,7 +33,7 @@ DEFAULT_ICON_MISSING = f"{SHELL_PATH};{10}"
 DEFAULT_ICON_SYSTEMFOLDER = f"{SHELL_PATH};{205}"
 
 
-def correct_invalid_icon(index, size=(-1, -1)):
+def correct_invalid_icon(index: str, size: SizeSpec = (-1, -1)) -> wx.Icon:
     """Returns a correct version of an invalid icon"""
     w, h = size
     for scale in (1.25, 1.5, 1.75, 2):
@@ -45,36 +46,35 @@ def correct_invalid_icon(index, size=(-1, -1)):
     return wx.Icon(index, wx.BITMAP_TYPE_ICO)
 
 
-def get_shell_icon(index, size=(-1, -1)):
+def get_shell_icon(index: int | str, size: SizeSpec = (-1, -1)) -> wx.Icon:
     """Return a shell icon.
 
     :param index: Icon index or complete path.
     :param size: Wanted icon size as tuple; default is (-1, -1).
     """
-    key = (index, *size)
+    key = (index, *size_tuple(size))
     if key not in _icon_buf:
-        if not isinstance(index, str):
-            index = f"{SHELL_PATH};{index}"
-        icon = wx.Icon(index, wx.BITMAP_TYPE_ICO, *key[1:])
+        path = index if isinstance(index, str) else f"{SHELL_PATH};{index}"
+        icon = wx.Icon(path, wx.BITMAP_TYPE_ICO, *size_tuple(size))
         if not icon.IsOk():
-            icon = correct_invalid_icon(index, size)
+            icon = correct_invalid_icon(path, size)
         _icon_buf[key] = icon
     return _icon_buf[key]
 
 
-def get_shell_bmp(index, size=(-1, -1)):
+def get_shell_bmp(index: int | str, size: SizeSpec = (-1, -1)) -> wx.Bitmap:
     """Returns a shell icon as bitmap. See function get_shell_icon()"""
     bitmap = wx.Bitmap(*size)
     bitmap.CopyFromIcon(get_shell_icon(index, size))
     return bitmap
 
 
-def get_folder_icon(size=(-1, -1)):
+def get_folder_icon(size: SizeSpec = (-1, -1)) -> wx.Icon:
     """Returns folder icon in specific size"""
     return get_shell_icon(DEFAULT_ICON_FOLDER, size)
 
 
-def get_folder_bmp(size=(-1, -1)):
+def get_folder_bmp(size: SizeSpec = (-1, -1)) -> wx.Bitmap:
     """Returns folder icon as bitmap in specific size"""
     return get_shell_bmp(DEFAULT_ICON_FOLDER, size)
 
@@ -91,15 +91,16 @@ class IconPathError(Exception):
 
 
 class FileTyp:
-    def __init__(self, name, islink=False, buffered=False):
+    def __init__(
+        self, name: StrPath, islink: bool = False, buffered: bool = False
+    ) -> None:
         """Hold the file type of a file name or extension.
 
         :param name: File name or file extension.
         :param islink: Show the icon as link.
         :param buffered: Buffer the loaded icons; faster but needs more RAM.
         """
-        name = os.fspath(name)
-        self.name = name
+        self.name = name = os.fspath(name)
         self.buffered = buffered
 
         # Specify filetyp
@@ -114,14 +115,14 @@ class FileTyp:
         self.mimetyp = self.__get_mime_typ()
         self.set_size()  # set default size
 
-    def __get_mime_typ(self):
+    def __get_mime_typ(self) -> str | None:
         """Return the mimetype for the file extension (privat method)"""
         try:
             return winreg.QueryValue(winreg.HKEY_CLASSES_ROOT, self.ext)
         except Exception:
             return None
 
-    def __get_icon(self, path, w, h):
+    def __get_icon(self, path: str, w: int, h: int) -> wx.Icon:
         """Return the icon from path.
 
         :param path: Path to the icon; may also be 'path;iconnumber'.
@@ -150,7 +151,9 @@ class FileTyp:
 
         return icon
 
-    def __add_icon_to_icon(self, icon1, icon2, w, h):
+    def __add_icon_to_icon(
+        self, icon1: wx.Icon, icon2: wx.Icon, w: int, h: int
+    ) -> wx.Icon:
         """Combine two icons into one.
 
         :param icon1: First icon.
@@ -188,11 +191,11 @@ class FileTyp:
 
     # ========== #
 
-    def set_size(self, size=(-1, -1)):
+    def set_size(self, size: SizeSpec = (-1, -1)) -> None:
         """Set icon size"""
         self.size = size
 
-    def get_description(self):
+    def get_description(self) -> str:
         """Return the description for the file extension"""
         try:
             desc = winreg.QueryValue(winreg.HKEY_CLASSES_ROOT, self.mimetyp)
@@ -202,7 +205,7 @@ class FileTyp:
         except Exception:
             return (self.isdir and _("Directory")) or _("File")
 
-    def get_open_command(self):
+    def get_open_command(self) -> str | None:
         """Return the Open command for the file extension"""
         try:
             key = winreg.OpenKey(
@@ -214,7 +217,7 @@ class FileTyp:
         except Exception:
             return
 
-    def get_print_command(self):
+    def get_print_command(self) -> str | None:
         """Return the Print command for the file extension"""
         try:
             key = winreg.OpenKey(
@@ -226,7 +229,7 @@ class FileTyp:
         except Exception:
             return
 
-    def get_icon_command(self):
+    def get_icon_command(self) -> str | None:
         """Return the icon command for the file extension"""
         # Search to windows link file
         if self.ext == ospath.LINK_EXT:
@@ -259,7 +262,7 @@ class FileTyp:
         else:
             return self.get_open_command()
 
-    def get_icon_path(self, from_iconfile=False):
+    def get_icon_path(self, from_iconfile: bool = False) -> str | None:
         """Return the optimised and corrected icon path from the icon command.
 
         :param from_iconfile: Load the icon from the icon file too.
@@ -298,7 +301,9 @@ class FileTyp:
             icon_path = os.path.expandvars("%SystemRoot%") + icon_path[8:]
         return icon_path
 
-    def get_bitmap_from_extension(self, size=(-1, -1), from_iconfile=False):
+    def get_bitmap_from_extension(
+        self, size: SizeSpec = (-1, -1), from_iconfile: bool = False
+    ) -> wx.Bitmap:
         """Return the bitmap connected with the file extension.
 
         :param size: Wanted icon size as tuple; default is (-1, -1). Without
@@ -310,7 +315,9 @@ class FileTyp:
         bitmap.CopyFromIcon(icon)
         return bitmap
 
-    def get_icon_from_extension(self, size=(-1, -1), from_iconfile=False):
+    def get_icon_from_extension(
+        self, size: SizeSpec = (-1, -1), from_iconfile: bool = False
+    ) -> wx.Icon:
         """Return the icon connected with the file extension.
 
         :param size: Wanted icon size as tuple; default is (-1, -1). Without

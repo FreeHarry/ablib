@@ -11,13 +11,16 @@ import os
 import shutil
 import stat
 import time
+from collections.abc import Iterable
 from pathlib import Path
+from typing import Self
 
 import wx
 
 from ablib import ospath
-from ablib.etc import _  # init gettext translation
+from ablib.etc import StrPath, _  # init gettext translation
 from ablib.img import wxbmp
+from ablib.ui.scaling import size_tuple
 
 if ospath.IS_WIN32:
     from ablib import winnt
@@ -56,13 +59,13 @@ ATTR_CHARS = (
 )
 
 # Module data buffer
-_imgl = {}
-_ftypes = {}
+_imgl: dict[tuple[int, int], wx.ImageList] = {}
+_ftypes: dict[tuple[int, int], dict[str, tuple[str, int]]] = {}
 
 # ============================================================================ #
 
 
-def get_attr_bits(name, st):
+def get_attr_bits(name: str, st: os.stat_result) -> int:
     """Return the file attributes as bits (stat.FILE_ATTRIBUTE_*).
 
     On POSIX they are built from the file mode: hidden (dot files), read only
@@ -83,12 +86,12 @@ def get_attr_bits(name, st):
     return bits
 
 
-def get_attr_chars(bits):
+def get_attr_chars(bits: int) -> str:
     """Return the file attributes as letters (see ATTR_CHARS)"""
     return "".join(char for char, bit in ATTR_CHARS if bits & bit)
 
 
-def get_time_str(sec):
+def get_time_str(sec: float) -> str:
     """Return the time string of the given seconds since the epoch"""
     try:
         return time.strftime("%x %H:%M", time.localtime(int(sec)))
@@ -100,32 +103,36 @@ def get_time_str(sec):
 
 
 class DataBuffer:
-    def __init__(self, size=(16, 16)):
+    def __init__(self, size: Iterable[int] | wx.Size = (16, 16)) -> None:
         """Hold the icon and file type data as long as the module exists.
 
         :param size: Current icon size.
         """
-        self.size = tuple(size)
+        self.size = size_tuple(size)
 
     # ========== #
 
-    def set_size(self, size):
+    def set_size(self, size: Iterable[int] | wx.Size) -> None:
         """Set the current icon size"""
-        self.size = tuple(size)
+        self.size = size_tuple(size)
 
-    def get_imglist(self, size=None):
+    def get_imglist(
+        self, size: Iterable[int] | wx.Size | None = None
+    ) -> wx.ImageList:
         """Return the image list of the given size"""
-        size = tuple(size or self.size)
-        if size not in _imgl:
-            imgl = wx.ImageList(*size)
-            for bmp in wxbmp.get_base_bitmaps(size):
+        key = size_tuple(size or self.size)
+        if key not in _imgl:
+            imgl = wx.ImageList(*key)
+            for bmp in wxbmp.get_base_bitmaps(key):
                 imgl.Add(bmp)
-            _imgl[size] = imgl
-        return _imgl[size]
+            _imgl[key] = imgl
+        return _imgl[key]
 
-    def get_icon_and_ftype(self, path, size=None):
+    def get_icon_and_ftype(
+        self, path: StrPath, size: Iterable[int] | wx.Size | None = None
+    ) -> tuple[str, int]:
         """Return the file type description and the image id of the file"""
-        size = tuple(size or self.size)
+        size = size_tuple(size or self.size)
         ftypes = _ftypes.setdefault(size, {})
 
         fext = Path(path).suffix.lower()
@@ -142,7 +149,15 @@ class DataBuffer:
 
 
 class PathInfo:
-    def __init__(self, curdir, name, st, buf):
+    # Set for dirs; created lazily by get for files
+    iId: int
+    typ: str
+    size: str
+    cut: int  # set by the path dialog
+
+    def __init__(
+        self, curdir: StrPath, name: str, st: os.stat_result, buf: DataBuffer
+    ) -> None:
         """Present the path data of a dir or file.
 
         :param curdir: Parent dir.
@@ -155,7 +170,8 @@ class PathInfo:
         self.path = Path(curdir, name)
 
         # Dir and File
-        self.ctime_sec = getattr(st, "st_birthtime", st.st_ctime)
+        # st_ctime is the fallback where st_birthtime is missing
+        self.ctime_sec = getattr(st, "st_birthtime", st.st_ctime)  # ty: ignore[deprecated]
         self.atime_sec = st.st_atime
         self.mtime_sec = st.st_mtime
         self.size_i = st.st_size
@@ -175,18 +191,18 @@ class PathInfo:
                 self.objType = OBJ_LINK
 
     @classmethod
-    def from_path(cls, path, buf):
+    def from_path(cls, path: StrPath, buf: DataBuffer) -> Self:
         """Create the path info of the given path"""
-        path = Path(os.path.normpath(path))
+        normpath = Path(os.path.normpath(path))
         try:
-            st = path.stat()
+            st = normpath.stat()
         except OSError:
-            st = path.lstat()
-        return cls(path.parent, path.name or str(path), st, buf)
+            st = normpath.lstat()
+        return cls(normpath.parent, normpath.name or str(normpath), st, buf)
 
     # ========== #
 
-    def get(self, name, default=None):
+    def get(self, name: str, default: object = None) -> object:
         """Return the attribute value; some values are created lazily"""
         if name not in self.__dict__:
             if name in ["typ", "iId"]:
@@ -207,17 +223,17 @@ class PathInfo:
                     self.__dict__[name] = self.path
         return self.__dict__.get(name, default)
 
-    def get_icon(self):
+    def get_icon(self) -> int:
         """Return the image id"""
         if self.isdir():
             return IMG_FOLDER
         return self.buf.get_icon_and_ftype(self.path)[1]
 
-    def isdir(self):
+    def isdir(self) -> bool:
         """Return True if it is a dir"""
         return self.objType == OBJ_DIR
 
-    def rename(self, newbase):
+    def rename(self, newbase: str) -> str | None:
         """Rename the path; return an error message if it fails.
 
         :param newbase: New base name.
@@ -239,13 +255,14 @@ class PathInfo:
         self.base = newbase
         if not self.isdir():  # the type and icon depend on the name
             self.typ, self.iId = self.buf.get_icon_and_ftype(self.path)
+        return None
 
 
 # ============================================================================ #
 
 
 class DriveInfo:
-    def __init__(self, path, kind):
+    def __init__(self, path: StrPath, kind: str) -> None:
         """Present the drive data.
 
         :param path: Drive path or mount point.
@@ -283,14 +300,18 @@ class DriveInfo:
 
     # ========== #
 
-    def get(self, name, default=None):
+    def get(self, name: str, default: object = None) -> object:
         """Return the attribute value"""
         return self.__dict__.get(name, default)
 
-    def get_icon(self):
+    def get_icon(self) -> int:
         """Return the image id"""
         return self.iId
 
-    def isdir(self):
+    def isdir(self) -> bool:
         """Return True if it is a dir"""
         return self.objType == OBJ_DIR
+
+
+# A row of the path list
+type ObjInfo = PathInfo | DriveInfo
