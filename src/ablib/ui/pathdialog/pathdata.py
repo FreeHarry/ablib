@@ -87,12 +87,12 @@ def get_attr_bits(name: str, st: os.stat_result) -> int:
 
 
 def get_attr_chars(bits: int) -> str:
-    """Return the file attributes as letters (see ATTR_CHARS)"""
+    """Return the file attributes as letters (see ATTR_CHARS)."""
     return "".join(char for char, bit in ATTR_CHARS if bits & bit)
 
 
 def get_time_str(sec: float) -> str:
-    """Return the time string of the given seconds since the epoch"""
+    """Return the time string of the given seconds since the epoch."""
     try:
         return time.strftime("%x %H:%M", time.localtime(int(sec)))
     except (TypeError, ValueError, OverflowError, OSError):
@@ -113,13 +113,13 @@ class DataBuffer:
     # ========== #
 
     def set_size(self, size: Iterable[int] | wx.Size) -> None:
-        """Set the current icon size"""
+        """Set the current icon size."""
         self.size = size_tuple(size)
 
     def get_imglist(
         self, size: Iterable[int] | wx.Size | None = None
     ) -> wx.ImageList:
-        """Return the image list of the given size"""
+        """Return the image list of the given size."""
         key = size_tuple(size or self.size)
         if key not in _imgl:
             imgl = wx.ImageList(*key)
@@ -131,7 +131,7 @@ class DataBuffer:
     def get_icon_and_ftype(
         self, path: StrPath, size: Iterable[int] | wx.Size | None = None
     ) -> tuple[str, int]:
-        """Return the file type description and the image id of the file"""
+        """Return the file type description and the image id of the file."""
         size = size_tuple(size or self.size)
         ftypes = _ftypes.setdefault(size, {})
 
@@ -192,7 +192,7 @@ class PathInfo:
 
     @classmethod
     def from_path(cls, path: StrPath, buf: DataBuffer) -> Self:
-        """Create the path info of the given path"""
+        """Create the path info of the given path."""
         normpath = Path(os.path.normpath(path))
         try:
             st = normpath.stat()
@@ -203,7 +203,7 @@ class PathInfo:
     # ========== #
 
     def get(self, name: str, default: object = None) -> object:
-        """Return the attribute value; some values are created lazily"""
+        """Return the attribute value; some values are created lazily."""
         if name not in self.__dict__:
             if name in ["typ", "iId"]:
                 typ, index = self.buf.get_icon_and_ftype(self.path)
@@ -224,13 +224,13 @@ class PathInfo:
         return self.__dict__.get(name, default)
 
     def get_icon(self) -> int:
-        """Return the image id"""
+        """Return the image id."""
         if self.isdir():
             return IMG_FOLDER
         return self.buf.get_icon_and_ftype(self.path)[1]
 
     def isdir(self) -> bool:
-        """Return True if it is a dir"""
+        """Return True if it is a dir."""
         return self.objType == OBJ_DIR
 
     def rename(self, newbase: str) -> str | None:
@@ -301,15 +301,15 @@ class DriveInfo:
     # ========== #
 
     def get(self, name: str, default: object = None) -> object:
-        """Return the attribute value"""
+        """Return the attribute value."""
         return self.__dict__.get(name, default)
 
     def get_icon(self) -> int:
-        """Return the image id"""
+        """Return the image id."""
         return self.iId
 
     def isdir(self) -> bool:
-        """Return True if it is a dir"""
+        """Return True if it is a dir."""
         return self.objType == OBJ_DIR
 
 

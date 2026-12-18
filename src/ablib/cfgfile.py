@@ -133,25 +133,25 @@ def _split_legacy_option(line: str, sep: str) -> tuple[object, str]:
 
 
 class ConfigFileError(Exception):
-    """Base class for configfile errors"""
+    """Base class for configfile errors."""
 
     pass
 
 
 class OptionError(ConfigFileError):
-    """Class for option data errors"""
+    """Class for option data errors."""
 
     pass
 
 
 class TransformError(ConfigFileError):
-    """Class for option data transform errors"""
+    """Class for option data transform errors."""
 
     pass
 
 
 class TransformTableError(ConfigFileError):
-    """Class for option data transform table errors"""
+    """Class for option data transform table errors."""
 
     pass
 
@@ -171,7 +171,7 @@ class TransformTable:
             self.register_transform_type(*args)
 
     def _defaults(self) -> list[tuple[str, type, Converter, Converter]]:
-        """Return the default transform values/instructions"""
+        """Return the default transform values/instructions."""
         defaults: list[tuple[str, type, Converter, Converter]] = [
             # Name, type, py2json, json2py
             ("bytes", bytes, lambda b: b.decode(), lambda s: s.encode()),
@@ -216,19 +216,19 @@ class TransformTable:
         self._json2py_table[name] = values
 
     def has_type(self, typ: type) -> bool:
-        """Return `True` if the given data type is registered in table"""
+        """Return `True` if the given data type is registered in table."""
         return typ in self._py2json_table
 
     def has_name(self, name: str) -> bool:
-        """Return `True` if the given data name is registered in table"""
+        """Return `True` if the given data name is registered in table."""
         return name in self._json2py_table
 
     def get_values_to_type(self, typ: type) -> _TransformTableValues:
-        """Return the table values to the given data type"""
+        """Return the table values to the given data type."""
         return self._py2json_table[typ]
 
     def get_values_to_name(self, name: str) -> _TransformTableValues:
-        """Return the table values to the given data name"""
+        """Return the table values to the given data name."""
         return self._json2py_table[name]
 
     def get_supertype(self, typ: type) -> type | None:
@@ -250,7 +250,7 @@ class DataTransformer:
         self.ttable = ttable or TransformTable()
 
     def __prep2json(self, data: object) -> JsonData:
-        """Prepare the given data for serializing into json"""
+        """Prepare the given data for serializing into json."""
         # This buffer holds the supertypes to the visited data types.
         # A supertype is the first matching type inside the transform table
         # from which the given data type is a subclass. It will be
@@ -291,7 +291,7 @@ class DataTransformer:
         return transform_data
 
     def __transform2py(self, dic: dict[str, Any]) -> object:
-        """Json object hook for transform back to the python format"""
+        """Json object hook for transform back to the python format."""
         if len(dic) == 1:
             name, value = next(iter(dic.items()))
             if name == "dict":
@@ -302,11 +302,11 @@ class DataTransformer:
         raise TransformError("Type not identifiable; to much keys in object")
 
     def to_json(self, py_data: object) -> str:
-        """Transform the given python data to a json string"""
+        """Transform the given python data to a json string."""
         return json.dumps(self.__prep2json(py_data), ensure_ascii=False)
 
     def to_py(self, json_string: str) -> object:
-        """Transform the given json string to python data"""
+        """Transform the given json string to python data."""
         return json.loads(json_string, object_hook=self.__transform2py)
 
 
@@ -355,7 +355,7 @@ class CfgFile(dict[str, Any]):
         self.__register_exit_func()
 
     def __register_exit_func(self) -> None:
-        """Register the exit function"""
+        """Register the exit function."""
         if self.save_at_system_exit:
             atexit.register(self.save)
 
@@ -375,7 +375,7 @@ class CfgFile(dict[str, Any]):
                 fname_wo_ext.rename(fname)
 
     def __remove_file(self, fname: StrPath | None) -> None:
-        """Remove the given file silently and suppress exceptions"""
+        """Remove the given file silently and suppress exceptions."""
         if fname:
             with contextlib.suppress(OSError):
                 Path(fname).unlink(missing_ok=True)
@@ -383,14 +383,14 @@ class CfgFile(dict[str, Any]):
     def __warning(
         self, err: Exception, category: str, details: str = ""
     ) -> None:
-        """Output an warning to stderr"""
+        """Output an warning to stderr."""
         warning = f"Warning in module {__name__} at {category}: {err!r}"
         if details:
             warning += f". {details}"
         sys.stderr.write(f"{warning}\n")
 
     def __get_file_header(self) -> str:
-        """Build and return the option file header"""
+        """Build and return the option file header."""
         appname = (self.title and f" of {self.title}") or ""
         border = "{a}{l}{a}".format(a=self.annotator, l="=" * 77)
         header = [

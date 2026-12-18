@@ -29,12 +29,12 @@ def default_state_colour(ready: bool) -> wx.Colour:
 
 
 class StateIndicator(wx.Window):
-    """A small window that shows a filled circle in the state colour"""
+    """A small window that shows a filled circle in the state colour."""
 
     def __init__(
         self, parent: wx.Window, colour: wx.Colour | str | None = None
     ) -> None:
-        """colour = the state colour; default is the ready colour"""
+        """colour = the state colour; default is the ready colour."""
         super().__init__(parent, style=wx.BORDER_NONE)
         self.colour = wx.Colour(colour or default_state_colour(True))
         self.SetBackgroundStyle(wx.BG_STYLE_PAINT)
@@ -51,7 +51,7 @@ class StateIndicator(wx.Window):
     # ========== #
 
     def paint(self, evt: wx.PaintEvent) -> None:
-        """Draw the circle on the background of the parent"""
+        """Draw the circle on the background of the parent."""
         dc = wx.AutoBufferedPaintDC(self)
         dc.SetBackground(wx.Brush(self.GetParent().GetBackgroundColour()))
         dc.Clear()
@@ -69,11 +69,11 @@ class StateIndicator(wx.Window):
             )
 
     def get_colour(self) -> wx.Colour:
-        """Return the state colour"""
+        """Return the state colour."""
         return self.colour
 
     def set_colour(self, colour: wx.Colour | str) -> None:
-        """Set the state colour and redraw the circle"""
+        """Set the state colour and redraw the circle."""
         self.colour = wx.Colour(colour)
         self.Refresh()
 
@@ -157,19 +157,19 @@ class Statusbar(wx.StatusBar):
     # ========== #
 
     def size_change(self, evt: wx.SizeEvent) -> None:
-        """If size has changed"""
+        """If size has changed."""
         self.reposition()
         self.size_changed = True
         evt.Skip()
 
     def idle(self, evt: wx.IdleEvent) -> None:
-        """If size has changed"""
+        """If size has changed."""
         if self.size_changed:
             self.reposition()
         evt.Skip()
 
     def reposition(self) -> None:
-        """Reposition the children"""
+        """Reposition the children."""
         nolog = wx.LogNull()  # noqa: F841 - suppress the SB_GETRECT message
         if self.state_panel:  # first, as it can change the field widths
             self.state_panel.SetSize(self.__get_state_rect())
@@ -200,7 +200,7 @@ class Statusbar(wx.StatusBar):
         return child
 
     def get_child(self, field: int) -> Child:
-        """Get the child from the given field"""
+        """Get the child from the given field."""
         child = self.children.get(field)
         if not child:
             raise StatusbarError(f"field '{field}' hasn't a child")
@@ -211,7 +211,7 @@ class Statusbar(wx.StatusBar):
         return self.children.get(self.get_field_to_point(point))
 
     def get_field_to_point(self, point: wx.Point) -> int | None:
-        """Get the field number from the given point within the statusbar"""
+        """Get the field number from the given point within the statusbar."""
         for field in range(self.GetFieldsCount()):
             rect = self.GetFieldRect(field)
             if rect.Contains(point):
@@ -219,7 +219,7 @@ class Statusbar(wx.StatusBar):
         return None
 
     def show_children(self, *fields: int, state: bool = True) -> None:
-        """Shows or hides all children from the given fields"""
+        """Shows or hides all children from the given fields."""
         for field in fields:
             child = self.get_child(field)
             if isinstance(child, wx.Sizer):
@@ -235,7 +235,7 @@ class Statusbar(wx.StatusBar):
         minsize: int | None = None,
         maxsize: int | None = None,
     ) -> None:
-        """Fit all given fields to its best size"""
+        """Fit all given fields to its best size."""
         widths = []
         for field, width in enumerate(self.widths):
             if field in fields:
@@ -255,7 +255,7 @@ class Statusbar(wx.StatusBar):
         wx.CallAfter(self.reposition)
 
     def get_state_panel(self) -> StateIndicator:
-        """Return the state panel"""
+        """Return the state panel."""
         if not self.state_panel:
             raise StatusbarError("state panel wasn't set")
         return self.state_panel

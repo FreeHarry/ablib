@@ -21,7 +21,7 @@ class Gauge(Protocol):
 
 
 def std_printer(value: str) -> None:
-    """Prints the value to the standard output"""
+    """Prints the value to the standard output."""
     sys.stdout.write(value)
     sys.stdout.flush()
 
@@ -38,27 +38,27 @@ class Value(float):
 
     @property
     def b(self) -> Self:
-        """Output byte value as B"""
+        """Output byte value as B."""
         return self
 
     @property
     def kb(self) -> float:
-        """Output byte value as KB"""
+        """Output byte value as KB."""
         return self / SIZE_UNITS["KB"]
 
     @property
     def mb(self) -> float:
-        """Output byte value as MB"""
+        """Output byte value as MB."""
         return self / SIZE_UNITS["MB"]
 
     @property
     def gb(self) -> float:
-        """Output byte value as GB"""
+        """Output byte value as GB."""
         return self / SIZE_UNITS["GB"]
 
     @property
     def tb(self) -> float:
-        """Output byte value as TB"""
+        """Output byte value as TB."""
         return self / SIZE_UNITS["TB"]
 
 
@@ -219,7 +219,7 @@ class Bar:
         self.set(self.cval, enforce=True)  # initialize the printer, too
 
     def get(self) -> float:
-        """Return the current value"""
+        """Return the current value."""
         return self.cval
 
     def finalize(self, msg: str | float | None = None) -> None:

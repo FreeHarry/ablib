@@ -130,7 +130,7 @@ class TebisConfig(Mapping[str, dict[str, Any]]):
     # ========== #
 
     def clear(self) -> None:
-        """Clear the config dictionary"""
+        """Clear the config dictionary."""
         self.config.clear()
         self.config.update(copy.deepcopy(self.default))
 
@@ -152,7 +152,7 @@ class TebisConfig(Mapping[str, dict[str, Any]]):
                 self.set(section.strip(), option.strip(), value.strip())
 
     def set(self, section: str, option: str, value: str) -> None:
-        """Set the value to the section and option"""
+        """Set the value to the section and option."""
         item: object = value
         if section == "General":
             if option not in self.default["General"]:
@@ -179,21 +179,21 @@ class TebisConfig(Mapping[str, dict[str, Any]]):
         options[option] = item
 
     def sections(self) -> list[str]:
-        """Return the list of sections"""
+        """Return the list of sections."""
         return list(self.config.keys())
 
     # Public API: per section, unlike Mapping.items
     def items(self, section: str) -> list[tuple[str, Any]]:  # ty: ignore[incompatible-method-override]
-        """Return the list of items to the given section"""
+        """Return the list of items to the given section."""
         return list(self.config[section].items())
 
     def options(self, section: str) -> list[str]:
-        """Return the list of options to the given section"""
+        """Return the list of options to the given section."""
         return list(self.config[section].keys())
 
     # Public API: per section, unlike Mapping.values
     def values(self, section: str) -> list[Any]:  # ty: ignore[incompatible-method-override]
-        """Return the list of values to the given section"""
+        """Return the list of values to the given section."""
         return list(self.config[section].values())
 
 

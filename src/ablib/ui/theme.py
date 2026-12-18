@@ -62,12 +62,12 @@ def add_colors(colors: Mapping[str, tuple[ColorSpec, ColorSpec]]) -> None:
 
 
 def is_dark() -> bool:
-    """Returns True if the system uses currently a dark theme"""
+    """Returns True if the system uses currently a dark theme."""
     return wx.SystemSettings.GetAppearance().IsDark()
 
 
 def get_color(name: str) -> wx.Colour:
-    """Returns the color to the given name according the current theme"""
+    """Returns the color to the given name according the current theme."""
     value = COLORS[name][is_dark()]
     if isinstance(value, tuple):
         return wx.Colour(*value)
@@ -75,7 +75,7 @@ def get_color(name: str) -> wx.Colour:
 
 
 def get_contrast_color(bgcolor: wx.Colour | str) -> wx.Colour:
-    """Returns black or white, whichever is better readable on the color"""
+    """Returns black or white, whichever is better readable on the color."""
     if wx.Colour(bgcolor).GetLuminance() > 0.5:
         return wx.Colour(0, 0, 0)
     return wx.Colour(255, 255, 255)
@@ -114,7 +114,7 @@ def set_fg(win: wx.Window, name: str | None) -> None:
 
 
 def set_bg(win: wx.Window, name: str | None) -> None:
-    """Same as 'set_fg' for the background color"""
+    """Same as 'set_fg' for the background color."""
     win.SetBackgroundColour(get_color(name) if name else wx.NullColour)
 
 
@@ -176,7 +176,7 @@ def set_stc_colors(
 
 
 def adapt_html(html: str) -> str:
-    """Returns the html code with colors suitable to the current theme"""
+    """Returns the html code with colors suitable to the current theme."""
     if is_dark():
         for light, dark in HTML_COLORS_DARK.items():
             html = re.sub(re.escape(light), dark, html, flags=re.I)

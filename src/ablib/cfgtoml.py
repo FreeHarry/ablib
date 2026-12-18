@@ -99,11 +99,11 @@ def create_user_config_template(fname: StrPath, title: str) -> None:
 
 
 class ConfigError(Exception):
-    """Base class for configuration errors"""
+    """Base class for configuration errors."""
 
 
 class ConfigCustomizationError(ConfigError):
-    """A converter failed to customize a configuration value"""
+    """A converter failed to customize a configuration value."""
 
 
 class Config:

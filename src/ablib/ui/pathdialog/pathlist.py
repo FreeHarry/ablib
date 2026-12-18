@@ -52,7 +52,7 @@ def _sort_value(value: object) -> tuple[int, Any]:
 def find_item_ids(
     listctrl: wx.ListCtrl, state: int = wx.LIST_STATE_SELECTED
 ) -> list[int]:
-    """Return the ids of the items of the list control with the given state"""
+    """Return the ids of the items of the list control with the given state."""
     res = []
     item_id = listctrl.GetNextItem(-1, wx.LIST_NEXT_ALL, state)
     while item_id != -1:
@@ -62,7 +62,7 @@ def find_item_ids(
 
 
 def select_all(listctrl: wx.ListCtrl, mode: bool = True) -> None:
-    """Select or deselect all items of the list control"""
+    """Select or deselect all items of the list control."""
     state = wx.LIST_STATE_SELECTED if mode else 0
     for item_id in range(listctrl.GetItemCount()):
         listctrl.SetItemState(item_id, state, wx.LIST_STATE_SELECTED)
@@ -91,7 +91,7 @@ class _Column:
 
 
 def _path_columns() -> list[_Column]:
-    """Return the columns of the path mode"""
+    """Return the columns of the path mode."""
     return [
         _Column("base", _("Name"), 150, wx.LIST_FORMAT_LEFT, "base"),
         _Column("typ", _("Type"), 130, wx.LIST_FORMAT_LEFT, "typ"),
@@ -106,7 +106,7 @@ def _path_columns() -> list[_Column]:
 
 
 def _drive_columns() -> list[_Column]:
-    """Return the columns of the drive mode"""
+    """Return the columns of the drive mode."""
     return [
         _Column("base", _("Name"), 150, wx.LIST_FORMAT_LEFT, "path"),
         _Column("typ", _("Type"), 130, wx.LIST_FORMAT_LEFT, "typ"),
@@ -161,11 +161,11 @@ class PathListCtrl(wx.ListCtrl, listmix.ColumnSorterMixin):
     # ========== #
 
     def GetListCtrl(self) -> Self:
-        """Overwrites the method of wx.ColumnSorterMixin"""
+        """Overwrites the method of wx.ColumnSorterMixin."""
         return self
 
     def GetSortImages(self) -> tuple[int, int]:
-        """Overwrites the method of wx.ColumnSorterMixin"""
+        """Overwrites the method of wx.ColumnSorterMixin."""
         return (pathdata.IMG_SORT_DOWN, pathdata.IMG_SORT_UP)
 
     def GetColumnSorter(self) -> Callable[[int], SortKey]:
@@ -220,7 +220,7 @@ class PathListCtrl(wx.ListCtrl, listmix.ColumnSorterMixin):
         self.Refresh()
 
     def OnGetItemText(self, item: int, column: int) -> str:
-        """Overwrites original wx-method"""
+        """Overwrites original wx-method."""
         column = max(column, 0)
         obj = self.get_data_from_index(item)
         # The shown attributes hold strings
@@ -230,11 +230,11 @@ class PathListCtrl(wx.ListCtrl, listmix.ColumnSorterMixin):
         return text
 
     def OnGetItemImage(self, item: int) -> int:
-        """Overwrites original wx-method"""
+        """Overwrites original wx-method."""
         return self.get_data_from_index(item).get_icon()
 
     def OnGetItemAttr(self, item: int) -> wx.ItemAttr | None:
-        """Overwrites original wx-method"""
+        """Overwrites original wx-method."""
         obj = self.get_data_from_index(item)
         attr_bit = cast("int", obj.get("attr_bit", 0))
         # The cut state shows hidden files and files cut to the clipboard
@@ -258,7 +258,7 @@ class PathListCtrl(wx.ListCtrl, listmix.ColumnSorterMixin):
     # ========== #
 
     def __apply_column_widths(self) -> None:
-        """Set the column widths of the current columns"""
+        """Set the column widths of the current columns."""
         for col, column in enumerate(self.columns):
             self.SetColumnWidth(col, self.FromDIP(column.width))
 
@@ -274,19 +274,19 @@ class PathListCtrl(wx.ListCtrl, listmix.ColumnSorterMixin):
         return (bool(info.objType), _sort_value(info.get(sort_attr)))
 
     def get_data_from_index(self, item_id: int) -> ObjInfo:
-        """Return the object of the item"""
+        """Return the object of the item."""
         return self.itemDataMap[self.itemIndexMap[item_id]]
 
     def get_all_data(self) -> list[ObjInfo]:
-        """Return all objects in the shown order"""
+        """Return all objects in the shown order."""
         return [self.itemDataMap[key] for key in self.itemIndexMap]
 
     def find_data(self, state: int = wx.LIST_STATE_SELECTED) -> list[ObjInfo]:
-        """Return the objects of the items with the given state"""
+        """Return the objects of the items with the given state."""
         return [self.get_data_from_index(i) for i in find_item_ids(self, state)]
 
     def append_data(self, info: ObjInfo) -> int:
-        """Append the object as last item; returns the item id"""
+        """Append the object as last item; returns the item id."""
         key = max(self.itemDataMap, default=-1) + 1
         self.itemIndexMap.append(key)
         self.itemDataMap[key] = info
@@ -294,7 +294,7 @@ class PathListCtrl(wx.ListCtrl, listmix.ColumnSorterMixin):
         return len(self.itemIndexMap) - 1
 
     def delete_items(self, item_ids: Iterable[int]) -> None:
-        """Remove the items and their objects"""
+        """Remove the items and their objects."""
         for item_id in sorted(item_ids, reverse=True):
             del self.itemDataMap[self.itemIndexMap.pop(item_id)]
         self.SetItemCount(len(self.itemIndexMap))
@@ -352,7 +352,7 @@ class PathListCtrl(wx.ListCtrl, listmix.ColumnSorterMixin):
         self.cur_label_id = label_id
 
     def set_view_style(self, style: int) -> None:
-        """Set the view style (wx.LC_ICON, wx.LC_LIST or wx.LC_REPORT)"""
+        """Set the view style (wx.LC_ICON, wx.LC_LIST or wx.LC_REPORT)."""
         self.Freeze()
         self.save_column_width()
 
@@ -382,13 +382,13 @@ class PathListCtrl(wx.ListCtrl, listmix.ColumnSorterMixin):
         self.Thaw()
 
     def get_view_style(self) -> int:
-        """Return the view style (wx.LC_ICON, wx.LC_LIST or wx.LC_REPORT)"""
+        """Return the view style (wx.LC_ICON, wx.LC_LIST or wx.LC_REPORT)."""
         return self.GetWindowStyleFlag() & (
             wx.LC_ICON | wx.LC_LIST | wx.LC_REPORT
         )
 
     def save_column_width(self) -> None:
-        """Save the current column widths"""
+        """Save the current column widths."""
         if (
             self.columns
             and self.InReportView()
@@ -398,7 +398,7 @@ class PathListCtrl(wx.ListCtrl, listmix.ColumnSorterMixin):
                 column.width = self.ToDIP(self.GetColumnWidth(col))
 
     def set_best_col_size(self) -> None:
-        """Set the best width of the name column"""
+        """Set the best width of the name column."""
         # The generic list control (Linux, macOS) has no columns in the list
         # view; it sizes the columns itself
         native = wx.Platform == "__WXMSW__"
@@ -417,5 +417,5 @@ class PathListCtrl(wx.ListCtrl, listmix.ColumnSorterMixin):
             self.SetColumnWidth(0, width)
 
     def set_select_all(self, mode: bool) -> None:
-        """Select or deselect all items"""
+        """Select or deselect all items."""
         select_all(self, mode)

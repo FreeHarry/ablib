@@ -95,7 +95,7 @@ if USE_CACHE:
 
 
 def get_line_format(indent: int | None = KEY_LENGTH) -> str:
-    """Returns a line formatter for key/value pairs with specific indentation"""
+    """Return a line formatter for key/value pairs with specific indentation."""
     if indent is None:
         indent = KEY_LENGTH
     return "".join(["{:", str(indent), "s}: {}", LINEEND])
@@ -206,7 +206,7 @@ def quote_url_id(s: str, encoding: str = ENCODING) -> str:
 
 
 class TxfSectionError(Exception):
-    """Raised if a txfreader section can't closed"""
+    """Raised if a txfreader section can't closed."""
 
     def __init__(self, key: str, lineno: int, start: str, end: str) -> None:
         super().__init__(
@@ -216,21 +216,21 @@ class TxfSectionError(Exception):
 
 
 class TxfLineFormatError(Exception):
-    """Raised if txf line format is invalid"""
+    """Raised if txf line format is invalid."""
 
     def __init__(self, lineno: int, line: str) -> None:
         super().__init__(f"Invalid format at line {lineno}: '{line.rstrip()}'")
 
 
 class ReplaceDataError(Exception):
-    """Raised if txf line format is invalid"""
+    """Raised if txf line format is invalid."""
 
     def __init__(self, lineno: int, line: str) -> None:
         super().__init__(f"Invalid format at line {lineno}: '{line.rstrip()}'")
 
 
 class MissingVersionError(Exception):
-    """Raised if txf file has no version information"""
+    """Raised if txf file has no version information."""
 
     def __init__(self) -> None:
         super().__init__(
@@ -239,11 +239,11 @@ class MissingVersionError(Exception):
 
 
 class ToolDbMissingError(Exception):
-    """Raised if the given tool db template of a txf file doesn't exist"""
+    """Raised if the given tool db template of a txf file doesn't exist."""
 
 
 class DifferentClosePartTypes(Exception):
-    """Raised if txf file has different closing part types"""
+    """Raised if txf file has different closing part types."""
 
     def __init__(self, lineno: int, line: str) -> None:
         super().__init__(
@@ -253,7 +253,7 @@ class DifferentClosePartTypes(Exception):
 
 
 class UpdateChildError(Exception):
-    """Raised if a tree object is update with an unequal object typ"""
+    """Raised if a tree object is update with an unequal object typ."""
 
     def __init__(self, key: str, objtyp1: type, objtyp2: type) -> None:
         super().__init__(
@@ -263,7 +263,7 @@ class UpdateChildError(Exception):
 
 
 class RenameChildError(Exception):
-    """Raised if a tree object can not renamed"""
+    """Raised if a tree object can not renamed."""
 
     def __init__(self, typ: str, name: str) -> None:
         super().__init__(
@@ -328,17 +328,17 @@ class BaseData:
                 yield from child.iterate(recursive, childpath)
 
     def update(self, obj: "BaseData") -> None:
-        """Update from other instance of this object"""
+        """Update from other instance of this object."""
         self.__dict__.update(obj.__dict__)
 
     # ========== #
 
     def getdict(self) -> dict[str, Any]:
-        """Return the class dict"""
+        """Return the class dict."""
         return self.__dict__
 
     def getdata(self) -> list[DataLine]:
-        """Get all data to this object as a list of tuples like (key, value)"""
+        """Get all data to this object as a list of tuples like (key, value)."""
         if USE_CACHE:
             if str(self.__db_id) not in _db:
                 self.setdata([])
@@ -347,7 +347,7 @@ class BaseData:
             return self.data
 
     def getdatastr(self) -> str:
-        """Get all data as string to this object"""
+        """Get all data as string to this object."""
         s = ""
         if USE_CACHE:
             for key, values in self.getdata():
@@ -358,7 +358,7 @@ class BaseData:
         return s
 
     def getwritedatastr(self) -> str:
-        """Get data to this object as datastream for writing"""
+        """Get data to this object as datastream for writing."""
         s = ""
         if USE_CACHE:
             for key, values in self.getdata():
@@ -389,7 +389,7 @@ class BaseData:
         return datadict
 
     def appenddata(self, data: DataLine) -> None:
-        """Append a new data line (a tuple like (key, value)"""
+        """Append a new data line (a tuple like (key, value))."""
         if USE_CACHE:
             currentdata = self.getdata()
             self.setdata([*currentdata, data])
@@ -397,44 +397,44 @@ class BaseData:
             self.data.append(data)
 
     def appendcomment(self, desc: str) -> None:
-        """Append comment to multiline comment"""
+        """Append comment to multiline comment."""
         if self.desc:
             self.desc += LINEEND + desc
         else:
             self.desc = desc
 
     def setdata(self, data: list[DataLine]) -> None:
-        """Set complete data to this object"""
+        """Set complete data to this object."""
         if USE_CACHE:
             _db[str(self.__db_id)] = data
         else:
             self.data = data
 
     def setlineformat(self, indent: int | None) -> None:
-        """Set line format for dataline indentation"""
+        """Set line format for dataline indentation."""
         self.lformat = get_line_format(indent)
 
     def setsortid(self, idn: int) -> None:
-        """Set sort id to object"""
+        """Set sort id to object."""
         self.sortid = idn
 
     def getsortid(self) -> int:
-        """Returns the sort id of object"""
+        """Returns the sort id of object."""
         return self.sortid
 
     # ========== #
 
     def haschildren(self) -> bool:
-        """Returns True if object has children"""
+        """Returns True if object has children."""
         return bool(self.children)
 
     def existchild(self, name: str) -> bool:
-        """Returns True if name exist as child"""
+        """Returns True if name exist as child."""
         keyname = name.lower()
         return keyname in self.children
 
     def deletechild(self, name: str) -> "BaseData":
-        """Delete child with name"""
+        """Delete child with name."""
         keyname = name.lower()
         return self.children.pop(keyname)
 
@@ -470,7 +470,7 @@ class BaseData:
     def getchild[T](
         self, name: str, default: T | None = None
     ) -> "BaseData | T | None":
-        """Get child object to name; if doesn't exist return default"""
+        """Get child object to name; if doesn't exist return default."""
         keyname = name.lower()
         return self.children.get(keyname, default)
 
@@ -484,14 +484,14 @@ class BaseData:
             self.children.update(child.children)
 
     def getchildren(self) -> list["BaseData"]:
-        """Returns children of object as list"""
+        """Returns children of object as list."""
         items = self.children.values()
         if SORT_ALPHA:
             return sorted(items, key=lambda x: x.name)
         return sorted(items, key=lambda x: x.getsortid() + 1 or x.name)
 
     def getchilditems(self) -> list[tuple[str, "BaseData"]]:
-        """Returns children items (pair of name and child) of object as list"""
+        """Returns children items (pair of name and child) of object as list."""
         items = ((c.name, c) for c in self.children.values())
         if SORT_ALPHA:
             return sorted(items, key=lambda x: x[0])
@@ -529,16 +529,16 @@ class Part(BaseData):
         self.subparts: list[SubPart] = []
 
     def addsubpart(self, subpart: SubPart) -> None:
-        """Adds a subpart object to this object"""
+        """Adds a subpart object to this object."""
         subpart.setsortid(len(self.subparts))  # set sort id automatically
         self.subparts.append(subpart)
 
     def hassubparts(self) -> bool:
-        """Return True if objects has subparts"""
+        """Return True if objects has subparts."""
         return bool(self.subparts)
 
     def getsubparts(self) -> list[SubPart]:
-        """Returns all subparts of this object as a list"""
+        """Returns all subparts of this object as a list."""
         return sorted(self.subparts, key=lambda x: x.getsortid())
 
     def appenddata(self, data: DataLine, subpart: int | None = None) -> None:
@@ -678,7 +678,7 @@ class Tree(BaseData):
     # ========== #
 
     def set(self, path: TreePath, obj: BaseData, update: bool = True) -> None:
-        """set data to path"""
+        """set data to path."""
         node: BaseData = self
         if path:
             for dname in path[:-1]:
@@ -687,7 +687,7 @@ class Tree(BaseData):
             node.setchild(path[-1], obj, update)
 
     def get(self, path: Iterable[str]) -> BaseData | None:
-        """get data from path"""
+        """get data from path."""
         node: BaseData | None = self
         for dname in path:
             try:
@@ -698,14 +698,14 @@ class Tree(BaseData):
         return node
 
     def getcopy(self, path_or_obj: TreePath | BaseData) -> BaseData | None:
-        """get a deep data copy from path"""
+        """get a deep data copy from path."""
         if isinstance(path_or_obj, tuple):
             return copy.deepcopy(self.get(path_or_obj))
         else:
             return copy.deepcopy(path_or_obj)
 
     def pop(self, path: TreePath) -> BaseData | None:
-        """Deletes a path from data object and return it"""
+        """Deletes a path from data object and return it."""
         if path:
             data = self.get(path[:-1])
             # A missing parent raises the AttributeError of None
@@ -713,11 +713,11 @@ class Tree(BaseData):
         return None
 
     def exist(self, path: Iterable[str] = ()) -> bool:
-        """test existence from path"""
+        """test existence from path."""
         return bool(self.get(path))
 
     def setnewsortid(self, path: Iterable[str]) -> None:
-        """Reset sort id of children in path"""
+        """Reset sort id of children in path."""
         data = self.get(path)
         # A missing path raises the AttributeError of None
         for i, child in enumerate(data.getchildren()):  # ty: ignore[missing-union-attribute]
@@ -807,7 +807,7 @@ class TxfFile:
         lineno: int,
         line: str,
     ) -> bool | None:
-        """Returns True if key and values represents the start of an new part"""
+        """Return True if key and values represent the start of a new part."""
         if not key:
             return
 
@@ -867,7 +867,7 @@ class TxfFile:
                 return True
 
     def __split_line(self, line: str) -> tuple[str, str, str, str, str]:
-        """Split the line into specific parts"""
+        """Split the line into specific parts."""
         orgkey, sep, orgvalues = line.partition(":")
         key, values = orgkey.strip(), orgvalues.strip()
         return key, values, orgkey, sep, orgvalues
@@ -909,7 +909,7 @@ class TxfFile:
         return self.lib.get(path).iterate(recursive, path)
 
     def update(self, obj: object) -> None:
-        """Update object dict with other object dict"""
+        """Update object dict with other object dict."""
         if isinstance(obj, TxfFile):
             fname = self.fname  # save fname
             self.__dict__.update(obj.__dict__)
@@ -1297,7 +1297,7 @@ class TxfFile:
         self.header, self.typ, self.version = header, typ, version
 
     def get_db_path(self) -> Path | None:
-        """Returns the extra database path if it was found, otherwise None"""
+        """Returns the extra database path if it was found, otherwise None."""
         for line in self.header:
             match = FIND_DB.search(line)
             if match:
@@ -1305,7 +1305,7 @@ class TxfFile:
         return None
 
     def update_db_path(self, path: StrPath) -> None:
-        """Updates the extra database path if there is one"""
+        """Updates the extra database path if there is one."""
         for lineno, line in enumerate(self.header):
             match = FIND_DB.search(line)
             if match:
@@ -1348,7 +1348,7 @@ class TxfFile:
 
 
 def copy_tool_db(src_name: StrPath, dst_name: StrPath) -> None:
-    """Copy the tool db (Version >= 2.3) from src to dst"""
+    """Copy the tool db (Version >= 2.3) from src to dst."""
     shutil.copy2(src_name, dst_name)
 
 

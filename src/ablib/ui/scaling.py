@@ -70,9 +70,12 @@ def fit_notebook_pages(win: wx.Window, notebook: wx.BookCtrlBase) -> None:
         missing = wx.Size(0, 0)
         for i in range(notebook.GetPageCount()):
             page = notebook.GetPage(i)
-            best, size = page.GetBestSize(), page.GetSize()
+            best_size, cur_size = page.GetBestSize(), page.GetSize()
             missing.IncTo(
-                wx.Size(best.width - size.width, best.height - size.height)
+                wx.Size(
+                    best_size.width - cur_size.width,
+                    best_size.height - cur_size.height,
+                )
             )
         if missing != wx.Size(0, 0):
             # The stubs miss the Size operators

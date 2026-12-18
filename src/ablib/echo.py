@@ -26,6 +26,7 @@ class PrintKwargs(TypedDict, total=False):
     sep: str | None
     end: str
     file: TextIO
+    flush: bool
 
 
 class EchoingScheduler(threading.Thread):
@@ -51,7 +52,7 @@ class EchoingScheduler(threading.Thread):
         self.start()
 
     def run(self) -> None:
-        """Presents the scheduler loop"""
+        """Presents the scheduler loop."""
         remain_interval = 0.0
         while not self.stop.wait(remain_interval):
             try:
@@ -76,7 +77,7 @@ class EchoingScheduler(threading.Thread):
                 logger.debug(err)
 
     def terminate(self) -> None:
-        """Terminate the echoing scheduler"""
+        """Terminate the echoing scheduler."""
         global _echoingscheduler
         self.echo_queue.join()
         self.stop.set()
@@ -108,11 +109,10 @@ def iecho(*objects: object, **kwargs: Unpack[PrintKwargs]) -> None:
     It uses Python's print function, encoded for the stdout encoding. The
     arguments are those of print.
     """
-    print(
-        *objects,
-        sep=kwargs.get("sep"),
-        end=kwargs.get("end"),
-        file=FileWrapper(kwargs.get("file", sys.stdout)),
+    wrapper = FileWrapper(kwargs.get("file", sys.stdout))
+    # Forwards print's own options as given; ty can't pick an overload
+    print(  # ty: ignore[no-matching-overload]
+        *objects, **{**kwargs, "file": wrapper}
     )
 
 

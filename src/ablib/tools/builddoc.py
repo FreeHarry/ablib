@@ -125,7 +125,7 @@ def get_default_sphinx_env() -> dict[str, str]:
 
 
 def get_full_builddir(builder: str, lang: str = "") -> Path:
-    """Return the build dir for the given language"""
+    """Return the build dir for the given language."""
     subdir = f"{builder}-{lang}" if lang not in ["", "en"] else builder
     return Path(BUILDDIR, subdir)
 
@@ -133,7 +133,7 @@ def get_full_builddir(builder: str, lang: str = "") -> Path:
 def run_process(
     command: Sequence[StrPath], **kwargs: Unpack[RunOptions]
 ) -> subprocess.CompletedProcess[Any]:
-    """Run the specified command in a subprocess"""
+    """Run the specified command in a subprocess."""
     sys.stdout.flush()  # Do flushing possible pending messages!
     # Build tools of the project's own configuration
     p = subprocess.run(command, env=ENVIRONMENT, **kwargs)  # noqa: S603

@@ -292,12 +292,12 @@ class Dimension(dict[str, Any]):
         return _id_cache.setdefault(win_id, m.hexdigest())
 
     def has_dim(self, win: DimWindow) -> bool:
-        """Returns True if a dimension exist for the given window"""
+        """Returns True if a dimension exist for the given window."""
         idn = self.get_id2win(win)
         return idn in self
 
     def get_dim(self, win: DimWindow) -> str | list[Any] | None:
-        """Get the currently saved dimensions to the given window"""
+        """Get the currently saved dimensions to the given window."""
         idn = self.get_id2win(win)
         return self.get(idn, None)
 

@@ -120,7 +120,7 @@ def ffunc[R](
 
 
 class ProcessBreak(Exception):
-    """Raise it to break a running process, e.g. on user termination"""
+    """Raise it to break a running process, e.g. on user termination."""
 
 
 # ============================================================================ #

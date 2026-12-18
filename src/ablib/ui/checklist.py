@@ -35,33 +35,33 @@ class CheckList(wx.ListCtrl):
     # ========== #
 
     def GetCount(self) -> int:
-        """Like wx.CheckListBox"""
+        """Like wx.CheckListBox."""
         return self.GetItemCount()
 
     def GetString(self, index: int) -> str:
-        """Like wx.CheckListBox"""
+        """Like wx.CheckListBox."""
         return self.GetItemText(index)
 
     def Check(self, index: int, check: bool = True) -> None:
-        """Like wx.CheckListBox; doesn't send an event"""
+        """Like wx.CheckListBox; doesn't send an event."""
         self.SetEvtHandlerEnabled(False)
         self.CheckItem(index, bool(check))
         self.SetEvtHandlerEnabled(True)
 
     def IsChecked(self, index: int) -> bool:
-        """Like wx.CheckListBox"""
+        """Like wx.CheckListBox."""
         return self.IsItemChecked(index)
 
     def GetCheckedItems(self) -> list[int]:
-        """Like wx.CheckListBox"""
+        """Like wx.CheckListBox."""
         return [i for i in range(self.GetCount()) if self.IsChecked(i)]
 
     def GetCheckedStrings(self) -> list[str]:
-        """Like wx.CheckListBox"""
+        """Like wx.CheckListBox."""
         return [self.GetString(i) for i in self.GetCheckedItems()]
 
     def SetCheckedItems(self, indexes: Container[int]) -> None:
-        """Like wx.CheckListBox"""
+        """Like wx.CheckListBox."""
         for i in range(self.GetCount()):
             self.Check(i, i in indexes)
 
@@ -87,5 +87,5 @@ class CheckList(wx.ListCtrl):
     # ========== #
 
     def get_item_window(self) -> wx.Window:
-        """Return the window, which receives the mouse events of the items"""
+        """Return the window, which receives the mouse events of the items."""
         return self.GetMainWindow() or self

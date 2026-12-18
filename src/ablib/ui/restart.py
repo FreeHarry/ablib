@@ -61,7 +61,7 @@ def call_when_quiet(
 
 
 def ask(parent: wx.Window | None, msg: str) -> bool:
-    """Show the message and return True if the user wants to restart now"""
+    """Show the message and return True if the user wants to restart now."""
     dlg = wx.MessageDialog(
         parent, msg, _("Information"), wx.YES_NO | wx.ICON_INFORMATION
     )

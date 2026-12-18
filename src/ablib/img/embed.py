@@ -3,7 +3,7 @@
 The generated module contains all found images as base64 code and offers
 functions for retrieving them.
 
-Todo: Improve finding of function arguments like function(... bmp="edone" ...)
+Todo: Improve finding of function arguments like function(... bmp="edone" ...).
 """
 
 import ast
@@ -204,7 +204,7 @@ class SourceNameScanner:
         )
 
     def is_exclude(self, name: str) -> re.Match[str] | None:
-        """Returns True if name should become exclude"""
+        """Returns True if name should become exclude."""
         if self.exclude:
             return self.exclude.search(name)
         return None

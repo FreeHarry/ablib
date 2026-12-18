@@ -40,7 +40,7 @@ def to_bitmap(icon: wx.Icon | wx.Bitmap, size: SizeSpec) -> wx.Bitmap:
 
 
 def art_bitmap(art_id: str, size: SizeSpec) -> wx.Bitmap:
-    """Return a bitmap of the art provider in the exact size"""
+    """Return a bitmap of the art provider in the exact size."""
     bmp = wx.ArtProvider.GetBitmap(art_id, wx.ART_LIST, wx.Size(*size))
     return to_bitmap(bmp, size)
 
@@ -81,7 +81,7 @@ def get_base_bitmaps(size: SizeSpec) -> list[wx.Bitmap]:
 def get_file_bitmap_and_type(
     path: StrPath, size: SizeSpec
 ) -> tuple[wx.Bitmap, str]:
-    """Return the bitmap and the type description of the file"""
+    """Return the bitmap and the type description of the file."""
     if ospath.IS_WIN32:
         ftype = filetype.FileTyp(path)
         icon = ftype.get_icon_from_extension(size_tuple(size), True)

@@ -133,7 +133,7 @@ def get_drives() -> list[tuple[Path, str]]:
 
 
 def get_volume_name(path: StrPath) -> str:
-    """Return the volume name of the path's drive or an empty string"""
+    """Return the volume name of the path's drive or an empty string."""
     try:
         return win32api.GetVolumeInformation(Path(path).drive + "\\")[0]
     except Exception:
@@ -141,7 +141,7 @@ def get_volume_name(path: StrPath) -> str:
 
 
 def get_special_folders() -> list[tuple[str, Path]]:
-    """Return a list of (name, path) tuples of the existing special folders"""
+    """Return a list of (name, path) tuples of the existing special folders."""
     csidl_or_env = [
         ("USERPROFILE", _("User profile")),
         ("ALLUSERSPROFILE", _("All users profile")),
@@ -210,7 +210,7 @@ def __open_clibbrd(flush: bool = False) -> bool:
 
 
 def get_paths_from_clipbrd() -> list[Path]:
-    """Get a list of paths from clipboard"""
+    """Get a list of paths from clipboard."""
     if __open_clibbrd():
         try:
             if win32clipboard.IsClipboardFormatAvailable(
@@ -357,7 +357,7 @@ def insert2dir(
 
 class Process:
     def __init__(self) -> None:
-        """Create and initialize wmi for accessing processes"""
+        """Create and initialize wmi for accessing processes."""
         self.wmi = win32com.client.GetObject("winmgmts:")
         win32com.client.Dispatch(self.wmi._oleobj_)
         self.update()  # initialize buffers!
@@ -365,7 +365,7 @@ class Process:
     # ========== #
 
     def update(self) -> None:
-        """Do updating the internal process buffers"""
+        """Do updating the internal process buffers."""
         plist = list(self.wmi.ExecQuery("SELECT * FROM Win32_Process"))
         # Processes are dynamic COM objects
         self.proc2pid: dict[int, Any] = {p.ProcessId: p for p in plist}
@@ -374,41 +374,41 @@ class Process:
             self.proc2name.setdefault(p.Name, []).append(p)
 
     def get_current_pid(self) -> int:
-        """Return the current process id"""
+        """Return the current process id."""
         return os.getpid()
 
     def get_property_value(self, pid: int, property_name: str) -> object:
         """Return the value of the property name of the process id.
 
-        See https://msdn.microsoft.com/en-us/library/aa394372(v=vs.85).aspx
+        See https://msdn.microsoft.com/en-us/library/aa394372(v=vs.85).aspx.
         """
         process = self.proc2pid.get(pid)
         if process:
             return getattr(process, property_name, None)
 
     def get_names(self) -> list[str]:
-        """Return all process names"""
+        """Return all process names."""
         return list(self.proc2name.keys())
 
     def get_pids(self) -> list[int]:
-        """Return all process ids"""
+        """Return all process ids."""
         return list(self.proc2pid.keys())
 
     def get_name2pid(self, pid: int) -> str | None:
-        """Return the process name to the given process id"""
+        """Return the process name to the given process id."""
         process = self.proc2pid.get(pid)
         if process:
             return process.Name
 
     def get_pids2name(self, name: str) -> list[int]:
-        """Return a list of process ids to the given process name"""
+        """Return a list of process ids to the given process name."""
         processes = self.proc2name.get(name)
         if processes:
             return sorted(p.ProcessId for p in processes)
         return []
 
     def get_child_pids(self, pid: int) -> list[int]:
-        """Return all child process ids to the given process id"""
+        """Return all child process ids to the given process id."""
         total = [
             (p, self.get_property_value(p, "ParentProcessId"))
             for p in self.get_pids()
@@ -444,7 +444,7 @@ class Process:
 
 class Link:
     def __init__(self, filename: StrPath | None = None) -> None:
-        """Create a link-object"""
+        """Create a link-object."""
         self.link = pythoncom.CoCreateInstance(
             shell.CLSID_ShellLink,
             None,
@@ -459,7 +459,7 @@ class Link:
     # ========== #
 
     def load(self, filename: StrPath) -> None:
-        """Load the link from the given path"""
+        """Load the link from the given path."""
         self.filename = Path(filename)  # store for later
         persist = self.link.QueryInterface(pythoncom.IID_IPersistFile)
         persist.Load(str(self.filename))
@@ -477,31 +477,31 @@ class Link:
         )
 
     def get_arguments(self) -> str:
-        """Retrieves the cmd-line args associated with a link"""
+        """Retrieves the cmd-line args associated with a link."""
         return self.link.GetArguments()
 
     def set_arguments(self, argstring: str) -> None:
-        """Sets the cmd-line args associated with a link"""
+        """Sets the cmd-line args associated with a link."""
         return self.link.SetArguments(argstring)
 
     def get_description(self) -> str:
-        """Retrieves the description string for a link"""
+        """Retrieves the description string for a link."""
         return self.link.GetDescription()
 
     def set_description(self, desc: str) -> None:
-        """Sets the description string for a link"""
+        """Sets the description string for a link."""
         return self.link.SetDescription(desc)
 
     def get_icon_location(self) -> tuple[str, int]:
-        """Retrieves the location (path and index) of the icon for a link"""
+        """Retrieves the location (path and index) of the icon for a link."""
         return self.link.GetIconLocation()
 
     def set_icon_location(self, path: StrPath, index: int) -> None:
-        """Sets the location (path and index) of the icon for a link"""
+        """Sets the location (path and index) of the icon for a link."""
         return self.link.SetIconLocation(os.fspath(path), index)
 
     def get_path(self, flags: int = shell.SLGP_UNCPRIORITY) -> tuple[str, Any]:
-        """Retrieves the location (path and win32_find_data) for a link"""
+        """Retrieves the location (path and win32_find_data) for a link."""
         return self.link.GetPath(flags)
 
     def set_path(self, path: StrPath) -> None:
@@ -509,21 +509,21 @@ class Link:
         return self.link.SetPath(os.fspath(path))
 
     def set_relative_path(self, path: StrPath) -> None:
-        """Sets the relative path for a link"""
+        """Sets the relative path for a link."""
         return self.link.SetRelativePath(os.fspath(path))
 
     def get_working_dir(self) -> str:
-        """Retrieves the working directory for a link"""
+        """Retrieves the working directory for a link."""
         return self.link.GetWorkingDirectory()
 
     def set_working_dir(self, path: StrPath) -> None:
-        """Sets the working directory for a link"""
+        """Sets the working directory for a link."""
         return self.link.SetWorkingDirectory(os.fspath(path))
 
     def get_show_command(self) -> int:
-        """Retrieves the show (SW_) command for a link"""
+        """Retrieves the show (SW_) command for a link."""
         return self.link.GetShowCmd()
 
     def set_show_command(self, constant: int) -> None:
-        """Sets the show (SW_) command for a link"""
+        """Sets the show (SW_) command for a link."""
         return self.link.SetShowCmd(constant)

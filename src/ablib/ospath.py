@@ -140,7 +140,7 @@ def copyfile(
     dst: StrPath,
     copy_func: Callable[[StrPath, StrPath], object] = shutil.copy2,
 ) -> None:
-    """Copy a file only if mtimes or sizes are different"""
+    """Copy a file only if mtimes or sizes are different."""
     try:
         st_src = Path(src).stat()
         st_dst = Path(dst).stat()
@@ -242,7 +242,7 @@ def open_in_file_manager(path: StrPath) -> None:
 
 
 def can_trash() -> bool:
-    """Return True if trash() moves the paths to the trash (posix: 'gio')"""
+    """Return True if trash() moves the paths to the trash (posix: 'gio')."""
     return IS_WIN32 or bool(shutil.which("gio"))
 
 
@@ -300,12 +300,12 @@ LINK_EXT = ".lnk"
 
 
 def is_link(path: StrPath) -> bool:
-    """Return True if the path is a windows link (*.lnk)"""
+    """Return True if the path is a windows link (*.lnk)."""
     return IS_WIN32 and os.fspath(path).lower().endswith(LINK_EXT)
 
 
 def strip_link_ext(name: StrPath) -> str:
-    """Return the name without the extension, if it is a windows link"""
+    """Return the name without the extension, if it is a windows link."""
     name = os.fspath(name)
     return name[: -len(LINK_EXT)] if is_link(name) else name
 
@@ -369,12 +369,12 @@ def restart_app(args: list[str] | None = None) -> NoReturn:
 
 
 def _xdg_config_home() -> Path:
-    """Return the xdg dir of the user configuration"""
+    """Return the xdg dir of the user configuration."""
     return Path(os.getenv("XDG_CONFIG_HOME") or Path.home() / ".config")
 
 
 def _get_xdg_user_dirs() -> dict[str, Path]:
-    """Return a dict of the xdg user dirs like {'DESKTOP': path, ...}"""
+    """Return a dict of the xdg user dirs like {'DESKTOP': path, ...}."""
     home = Path.home()
     dirs = {"DESKTOP": home / "Desktop"}
     try:
@@ -500,7 +500,7 @@ def get_drives() -> list[tuple[Path, str]]:
 
 
 def get_volume_name(path: StrPath) -> str:
-    """Return the volume name of the drive (windows) or the base name"""
+    """Return the volume name of the drive (windows) or the base name."""
     if IS_WIN32:
         # Lazy: winnt imports ospath and needs pywin32
         from ablib import winnt  # noqa: PLC0415
@@ -510,7 +510,7 @@ def get_volume_name(path: StrPath) -> str:
 
 
 def get_special_folders() -> list[tuple[str, Path]]:
-    """Return a list of (name, path) tuples of the existing special folders"""
+    """Return a list of (name, path) tuples of the existing special folders."""
     if IS_WIN32:
         # Lazy: winnt imports ospath and needs pywin32
         from ablib import winnt  # noqa: PLC0415
@@ -587,22 +587,22 @@ def b(path_or_int: float | StrPath) -> str:
 
 
 def kb(path_or_int: float | StrPath, precision: int = 0) -> str:
-    """Return size as kilo bytes string (KB), see _format_size"""
+    """Return size as kilo bytes string (KB), see _format_size."""
     return _format_size(path_or_int, "KB", precision)
 
 
 def mb(path_or_int: float | StrPath, precision: int = 0) -> str:
-    """Return size as mega bytes string (MB), see _format_size"""
+    """Return size as mega bytes string (MB), see _format_size."""
     return _format_size(path_or_int, "MB", precision)
 
 
 def gb(path_or_int: float | StrPath, precision: int = 0) -> str:
-    """Return size as giga bytes string (GB), see _format_size"""
+    """Return size as giga bytes string (GB), see _format_size."""
     return _format_size(path_or_int, "GB", precision)
 
 
 def tb(path_or_int: float | StrPath, precision: int = 0) -> str:
-    """Return size as tera bytes string (TB), see _format_size"""
+    """Return size as tera bytes string (TB), see _format_size."""
     return _format_size(path_or_int, "TB", precision)
 
 
@@ -644,7 +644,7 @@ def get_optimize_filterstr(filterstr: str) -> str:
 
 
 def _escape_brackets(pattern: str) -> str:
-    """Escape the brackets of a fnmatch pattern, so they match literally"""
+    """Escape the brackets of a fnmatch pattern, so they match literally."""
     return re.sub(r"[][]", lambda m: f"[{m[0]}]", pattern)
 
 
@@ -785,7 +785,7 @@ class Filter:
     def __compile_pattern(
         self, pattern: FilterPattern
     ) -> bool | re.Pattern[str]:
-        """Compile a pattern"""
+        """Compile a pattern."""
         if not pattern:
             return False
         elif isinstance(pattern, (re.Pattern, bool)):
@@ -811,7 +811,7 @@ class Filter:
     # ========== #
 
     def match(self, name: StrPath) -> bool:
-        """Check name to filter"""
+        """Check name to filter."""
         name = os.fspath(name)
         if isinstance(self.include, bool):
             include_match = self.include
@@ -897,11 +897,11 @@ class Info:
     # ========== #
 
     def __iter__(self) -> Iterator[Entry]:
-        """Iterate recursively through all the given roots. See self.walk"""
+        """Iterate recursively through all the given roots. See self.walk."""
         return iter(self.walk())
 
     def __is_match(self, entry: Entry) -> bool:
-        """Check if the given entry is matched to the corresponding filter"""
+        """Check if the given entry is matched to the corresponding filter."""
         name = entry.path if self.match_whole_path else entry.name
         if entry.is_dir():
             return self.dir_filter.match(name)
@@ -989,7 +989,7 @@ class Info:
                 yield from scantree(Entry(root, typ=1, st=st))
 
     def update(self) -> Self:
-        """Update all class buffers and return the class itself"""
+        """Update all class buffers and return the class itself."""
         self._emptydirs: dict[Path, Entry] = {}
         self._dirs: dict[Path, Entry] = {}
         self._files: dict[Path, Entry] = {}
@@ -1014,35 +1014,35 @@ class Info:
 
     @property
     def emptydirs(self) -> dict[Path, Entry]:
-        """Return the emptydir buffer => dict(path, Entry(), ..)"""
+        """Return the emptydir buffer => dict(path, Entry(), ..)."""
         if not self.buffers_loaded:
             self.update()
         return self._emptydirs
 
     @property
     def dirs(self) -> dict[Path, Entry]:
-        """Return the dirs buffer => dict(path, Entry(), ..)"""
+        """Return the dirs buffer => dict(path, Entry(), ..)."""
         if not self.buffers_loaded:
             self.update()
         return self._dirs
 
     @property
     def files(self) -> dict[Path, Entry]:
-        """Return the files buffer => dict(path, Entry(), ..)"""
+        """Return the files buffer => dict(path, Entry(), ..)."""
         if not self.buffers_loaded:
             self.update()
         return self._files
 
     @property
     def errors(self) -> dict[Path, OSError]:
-        """Return the errors buffer => dict(path, error, ..)"""
+        """Return the errors buffer => dict(path, error, ..)."""
         if not self.buffers_loaded:
             self.update()
         return self._errors
 
     @property
     def size(self) -> int:
-        """Return the whole size"""
+        """Return the whole size."""
         if not self.buffers_loaded:
             self.update()
         return self._size
@@ -1083,7 +1083,7 @@ class FileCache:
 
     @staticmethod
     def __build_cached_path(cachedir: Path, path: Path) -> Path:
-        """Build and return the cached path relating to the given ``path``"""
+        """Build and return the cached path relating to the given ``path``."""
         name = ablib.etc.insert_hash(path.name, index=".", inp=str(path))
         return cachedir / name
 

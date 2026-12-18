@@ -73,7 +73,7 @@ def set_text(text: str, flush: bool = True) -> bool:
 
 
 def get_text() -> str:
-    """Returns the text of the clipboard or an empty string"""
+    """Returns the text of the clipboard or an empty string."""
     data = wx.TextDataObject()
     if get_data(data):
         return data.GetText()
@@ -101,7 +101,7 @@ def flush_data() -> bool:
 
 
 def get_paths() -> list[Path]:
-    """Return the list of paths in the clipboard"""
+    """Return the list of paths in the clipboard."""
     if ospath.IS_WIN32:
         return winnt.get_paths_from_clipbrd()
     data = wx.FileDataObject()
@@ -129,12 +129,12 @@ def set_paths(paths: Iterable[StrPath], cut: bool = False) -> None:
 
 
 def is_cut(paths: Iterable[StrPath]) -> bool:
-    """Return True if the given clipboard paths were cut"""
+    """Return True if the given clipboard paths were cut."""
     if ospath.IS_WIN32:
         return winnt.get_dropeffect_from_clipbrd() == 2
     return bool(_cut_paths) and [Path(p) for p in paths] == _cut_paths
 
 
 def reset_cut() -> None:
-    """Reset the cut state after moving (posix only)"""
+    """Reset the cut state after moving (posix only)."""
     _cut_paths[:] = []

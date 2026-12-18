@@ -47,33 +47,33 @@ EVT_FIND_CLOSE = wx.PyEventBinder(myEVT_FIND_CLOSE, 1)
 
 
 class FindEvent(wx.PyCommandEvent):
-    """Event for the find and replace buttons in FindReplacePanel"""
+    """Event for the find and replace buttons in FindReplacePanel."""
 
     def __init__(self, evtType: int, finddata: "FindData") -> None:
         super().__init__(evtType)
         self.set_find_data(finddata)
 
     def set_find_data(self, finddata: "FindData") -> None:
-        """Sets a copy of the given finddata"""
+        """Sets a copy of the given finddata."""
         self.finddata = copy.copy(finddata)
 
     def get_find_data(self) -> "FindData":
-        """Returns the current finddata"""
+        """Returns the current finddata."""
         return self.finddata
 
 
 class PseudoFindEvent:
-    """Imitate the FindEvent to transmit finddata as a pseudo FindEvent"""
+    """Imitate the FindEvent to transmit finddata as a pseudo FindEvent."""
 
     def __init__(self, finddata: "FindData") -> None:
         self.set_find_data(finddata)
 
     def set_find_data(self, finddata: "FindData") -> None:
-        """Sets a copy of the given finddata"""
+        """Sets a copy of the given finddata."""
         self.finddata = copy.copy(finddata)
 
     def get_find_data(self) -> "FindData":
-        """Returns the current finddata"""
+        """Returns the current finddata."""
         return self.finddata
 
 
@@ -91,7 +91,7 @@ class FindService:
     def get_re_object(
         self, finddata: "FindData", encoding: str | None = None
     ) -> re.Pattern[Any] | None:
-        """Return the regex to the given finddata and encoding"""
+        """Return the regex to the given finddata and encoding."""
         find_string = finddata.get_find_string()
 
         # Create new regular expression
@@ -127,7 +127,7 @@ class FindService:
             return None
 
     def show_no_ref_message(self, finddata: "FindData") -> None:
-        """Show a no reference found message to the given finddata"""
+        """Show a no reference found message to the given finddata."""
         msg = _("Search string not found!")
         if not finddata.match_wrap:
             if finddata.match_down:
@@ -313,7 +313,7 @@ class FindData:
     def show_reg_ex_err(
         self, err: Exception, show_repl_str: bool = False
     ) -> None:
-        """Show the given regex error in a message dialog"""
+        """Show the given regex error in a message dialog."""
         msg = str(err).capitalize()
         msg += "\n \n"
         msg += "{}: '{}'".format(_("Pattern"), self.get_find_string())
@@ -326,28 +326,28 @@ class FindData:
         dlg.ShowModal()
 
     def get_data(self) -> dict[str, Any]:
-        """Returns the whole finddata as dictionary"""
+        """Returns the whole finddata as dictionary."""
         return self.__dict__
 
     def get_find_string(self, default: str = "") -> str:
-        """Returns the first string from the find history or default"""
+        """Returns the first string from the find history or default."""
         return (self.find_strings[0] if self.find_strings else "") or default
 
     def get_find_strings(self) -> list[str]:
-        """Returns the complete find string history"""
+        """Returns the complete find string history."""
         return self.find_strings
 
     def get_replace_string(self, default: str = "") -> str:
-        """Returns the first string from the replace history or default"""
+        """Returns the first string from the replace history or default."""
         return (self.repl_strings[0] if self.repl_strings else "") or default
 
     def get_replace_strings(self) -> list[str]:
-        """Returns the complete replace string history"""
+        """Returns the complete replace string history."""
         return self.repl_strings
 
     #
     def set_data(self, data: Mapping[str, object]) -> None:
-        """Set/update the data with the given dictionary"""
+        """Set/update the data with the given dictionary."""
         self.__dict__.update(data)
 
     def set_find_string(self, value: str, maxnum: int = 30) -> None:
@@ -358,7 +358,7 @@ class FindData:
             del self.find_strings[maxnum:]
 
     def set_find_strings(self, values: list[str], maxnum: int = 30) -> None:
-        """Set the find string history and reduce it to value maxnum"""
+        """Set the find string history and reduce it to value maxnum."""
         self.find_strings = values[:maxnum]
 
     def set_replace_string(self, value: str, maxnum: int = 30) -> None:
@@ -368,7 +368,7 @@ class FindData:
         del self.repl_strings[maxnum:]
 
     def set_replace_strings(self, values: list[str], maxnum: int = 30) -> None:
-        """Set the replace string history and reduce it to value maxnum"""
+        """Set the replace string history and reduce it to value maxnum."""
         self.repl_strings = values[:maxnum]
 
 
@@ -558,8 +558,10 @@ class FindReplacePanel(wx.Panel):
             getattr(self, "repl_btn_multiline", None),
         ):
             if btn:
-                best = btn.GetBestSize()
-                btn.SetMinSize(wx.Size(max(best.width, best.height), -1))
+                btn_size = btn.GetBestSize()
+                btn.SetMinSize(
+                    wx.Size(max(btn_size.width, btn_size.height), -1)
+                )
 
         # Find-in-selection checkbox
         if self.insel:
@@ -866,8 +868,8 @@ class TextEditDialog(wx.Dialog):
         )
         # Exact fit is too narrow for the padding of some GTK themes
         for btn in (self.btn_wrap, self.btn_allchars):
-            best = btn.GetBestSize()
-            btn.SetMinSize(wx.Size(max(best.width, best.height), -1))
+            btn_size = btn.GetBestSize()
+            btn.SetMinSize(wx.Size(max(btn_size.width, btn_size.height), -1))
 
         # Ok and cancel buttons
         self.btn_ok = wx.Button(self, wx.ID_OK, _("Ok"), style=wx.BU_EXACTFIT)

@@ -61,7 +61,7 @@ def join_vcard_files(
 
 class Vcard:
     def __init__(self) -> None:
-        """Init vcard object"""
+        """Init vcard object."""
         # List like => [familyname, firstname, additionalname, prefix, suffix]
         self.name = ["", "", "", "", ""]
 
@@ -76,7 +76,7 @@ class Vcard:
         self.note = ""
 
     def __repr__(self) -> str:
-        """Returns a representation of vcard object"""
+        """Returns a representation of vcard object."""
         fmt = (
             "name: '{name}'\n"
             "familyname: '{familyname}'\n"
@@ -91,7 +91,7 @@ class Vcard:
     def __join_values(
         self, dic: Mapping[TypeKey, list[str]], sep: str = ", "
     ) -> str:
-        """Returns a string of joined subvalues of all dictionary values"""
+        """Returns a string of joined subvalues of all dictionary values."""
         s_list = []
         for values in dic.values():
             s_list.extend(values)
@@ -201,7 +201,7 @@ class Vcard:
         return self.name
 
     def get_name_str(self) -> str:
-        """Returns the fullname, build from property 'name'"""
+        """Returns the fullname, build from property 'name'."""
         name = " ".join(self.name[:2]).strip()
         for add in self.name[2:]:
             if add:
@@ -209,12 +209,12 @@ class Vcard:
         return name
 
     def get_stdname_str(self) -> str:
-        """Returns the standard name. That is family name and first name"""
+        """Returns the standard name. That is family name and first name."""
         name = " ".join(self.name[:2]).strip()
         return name
 
     def get_familyname(self) -> dict[TypeKey, list[str]]:
-        """Returns a dict of family names"""
+        """Returns a dict of family names."""
         return self.familyname
 
     def get_familyname_section(self, key: Iterable[str]) -> list[str]:
@@ -225,11 +225,11 @@ class Vcard:
         return self.familyname.get(tuple(sorted(key)), [])
 
     def get_familyname_str(self, sep: str = ", ") -> str:
-        """Returns a string of all familynames"""
+        """Returns a string of all familynames."""
         return self.__join_values(self.familyname, sep)
 
     def get_nickname(self) -> dict[TypeKey, list[str]]:
-        """Returns a dict of nicknames"""
+        """Returns a dict of nicknames."""
         return self.nickname
 
     def get_nickname_section(self, key: Iterable[str]) -> list[str]:
@@ -240,11 +240,11 @@ class Vcard:
         return self.nickname.get(tuple(sorted(key)), [])
 
     def get_nickname_str(self, sep: str = ", ") -> str:
-        """Returns a string of all nicknames"""
+        """Returns a string of all nicknames."""
         return self.__join_values(self.nickname, sep)
 
     def get_address(self) -> dict[TypeKey, list[list[str] | str]]:
-        """Returns a dict of addresses"""
+        """Returns a dict of addresses."""
         return self.address
 
     def get_address_section(self, key: Iterable[str]) -> list[list[str] | str]:
@@ -258,12 +258,12 @@ class Vcard:
         return self.address.get(tuple(sorted(key)), [])
 
     def get_address_str(self, sep: str = ", ") -> str:
-        """Returns a string of all addresses"""
+        """Returns a string of all addresses."""
         # Bug: addresses read from files are lists, which join can't join
         return self.__join_values(self.address, sep)  # ty: ignore[invalid-argument-type]
 
     def get_phone(self) -> dict[TypeKey, list[str]]:
-        """Returns a dict of phone numbers"""
+        """Returns a dict of phone numbers."""
         return self.phone
 
     def get_phone_section(self, key: Iterable[str]) -> list[str]:
@@ -274,11 +274,11 @@ class Vcard:
         return self.phone.get(tuple(sorted(key)), [])
 
     def get_phone_str(self, sep: str = ", ") -> str:
-        """Returns a string of all phone numbers"""
+        """Returns a string of all phone numbers."""
         return self.__join_values(self.phone, sep)
 
     def get_email(self) -> dict[TypeKey, list[str]]:
-        """Returns a dict of email addresses"""
+        """Returns a dict of email addresses."""
         return self.email
 
     def get_email_section(self, key: Iterable[str]) -> list[str]:
@@ -289,11 +289,11 @@ class Vcard:
         return self.email.get(tuple(sorted(key)), [])
 
     def get_email_str(self, sep: str = ", ") -> str:
-        """Returns a string of all email addresses"""
+        """Returns a string of all email addresses."""
         return self.__join_values(self.email, sep)
 
     def get_note(self) -> str:
-        """Returns the note string"""
+        """Returns the note string."""
         return self.note
 
 
@@ -330,7 +330,7 @@ class LimitedVcardReader:
     def __read(self, fobj: TextIO) -> list[Vcard]:
         """Read a vCard file object; return a list of the found vCard objects.
 
-        For detailed information see => https://tools.ietf.org/html/rfc6350
+        For detailed information see https://tools.ietf.org/html/rfc6350.
         """
         vcards = []
         for line in fobj:
@@ -442,7 +442,7 @@ class LimitedVcardReader:
         return vcards
 
     def __read_files(self) -> None:
-        """Read and import vCard files"""
+        """Read and import vCard files."""
         self.vcards = []
         for fname in self.files:
             encoding = self.__estimate_enc(fname)
@@ -473,14 +473,14 @@ class LimitedVcardReader:
         return pvalue
 
     def __is_quoted_printable(self, pparam: list[str]) -> bool:
-        """Returns True if QUOTED-PRINTABLE is active"""
+        """Returns True if QUOTED-PRINTABLE is active."""
         for spec in ("ENCODING=QUOTED-PRINTABLE", "QUOTED-PRINTABLE"):
             if spec in pparam:
                 return True
         return False
 
     def __is_base64(self, pparam: list[str]) -> bool:
-        """Returns True if BASE64 is active"""
+        """Returns True if BASE64 is active."""
         return any(spec in pparam for spec in ("ENCODING=BASE64", "BASE64"))
 
     def __get_charset(

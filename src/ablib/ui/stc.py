@@ -1,7 +1,7 @@
 """Editor, inherited and partially extend from wx.stc."""
 
 import re
-from typing import Any, TypedDict, Unpack
+from typing import Any
 
 import wx
 from wx import stc as stc
@@ -17,16 +17,6 @@ NONE_WORD_CHARS = re.escape(
 )
 
 # ============================================================================ #
-# Types
-
-
-class NameOption(TypedDict, total=False):
-    """The window name; omitted, wx uses its default."""
-
-    name: str
-
-
-# ============================================================================ #
 
 
 class Stc(stc.StyledTextCtrl):
@@ -37,9 +27,9 @@ class Stc(stc.StyledTextCtrl):
         pos: wx.Point | tuple[int, int] = wx.DefaultPosition,
         size: wx.Size | tuple[int, int] = wx.DefaultSize,
         style: int = 0,
-        **kwargs: Unpack[NameOption],
+        name: str = stc.STCNameStr.decode(),
     ) -> None:
-        super().__init__(parent, id, pos, size, style, **kwargs)
+        super().__init__(parent, id, pos, size, style, name)
 
         # Special state variables
         self.act_margin_text_length = 0
@@ -249,7 +239,7 @@ class Stc(stc.StyledTextCtrl):
         evt.Skip()
 
     def extend_popup(self, popupmenu: wx.Menu) -> None:
-        """Override this function to extend standard popup menu"""
+        """Override this function to extend standard popup menu."""
         pass
 
     # ========== #
@@ -546,7 +536,7 @@ class Stc(stc.StyledTextCtrl):
     # ========== #
 
     def mark_next(self, wrap: bool = True) -> bool:
-        """Mark next volatile word"""
+        """Mark next volatile word."""
         if not self.get_selection_length():
             self.select_word()
 
@@ -570,7 +560,7 @@ class Stc(stc.StyledTextCtrl):
         return True
 
     def mark_prev(self, wrap: bool = True) -> bool:
-        """Mark previous volatile word"""
+        """Mark previous volatile word."""
         if not self.get_selection_length():
             self.select_word()
 
@@ -596,7 +586,7 @@ class Stc(stc.StyledTextCtrl):
     # ========== #
 
     def comment_block(self) -> None:
-        """Comment/uncomment a selected block"""
+        """Comment/uncomment a selected block."""
         if not self.comment_marker:
             return
         self.BeginUndoAction()
@@ -622,7 +612,7 @@ class Stc(stc.StyledTextCtrl):
         self.EndUndoAction()
 
     def move_lines_up(self) -> None:
-        """Move lines up"""
+        """Move lines up."""
         # Extend selection to whole lines
         lines = self.get_select_lines(True)
 
@@ -650,7 +640,7 @@ class Stc(stc.StyledTextCtrl):
         self.EndUndoAction()
 
     def move_lines_down(self) -> None:
-        """Move lines down"""
+        """Move lines down."""
         # Extend selection to whole lines
         lines = self.get_select_lines(True)
 
@@ -681,7 +671,7 @@ class Stc(stc.StyledTextCtrl):
         self.EndUndoAction()
 
     def fold_all(self) -> None:
-        """Expand/close all folds"""
+        """Expand/close all folds."""
         line_count = self.GetLineCount()
         expanding = True
 
@@ -720,7 +710,7 @@ class Stc(stc.StyledTextCtrl):
         vis_levels: int = 0,
         level: int = -1,
     ) -> int:
-        """Expand/close one fold"""
+        """Expand/close one fold."""
         last_child = self.GetLastChild(line, level)
         line = line + 1
 
@@ -762,7 +752,7 @@ class Stc(stc.StyledTextCtrl):
         return line
 
     def mark_matched_braces(self) -> None:
-        """Mark matched braces"""
+        """Mark matched braces."""
         # Check for matching braces
         brace_at_caret = -1
         brace_opposite = -1
@@ -791,7 +781,7 @@ class Stc(stc.StyledTextCtrl):
             self.BraceHighlight(brace_at_caret, brace_opposite)
 
     def modify_digits(self) -> None:
-        """Shows an dialog to modify digits in [selected] text"""
+        """Shows an dialog to modify digits in [selected] text."""
         # Open dialog
         dlg = CalcDlg(self, _("Modify digits..."))
         if dlg.ShowModal() != wx.ID_OK:
@@ -806,7 +796,7 @@ class Stc(stc.StyledTextCtrl):
         counter: list[int | None] = [None]
 
         def do_op(bytstr: bytes) -> bytes:
-            """Execute the operation and return the result in original format"""
+            """Execute the operation; return the result in its old format."""
             try:
                 # Find the digit position
                 if op.startswith(b"="):

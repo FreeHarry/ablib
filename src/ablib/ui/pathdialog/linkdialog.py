@@ -23,7 +23,7 @@ def is_absolute(origin: StrPath) -> bool:
 
 
 def describe(origin: str) -> str:
-    """Return a short description of the link origin (kind and state)"""
+    """Return a short description of the link origin (kind and state)."""
     origin = origin.strip()
     if not origin:
         return ""
@@ -164,13 +164,13 @@ class LinkDialog(wx.Dialog):
     # ========== #
 
     def set_origin(self, origin: str) -> None:
-        """Set the origin; an empty name is set to the default name"""
+        """Set the origin; an empty name is set to the default name."""
         self.origin_ctrl.SetValue(origin)
         if not self.name_ctrl.GetValue().strip():
             self.name_ctrl.SetValue(self.default_name(origin))
 
     def get_link(self) -> list[str]:
-        """Return the link as [name, origin]"""
+        """Return the link as [name, origin]."""
         return [
             self.name_ctrl.GetValue().strip(),
             self.origin_ctrl.GetValue().strip(),
@@ -178,6 +178,6 @@ class LinkDialog(wx.Dialog):
 
     @staticmethod
     def default_name(origin: StrPath) -> str:
-        """Return the default name of the origin (its base name)"""
+        """Return the default name of the origin (its base name)."""
         path = Path(os.path.normpath(ospath.expand(origin)))
         return path.name or str(path)

@@ -13,7 +13,7 @@ logger = logging.getLogger(__name__)
 
 
 class TaskInterruption(Exception):
-    """Use it to interrupts the current schedule task"""
+    """Use it to interrupts the current schedule task."""
 
     pass
 
@@ -62,7 +62,7 @@ class LrtScheduler(threading.Thread):
             self.stop.set()
 
     def run(self) -> None:
-        """Presents the scheduler loop"""
+        """Presents the scheduler loop."""
         while not self.skip_preceding or not self.stop.wait(self.interval):
             try:
                 # Process the queueing tasks
@@ -128,7 +128,7 @@ class LrtScheduler(threading.Thread):
         self.taskqueue.put(task)
 
     def empty(self) -> bool:
-        """Returns True if the task queue is currently empty"""
+        """Returns True if the task queue is currently empty."""
         return self.taskqueue.empty()
 
     def interrupt(self, always: bool = False, wx_yield: bool = False) -> None:

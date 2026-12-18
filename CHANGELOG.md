@@ -77,6 +77,8 @@ this file.
 - `ui.pathdialog` link origins expand environment variables.
 
 ### Fixed
+- `ui.pwddialog.PwdField`: started at the toggle button's size; it starts at
+  the given `size` or its best size.
 - Untranslated texts in the `ui.stc` context menu and digits dialog and in
   `ospath.trash` errors.
 - `ui.stc.Stc`: smart highlighting showed only after scrolling on Linux; the

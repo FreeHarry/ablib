@@ -12,7 +12,7 @@ logger = logging.getLogger(__name__)
 
 
 def get_default_font(size: int = 0, face_name: str = "Consolas") -> wx.Font:
-    """Returns the default font to text control"""
+    """Returns the default font to text control."""
     if size:
         return wx.Font(wx.FontInfo(size).FaceName(face_name))
     return wx.Font(wx.FontInfo().FaceName(face_name))
@@ -53,40 +53,40 @@ class Console(wx.TextCtrl):
         self.Bind(wx.EVT_MOUSE_EVENTS, self.mouse_op)
 
     def mouse_op(self, evt: wx.MouseEvent) -> None:
-        """Receive all mouse inputs"""
+        """Receive all mouse inputs."""
         if self.__accept_mouse_input:
             evt.Skip()
 
     def accept_mouse_input(self, state: bool = True) -> None:
-        """Set acceptance of mouse input to the control"""
+        """Set acceptance of mouse input to the control."""
         self.__accept_mouse_input = state
 
     def get_correct_width(self, charsnum: int = 79) -> int:
-        """Returns the correct with of window from max char width"""
+        """Returns the correct with of window from max char width."""
         x, _y = self.GetTextExtent(charsnum * "=")
         return x
 
     def get_cur_line(self) -> tuple[str, int]:
-        """Returns the current line"""
+        """Returns the current line."""
         caretpos = self.GetInsertionPoint()
         _isok, col, row = self.PositionToXY(caretpos)
         linetext = self.GetLineText(row)
         return linetext, col
 
     def get_cur_line_end_pos(self) -> int:
-        """Returns the zero based index of the last position of current line"""
+        """Returns the zero based index of the last position of current line."""
         cur = self.GetInsertionPoint()
         _isok, col, row = self.PositionToXY(cur)
         return cur - col + self.GetLineLength(row)
 
     def get_cur_line_start_pos(self) -> int:
-        """Returns the zero based index of the first position of current line"""
+        """Return the zero-based index of the current line's first position."""
         cur = self.GetInsertionPoint()
         _isok, col, _row = self.PositionToXY(cur)
         return cur - col
 
     def show_last_line(self) -> None:
-        """Shows the last line in control"""
+        """Shows the last line in control."""
         self.ShowPosition(self.GetLastPosition())
         self.ScrollLines(1)
         self.SetInsertionPointEnd()
@@ -105,7 +105,7 @@ class RedirectTextOut:
         self.thread_save = thread_save
 
     def __write(self, s: str, evt: threading.Event | None = None) -> None:
-        """Execute writing the string to the text control"""
+        """Execute writing the string to the text control."""
         if s:
             text = s.rstrip("\r")
             self.textctrl.SetInsertionPointEnd()
@@ -127,7 +127,7 @@ class RedirectTextOut:
             evt.set()
 
     def write(self, s: str) -> None:
-        """Write the string to the ext control"""
+        """Write the string to the ext control."""
         if self.thread_save:
             # Call the function in the wx gui thread; using an event helps to
             # wait until the function is finish.
@@ -138,10 +138,10 @@ class RedirectTextOut:
             self.__write(s)
 
     def writelines(self, lines: Iterable[str]) -> None:
-        """Write a list of strings to the text control"""
+        """Write a list of strings to the text control."""
         for s in lines:
             self.write(s)
 
     def flush(self) -> None:
-        """Flush the line buffer of this text out"""
+        """Flush the line buffer of this text out."""
         self.linebuffer = "\r"

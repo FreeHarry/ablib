@@ -91,12 +91,12 @@ class BusyWindow(wx.Dialog):
             self.__yield()
 
     def __loose_focus(self, evt: wx.FocusEvent) -> None:
-        """Set window to closing state"""
+        """Set window to closing state."""
         self.__close = True
         evt.Skip()
 
     def __yield(self) -> None:
-        """Do safely control pending messages in the windowing system"""
+        """Do safely control pending messages in the windowing system."""
         try:
             # wx accepts None as window; the stubs don't
             app = cast("wx.App", wx.GetApp())

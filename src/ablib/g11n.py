@@ -113,13 +113,13 @@ def get_languages_from_file(
 def set_languages_to_file(
     path: StrPath, languages: Iterable[str], sep: str = ";"
 ) -> None:
-    """Write a list of languages to a specific language file"""
+    """Write a list of languages to a specific language file."""
     with contextlib.suppress(OSError):
         Path(path).write_text(sep.join(languages), encoding="utf-8")
 
 
 def get_wx_language_info(lang: int | str) -> wx.LanguageInfo:
-    """Return a `wx.Locale.GetLanguageInfo` object"""
+    """Return a `wx.Locale.GetLanguageInfo` object."""
     if isinstance(lang, int):
         return wx.Locale.GetLanguageInfo(lang)
     else:
@@ -172,15 +172,15 @@ class Translation:
         return wx_locale
 
     def read_language(self) -> str:
-        """Read language from specific config file and return it"""
+        """Read language from specific config file and return it."""
         return get_languages_from_file(self.langfile, [self._default])[0]
 
     def write_language(self, language: str) -> None:
-        """Write language to specific config file"""
+        """Write language to specific config file."""
         set_languages_to_file(self.langfile, [language])
 
     def set_language(self, language: str, write_to_file: bool = False) -> None:
-        """Set the given language and write it optionally to the config file"""
+        """Set the given language and write it optionally to the config file."""
         self._language = language
         if write_to_file:
             self.write_language(language)
@@ -189,14 +189,14 @@ class Translation:
 
     @property
     def language(self) -> str:
-        """Return the user interface language"""
+        """Return the user interface language."""
         if self._language is None:
             raise ValueError("Not yet initialized language found.")
         return self._language
 
     @property
     def language_name(self) -> str:
-        """Returns the english name of the language"""
+        """Returns the english name of the language."""
         langinfo = get_wx_language_info(self.language)
         if langinfo is None:
             return self.language
@@ -204,5 +204,5 @@ class Translation:
 
     @property
     def wx_language_info(self) -> wx.LanguageInfo:
-        """Return language as a `wx.Locale.GetLanguageInfo` object"""
+        """Return language as a `wx.Locale.GetLanguageInfo` object."""
         return get_wx_language_info(self.language)

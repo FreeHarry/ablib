@@ -20,6 +20,14 @@ def test_toggle_visibility(frame: wx.Frame) -> None:
     assert field.get_password() == "x"
 
 
+def test_field_initial_size(frame: wx.Frame) -> None:
+    field = pwddialog.PwdField(frame)
+    assert field.GetSize() == field.GetBestSize()
+    assert field.GetSize().width > field.show_pwd_btn.GetSize().width
+    wide = pwddialog.PwdField(frame, size=wx.Size(400, -1))
+    assert wide.GetSize() == wx.Size(400, wide.GetBestSize().height)
+
+
 def test_dialog(frame: wx.Frame) -> None:
     dlg = pwddialog.PwdDialog(frame, "Password", "secret", "Enter it")
     assert dlg.msgbox.GetLabel() == "Enter it"

@@ -83,8 +83,8 @@ class CheckDialog(wx.Dialog):
         self.btn_sub.SetToolTip(_("Unselect hits"))
         # Exact fit is too narrow for the padding of some GTK themes
         for btn in (self.btn_add, self.btn_sub):
-            best = btn.GetBestSize()
-            btn.SetMinSize(wx.Size(max(best.width, best.height), -1))
+            btn_size = btn.GetBestSize()
+            btn.SetMinSize(wx.Size(max(btn_size.width, btn_size.height), -1))
 
         # Ok and cancel buttons
         self.btn_ok = wx.Button(self, wx.ID_OK, _("Ok"))
@@ -172,7 +172,7 @@ class CheckDialog(wx.Dialog):
     # ========== #
 
     def select_to_pattern(self, pattern: str, state: bool = True) -> None:
-        """(Un)select all matching items in list to given pattern"""
+        """(Un)select all matching items in list to given pattern."""
         if pattern:
             for index, s in enumerate(self.choices):
                 if fnmatch.fnmatch(str(s), pattern):
@@ -180,16 +180,16 @@ class CheckDialog(wx.Dialog):
             self.check_list_box()
 
     def set_selection(self, items: Container[int]) -> None:
-        """Set a list of check ids"""
+        """Set a list of check ids."""
         self.lcb1.SetCheckedItems(items)
         self.check_list_box()
 
     def get_selection(self) -> list[int]:
-        """Returns a list of check ids"""
+        """Returns a list of check ids."""
         return self.lcb1.GetCheckedItems()
 
     def get_selection_objects(self) -> list[object]:
-        """Returns a list of checked objects"""
+        """Returns a list of checked objects."""
         sels = self.lcb1.GetCheckedItems()
         selstrings = []
         for sel in sels:
@@ -197,11 +197,11 @@ class CheckDialog(wx.Dialog):
         return selstrings
 
     def commit(self, evt: wx.CommandEvent) -> None:
-        """The function to the Ok button"""
+        """The function to the Ok button."""
         self.close_window(evt, wx.ID_OK)
 
     def close_window(self, evt: wx.Event, return_id: int | None = None) -> None:
-        """The function to the close button"""
+        """The function to the close button."""
         if self.parent and self.IsModal():
             if return_id is None:
                 self.EndModal(evt.GetId())

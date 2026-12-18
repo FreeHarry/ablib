@@ -34,7 +34,7 @@ DEFAULT_ICON_SYSTEMFOLDER = f"{SHELL_PATH};{205}"
 
 
 def correct_invalid_icon(index: str, size: SizeSpec = (-1, -1)) -> wx.Icon:
-    """Returns a correct version of an invalid icon"""
+    """Returns a correct version of an invalid icon."""
     w, h = size
     for scale in (1.25, 1.5, 1.75, 2):
         # Try to get the valid icon to windows font scaling (dpi scale)
@@ -50,7 +50,7 @@ def get_shell_icon(index: int | str, size: SizeSpec = (-1, -1)) -> wx.Icon:
     """Return a shell icon.
 
     :param index: Icon index or complete path.
-    :param size: Wanted icon size as tuple; default is (-1, -1).
+    :param size: Wanted icon size; default is (-1, -1).
     """
     key = (index, *size_tuple(size))
     if key not in _icon_buf:
@@ -63,19 +63,19 @@ def get_shell_icon(index: int | str, size: SizeSpec = (-1, -1)) -> wx.Icon:
 
 
 def get_shell_bmp(index: int | str, size: SizeSpec = (-1, -1)) -> wx.Bitmap:
-    """Returns a shell icon as bitmap. See function get_shell_icon()"""
+    """Returns a shell icon as bitmap. See function get_shell_icon()."""
     bitmap = wx.Bitmap(*size)
     bitmap.CopyFromIcon(get_shell_icon(index, size))
     return bitmap
 
 
 def get_folder_icon(size: SizeSpec = (-1, -1)) -> wx.Icon:
-    """Returns folder icon in specific size"""
+    """Returns folder icon in specific size."""
     return get_shell_icon(DEFAULT_ICON_FOLDER, size)
 
 
 def get_folder_bmp(size: SizeSpec = (-1, -1)) -> wx.Bitmap:
-    """Returns folder icon as bitmap in specific size"""
+    """Returns folder icon as bitmap in specific size."""
     return get_shell_bmp(DEFAULT_ICON_FOLDER, size)
 
 
@@ -116,7 +116,7 @@ class FileTyp:
         self.set_size()  # set default size
 
     def __get_mime_typ(self) -> str | None:
-        """Return the mimetype for the file extension (privat method)"""
+        """Return the mimetype for the file extension (privat method)."""
         try:
             return winreg.QueryValue(winreg.HKEY_CLASSES_ROOT, self.ext)
         except Exception:
@@ -192,11 +192,11 @@ class FileTyp:
     # ========== #
 
     def set_size(self, size: SizeSpec = (-1, -1)) -> None:
-        """Set icon size"""
+        """Set icon size."""
         self.size = size
 
     def get_description(self) -> str:
-        """Return the description for the file extension"""
+        """Return the description for the file extension."""
         try:
             desc = winreg.QueryValue(winreg.HKEY_CLASSES_ROOT, self.mimetyp)
             if not desc:
@@ -206,7 +206,7 @@ class FileTyp:
             return (self.isdir and _("Directory")) or _("File")
 
     def get_open_command(self) -> str | None:
-        """Return the Open command for the file extension"""
+        """Return the Open command for the file extension."""
         try:
             key = winreg.OpenKey(
                 winreg.HKEY_CLASSES_ROOT,
@@ -218,7 +218,7 @@ class FileTyp:
             return
 
     def get_print_command(self) -> str | None:
-        """Return the Print command for the file extension"""
+        """Return the Print command for the file extension."""
         try:
             key = winreg.OpenKey(
                 winreg.HKEY_CLASSES_ROOT,
@@ -230,7 +230,7 @@ class FileTyp:
             return
 
     def get_icon_command(self) -> str | None:
-        """Return the icon command for the file extension"""
+        """Return the icon command for the file extension."""
         # Search to windows link file
         if self.ext == ospath.LINK_EXT:
             mslink = winnt.Link(self.name)
@@ -306,7 +306,7 @@ class FileTyp:
     ) -> wx.Bitmap:
         """Return the bitmap connected with the file extension.
 
-        :param size: Wanted icon size as tuple; default is (-1, -1). Without
+        :param size: Wanted icon size; default is (-1, -1). Without
             an icon, DEFAULT_ICON_FILE is returned.
         :param from_iconfile: Load the icon from the icon file too.
         """
@@ -320,7 +320,7 @@ class FileTyp:
     ) -> wx.Icon:
         """Return the icon connected with the file extension.
 
-        :param size: Wanted icon size as tuple; default is (-1, -1). Without
+        :param size: Wanted icon size; default is (-1, -1). Without
             an icon, DEFAULT_ICON_FILE is returned.
         :param from_iconfile: Load the icon from the icon file too.
         """
