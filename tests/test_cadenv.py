@@ -256,6 +256,8 @@ def test_popen_cad_without_cct_template(tebis):
         env.popen_cad("part.tbs", "missing.cct")
     with pytest.raises(OSError, match="CCT template"):
         env.popen_cad("part.tbs", "")
+    with pytest.raises(OSError, match="CCT template"):
+        env.popen_cad("part.tbs", None)
 
 
 def test_popen_cad_without_user_configuration(tebis, tmp_path, popen):

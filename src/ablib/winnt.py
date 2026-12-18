@@ -149,13 +149,15 @@ def get_special_folders() -> list[tuple[str, Path]]:
 def get_link_target(path: StrPath) -> Path | None:
     """Return the target of a windows link (*.lnk) or the path itself.
 
-    None if the link can't be read.
+    None if the link can't be read or has no file system target.
     """
     if ospath.is_link(path):
         try:
-            return Path(Link(path).get_path()[0])
+            target = Link(path).get_path()[0]
         except Exception:
             return None
+        # Path("") would be the working directory
+        return Path(target) if target else None
     return Path(path)
 
 

@@ -1,5 +1,6 @@
 """Tests for ``ablib.ui.copydialog``."""
 
+import errno
 from pathlib import Path
 from typing import Any
 
@@ -91,6 +92,19 @@ def test_move_tree(frame, tree, answers):
     dlg.move([str(src / "folder"), str(src / "file.txt")], str(dst))
     assert names(src) == []
     assert (dst / "folder" / "sub" / "deep.txt").is_file()
+
+
+def test_move_to_other_file_system(frame, tree, answers, monkeypatch):
+    def rename(self, target):
+        raise OSError(errno.EXDEV, "Invalid cross-device link")
+
+    monkeypatch.setattr(Path, "rename", rename)
+    dlg = copydialog.CopyDialog(frame, "Move")
+    src, dst = tree / "src", tree / "dst"
+    dlg.move([str(src / "file.txt")], str(dst))
+    assert not (src / "file.txt").exists()
+    assert (dst / "file.txt").read_text(encoding="utf-8") == "file"
+    assert answers["asked"] == []
 
 
 @pytest.mark.parametrize(

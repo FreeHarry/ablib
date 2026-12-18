@@ -330,11 +330,13 @@ class CopyDialog(wx.Dialog):
             # Reset dst file attribute
             self.__del_old_file(dst)
 
-            # Move files, if src and dst has same drive
-            if move and src.anchor.lower() == dst.anchor.lower():
-                src.rename(dst)
-                self.__set_progress(dst.stat().st_size)
-                return True
+            # Rename if possible; across file systems or drives it fails, so
+            # the file is copied and deleted then
+            if move:
+                with contextlib.suppress(OSError):
+                    src.rename(dst)
+                    self.__set_progress(dst.stat().st_size)
+                    return True
 
             # Open files to copy
             with src.open("rb") as fsrc, dst.open("wb") as fdst:

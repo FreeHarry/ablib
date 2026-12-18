@@ -102,6 +102,7 @@ this file.
 - `ui.pathdialog` on Windows: `C:` opened the drive's current dir, not its root.
 - `cfgfile.getwritabledir` accepted a file as writable dir.
 - `ui.pathdialog.pathctrl`: relative paths showed as absolute ones below `/`.
+- `ui.copydialog` failed to move files to another file system or share.
 
 ### Removed
 - `cfgparse` (use `cfgtoml`).

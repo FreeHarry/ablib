@@ -1,6 +1,7 @@
 """Can be used as a store for holding package information."""
 
 import datetime
+import glob
 import os
 from pathlib import Path
 
@@ -53,7 +54,9 @@ def find_pkg_data_files(data_map, subdir=""):
             filelist.sort()
             filelist.remove_duplicates()
             for subroot in filelist.files:
-                files.append((Path(root, subroot), Path(_subdir, subroot)))
+                files.append(
+                    (Path(root, subroot), Path(_subdir or "", subroot))
+                )
     finally:
         os.chdir(cwd)
     return files
@@ -78,12 +81,10 @@ def find_pkg_data_files2(data_map, subdir=""):
             root, _subdir = root
         root = Path(root).absolute()
         for pattern in patternlist:
-            for path in sorted(root.glob(pattern)):
-                subroot = path.relative_to(root)
-                # Path.glob matches hidden names, unlike glob.glob
-                if any(p.startswith(".") for p in subroot.parts):
-                    continue
-                files.append((path, Path(_subdir, subroot)))
+            # Path.glob matches hidden names also by wildcards
+            found = glob.glob(pattern, root_dir=root, recursive=True)  # noqa: PTH207
+            for subroot in map(Path, sorted(found)):
+                files.append((root / subroot, Path(_subdir or "", subroot)))
     return files
 
 

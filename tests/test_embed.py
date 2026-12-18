@@ -155,7 +155,8 @@ def test_build_image_db_names_outside_root(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path / "images")
     embed.build_image_db([tmp_path / "images" / "a.svg"], None, out)
     embed.build_image_db(["a.svg"], tmp_path / "other", out, append=True)
-    assert module_names(out) == ["a", "../images/a"]
+    embed.build_image_db(["../images/a.svg"], "../x/..", out, append=True)
+    assert module_names(out) == ["a", "../images/a", "images/a"]
 
 
 def test_build_image_db_from_cfg(tmp_path):

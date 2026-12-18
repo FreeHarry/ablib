@@ -378,10 +378,12 @@ def test_xdg_user_dirs(home):
     config = home / ".config"
     config.mkdir()
     (config / "user-dirs.dirs").write_text(
-        '# comment\nXDG_DOCUMENTS_DIR="$HOME/Docs"\nXDG_X\n',
+        '# comment\nXDG_DOCUMENTS_DIR="$HOME/Docs"\nXDG_X\nXDG_MUSIC_DIR=""\n',
         encoding="utf-8",
     )
-    assert ospath._get_xdg_user_dirs()["DOCUMENTS"] == home / "Docs"
+    dirs = ospath._get_xdg_user_dirs()
+    assert dirs["DOCUMENTS"] == home / "Docs"
+    assert "MUSIC" not in dirs
 
 
 def test_user_config_dir_per_platform(home, monkeypatch):

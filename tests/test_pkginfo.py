@@ -113,3 +113,10 @@ def test_find_pkg_data_files2_skips_hidden_names(pkgdir, monkeypatch):
     (pkgdir / "pkg" / ".hidden.dat").write_text("", encoding="utf-8")
     files = pkginfo.find_pkg_data_files2({"pkg": ["*.dat"]})
     assert [dst for _src, dst in files] == [Path("b.dat")]
+
+
+def test_find_pkg_data_files2_takes_named_hidden_names(pkgdir, monkeypatch):
+    monkeypatch.chdir(pkgdir)
+    (pkgdir / "pkg" / ".hidden.dat").write_text("", encoding="utf-8")
+    files = pkginfo.find_pkg_data_files2({("pkg", None): [".hidden.dat"]})
+    assert files == [(pkgdir / "pkg" / ".hidden.dat", Path(".hidden.dat"))]

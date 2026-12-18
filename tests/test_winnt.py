@@ -11,6 +11,7 @@ import pytest
 
 import ablib
 from ablib import ospath
+from tests.conftest import FakeShellLink
 
 DRIVES = ["A:\\", "C:\\", "D:\\", "E:\\", "F:\\", "G:\\", "H:\\"]
 SHARES = {"Y:": "\\\\server\\share", "Z:": "\\\\Server\\Share"}
@@ -105,6 +106,13 @@ def test_get_link_target(winnt, pywin32, monkeypatch):
     monkeypatch.setattr(ospath, "IS_WIN32", True)
     assert winnt.get_link_target("C:\\a.lnk") == WinPath("C:\\target")
     assert winnt.get_link_target("C:\\a.txt") == WinPath("C:\\a.txt")
+
+    # A link without a file system target, e.g. to the control panel
+    def no_target(self, *args):
+        return ("", None)
+
+    monkeypatch.setattr(FakeShellLink, "GetPath", no_target, raising=False)
+    assert winnt.get_link_target("C:\\a.lnk") is None
     failing = pywin32.calls.make("CoCreateInstance", error=OSError())
     monkeypatch.setattr(pywin32.pythoncom, "CoCreateInstance", failing)
     assert winnt.get_link_target("C:\\a.lnk") is None

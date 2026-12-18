@@ -380,7 +380,9 @@ def _get_xdg_user_dirs() -> dict[str, Path]:
                 if line.startswith("XDG_") and "=" in line:
                     key, value = line.split("=", 1)
                     value = value.strip('"').replace("$HOME", str(home))
-                    dirs[key[4:].replace("_DIR", "")] = Path(value)
+                    # Path("") would be the working directory
+                    if value:
+                        dirs[key[4:].replace("_DIR", "")] = Path(value)
     except OSError:
         pass
     return dirs

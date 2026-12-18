@@ -265,7 +265,7 @@ class TebisEnv:
     def popen_cad(
         self,
         cadfile: StrPath,
-        cctfile: StrPath,
+        cctfile: StrPath | None,
         cctgroup: str | None = None,
         workdir: StrPath | None = None,
         wait: bool = False,
@@ -301,7 +301,7 @@ class TebisEnv:
                     general[option] = cctsection[option]
 
         # Check cctfile; Path("") would be the working dir
-        if not os.fspath(cctfile):
+        if cctfile is None or not os.fspath(cctfile):
             raise OSError("Tebis CCT template doesn't exist!")
         cctfile = Path(general["cctdir"], cctfile)
         for cct in cctfile.parent.glob("*.cct"):

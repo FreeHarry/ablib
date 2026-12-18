@@ -351,12 +351,17 @@ def build_image_db(
     :param append: Append new images to a possibly existing file.
     :param ign_fext: Ignore the file extension in image names.
     """
-    root = Path(initialroot or "").absolute()
+
+    def normalized(path):
+        # relative_to can't walk up through '..' segments
+        return Path(os.path.normpath(Path(path).absolute()))
+
+    root = normalized(initialroot or "")
     has_wildcard = re.compile(r"\*|\?|\[.+?\]")
 
     def relative(path):
         # Like os.path.relpath: '..' if path is outside of root
-        return path.absolute().relative_to(root, walk_up=True)
+        return normalized(path).relative_to(root, walk_up=True)
 
     print("* Search images ... *")
     scr_paths = {}
