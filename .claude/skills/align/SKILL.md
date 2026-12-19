@@ -19,8 +19,10 @@ URL → clone it into the scratchpad. Never commit; never touch `<ref>`.
   `pyproject.toml` (`[tool.*]`, groups `lint` and `test`; coverage `source` =
   own package), `.gitignore` entries, `.python-version`, `CHANGELOG.md`
   format.
-- Conform: target code and layout against `dev/STYLE.md`.
-- Never: `src/`, `tests/`, `[project]`, README and TODO content.
+- Never copy or merge from `<ref>`: `src/`, `tests/`, `[project]`, README
+  and TODO content.
+- Conform: audit all target code and layout, `src/` and `tests/` included,
+  against `dev/STYLE.md`, not only the diff or the gate's codes.
 
 ## Steps
 
