@@ -5,8 +5,11 @@ this file.
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-12-19
+
 ### Added
 - Type hints for the whole API and a `py.typed` marker for type checkers.
+- `etc.WIN_ENCODING` and `etc.read_text_compat` (utf-8, cp1252 fallback).
 - `ui.theme`: colors (`add_colors`), styled text, aui art, `watch_system_theme`.
 - `ui.restart`: restarts the application at a quiet moment.
 - `ui.top_window`: the running application's top window, typed.
@@ -51,6 +54,7 @@ this file.
 - `ospath.splitdir`: `None` tail on no match; `fnform` matches whole dir names.
 - `winnt`: drive roots like `C:\`; `get_link_target` gives `None` on errors.
 - `ui.pathdialog` link origins expand environment variables.
+- `cadenv`: Tebis files without BOM are cp1252, not the platform default.
 
 ### Fixed
 - `ui.pwddialog.PwdField` started at the toggle button's size.
