@@ -29,7 +29,7 @@ skill. Max 80 lines, one line per entry.
 | `vcard` | vCard reader |
 | `img.embed` | Embed images as Python source |
 | `img.wxbmp` | wx bitmap helpers, `BitmapPanel` |
-| `ui.*` | wx dialogs and controls; base: `ui.top_window`, `scaling`, `theme`, `imglib`, `clipboard` |
+| `ui.*` | wx dialogs and controls; base: `ui` (`top_window`), `scaling`, `theme`, `imglib`, `clipboard` |
 | `ui.pathdialog` | File dialog: `pathdialog`, `pathctrl`, `pathlist`, `pathdata`, `linkdialog` |
 | `tools.builddoc` | CLI `builddoc`: Sphinx documentation build |
 | `tools.buildimglib` | CLI `buildimglib`: image library from `dev/buildimglib.cfg` |
@@ -38,9 +38,10 @@ skill. Max 80 lines, one line per entry.
 ## Data flow
 
 - Apps import modules directly; `ablib.etc._` provides translation everywhere.
-- `ui.*` builds on `ospath`, `img.wxbmp`, `ui.scaling` and `ui.theme`.
+- `ui.*` builds on `ospath`, `winnt`, `img.wxbmp`, `ui.scaling` and `ui.theme`.
 - `buildimglib` → `img.embed` → generated image module read by `ui.imglib`.
-- `buildpkg` → `builddoc` → `dist/` artefacts.
+- `buildpkg` → `builddoc` → `dist-pkg/<name>-<version>/` artefacts.
+- `builddoc` also runs alone to build only the documentation.
 
 ## Decisions
 
