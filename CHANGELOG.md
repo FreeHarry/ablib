@@ -5,8 +5,16 @@ this file.
 
 ## [Unreleased]
 
+### Added
+- `SourceNameScanner(obj_arg_name=...)` finds image names by keyword argument.
+
 ### Changed
 - `ListCtrl.ensure_selection_visible`: keyword `ontop` renamed to `at_top`.
+- `img.embed`: generated image modules pass ruff and ty without suppressions.
+- `SourceNameScanner`: parameter `exclude` moved last, after `obj_arg_name`.
+
+### Fixed
+- `SourceNameScanner`: nested calls no longer cut short; strings in source order.
 
 ## [1.2.0] - 2026-12-19
 

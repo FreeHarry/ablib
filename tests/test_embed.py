@@ -2,6 +2,7 @@
 
 import base64
 import re
+import subprocess
 import sys
 import zipfile
 from pathlib import Path
@@ -68,6 +69,31 @@ def test_scanner_excludes_bytes_names(tmp_path: Path) -> None:
     )
     scanner = embed.SourceNameScanner("bmp(", ")", exclude="skip")
     assert scanner.findall(pyfile) == [b"keep"]
+
+
+KEYWORD_SOURCE = """\
+a = tool(_("Save"), bmp="esave")
+b = tool(label="Open", bmp="eopen")
+c = tool(_("Copy"), "ecopy")
+d = tool(_("Name"), bmp=name)
+e = tool(_("Empty"), bmp="")
+"""
+
+
+def test_scanner_finds_keyword_arguments(tmp_path: Path) -> None:
+    pyfile = write(tmp_path / "app.py", KEYWORD_SOURCE)
+    scanner = embed.SourceNameScanner(
+        "tool(", ")", obj_arg_id=-1, obj_arg_name="bmp"
+    )
+    assert scanner.findall(pyfile) == ["esave", "eopen", "ecopy"]
+
+
+def test_scanner_keyword_from_outer_call_only(tmp_path: Path) -> None:
+    pyfile = write(tmp_path / "app.py", 'tool(_("Save", bmp="no"), "yes")\n')
+    scanner = embed.SourceNameScanner(
+        "tool(", ")", obj_arg_id=-1, obj_arg_name="bmp"
+    )
+    assert scanner.findall(pyfile) == ["yes"]
 
 
 def test_scanner_without_end(tmp_path: Path) -> None:
@@ -163,7 +189,19 @@ def test_build_image_db(
         [str(images / "a.svg")], None, str(out), append=True, ign_fext=False
     )
     assert module_names(out)[-1].endswith("a.svg")
-    assert out.read_text(encoding="utf-8").count("# fmt: off") == 1
+    assert out.read_text(encoding="utf-8").count("def add(") == 1
+
+
+def test_build_image_db_is_formatted(tmp_path: Path) -> None:
+    write(tmp_path / "long.svg", "<svg>" + "x" * 200 + "</svg>")
+    write(tmp_path / "short.svg", "<svg/>")
+    out = tmp_path / "imglib.py"
+    embed.build_image_db(
+        [tmp_path / "long.svg", tmp_path / "short.svg"], tmp_path, out
+    )
+    cmd = [sys.executable, "-m", "ruff", "format", "--check", "--isolated"]
+    cmd += ["--line-length", "80", str(out)]
+    assert subprocess.run(cmd, check=False).returncode == 0
 
 
 def test_build_image_db_names_outside_root(
