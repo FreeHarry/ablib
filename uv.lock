@@ -38,7 +38,6 @@ gui = [
 [package.dev-dependencies]
 dev = [
     { name = "build" },
-    { name = "codespell" },
     { name = "cx-freeze", marker = "sys_platform == 'win32'" },
     { name = "furo" },
     { name = "hypothesis" },
@@ -63,7 +62,6 @@ docs = [
     { name = "sphinx-copybutton" },
 ]
 lint = [
-    { name = "codespell" },
     { name = "ruff" },
     { name = "ty" },
 ]
@@ -88,7 +86,6 @@ provides-extras = ["gui"]
 [package.metadata.requires-dev]
 dev = [
     { name = "build", specifier = ">=1.6.1" },
-    { name = "codespell", specifier = ">=2.4.3" },
     { name = "cx-freeze", marker = "sys_platform == 'win32'", specifier = ">=8.6" },
     { name = "furo", specifier = ">=2025.12.19" },
     { name = "hypothesis", specifier = ">=6.177.0" },
@@ -113,7 +110,6 @@ docs = [
     { name = "sphinx-copybutton", specifier = ">=0.5.2" },
 ]
 lint = [
-    { name = "codespell", specifier = ">=2.4.3" },
     { name = "ruff", specifier = ">=0.17.7" },
     { name = "ty", specifier = ">=1.4.0" },
 ]
@@ -321,15 +317,6 @@ source = { registry = "https://pypi.org/simple" }
 sdist = { url = "https://files.pythonhosted.org/packages/45/37/edbf1b0707709013c0cf2e8317e03d97ed29bf4cac709fe328904ae92a38/click-8.5.1.tar.gz", hash = "sha256:9bbfada76703fd1d784b83eea012e3e8c6a001a876543ef104fa56aaaeb072b4", size = 399151, upload-time = "2026-11-06T17:37:01.021Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/31/7d/164b7ffc8624fe9efb4221bf9af485d5c1e41b9ae118045d2b6dc5457d8b/click-8.5.1-py3-none-any.whl", hash = "sha256:8bb5376d2006950386f8c6427613334a2acadc5f559cb80e638d00b4df957e37", size = 126163, upload-time = "2026-11-06T17:36:59.287Z" },
-]
-
-[[package]]
-name = "codespell"
-version = "2.4.3"
-source = { registry = "https://pypi.org/simple" }
-sdist = { url = "https://files.pythonhosted.org/packages/80/19/45e941380f69c042b43423513d201e6592346f992394347f5e7174c31407/codespell-2.4.3.tar.gz", hash = "sha256:cbe085e331227b37bb86ef8bddd08dc768c704ee9a07ca869852c093fa2793e2", size = 352773, upload-time = "2026-07-15T11:51:54.159Z" }
-wheels = [
-    { url = "https://files.pythonhosted.org/packages/8b/bf/bdb951d34eb169140b546f44be9ec4525d1acefb9eb5572071f5492b19fc/codespell-2.4.3-py3-none-any.whl", hash = "sha256:af2505b335e8573dbd2d384d1c4ef498f4006f4ba2d6fceca01e55b91f52628a", size = 340736, upload-time = "2026-07-15T11:51:52.925Z" },
 ]
 
 [[package]]

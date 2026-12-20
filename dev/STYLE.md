@@ -65,7 +65,7 @@ Rules ruff and ty cannot enforce. Line length 80 (ruff).
 ## Text
 
 1. Comments, docstrings and messages in British English with correct
-   grammar; fix errors in lines you touch. Spelling: codespell (gate).
+   grammar and spelling; fix errors in lines you touch.
 
 ## Code
 

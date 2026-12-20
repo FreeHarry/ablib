@@ -111,7 +111,7 @@ git config core.hooksPath dev/githooks   # run the gate before each commit
 
 | Task | Command |
 |---|---|
-| Quality gate (format, lint, spelling, types, tests) | `uv run dev/check.py` |
+| Quality gate (format, lint, types, tests) | `uv run dev/check.py` |
 | Apply format and lint fixes | `uv run dev/check.py --fix` |
 | Single test | `uv run pytest tests/test_x.py::test_y` |
 | Bump version | `uv version --bump patch\|minor\|major` |

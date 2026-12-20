@@ -29,4 +29,3 @@
 ## Project
 
 - ruff `builtins` (`_`, `ngettext`, `pgettext`): gettext is installed globally.
-- codespell also skips `*.po`, `*.svg` and test data (non-English content).

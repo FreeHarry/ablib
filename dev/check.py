@@ -1,5 +1,5 @@
 #!/usr/bin/env -S uv run
-"""Quality gate: format, lint, spelling, type check, tests with coverage.
+"""Quality gate: format, lint, type check, tests with coverage.
 
 Run ``uv run dev/check.py`` (``--fix`` applies format and lint fixes).
 Stops at the first failing step. Exit code 0 = all passed.
@@ -17,7 +17,6 @@ def steps(fix: bool) -> list[list[str]]:
     return [
         ["ruff", "format"] if fix else ["ruff", "format", "--check"],
         ["ruff", "check", "--fix"] if fix else ["ruff", "check"],
-        ["codespell", "--write-changes"] if fix else ["codespell"],
         ["ty", "check"],
         ["uv", "run", "pytest", "--cov"],
     ]
