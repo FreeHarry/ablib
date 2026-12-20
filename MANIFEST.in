@@ -5,7 +5,7 @@ include .gitattributes
 include *.txt *.md *.toml
 include MANIFEST.in
 include extra/*.bat
-include src/ablib/*.pyi
+include src/*.pyi
 
 graft dev
 graft tests

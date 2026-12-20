@@ -73,7 +73,6 @@ zip-safe = false
 where = ["src"]
 
 [tool.ruff]
-builtins = ["_", "ngettext", "pgettext"]
 line-length = 80
 show-fixes = true
 

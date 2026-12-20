@@ -25,7 +25,3 @@
 8. User-visible change → one line under `[Unreleased]` in `CHANGELOG.md`
    (Keep a Changelog 1.1.0 sections), max 80 chars, never wrapped; extend
    a similar entry by condensing it, never by growing it.
-
-## Project
-
-- ruff `builtins` (`_`, `ngettext`, `pgettext`): gettext is installed globally.

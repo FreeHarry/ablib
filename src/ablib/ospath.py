@@ -16,7 +16,7 @@ from pathlib import Path
 from typing import NoReturn, Self
 
 import ablib.etc
-from ablib.etc import StrPath
+from ablib.etc import StrPath, _  # init gettext translation
 
 logger = logging.getLogger(__name__)
 
@@ -519,7 +519,6 @@ def get_special_folders() -> list[tuple[str, Path]]:
 
         return winnt.get_special_folders()
 
-    _ = ablib.etc._
     xdg = _get_xdg_user_dirs()
     candidates = [
         (_("Home"), Path.home()),
