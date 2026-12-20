@@ -5,6 +5,9 @@ this file.
 
 ## [Unreleased]
 
+### Changed
+- `ListCtrl.ensure_selection_visible`: keyword `ontop` renamed to `at_top`.
+
 ## [1.2.0] - 2026-12-19
 
 ### Added

@@ -693,14 +693,14 @@ class VListCtrl[T](wx.ListCtrl):
             else:
                 self.SetItemState(item_id, LIST_STATE_SELFOC, LIST_STATE_SELFOC)
 
-    def ensure_selection_visible(self, ontop: bool = True) -> None:
+    def ensure_selection_visible(self, at_top: bool = True) -> None:
         """Ensure the current selection is visible.
 
-        If ontop is True, the selection is justified at the top of the control.
+        If at_top is True, the selection is justified at the top of the control.
         """
         item_id = self.GetFirstSelected()
         if item_id != -1:
-            if ontop:
+            if at_top:
                 self.EnsureVisible(self.GetItemCount() - 1)
             self.EnsureVisible(item_id)
 

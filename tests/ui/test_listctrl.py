@@ -123,7 +123,7 @@ def test_selection(lst: listctrl.VListCtrl[tuple[str, int]]) -> None:
     assert lst.get_selections() == []
     lst.Select(2)
     lst.ensure_selection_visible()
-    lst.ensure_selection_visible(ontop=False)
+    lst.ensure_selection_visible(at_top=False)
 
 
 def test_select_item_from_point(
