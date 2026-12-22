@@ -1,4 +1,4 @@
-"""Prints a progress bar to the command line or to a gui."""
+"""Show a progress bar on the command line or in a GUI."""
 
 import logging
 import sys
@@ -30,35 +30,35 @@ def std_printer(value: str) -> None:
 
 
 class Value(float):
-    """Standard value container for the numbers of the progress bar.
+    """Standard container for the numbers of the progress bar.
 
-    The properties convert bytes to the decimal units of
-    ablib.ospath.SIZE_UNITS, e.g. use '{c.mb:.1f}' in a template.
+    The properties convert bytes to the units of
+    :data:`ablib.ospath.SIZE_UNITS`; use e.g. ``{c.mb:.1f}`` in a template.
     """
 
     @property
     def b(self) -> Self:
-        """Output byte value as B."""
+        """The bytes unchanged."""
         return self
 
     @property
     def kb(self) -> float:
-        """Output byte value as KB."""
+        """The bytes in KB."""
         return self / SIZE_UNITS["KB"]
 
     @property
     def mb(self) -> float:
-        """Output byte value as MB."""
+        """The bytes in MB."""
         return self / SIZE_UNITS["MB"]
 
     @property
     def gb(self) -> float:
-        """Output byte value as GB."""
+        """The bytes in GB."""
         return self / SIZE_UNITS["GB"]
 
     @property
     def tb(self) -> float:
-        """Output byte value as TB."""
+        """The bytes in TB."""
         return self / SIZE_UNITS["TB"]
 
 
@@ -77,26 +77,27 @@ class Bar:
         value_container: type[float] = Value,
         printer: Printer = std_printer,
     ) -> None:
-        """Print a progress bar to a command line.
+        """Print a progress bar to the command line.
 
         :param maxval: Maximal value.
-        :param curval: Current value, the actual state; normally zero at
-            initialisation.
-        :param scope: Update scope; the number of increments/updates.
-        :param width: Width of the bar; if 0, all following arguments except
-            'printer' are ignored and the printer gets a numeric value.
-        :param bar: Exactly three characters (right sign, pointer, left sign).
-        :param prefix: Prefix string.
-        :param suffix: Suffix string.
-        :param end: End string when the progress is finished.
-        :param template: Template of the complete progress bar. Fields: bar
-            (the bar string), p (current percentage, float), c (current size,
-            float), m (maximal size, float). The attributes of the
-            'value_container' are accessible too (e.g. 'c.mb').
-        :param value_container: Container for the output numbers; must
-            inherit from float or int.
-        :param printer: Printer of the progress bar output; default is
-            sys.stdout.
+        :param curval: Current value; normally zero at the start.
+        :param scope: Number of updates until the maximal value is reached.
+        :param width: Width of the bar in characters. If 0, ``printer`` gets a
+            number from 0 to ``scope`` instead of a string and finally ``end``;
+            the other arguments below are ignored.
+        :param bar: Exactly three characters: filled part, pointer, remaining
+            part.
+        :param prefix: Text before the progress bar.
+        :param suffix: Text after the progress bar.
+        :param end: Text printed when the progress is finished.
+        :param template: Format string of the progress bar. Fields: ``bar`` (the
+            bar string), :code:`p` (current percentage), :code:`c` (current
+            value), :code:`m` (maximal value). The numbers have the attributes
+            of ``value_container``, e.g. :code:`c.mb`.
+        :param value_container: Type of the output numbers; must inherit from
+            :class:`float` or :class:`int`.
+        :param printer: Function that outputs the progress bar; default is
+            :data:`sys.stdout`.
         """
         self.scope = scope
         self.width = width
@@ -115,7 +116,7 @@ class Bar:
     def __reset_values(
         self, maxval: float = 0, curval: float = 0, **kwargs: object
     ) -> None:
-        """Reset the progress bar values; arguments as in the class."""
+        """Reset the progress values; the arguments are those of the class."""
         self.finalized = False
         self.cval = float(curval)  # current progress value
         self.mval = float(maxval)  # maximal progress value
@@ -139,14 +140,12 @@ class Bar:
     def set(
         self, value: float, incremental: bool = True, enforce: bool = False
     ) -> bool | None:
-        """Add the value to the current progress state.
+        """Update the progress; return `True` if the bar was printed.
 
-        Return `True` if the progress bar was actually updated, else `False`.
-
-        :param value: Value to update the progress bar with.
-        :param incremental: Add the value to the current state, else set it
-            absolute.
-        :param enforce: Set and print the value in any case.
+        :param value: Value to add to the current one.
+        :param incremental: If `False`, ``value`` replaces the current value.
+        :param enforce: Print the bar in any case, not only if the next update
+            of the scope is reached.
         """
         if incremental:
             self.cval += float(value)
@@ -211,9 +210,9 @@ class Bar:
         return True
 
     def reset(self, *args: float, **kwargs: object) -> None:
-        """Reset the progress bar values and the printer to its initial state.
+        """Reset the progress values and print the bar.
 
-        For the argument definition see the initializing of the class.
+        The arguments are those of the class.
         """
         self.__reset_values(*args, **kwargs)
         self.set(self.cval, enforce=True)  # initialize the printer, too
@@ -223,11 +222,10 @@ class Bar:
         return self.cval
 
     def finalize(self, msg: str | float | None = None) -> None:
-        """Finalise the progress bar if necessary.
+        """Finish the progress bar, if it isn't finished already.
 
-        :param msg: Final message added to the progress bar; `None` uses the
-            'end' string of the class. It is only output if the bar wasn't
-            finalised already.
+        ``msg`` is printed if the maximal value isn't reached; `None` uses the
+        :code:`end` text of the class.
         """
         self.nlev = self.cval  # equalize, because next step can't be triggered!
         self.set(0)  # first, try to finalize in the 'normal' way
@@ -247,9 +245,9 @@ class GuiBar(Bar):
         scope: int = 100,
         wxgauge: Gauge | None = None,
     ) -> None:
-        """Print the progress to a GUI progress bar.
+        """Show the progress in a GUI progress bar.
 
-        ``wxgauge`` is set and initialised at once. For the other arguments see
+        ``wxgauge`` is set by :meth:`set_wxgauge`. For the other arguments see
         :class:`Bar`.
         """
         super().__init__(
@@ -262,10 +260,10 @@ class GuiBar(Bar):
             self.set_wxgauge(wxgauge)
 
     def reset(self, *args: float, **kwargs: object) -> None:
-        """Reset the GUI progress bar; arguments as in the class.
+        """Reset the GUI progress bar; the arguments are those of the class.
 
-        The scope is used as range, because a GUI range may have a limited
-        integer size.
+        The range of the GUI bar is set to :code:`scope`, because a GUI range
+        may have a limited integer size.
         """
         super().reset(*args, **kwargs)
         try:
@@ -280,21 +278,20 @@ class GuiBar(Bar):
         printer: Printer,
         rangesetter: Callable[[int], object] | None,
     ) -> None:
-        """Set and initialise the GUI bar.
+        """Set the GUI bar; its range is set by the next :meth:`reset`.
 
-        :param guibar: GUI bar window, e.g. wx.Gauge.
-        :param printer: GUI bar printer, e.g. wx.Gauge.SetValue.
-        :param rangesetter: GUI bar range setter, e.g. wx.Gauge.SetRange.
+        :param guibar: GUI bar window, e.g. a :class:`wx.Gauge`.
+        :param printer: Function that sets its value, e.g.
+            :meth:`wx.Gauge.SetValue`.
+        :param rangesetter: Function that sets its range, e.g.
+            :meth:`wx.Gauge.SetRange`.
         """
         self.guibar = guibar
         self.printer = printer
         self.rangesetter = rangesetter
 
     def set_wxgauge(self, guibar: Gauge) -> None:
-        """Set and initialise the gauge ``guibar`` at once.
-
-        The wx module has to be loaded in one of the parent modules!
-        """
+        """Set a :class:`wx.Gauge` as GUI bar; needs a :class:`wx.App`."""
         wxyield = sys.modules["wx"].GetApp().Yield
 
         def gui_printer(x: float) -> None:

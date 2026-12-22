@@ -1,7 +1,6 @@
-"""Initialize this package/project.
+"""Package metadata and paths of ablib.
 
-Pay attention to have this metadata not in contradiction to the information
-within ``pyproject.toml``.
+The metadata must not contradict ``pyproject.toml``.
 """
 
 import contextlib

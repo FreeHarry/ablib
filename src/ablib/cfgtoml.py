@@ -1,9 +1,9 @@
-"""Configuration base founded on the TOML file format (https://toml.io).
+"""Configuration based on the TOML file format (https://toml.io).
 
-The configuration is loaded from one or more TOML files into a pure python
+The configuration is loaded from one or more TOML files into a plain Python
 dictionary: the base configuration (defaults) first, then the user or project
-configurations, which may contain only the divergent options. The source file
-of every value is tracked, and the values can be converted into the format the
+configurations, which may contain only the divergent options. The source file of
+every value is tracked, and the values can be converted into the format the
 application needs.
 
 Example::
@@ -72,8 +72,7 @@ def create_user_config_template(fname: StrPath, title: str) -> None:
 
     Missing parent dirs are created.
 
-    :param fname: Template file.
-    :param title: First header line, e.g. 'Myapp Configuration (User)'.
+    ``title`` is the first header line, e.g. "Myapp Configuration (User)".
     """
     fname = Path(fname)
     if fname.exists() and fname.stat().st_size:
@@ -104,21 +103,17 @@ class ConfigError(Exception):
 
 
 class ConfigCustomizationError(ConfigError):
-    """A converter failed to customize a configuration value."""
+    """Raised if a converter fails to customise a configuration value."""
 
 
 class Config:
-    """Configuration base, founded on the TOML file format (https://toml.io).
-
-    It loads the configuration into a pure python dictionary and customizes
-    the values by converters. See method :meth:`load` for more info.
+    """TOML configuration with values customised by converters.
 
     The converters are a nested dictionary mirroring the TOML tables. Each
-    converter is called with a :data:`ConfigValue` and returns the customized
-    value. A value missing in all files is converted with
-    ``ConfigValue(None, None)``, so a converter can provide a default. Define
-    them as class attribute :attr:`CONVERTERS` of a subclass or give them as
-    argument.
+    converter is called with a :data:`ConfigValue` and returns the customised
+    value. A value missing in all files is converted with ``ConfigValue(None,
+    None)``, so a converter can provide a default. Define them as class
+    attribute :attr:`CONVERTERS` of a subclass or give them as argument.
     """
 
     CONVERTERS: ClassVar[Converters] = {}
@@ -134,7 +129,7 @@ class Config:
         :param base_files: Default configuration file(s), always loaded
             before all others.
         :param converters: Converters; default is the class attribute
-            CONVERTERS.
+            :attr:`CONVERTERS`.
         :param overwrite_prefix: Prefix of the table names that overwrite a
             table as a unit.
         """
@@ -151,9 +146,9 @@ class Config:
         self._loaded = False
 
     def _merge_file(self, fname: Path) -> None:
-        """Merge the configuration of file ``fname`` into the existing one.
+        """Merge the configuration of the file into the existing one.
 
-        Raise :exc:`ConfigError` if it is no valid TOML.
+        Raise :exc:`ConfigError` if it isn't valid TOML.
         """
         prefix = self.overwrite_prefix
 
@@ -185,7 +180,7 @@ class Config:
         merge(data, self._org_map, self._source_info)
 
     def _customize(self) -> None:
-        """Customize the current configuration with the converters."""
+        """Customise the current configuration with the converters."""
 
         def customize(
             converters: Converters, target: Table, source_info: Table
@@ -212,10 +207,9 @@ class Config:
 
     @property
     def map(self) -> Table:
-        """The customized config values.
+        """The customised config values.
 
-        If :meth:`load` didn't happen before, the base configuration is loaded
-        automatically.
+        Without a previous :meth:`load`, the base configuration is loaded.
         """
         if not self._loaded:
             self.load()
@@ -252,23 +246,19 @@ class Config:
     def load(
         self, filenames: Iterable[StrPath | None] = (), update: bool = False
     ) -> Table:
-        """Load the configuration from the given ``filenames``.
+        """Load the configuration files; return the customised :attr:`map`.
 
-        The files are read in the given order, with last value found taking
-        precedence over values read earlier. Tables are merged consecutively:
-        existing keys are overwritten and new keys supplemented. If a table
-        should be overwritten as a unit, discarding the existing keys, prefix
-        its quoted name with :attr:`overwrite_prefix` (default '!'), e.g.
-        '["!paths"]'.
+        The files are read in the given order, duplicates only once; the last
+        value found takes precedence. Tables are merged: existing keys are
+        overwritten and new keys added. To overwrite a table as a unit,
+        discarding the existing keys, prefix its quoted name with
+        :attr:`overwrite_prefix` (default ``!``), e.g. ``["!paths"]``.
 
-        Duplicate files are read only once.
+        The base files are always loaded before all others, except if ``update``
+        is `True` and a configuration was loaded already: then the files are
+        loaded in addition to the existing configuration.
 
-        The base files are always loaded before all others, except if
-        ``update`` is `True` and a configuration was loaded already: then the
-        files are loaded additional to the existing configuration.
-
-        The original values are stored in :attr:`org_map`, the values
-        customized by the converters in the returned :attr:`map`.
+        The original values are available in :attr:`org_map`.
         """
         names: list[StrPath | None] = list(filenames)
         if not update or not self._loaded:

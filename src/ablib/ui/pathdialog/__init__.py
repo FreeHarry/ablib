@@ -1,8 +1,6 @@
-"""File dialog for dirs and/or files with the interface of wx.FileDialog.
+"""File dialog for dirs and/or files, similar to :class:`wx.FileDialog`.
 
-It has many additional features; see module pathdialog.
-
-Integrated from the predecessor library hhlib (package hhPathDialog).
+For its additional features see :mod:`ablib.ui.pathdialog.pathdialog`.
 """
 
 from ablib.ui.pathdialog.pathdialog import (

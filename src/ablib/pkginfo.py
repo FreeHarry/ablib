@@ -1,4 +1,4 @@
-"""Can be used as a store for holding package information."""
+"""Find package data files and hold package information."""
 
 import datetime
 import glob
@@ -34,16 +34,13 @@ def find_pkg_data_files(
 ) -> list[tuple[Path, Path]]:
     """Return the package data files as (source, destination subpath) tuples.
 
-    Both are paths; the source is relative to the working directory.
+    The source is the root joined with the file path; the destination subpath is
+    relative within the package.
 
-    The source is the complete path of the data file; the destination subpath
-    is relative within the package.
-
-    Given ``data_map`` is a dictionary like {root: [manifest-lines]}. The root
-    can also be a tuple of (path, subdir). If subdir is empty or isn't given, no
-    sub directory is used. If you give a value to the ``subdir`` function
-    argument it is used as default. The manifest-lines have to follow the same
-    rules as lines in a MANIFEST.IN.
+    ``data_map`` is a dict like ``{root: [manifest-lines]}``, the lines
+    following the rules of :code:`MANIFEST.in`. A root can also be a tuple of
+    (path, subdir), where ``subdir`` is the directory within the package; the
+    argument ``subdir`` applies to all roots without one.
     """
     cwd = Path.cwd()
     files = []
@@ -76,14 +73,12 @@ def find_pkg_data_files2(
 ) -> list[tuple[Path, Path]]:
     """Return the package data files as (source, destination subpath) tuples.
 
-    The source is the complete path of the data file; the destination subpath
-    is relative within the package.
+    The source is an absolute path; the destination subpath is relative within
+    the package.
 
-    Given ``data_map`` is a dictionary like {root: [pattern]}. The root can also
-    be a tuple of (path, subdir). If subdir is empty or isn't given, no sub
-    directory is used. If you give a value to the ``subdir`` function argument
-    it is used as default. As with :func:`glob.glob`, wildcards don't match
-    hidden names (starting with a dot); the source paths are absolute.
+    ``data_map`` is a dict like ``{root: [pattern]}``. As with
+    :func:`glob.glob`, wildcards don't match hidden names (starting with a dot).
+    For the roots and ``subdir`` see :func:`find_pkg_data_files`.
     """
     files = []
     for root, patternlist in data_map.items():
@@ -104,8 +99,5 @@ def find_pkg_data_files2(
 
 class Date(datetime.date):
     def __new__(cls, datestr: str) -> Self:
-        """Store the package date info.
-
-        It takes a date string in form of 'YYYY-MM-DD'.
-        """
+        """Create the date from a string like "YYYY-MM-DD"."""
         return super().__new__(cls, *map(int, datestr.split("-")))

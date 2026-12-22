@@ -1,4 +1,4 @@
-"""Show a simple, native message dialog as about information."""
+"""Simple, native message dialog with about information."""
 
 import textwrap
 import time
@@ -18,7 +18,7 @@ def conv_sec_to_time(
     fmt: str = "%a-%d-%b-%Y-%H:%M:%S",
     default: str = "Unknown",
 ) -> str:
-    """Convert a time given in seconds since the epoch as a time string."""
+    """Return the time string of the seconds since the epoch."""
     if not sec:
         return default
     try:
@@ -32,9 +32,7 @@ def get_dlg(
 ) -> wx.MessageDialog:
     """Return an about dialog.
 
-    :param parent: Parent window.
-    :param caption: Caption of the dialog.
-    :param pkg_info: Package info dict, as used in the author's programs.
+    ``pkg_info`` is a package info dict, as used in the author's programs.
     """
     safe_pkg_info = _SafeDict(pkg_info)
     safe_pkg_info["buildtimestr"] = conv_sec_to_time(safe_pkg_info["build"])

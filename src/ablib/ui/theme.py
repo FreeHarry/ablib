@@ -1,9 +1,9 @@
-"""Handles the system theme (light or dark) and the gui colors according to it.
+"""System theme (light or dark) and the GUI colours suitable to it.
 
-An application registers its own colors with 'add_colors'. The theme is set at
-the start of the application; if the user switches the system theme while the
-application is running, it shows a message that the new theme is used after a
-restart (see 'watch_system_theme').
+An application registers its own colours with :func:`add_colors`. The theme is
+set at the start of the application; if the user switches the system theme while
+the application is running, it shows a message that the new theme is used after
+a restart (see :func:`watch_system_theme`).
 """
 
 import re
@@ -54,20 +54,17 @@ INDIC_SMART_HIGHLIGHT = 0
 
 
 def add_colors(colors: Mapping[str, tuple[ColorSpec, ColorSpec]]) -> None:
-    """Register colours of an application.
-
-    :param colors: A dict like {name: (light theme, dark theme)}.
-    """
+    """Register colours like ``{name: (light theme, dark theme)}``."""
     COLORS.update(colors)
 
 
 def is_dark() -> bool:
-    """Return `True` if the system uses currently a dark theme."""
+    """Return `True` if the system currently uses a dark theme."""
     return wx.SystemSettings.GetAppearance().IsDark()
 
 
 def get_color(name: str) -> wx.Colour:
-    """Return the color to the given name according the current theme."""
+    """Return the colour of the name for the current theme."""
     value = COLORS[name][is_dark()]
     if isinstance(value, tuple):
         return wx.Colour(*value)
@@ -75,17 +72,14 @@ def get_color(name: str) -> wx.Colour:
 
 
 def get_contrast_color(bgcolor: wx.Colour | str) -> wx.Colour:
-    """Return black or white, whichever is better readable on the color."""
+    """Return black or white, whichever is more readable on the colour."""
     if wx.Colour(bgcolor).GetLuminance() > 0.5:
         return wx.Colour(0, 0, 0)
     return wx.Colour(255, 255, 255)
 
 
 def get_stc_color(color: wx.Colour | str) -> wx.Colour:
-    """Return the StyledTextCtrl text color as shown with the current theme.
-
-    See 'set_stc_colors'.
-    """
+    """Return the text colour as :func:`set_stc_colors` shows it."""
     colour = wx.Colour(color)
     if is_dark():
         html = colour.GetAsString(wx.C2S_HTML_SYNTAX).upper()
@@ -108,7 +102,7 @@ def get_state() -> tuple[bool, int, int]:
 def set_fg(win: wx.Window, name: str | None) -> None:
     """Set the foreground colour of the window.
 
-    ``name`` is a name in COLORS, or `None` to reset to the default colour.
+    ``name`` is a name in :data:`COLORS`, or `None` for the default colour.
     """
     win.SetForegroundColour(get_color(name) if name else wx.NullColour)
 
@@ -121,15 +115,15 @@ def set_bg(win: wx.Window, name: str | None) -> None:
 def set_stc_colors(
     ctrl: stc.StyledTextCtrl, styles: dict[int, str] | None = None
 ) -> None:
-    """Set the colors of a StyledTextCtrl according to the system theme.
+    """Set the colours of the control according to the system theme.
 
-    The font of the default style is used for all styles; the styles are
-    stored in the attribute 'theme_stc' for setting them again (e.g. after a
-    font change). The selection uses the system highlight colors, the caret
-    the attribute 'caret_color' of the control or the text color.
+    The font of the default style is used for all styles; the styles are stored
+    in the attribute :code:`theme_stc` for setting them again (e.g. after a font
+    change). The selection uses the system highlight colours, the caret the
+    attribute :code:`caret_color` of the control or the text colour.
 
-    ``styles`` is a dict like {style number: style spec}, defined for a light
-    theme.
+    ``styles`` is a dict like ``{style number: style spec}``, defined for a
+    light theme.
     """
     # Own attribute on the control
     ctrl.theme_stc = styles or {}  # ty: ignore[missing-attribute]
@@ -176,7 +170,7 @@ def set_stc_colors(
 
 
 def adapt_html(html: str) -> str:
-    """Return the html code with colors suitable to the current theme."""
+    """Return the HTML code with colours suitable to the current theme."""
     if is_dark():
         for light, dark in HTML_COLORS_DARK.items():
             html = re.sub(re.escape(light), dark, html, flags=re.I)
@@ -193,11 +187,11 @@ def adapt_html(html: str) -> str:
 
 
 def get_dock_art(win: wx.Window) -> aui.AuiDefaultDockArt:
-    """Return a new art provider for an AuiManager of the given window.
+    """Return a new art provider for the AUI manager of the window.
 
-    The pane captions get enough space for an icon (see 'scaling.icon_size')
-    and the text. Their text colors contrast to the caption colors; some GTK
-    themes give text colors, which don't fit to these.
+    The pane captions have enough space for an icon (see
+    :func:`ablib.ui.scaling.icon_size`) and the text, whose colour contrasts
+    with the caption.
     """
     art = aui.AuiDefaultDockArt()
     art.SetMetric(
@@ -227,21 +221,21 @@ def watch_system_theme(
 ) -> None:
     """Show a message if the user switches the system theme while running.
 
-    The new theme is used after a restart. Adapting all windows
-    while running isn't reliable (e.g. native controls on Windows keep their
-    theme), so it isn't done. The message waits for a quiet moment (no running
-    process or open modal dialog, see 'restart.is_quiet').
+    The new theme is used after a restart, not before. The message waits for a
+    quiet moment (no running process or open modal dialog, see
+    :func:`ablib.ui.restart.is_quiet`).
 
     :param frame: Main window.
     :param app_name: Application name for the message.
     :param restart_func: Optional function that closes the application for
-        restarting it (see 'restart.offer'); then the message offers to
-        restart now.
-    :param is_busy: See 'restart.is_quiet'.
-    :param option: Theme option of the application (see THEMES); the system
-        theme is watched only with "system", a fixed light or dark theme
-        doesn't change with it.
+        restarting it (see :func:`ablib.ui.restart.offer`); then the message
+        offers to restart now.
+    :param is_busy: See :func:`ablib.ui.restart.is_quiet`.
+    :param option: Theme option of the application (see :data:`THEMES`); the
+        system theme is watched only with "system".
     """
+    # Adapting all windows while running isn't reliable, e.g. native controls
+    # on Windows keep their theme
     if option != "system" and option in THEMES:
         return
     # Own attribute on the window

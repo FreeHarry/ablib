@@ -181,7 +181,7 @@ def test_iecho_flush() -> None:
 
 
 class ManualScheduler(echo.EchoingScheduler):
-    """Run the loop in the test thread, not at initialization."""
+    """Run the loop in the test thread, not at initialisation."""
 
     def start(self) -> None:
         pass

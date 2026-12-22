@@ -1,4 +1,4 @@
-"""Shows a replace dialog with four buttons."""
+"""Replace dialog with four buttons."""
 
 from collections.abc import Sequence
 
@@ -20,11 +20,7 @@ class ReplDialog(wx.Dialog):
     ) -> None:
         """Create the replace dialog.
 
-        :param parent: Parent window.
-        :param title: Dialog title.
-        :param size: Size of the dialog.
-        :param msg: Message shown in the text box.
-        :param buttontext: List of four button texts.
+        ``buttontext`` holds four texts, for: yes, yes to all, no, no to all.
         """
         super().__init__(
             parent,
@@ -92,32 +88,32 @@ class ReplDialog(wx.Dialog):
     # ========== #
 
     def set_message(self, msg: str = "") -> None:
-        """Set a new Message."""
+        """Set a new message."""
         self.st1.SetLabel(msg)
         self.st1.Refresh()
 
     def replace(self, evt: wx.CommandEvent) -> None:
-        """Close the dialog with wx.ID_YES."""
+        """Close the dialog with :data:`wx.ID_YES`."""
         self.close_window(wx.ID_YES)
 
     def replace_all(self, evt: wx.CommandEvent) -> None:
-        """Close the dialog with wx.ID_YESTOALL."""
+        """Close the dialog with :data:`wx.ID_YESTOALL`."""
         self.close_window(wx.ID_YESTOALL)
 
     def replace_not(self, evt: wx.CommandEvent) -> None:
-        """Close the dialog with wx.ID_NO."""
+        """Close the dialog with :data:`wx.ID_NO`."""
         self.close_window(wx.ID_NO)
 
     def replace_nothing(self, evt: wx.CommandEvent) -> None:
-        """Close the dialog with wx.ID_NOTOALL."""
+        """Close the dialog with :data:`wx.ID_NOTOALL`."""
         self.close_window(wx.ID_NOTOALL)
 
     def cancel(self, evt: wx.CloseEvent) -> None:
-        """Close the dialog with wx.ID_CANCEL."""
+        """Close the dialog with :data:`wx.ID_CANCEL`."""
         self.close_window(wx.ID_CANCEL)
 
     def close_window(self, state: int) -> None:
-        """End the dialog."""
+        """Close the dialog with the return code."""
         if self.parent and self.IsModal():
             self.EndModal(state)
         else:

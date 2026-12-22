@@ -1,6 +1,6 @@
 """Classes and functions for the CAD environment.
 
-It currently supports opening CAD files in the Tebis CAD system.
+It supports opening CAD files in the Tebis CAD system.
 """
 
 import codecs
@@ -46,14 +46,10 @@ TEBIS_DEFAULT_CONFIG: Sections = {
 
 
 def detect_encoding(fname: StrPath) -> str:
-    """Detect and return the correct encoding for Tebis config files.
+    """Return the encoding of a Tebis config file.
 
-    It checks for the encoding 'utf-8-sig' (utf-8 with BOM) and returns it.
-    Otherwise the Windows encoding is returned.
-
-    The reason is, because since Tebis V4.1 the used encoding for some Tebis
-    config files seems to be 'utf-8-sig', whereas it is for previous versions
-    the Windows encoding.
+    It is ``utf-8-sig`` if the file starts with a BOM (some Tebis config files
+    since V4.1), else the Windows encoding, also for a missing file.
     """
     encoding = ablib.etc.WIN_ENCODING
     fname = Path(fname)
@@ -65,7 +61,7 @@ def detect_encoding(fname: StrPath) -> str:
 
 
 def read_tebis_version_ini(appdir: StrPath) -> configparser.ConfigParser:
-    """Return the Tebis version info from 'version.ini' in the app base dir."""
+    """Return the version info from ``version.ini`` in the Tebis app dir."""
     tebis_ini = Path(appdir, "version.ini")
     cfgfile = configparser.ConfigParser(strict=False, interpolation=None)
     cfgfile.read([tebis_ini], encoding=detect_encoding(tebis_ini))
@@ -77,7 +73,8 @@ def make_drive_logical(
 ) -> Path | None:
     """Return the path with its UNC share point replaced by a drive letter.
 
-    In case of errors, return the surrogate path.
+    A path with a drive letter is returned unchanged; ``surrogate`` is returned
+    if no drive matches.
     """
     path = Path(path)
     if len(path.drive) == 2 and path.drive.endswith(":"):
@@ -95,12 +92,12 @@ def make_drive_logical(
 
 
 class ConfigError(Exception):
-    pass
+    """Raised if the Tebis configuration is invalid."""
 
 
 class TebisConfig(Mapping[str, dict[str, Any]]):
     def __init__(self, default: Sections | None = None) -> None:
-        """Contain the Tebis configuration loaded from one or more files."""
+        """Hold the Tebis configuration loaded from one or more files."""
         # Initialize the default structure; the hierarchy is the same as
         # in module configparser
         self.default = {} if default is None else default
@@ -130,12 +127,12 @@ class TebisConfig(Mapping[str, dict[str, Any]]):
     # ========== #
 
     def clear(self) -> None:
-        """Clear the config dictionary."""
+        """Reset the configuration to the defaults."""
         self.config.clear()
         self.config.update(copy.deepcopy(self.default))
 
     def add(self, *paths: StrPath | None) -> None:
-        """Add the configuration from the given paths in their order.
+        """Add the configuration files in their order; missing ones are skipped.
 
         Options of later files overwrite earlier ones.
         """
@@ -152,9 +149,11 @@ class TebisConfig(Mapping[str, dict[str, Any]]):
                 self.set(section.strip(), option.strip(), value.strip())
 
     def set(self, section: str, option: str, value: str) -> None:
-        """Set the value to the section and option.
+        """Set the option of the section.
 
-        Raise :exc:`ConfigError` if a CCT section contains multiple colons.
+        Unknown options of the section :code:`General` and values of CCT
+        sections starting with ``#`` are ignored. Raise :exc:`ConfigError` if a
+        CCT section contains multiple colons.
         """
         item: object = value
         if section == "General":
@@ -182,21 +181,21 @@ class TebisConfig(Mapping[str, dict[str, Any]]):
         options[option] = item
 
     def sections(self) -> list[str]:
-        """Return the list of sections."""
+        """Return the section names."""
         return list(self.config.keys())
 
     # Public API: per section, unlike Mapping.items
     def items(self, section: str) -> list[tuple[str, Any]]:  # ty: ignore[incompatible-method-override]
-        """Return the list of items to the given section."""
+        """Return the (option, value) pairs of the section."""
         return list(self.config[section].items())
 
     def options(self, section: str) -> list[str]:
-        """Return the list of options to the given section."""
+        """Return the option names of the section."""
         return list(self.config[section].keys())
 
     # Public API: per section, unlike Mapping.values
     def values(self, section: str) -> list[Any]:  # ty: ignore[incompatible-method-override]
-        """Return the list of values to the given section."""
+        """Return the values of the section."""
         return list(self.config[section].values())
 
 
@@ -223,10 +222,7 @@ class TebisEnv:
         self._configbuf: TebisConfig | None = None
 
     def get_config(self) -> TebisConfig:
-        """Return the current configuration buffer.
-
-        It is updated automatically if the underlying config files change.
-        """
+        """Return the configuration, reloaded if its files have changed."""
         if self._configbuf is None or self.filecache.modified(
             self.cfgpath, self.cfgpath_user
         ):
@@ -239,7 +235,7 @@ class TebisEnv:
         cfgpath: StrPath | None = None,
         cfgpath_user: StrPath | None = None,
     ) -> None:
-        """Clear the configuration buffer; optionally reset the config files."""
+        """Reload the configuration, optionally from other config files."""
         if cfgpath is not None:
             self.cfgpath = cfgpath
             self.filecache.add(self.cfgpath)
@@ -260,7 +256,11 @@ class TebisEnv:
         )
 
     def get_cct_data(self) -> list[tuple[str | None, str]]:
-        """Return a list of cctgroup/cctfile pairs."""
+        """Return the (cctgroup, cctfile) pairs of all CCT sections.
+
+        The group is `None` for a section without group. An option without value
+        becomes the separator ``(None, "---")``.
+        """
         cctpairs: list[tuple[str | None, str]] = []
         config = self.get_config()
         general_options = config["General"]
@@ -285,21 +285,20 @@ class TebisEnv:
         wait: bool = False,
         suppress_msg: bool = False,
     ) -> int:
-        """Open the cadfile in a new process according to the cct-templates.
+        """Open the CAD file in a new process, set up by the CCT template.
 
-        It returns the process id.
+        Return the process id.
 
-        :param cadfile: CAD file path; any file type Tebis can open. If the
-            file doesn't exist, Tebis normally tries to create it.
-        :param cctfile: Path of the cct file, relative to the cct dir.
-        :param cctgroup: Group the cct file belongs to.
-        :param workdir: Working dir; by default the dir of the CAD file.
-        :param wait: Wait for the child process to terminate.
-        :param suppress_msg: Suppress stdout and stderr messages of the child
-            process.
-        :raises OSError: If the cct file is missing.
+        :param cadfile: CAD file path; any file type Tebis can open. If the file
+            doesn't exist, Tebis normally tries to create it.
+        :param cctfile: Path of the CCT file, relative to the CCT dir.
+        :param cctgroup: Group the CCT file belongs to.
+        :param workdir: Working dir; `None` uses the dir of the CAD file.
+        :param wait: Wait for the process to terminate.
+        :param suppress_msg: Suppress stdout and stderr messages of the process.
+        :raises OSError: If the CCT file is missing or not given.
         :raises FileNotFoundError: If the Tebis user configuration dir is
-            missing and can't be created.
+            missing and there is none of the previous version to copy.
         """
         # Without cfgfile the last loaded configuration is returned.
         # On this place it is always done previously.

@@ -1,4 +1,4 @@
-"""A reader for vCard files."""
+"""Read vCard files up to version 3.0."""
 
 import base64
 import contextlib
@@ -18,14 +18,14 @@ type TypeKey = tuple[str, ...]
 def join_vcard_files(
     files: Iterable[StrPath], newname: StrPath, delete_sources: bool = False
 ) -> None:
-    """Join all vCard files in dir to one complete vCard file.
+    """Join vCard files to one complete vCard file.
 
-    It disregards different versions and file encodings!
+    Different versions and file encodings aren't considered.
 
     :param files: Files to join.
     :param newname: Name of the joined vCard file.
-    :param delete_sources: Remove all given vCard files, and their parent dirs
-        if they are empty; newname is never removed.
+    :param delete_sources: Remove the given files, and their parent dirs if they
+        are empty; ``newname`` is never removed.
     """
     # Equal paths compare equal; on Windows Path ignores case
     paths = [Path(f).resolve() for f in files]
@@ -61,7 +61,7 @@ def join_vcard_files(
 
 class Vcard:
     def __init__(self) -> None:
-        """Init vcard object."""
+        """Hold the data of a vCard."""
         # List like => [familyname, firstname, additionalname, prefix, suffix]
         self.name = ["", "", "", "", ""]
 
@@ -76,7 +76,7 @@ class Vcard:
         self.note = ""
 
     def __repr__(self) -> str:
-        """Return a representation of vcard object."""
+        """Return the vCard data as readable text."""
         fmt = (
             "name: '{name}'\n"
             "familyname: '{familyname}'\n"
@@ -91,7 +91,7 @@ class Vcard:
     def __join_values(
         self, dic: Mapping[TypeKey, list[str]], sep: str = ", "
     ) -> str:
-        """Return a string of joined subvalues of all dictionary values."""
+        """Return the values of all keys joined to one string."""
         s_list = []
         for values in dic.values():
             s_list.extend(values)
@@ -100,21 +100,20 @@ class Vcard:
     # ========== #
 
     def set_name(self, name: list[str]) -> None:
-        """Set the name attributes.
+        """Set the name.
 
-        :param name: List of [familyname, firstname, additionalname, prefix,
-            suffix].
+        It is a list of [family name, first name, additional name, prefix,
+        suffix].
         """
         self.name = name
 
     def set_familyname(
         self, key: Iterable[str], familyname: str, update: bool = True
     ) -> None:
-        """Set the family name attributes.
+        """Set or add a family name.
 
-        :param key: Tuple of type combinations, e.g. (HOME,).
-        :param familyname: Family name.
-        :param update: Add familyname to an existing key; else overwrite it.
+        ``key`` is a combination of types, e.g. ``(HOME,)``. ``update`` adds the
+        value to an existing key; otherwise it replaces the values.
         """
         typkey = tuple(sorted(key))
         if update and typkey in self.familyname:
@@ -125,11 +124,9 @@ class Vcard:
     def set_nickname(
         self, key: Iterable[str], nickname: str, update: bool = True
     ) -> None:
-        """Set the nickname attributes.
+        """Set or add a nickname.
 
-        :param key: Tuple of type combinations, e.g. (HOME,).
-        :param nickname: Nickname.
-        :param update: Add nickname to an existing key; else overwrite it.
+        For ``key`` and ``update`` see :meth:`set_familyname`.
         """
         typkey = tuple(sorted(key))
         if update and typkey in self.nickname:
@@ -140,12 +137,11 @@ class Vcard:
     def set_address(
         self, key: Iterable[str], address: list[str] | str, update: bool = True
     ) -> None:
-        """Set the address attributes.
+        """Set or add an address.
 
-        :param key: Tuple of type combinations, e.g. (HOME,).
-        :param address: List of [post_office_box, extended, street, locality,
-            region, postal_code, country_name].
-        :param update: Add address to an existing key; else overwrite it.
+        It is a list of [post office box, extended address, street, locality,
+        region, postal code, country name]. For ``key`` and ``update`` see
+        :meth:`set_familyname`.
         """
         typkey = tuple(sorted(key))
         if update and typkey in self.address:
@@ -158,9 +154,8 @@ class Vcard:
     ) -> None:
         """Set or add a phone number.
 
-        :param key: Tuple of type combinations, e.g. (HOME, VOICE).
-        :param number: Phone number.
-        :param update: Add number to an existing key; else overwrite it.
+        ``key`` is a combination of types, e.g. ``(HOME, VOICE)``. For
+        ``update`` see :meth:`set_familyname`.
         """
         typkey = tuple(sorted(key))
         if update and typkey in self.phone:
@@ -173,9 +168,8 @@ class Vcard:
     ) -> None:
         """Set or add an email address.
 
-        :param key: Tuple of type combinations, e.g. (HOME, INTERNET).
-        :param email: Email address.
-        :param update: Add email to an existing key; else overwrite it.
+        ``key`` is a combination of types, e.g. ``(HOME, INTERNET)``. For
+        ``update`` see :meth:`set_familyname`.
         """
         typkey = tuple(sorted(key))
         if update and typkey in self.email:
@@ -184,23 +178,17 @@ class Vcard:
             self.email[typkey] = [email]
 
     def set_note(self, note: str) -> None:
-        """Set the note attribute.
-
-        :param note: Note string.
-        """
+        """Set the note."""
         self.note = note
 
     # ========== #
 
     def get_name(self) -> list[str]:
-        """Return the name data.
-
-        They are [familyname, firstname, additionalname, prefix, suffix].
-        """
+        """Return the name as a list, see :meth:`set_name`."""
         return self.name
 
     def get_name_str(self) -> str:
-        """Return the fullname, build from property 'name'."""
+        """Return the full name, built from the parts of the name."""
         name = " ".join(self.name[:2]).strip()
         for add in self.name[2:]:
             if add:
@@ -208,56 +196,47 @@ class Vcard:
         return name
 
     def get_stdname_str(self) -> str:
-        """Return the standard name. That is family name and first name."""
+        """Return the family name and the first name."""
         name = " ".join(self.name[:2]).strip()
         return name
 
     def get_familyname(self) -> dict[TypeKey, list[str]]:
-        """Return a dict of family names."""
+        """Return the family names by type combination."""
         return self.familyname
 
     def get_familyname_section(self, key: Iterable[str]) -> list[str]:
-        """Return a list of the family names of key.
-
-        :param key: Tuple of type combinations, e.g. (HOME, VOICE).
-        """
+        """Return the family names of a type combination, e.g. ``(HOME,)``."""
         return self.familyname.get(tuple(sorted(key)), [])
 
     def get_familyname_str(self, sep: str = ", ") -> str:
-        """Return a string of all familynames."""
+        """Return all family names, joined by ``sep``."""
         return self.__join_values(self.familyname, sep)
 
     def get_nickname(self) -> dict[TypeKey, list[str]]:
-        """Return a dict of nicknames."""
+        """Return the nicknames by type combination."""
         return self.nickname
 
     def get_nickname_section(self, key: Iterable[str]) -> list[str]:
-        """Return a list of the nicknames of key.
-
-        :param key: Tuple of type combinations, e.g. (HOME, VOICE).
-        """
+        """Return the nicknames of a type combination, e.g. ``(HOME,)``."""
         return self.nickname.get(tuple(sorted(key)), [])
 
     def get_nickname_str(self, sep: str = ", ") -> str:
-        """Return a string of all nicknames."""
+        """Return all nicknames, joined by ``sep``."""
         return self.__join_values(self.nickname, sep)
 
     def get_address(self) -> dict[TypeKey, list[list[str] | str]]:
-        """Return a dict of addresses."""
+        """Return the addresses by type combination."""
         return self.address
 
     def get_address_section(self, key: Iterable[str]) -> list[list[str] | str]:
-        """Return a list of the address data of key.
+        """Return the addresses of a type combination, e.g. ``(HOME,)``.
 
-        Each address is a list of [post_office_box, extended, street,
-        locality, region, postal_code, country_name].
-
-        :param key: Tuple of type combinations, e.g. (HOME,).
+        For the parts of an address see :meth:`set_address`.
         """
         return self.address.get(tuple(sorted(key)), [])
 
     def get_address_str(self, sep: str = ", ") -> str:
-        """Return a string of all addresses."""
+        """Return all addresses, joined by ``sep``."""
         # Addresses read from files are lists of parts
         texts = {
             key: [
@@ -269,37 +248,37 @@ class Vcard:
         return self.__join_values(texts, sep)
 
     def get_phone(self) -> dict[TypeKey, list[str]]:
-        """Return a dict of phone numbers."""
+        """Return the phone numbers by type combination."""
         return self.phone
 
     def get_phone_section(self, key: Iterable[str]) -> list[str]:
-        """Return a list of the phone numbers of key.
+        """Return the phone numbers of a type combination.
 
-        :param key: Tuple of type combinations, e.g. (HOME, VOICE).
+        ``key`` is e.g. ``(HOME, VOICE)``.
         """
         return self.phone.get(tuple(sorted(key)), [])
 
     def get_phone_str(self, sep: str = ", ") -> str:
-        """Return a string of all phone numbers."""
+        """Return all phone numbers, joined by ``sep``."""
         return self.__join_values(self.phone, sep)
 
     def get_email(self) -> dict[TypeKey, list[str]]:
-        """Return a dict of email addresses."""
+        """Return the email addresses by type combination."""
         return self.email
 
     def get_email_section(self, key: Iterable[str]) -> list[str]:
-        """Return a list of the email addresses of key.
+        """Return the email addresses of a type combination.
 
-        :param key: Tuple of type combinations, e.g. (HOME, INTERNET).
+        ``key`` is e.g. ``(HOME, INTERNET)``.
         """
         return self.email.get(tuple(sorted(key)), [])
 
     def get_email_str(self, sep: str = ", ") -> str:
-        """Return a string of all email addresses."""
+        """Return all email addresses, joined by ``sep``."""
         return self.__join_values(self.email, sep)
 
     def get_note(self) -> str:
-        """Return the note string."""
+        """Return the note."""
         return self.note
 
 
@@ -307,8 +286,7 @@ class LimitedVcardReader:
     def __init__(self) -> None:
         """Read a limited set of vCard properties.
 
-        Only these properties are imported: name, familyname, nickname,
-        address, phone, email, note.
+        They are: name, family name, nickname, address, phone, email and note.
         """
         self.files: Iterable[StrPath] = []
         self.vcards: list[Vcard] = []
@@ -316,10 +294,9 @@ class LimitedVcardReader:
         self.find_lb = re.compile(r"\r\n|\r|\n")
 
     def __estimate_enc(self, fname: StrPath) -> str:
-        """Return the file encoding for the first version in a vCard file.
+        """Return the encoding of the vCard file, judged by its first version.
 
-        :param fname: Filename.
-        :raises Exception: If the vCard version isn't supported.
+        Raise :exc:`Exception` if the version isn't supported.
         """
         version = None
         with Path(fname).open("rb") as fobj:
@@ -335,10 +312,9 @@ class LimitedVcardReader:
         return encoding
 
     def __read(self, fobj: TextIO) -> list[Vcard]:
-        """Read a vCard file object; return a list of the found vCard objects.
+        """Return the vCards of an open vCard file.
 
-        For detailed information see https://tools.ietf.org/html/rfc6350.
-        Raise :exc:`Exception` if the vCard version isn't supported.
+        Raise :exc:`Exception` if a vCard version isn't supported.
         """
         vcards = []
         for line in fobj:
@@ -450,7 +426,7 @@ class LimitedVcardReader:
         return vcards
 
     def __read_files(self) -> None:
-        """Read and import vCard files."""
+        """Import the vCard files."""
         self.vcards = []
         for fname in self.files:
             encoding = self.__estimate_enc(fname)
@@ -460,12 +436,12 @@ class LimitedVcardReader:
     def __decode(
         self, pparam: list[str], pvalue: str, version: float, encoding: str
     ) -> str:
-        """Decode encoded vCard text.
+        """Return the decoded property value.
 
-        :param pparam: Property parameter.
+        :param pparam: Property parameters.
         :param pvalue: Property value.
-        :param version: Version number.
-        :param encoding: Estimated encoding.
+        :param version: Version of the vCard.
+        :param encoding: Encoding of the file.
         """
         charset = self.__get_charset(pparam, version, encoding)
         if self.__is_quoted_printable(pparam):
@@ -481,24 +457,25 @@ class LimitedVcardReader:
         return pvalue
 
     def __is_quoted_printable(self, pparam: list[str]) -> bool:
-        """Return `True` if QUOTED-PRINTABLE is active."""
+        """Return `True` if the value is encoded as QUOTED-PRINTABLE."""
         for spec in ("ENCODING=QUOTED-PRINTABLE", "QUOTED-PRINTABLE"):
             if spec in pparam:
                 return True
         return False
 
     def __is_base64(self, pparam: list[str]) -> bool:
-        """Return `True` if BASE64 is active."""
+        """Return `True` if the value is encoded as BASE64."""
         return any(spec in pparam for spec in ("ENCODING=BASE64", "BASE64"))
 
     def __get_charset(
         self, pparam: list[str], version: float, encoding: str
     ) -> str:
-        """Return the charset of the vCard.
+        """Return the charset of the property value.
 
-        :param pparam: Property parameter.
-        :param version: Version number.
-        :param encoding: Estimated encoding.
+        :param pparam: Property parameters.
+        :param version: Version of the vCard; a charset is defined only below
+            3.0.
+        :param encoding: Encoding of the file, used by default.
         """
         # Set default charset
         if version >= 3.0:
@@ -513,10 +490,9 @@ class LimitedVcardReader:
         return charset
 
     def __get_type_param(self, pparam: list[str], version: float) -> list[str]:
-        """Return the type parameters as a list.
+        """Return the types in the property parameters.
 
-        :param pparam: Property parameter.
-        :param version: Version number.
+        Below vCard version 3, they may be given without ``TYPE=``.
         """
         type_pparam = []
         for p in pparam:
@@ -529,11 +505,9 @@ class LimitedVcardReader:
     def __split_pvalue(
         self, pvalue: str, sections: int | None = None, sep: str = ";"
     ) -> list[str]:
-        """Split the property value.
+        """Split the property value at ``sep``.
 
-        :param pvalue: Property value.
-        :param sections: Maximum number of sections.
-        :param sep: Splitting separator.
+        With ``sections``, the result has exactly this number of values.
         """
         values = pvalue.split(sep)
         if sections:
@@ -545,11 +519,11 @@ class LimitedVcardReader:
     ) -> dict[str, dict[str, tuple[list[str], str]]]:
         """Return the groups in properties as a nested dict.
 
-        The dict is like {group: {pname: (typ, pvalue), ...}, ...}.
+        The dict is like ``{group: {pname: (types, pvalue), ...}, ...}``.
 
-        :param properties: List of tuples like [(pname, pparam, pvalue), ...].
-        :param version: Version number.
-        :param encoding: Current encoding.
+        :param properties: List like ``[(pname, pparam, pvalue), ...]``.
+        :param version: Version of the vCard.
+        :param encoding: Encoding of the file.
         """
         groups: dict[str, dict[str, tuple[list[str], str]]] = {}
         for pname, pparam, pvalue in properties:
@@ -565,24 +539,27 @@ class LimitedVcardReader:
     def set_phone_area_code_repl_map(
         self, map: dict[str, str] | None = None
     ) -> None:
-        """Set a dict mapping international area codes to replacements.
+        """Set the replacements of international area codes.
 
-        For example {"+49": "0"}. After changing the map, call
+        For example ``{"+49": "0"}``. After a change, call
         :meth:`read_vcard_files` again.
         """
         self.phone_area_code_repl_map = {} if map is None else map
 
     def read_vcard_files(self, files: Iterable[StrPath]) -> None:
-        """Read, import and initialise vCard files."""
+        """Import the vCard files, replacing the vCards imported before.
+
+        Raise :exc:`Exception` if a vCard version isn't supported.
+        """
         self.files = files
         self.__read_files()
 
     def get_vcards(self) -> list[Vcard]:
-        """Return the imported vCards as Vcard objects."""
+        """Return the imported vCards."""
         return self.vcards
 
     def get_sorted_vcards(self) -> list[Vcard]:
-        """Return the imported vCards as Vcard objects, sorted by full name."""
+        """Return the imported vCards sorted by full name."""
         sorted_vcards = sorted(
             self.vcards, key=lambda x: x.get_name_str().lower()
         )

@@ -1,4 +1,4 @@
-"""A collection of various more or less useful global functions and classes."""
+"""Global helper functions and classes."""
 
 import argparse
 import ast
@@ -24,10 +24,10 @@ type StrPath = str | os.PathLike[str]
 
 
 def _(s: str) -> str:
-    """Translate the string with the gettext service installed at call time.
+    """Return the translation of the string, unchanged without a service.
 
-    It uses an installed translation service even if a module is loaded
-    before it. Without an active service the string is returned unchanged.
+    The gettext service is looked up at call time, so it may be installed after
+    the calling module is loaded.
     """
     return builtins.__dict__.get("_", str)(s)
 
@@ -36,14 +36,7 @@ def _(s: str) -> str:
 
 
 def timeit_decorator[**P, R](func: Callable[P, R]) -> Callable[P, R]:
-    """Time the calls of the decorated function.
-
-    You can use it like ...::
-
-        @ablib.etc.timeit_decorator
-        def test_func():
-            [...]
-    """
+    """Print the runtime of each call of the decorated function in seconds."""
 
     def wrapper(*args: P.args, **kwargs: P.kwargs) -> R:
         start = time.perf_counter()
@@ -129,13 +122,13 @@ class ProcessBreakError(Exception):
 def insert_hash(
     s: str, index: int | str = "", form: str = "_{h}", inp: str | None = None
 ) -> str:
-    """Return the string combined with an md5 hash of itself or of ``inp``.
+    """Return the string with an md5 hash of itself or of ``inp`` inserted.
 
-    :param s: String.
-    :param index: Positive or negative digit, or a character searched from
-        right to left.
-    :param form: Format definition for the computed hash value.
-    :param inp: Input value for the hash; `None` hashes the string itself.
+    :param s: String to extend.
+    :param index: Position of the hash, or a character searched from the right;
+        without it, the hash is appended.
+    :param form: Format string for the hash value :code:`h`.
+    :param inp: Input value for the hash; `None` hashes ``s`` itself.
     """
     inpvalue = inp.encode() if inp is not None else s.encode()
     hashvalue = hashlib.md5(inpvalue, usedforsecurity=False).hexdigest()
@@ -151,13 +144,14 @@ def bracespan(
     braces: str = "()",
     checker: Callable[[int], bool] = (lambda pos: True),
 ) -> tuple[int, int]:
-    """Return the first span (start, end) inside braces.
+    """Return the span (start, end) inside the first outer pair of braces.
 
-    :param s: String.
+    Without a match, return (0, 0).
+
+    :param s: String to search.
     :param braces: Start and end brace.
-    :param checker: Function called at every brace position with the current
-        index; a brace is ignored if it returns `False`. By default it always
-        returns `True`.
+    :param checker: Function called with the index of every brace; the brace is
+        ignored if it returns `False`.
     """
     start = -1
     depth = 0
@@ -177,12 +171,12 @@ def bracespan(
 def splitcsv(
     s: str, delmiter: str = ";", quotechar: str = '"', fillchars: str = " "
 ) -> list[str]:
-    """Split a line in csv format and return a list of values.
+    """Return the list of values of a line in csv format.
 
-    :param s: Line string.
+    :param s: Line to split.
     :param delmiter: One-character string that separates fields.
-    :param quotechar: One-character string that quotes fields containing
-        special characters.
+    :param quotechar: One-character string that quotes fields containing special
+        characters.
     :param fillchars: Leading and trailing characters to remove.
     """
     pattern = f"[{quotechar}][{fillchars}]*[{delmiter}]"
@@ -202,8 +196,7 @@ def splitcsv(
 def save_eval(expr_str: str, is_raw: bool = False) -> object:
     """Safely evaluate a Python literal or container display string.
 
-    If ``is_raw`` is `False`, the string is cast as a raw string first. It uses
-    :func:`ast.literal_eval` internally.
+    Backslashes are kept literally, unless ``is_raw`` is `True`.
     """
     if not is_raw:
         expr_str = expr_str.encode("unicode-escape").decode()
@@ -211,11 +204,7 @@ def save_eval(expr_str: str, is_raw: bool = False) -> object:
 
 
 def getweekdays(y: int, w: int) -> list[time.struct_time]:
-    """Return a list of time tuples, one for each day of the week.
-
-    :param y: Year.
-    :param w: Week.
-    """
+    """Return the time tuples of the days of ISO week ``w`` in year ``y``."""
     weekdays = []
     for day in range(-15, 15, 1):
         day = datetime.date(y, 1, 1) + datetime.timedelta(w * 7 + day)
@@ -233,10 +222,8 @@ def dec2lat(number: str) -> int | str: ...
 def dec2lat(number: int | str) -> int | str:
     """Convert between Roman numeral strings and decimal numbers.
 
-    A number is converted to a Roman numeral string, a string to a number.
-
-    :param number: Roman numeral or decimal number.
-    :raises ValueError: If ``number`` can't be converted.
+    A number is converted to a Roman numeral string, a string to a number. Raise
+    :exc:`ValueError` if ``number`` can't be converted.
     """
     number = str(number)
     if number != "" and number.isalpha() == 1:
@@ -356,8 +343,8 @@ def decode_number(
 def escape_replstr(replstr: str) -> str:
     r"""Escape the backslashes in a replacement string, keeping \g groups.
 
-    Group definitions like \g<number> or \g<name> are preserved; others
-    like \1 can't be used and are ignored.
+    Groups like ``\g<number>`` or ``\g<name>`` still work; others like ``\1``
+    become literal text.
     """
     # Regex for finding a group definition inside a escaped
     # replacement string
@@ -380,8 +367,7 @@ def escape_replstr(replstr: str) -> str:
 def read_text_compat(path: StrPath) -> str:
     """Read a text file as utf-8, falling back to the Windows encoding.
 
-    The fallback reads files written before with the platform default
-    encoding.
+    The fallback is for files written with the platform's default encoding.
     """
     try:
         return Path(path).read_text(encoding="utf-8")
@@ -393,13 +379,12 @@ def read_text_compat(path: StrPath) -> str:
 
 
 class Comparable:
-    """A set of rich comparison operators for comparable objects.
+    """Mixin that adds the rich comparison operators.
 
-    To use the mixin above you need to implement a _cmpkey() method that
-    returns a key of objects that can be compared, similar to the key().
+    Subclasses implement ``_cmpkey()``, which returns the key to compare.
 
-    See <https://python3porting.com/preparing.htmluse-rich-comparison-operators>
-    for original code, license and more details.
+    Original code, licence and details:
+    https://python3porting.com/preparing.html#use-rich-comparison-operators
     """
 
     # Implemented by the subclass
@@ -408,6 +393,7 @@ class Comparable:
     def _compare(
         self, other: object, method: Callable[[Any, Any], bool]
     ) -> bool:
+        """Return the result of ``method`` for the keys of both objects."""
         try:
             # Without _cmpkey on other, the AttributeError below says so
             return method(self._cmpkey(), cast("Comparable", other)._cmpkey())
@@ -436,7 +422,7 @@ class Comparable:
 
 
 class ArgparseHelpFormatter(argparse.RawTextHelpFormatter):
-    """Modified help formatter, which outputs section titles in uppercase."""
+    """Help formatter that outputs section titles in uppercase."""
 
     _find_line = re.compile(
         r"(?P<title>(\A\w+:|^\w.*?:$))|"
@@ -445,15 +431,7 @@ class ArgparseHelpFormatter(argparse.RawTextHelpFormatter):
     )
 
     def format_help(self) -> str:
-        """Format the help like the original, but with uppercase section titles.
-
-        A title is defined as the first word in the help text with a
-        trailing colon or as a word group at the beginning of a line that ended
-        with a colon.
-
-        It also replaces the phrase 'optional arguments' with 'options' as it
-        is done in python>=3.10.
-        """
+        """Return the help with uppercase section titles."""
         helpmsg = super().format_help()
 
         def optimize_line(matchobj: re.Match[str]) -> str:
@@ -476,23 +454,19 @@ class ArgparseHelpFormatter(argparse.RawTextHelpFormatter):
 
 
 class ConfigValueError(Exception):
-    """Config file error, e.g. an option value in a wrong format."""
+    """Raised for a config file error, e.g. a value in a wrong format."""
 
     pass
 
 
 class Config:
-    """Simplified configuration base on :class:`configparser.ConfigParser`.
+    """Simplified configuration based on :class:`configparser.ConfigParser`.
 
-    It loads the configuration into a pure python dictionary, which can be
-    modified with the method :meth:`convert`. This method takes the arguments
-    ``section, option, value`` and is expected to return them in the same way,
-    but maybe converted.
+    The configuration is loaded into a plain Python dictionary. Override
+    :meth:`convert` to modify its values.
 
-    Note: Configuration values are interpreted as Python literals for which
-    :func:`ast.literal_eval` is used under the hood. Defining values in a
-    configuration files makes it necessary to respect these syntax rules for
-    Python literals.
+    Values in the configuration files are Python literals and must follow their
+    syntax, see :func:`ast.literal_eval`.
     """
 
     def __init__(self) -> None:
@@ -501,6 +475,7 @@ class Config:
         self.modified: dict[str, dict[str, object]] = {}
 
     def __add(self, section: str, option: str, value: str) -> None:
+        """Store the raw and the converted value of the option."""
         self.raw.setdefault(section, {})[option] = value
         evaluated = save_eval(value) if value else ""
 
@@ -512,7 +487,7 @@ class Config:
     def convert(
         self, section: str, option: str, value: object
     ) -> tuple[str, str, object]:
-        """Return the arguments untouched; override it in a subclass."""
+        """Return the arguments untouched; override it to convert values."""
         return section, option, value
 
     def load(
@@ -521,22 +496,17 @@ class Config:
         update: bool = False,
         encoding: str | None = CFGFILE_ENCODING,
     ) -> list[Exception]:
-        """Load the configuration from a list of ``filenames``.
+        """Load the configuration from the files; return a list of errors.
 
-        If ``encoding`` is `None`, the default platform encoding is used. The
-        files are loaded one after the other, e.g. first the default
+        The files are loaded one after the other, e.g. first the default
         configuration, then specific ones with only the divergent options; the
-        last value found takes precedence.
+        last value found takes precedence. With ``update``, they are loaded in
+        addition to an existing configuration.
 
-        The configuration format must be the same as it is needed for the class
-        :class:`configparser.ConfigParser`. Option values are interpreted as
-        Python literals. You may use e.g. strings, numbers, tuples, lists,
-        dicts. Strings are evaluated as raw strings.
-
-        If ``update`` is `True` the new configurations are loaded additional to
-        the maybe already existing ones from a previous loading.
-
-        Return a `list` of errors. If no errors are occurred this list is empty.
+        The files have the format of :class:`configparser.ConfigParser`, with
+        Python literals as values (e.g. strings, numbers, tuples, lists, dicts).
+        Strings are evaluated as raw strings. If ``encoding`` is `None`, the
+        platform's default encoding is used.
         """
         if not update or self.parser is None:
             self.parser = configparser.ConfigParser(interpolation=None)

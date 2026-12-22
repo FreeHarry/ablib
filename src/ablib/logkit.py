@@ -57,10 +57,10 @@ _STDOUT: Any = object()
 
 
 def init_sys_stderr_redirecting() -> None:
-    """Redirect sys.stderr to a logfile next to the application path.
+    """Redirect :data:`sys.stderr` also to a logfile.
 
-    You can use 'ERRORLOGFILE' as environment variable for defining the logfile
-    path.
+    The file is given by the environment variable :code:`ERRORLOGFILE`; by
+    default it is the application path with the suffix ``.log`` appended.
     """
     global _stderr_redirecting_initialized
     if _stderr_redirecting_initialized:
@@ -91,33 +91,31 @@ def init_logging(
 ) -> None:
     r"""Initialise logging to ``logstream`` and/or ``logfile``.
 
-    ``logstream`` defaults to :data:`sys.stdout`. A value of `None` disables
-    the one or the other; if both are `None`, only the :data:`log_collector`
-    gets the messages.
+    ``logstream`` defaults to :data:`sys.stdout`. A value of `None` disables the
+    respective output; if both are `None`, only the :data:`log_collector` gets
+    the messages.
 
     ``logstream_level`` and ``logfile_level`` set the loglevel separately,
-    either as number or as level name (e.g. "info"). If ``level`` is given, it
-    overrides both of them.
+    either as number or as level name (e.g. "info"); ``level`` overrides both.
 
     ``logstream_fmt`` replaces the default format of the logstream, e.g.
-    "%(message)s" for plain messages. ``title`` replaces :data:`TITLE` in
-    the logfile header.
+    "%(message)s" for plain messages. ``title`` replaces :data:`TITLE` in the
+    logfile header.
 
     The logfile is utf-8 encoded and rotated at :data:`LOGFILE_MAX_BYTES`. Each
     message takes one line: its newlines are replaced by :data:`NEWLINE_SYMBOL`.
     Exception tracebacks follow indented to the message column. Empty messages
-    are not written to the logfile. The extra attributes 'insert_before' and
-    'insert_after' of a log call add text around the logfile line, e.g.
-    ``extra={"insert_before": "\n"}`` for an empty line before.
+    are not written to the logfile. The extra attributes :code:`insert_before`
+    and :code:`insert_after` of a log call add text around the logfile line,
+    e.g. ``extra={"insert_before": "\n"}`` for an empty line before.
 
     Every message also goes into the :data:`log_collector`, whatever the levels
     are.
 
-    The execution of this function will close and reject all previous logging
-    handlers. It is recommended to start logging at the earliest possible
-    moment of your application. If the logfile can't be opened, it raises a
-    :exc:`LogfileError`. After the first successful call
-    :data:`LOGGING_IS_INITIALIZED` is `True`.
+    All previous logging handlers are closed and removed, so call it as early as
+    possible in the application. Raise :exc:`LogfileError` if the logfile can't
+    be opened. After the first successful call :data:`LOGGING_IS_INITIALIZED` is
+    `True`.
     """
     global LOGGING_IS_INITIALIZED
     if level is not None:
@@ -228,11 +226,11 @@ class RedirectStderrFileHandler:
     _granularity = 1  # max-distance in seconds to glue error messages together
 
     def __init__(self, header: str, caption: str, indent: int = 0) -> None:
-        """Log errors as an IO agent acting as a file object.
+        """File-like object that writes to stderr and an error logfile.
 
-        :param header: Header line of the file.
-        :param caption: Caption of each logged error.
-        :param indent: Indentation of each error message, a number.
+        :param header: Text at the start of the file.
+        :param caption: Caption of each error, a format string for the time.
+        :param indent: Indentation of the error messages in characters.
         """
         self.header = header
         self.caption = caption
@@ -241,6 +239,7 @@ class RedirectStderrFileHandler:
         self._last_time_stamp = 0.0
 
     def write(self, s: str) -> None:
+        """Write the text; errors of the logfile are ignored."""
         if _stderr_org:
             # Write also to default/system stderr stream.
             _stderr_org.write(s)
@@ -272,10 +271,12 @@ class RedirectStderrFileHandler:
             self._file.flush()
 
     def flush(self) -> None:
+        """Flush the logfile."""
         if self._file:
             self._file.flush()
 
     def close(self) -> None:
+        """Close the logfile, ignoring errors."""
         if self._file:
             try:
                 self._file.flush()
@@ -296,14 +297,14 @@ class RotatingFileHandlerWithHeader(logging.handlers.RotatingFileHandler):
         delay: bool = False,
         errors: str | None = None,
     ) -> None:
-        """Extend the default handler with a file ``header``."""
+        """Extend the base class by a ``header`` at the start of each file."""
         self.header = header
         super().__init__(
             filename, mode, max_bytes, backup_count, encoding, delay, errors
         )
 
     def _open(self) -> TextIOWrapper:
-        """Return the base file opened with the original mode and encoding.
+        """Return the opened logfile, a new one with header.
 
         Raise :exc:`LogfileError` if opening fails.
         """
@@ -317,7 +318,7 @@ class RotatingFileHandlerWithHeader(logging.handlers.RotatingFileHandler):
         return f
 
     def emit(self, record: logging.LogRecord) -> None:
-        """Rewrite the header if another program cleared or deleted the file."""
+        """Write the record, also if the file was cleared or deleted."""
         if self.stream:
             try:
                 if not Path(self.baseFilename).stat().st_size:
@@ -338,6 +339,7 @@ class LogCollectorHandler(logging.Handler):
     """
 
     def emit(self, record: logging.LogRecord) -> None:
+        """Add the message of the record to :data:`log_collector`."""
         try:
             message = flatten_message(record.getMessage())
         except Exception:  # noqa: BLE001 - as in logging
@@ -377,6 +379,7 @@ class MultilineFormatter(logging.Formatter):
 
     @property
     def subsequent_indent(self) -> int | re.Pattern[str]:
+        """The indentation of subsequent lines, a number or a regex."""
         return self._subsequent_indent
 
     @subsequent_indent.setter
@@ -388,15 +391,12 @@ class MultilineFormatter(logging.Formatter):
             self._subsequent_indent = re.compile(pos)
 
     def set_subsequent_indent(self, pos: int | str, marker: str = "") -> None:
-        """Set position and marker of the subsequent indentation at once."""
+        """Set the indentation and the marker of subsequent lines at once."""
         self.subsequent_indent = pos
         self.multiline_marker = marker
 
     def format(self, record: logging.LogRecord) -> str:
-        """Extend logging.Formatter.format to form the multiline message.
-
-        The output is shaped according to the options of this formatter.
-        """
+        """Return the formatted record with its subsequent lines indented."""
         output = super().format(record)
         if "\n" in output and (self.subsequent_indent or self.multiline_marker):
             lines = output.splitlines()
@@ -421,11 +421,12 @@ class MultilineFormatter(logging.Formatter):
 class LogfileFormatter(MultilineFormatter):
     """Format logfile messages with text around the output.
 
-    It adds the extra attributes 'insert_before' and 'insert_after' of a
-    record around the formatted output.
+    The text comes from the extra attributes :code:`insert_before` and
+    :code:`insert_after` of a record.
     """
 
     def format(self, record: logging.LogRecord) -> str:
+        """Return the formatted record with the extra text around it."""
         output = super().format(record)
         insert_before = getattr(record, "insert_before", None)
         if insert_before:
@@ -441,10 +442,10 @@ class LogfileFormatter(MultilineFormatter):
 
 class _LogfileFormatterFilter(logging.Filter):
     def filter(self, record: logging.LogRecord) -> bool:
-        """Set the attribute 'flat_message' in ``record``.
+        """Set the attribute :code:`flat_message` in ``record``.
 
-        See :func:`flatten_message`. Skip records with an empty message, unless
-        they carry an exception or stack info.
+        See :func:`flatten_message`. Records with an empty message are skipped,
+        unless they carry an exception or stack info.
         """
         message = flatten_message(record.getMessage())
         record.flat_message = message

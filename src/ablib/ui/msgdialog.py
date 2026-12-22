@@ -1,4 +1,4 @@
-"""Shows a optimized wxPython message dialog."""
+"""Message dialog with checkboxes and extra buttons."""
 
 from collections.abc import Sequence
 
@@ -38,11 +38,11 @@ class MsgDlg(wx.Dialog):
         :param message: Message text.
         :param caption: Dialog caption.
         :param checks: List of (checkbox text, state) tuples.
-        :param mutually_exclusive: Treat the checkboxes as mutually exclusive.
-        :param extra_buttons: List of (wx.ID, button text) tuples; `None` is a
-            separator.
-        :param style: Like the wx.MessageDialog styles.
-        :param bmp: A bitmap or a wx art id; takes priority if given.
+        :param mutually_exclusive: Allow only one checked checkbox.
+        :param extra_buttons: List of (window id, button text) tuples; `None` is
+            a separator.
+        :param style: Styles of :class:`wx.MessageDialog`.
+        :param bmp: Bitmap or wx art id, instead of the icon of the style.
         """
         dlgstyle = wx.DEFAULT_DIALOG_STYLE | wx.RESIZE_BORDER
         if style & wx.STAY_ON_TOP:
@@ -146,6 +146,7 @@ class MsgDlg(wx.Dialog):
     # ========== #
 
     def keystroke_all(self, evt: wx.KeyEvent) -> None:
+        """Cancel the dialog with the escape key."""
         key = evt.GetKeyCode()
         if key == wx.WXK_ESCAPE:
             evt.SetId(wx.ID_CANCEL)
@@ -154,6 +155,7 @@ class MsgDlg(wx.Dialog):
             evt.Skip()
 
     def check_box(self, evt: wx.CommandEvent) -> None:
+        """Uncheck the other checkboxes if they are mutually exclusive."""
         if not self.mutually_exclusive:
             evt.Skip()
             return
@@ -164,18 +166,25 @@ class MsgDlg(wx.Dialog):
                     cb.SetValue(False)
 
     def get_check_box(self, idn: int) -> wx.CheckBox | None:
+        """Return the checkbox by its index in :code:`checks`, or `None`."""
         return self.checkboxes.get(idn, None)
 
     def get_check_box_state(self, idn: int) -> bool:
+        """Return the state of the checkbox by its index in :code:`checks`."""
         # An unknown idn raises AttributeError, as it always did
         return self.checkboxes.get(idn, None).GetValue()  # ty: ignore[missing-union-attribute]
 
     def get_check_states(self) -> list[bool]:
+        """Return the states of all checkboxes in their order."""
         return [cb.GetValue() for n, cb in sorted(self.checkboxes.items())]
 
     def set_buttons_style(
         self, style: int | None = None, align: int | None = None
     ) -> None:
+        """Set the style of all buttons and the alignment of their row.
+
+        ``align`` are sizer flags; they replace the current ones.
+        """
         # last sub sizer
         sizer = self.GetSizer()
         button_sizer_item = list(sizer.GetChildren())[-1]
@@ -192,6 +201,7 @@ class MsgDlg(wx.Dialog):
             button_sizer_item.SetFlag(align)
 
     def close_window(self, evt: wx.Event) -> None:
+        """Close the dialog; the id of the button is the return code."""
         idn = evt.GetId()
         if self.parent and self.IsModal():
             self.EndModal(idn)

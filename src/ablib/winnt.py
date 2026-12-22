@@ -1,4 +1,4 @@
-"""Contains some windows nt specific classes and functions."""
+"""Windows-specific classes and functions."""
 
 import logging
 import os
@@ -65,8 +65,7 @@ class InsertOptions(TypedDict, total=False):
 def get_drive_unc_map(swap: bool = False) -> dict[str, str]:
     """Return a dict mapping the drive letters to their UNC share points.
 
-    :param swap: Map vice versa, with the share points in lowercase; a share
-        point mapped to several drive letters takes the first one.
+    ``swap`` maps vice versa, with the share points in lowercase.
     """
     mapping = {}
     for drive in os.listdrives():
@@ -88,9 +87,8 @@ def get_drive_unc_map(swap: bool = False) -> dict[str, str]:
 def unc_to_drive(path: StrPath, surrogate: StrPath | None = None) -> Path:
     """Return the path with its UNC share point replaced by a drive letter.
 
-    :param path: Path specified via a UNC share point.
-    :param surrogate: Path returned in case of errors; with `None`, the path is
-        returned unchanged.
+    ``surrogate`` is returned if no drive matches; with `None`, the path is
+    returned unchanged.
     """
     path = Path(path)
     # Return it unchanged if path starts with a drive letter or is relative.
@@ -108,9 +106,10 @@ def unc_to_drive(path: StrPath, surrogate: StrPath | None = None) -> Path:
 
 
 def get_drives() -> list[tuple[Path, str]]:
-    r"""Return a list of (path, kind) tuples of all drives; see ospath.
+    r"""Return a list of (path, kind) tuples of all drives.
 
-    The paths are the drive roots, e.g. 'C:\'.
+    The paths are the drive roots, e.g. ``C:\``. For the kinds see
+    :func:`ablib.ospath.get_drives`.
     """
     drives = []
     for drive in os.listdrives():
@@ -174,9 +173,9 @@ def get_special_folders() -> list[tuple[str, Path]]:
 
 
 def get_link_target(path: StrPath) -> Path | None:
-    """Return the target of a windows link (``*.lnk``) or the path itself.
+    """Return the target of a Windows link (``*.lnk``) or the path itself.
 
-    `None` if the link can't be read or has no file system target.
+    It is `None` if the link can't be read or has no file system target.
     """
     if ospath.is_link(path):
         try:
@@ -193,9 +192,9 @@ def get_link_target(path: StrPath) -> Path | None:
 
 
 def __open_clibbrd(flush: bool = False) -> bool:
-    """Open the clipboard; return `True` on success, else `False`.
+    """Open the clipboard; return `True` on success.
 
-    :param flush: Empty the clipboard after opening it.
+    ``flush`` also empties it.
     """
     for _i in range(10):  # tries it 10 times to open if it failed!
         try:
@@ -210,7 +209,7 @@ def __open_clibbrd(flush: bool = False) -> bool:
 
 
 def get_paths_from_clipbrd() -> list[Path]:
-    """Get a list of paths from clipboard."""
+    """Return the paths in the clipboard."""
     if __open_clibbrd():
         try:
             if win32clipboard.IsClipboardFormatAvailable(
@@ -224,10 +223,7 @@ def get_paths_from_clipbrd() -> list[Path]:
 
 
 def set_paths_to_clipbrd(paths: Iterable[StrPath], flush: bool = True) -> None:
-    """Set the given paths to the clipboard.
-
-    ``flush`` empties the clipboard before setting the paths.
-    """
+    """Set the paths to the clipboard; ``flush`` empties it before."""
     path_str = "\0".join(os.fspath(p) for p in paths) + "\0\0"
     path_bytes = path_str.encode("utf_16_le")
     fmt = f"lllll{len(path_bytes)}s"
@@ -241,7 +237,7 @@ def set_paths_to_clipbrd(paths: Iterable[StrPath], flush: bool = True) -> None:
 
 
 def get_dropeffect_from_clipbrd() -> int | None:
-    """Return the current drag effect; only works on the win32 platform.
+    """Return the drop effect of the clipboard.
 
     It is `None` if not found, 1 or 5 for copy, 2 for move.
     """
@@ -257,10 +253,9 @@ def get_dropeffect_from_clipbrd() -> int | None:
 
 
 def set_dropeffect_to_clipbrd(move: bool = False, flush: bool = False) -> None:
-    """Set the current drag effect; only works on the win32 platform.
+    """Set the drop effect of the clipboard to copy, or to move.
 
-    :param move: Set the 'move' effect, otherwise the 'copy' effect.
-    :param flush: Empty the clipboard before setting the drop effect.
+    ``flush`` empties the clipboard before.
     """
     dropeffect = (move and shellcon.DROPEFFECT_MOVE) or shellcon.DROPEFFECT_COPY
     if __open_clibbrd(flush=flush):
@@ -274,10 +269,13 @@ def set_dropeffect_to_clipbrd(move: bool = False, flush: bool = False) -> None:
 def del2recycler(
     *paths: StrPath, **kwargs: Unpack[RecycleOptions]
 ) -> tuple[int, bool] | None:
-    """Delete files/dirs with the win32 recycle method.
+    """Delete files or dirs with the Windows shell.
 
-    The option 'allowundo' moves the paths to the recycle bin, 'silent' deletes
-    without user query, and 'window' is the current window or `None`.
+    The option :code:`allowundo` moves the paths to the recycle bin,
+    :code:`silent` deletes without asking, and :code:`window` is the parent
+    window (by default the top window of the wx app, if any).
+
+    Return a tuple of (error code, aborted), or `None` without paths.
     """
     if not paths:
         return
@@ -314,10 +312,13 @@ def del2recycler(
 def insert2dir(
     *paths: StrPath, **kwargs: Unpack[InsertOptions]
 ) -> tuple[int, bool] | None:
-    """Insert files/dirs into a directory with the win32 copy method.
+    """Copy or move files or dirs into a directory with the Windows shell.
 
-    The option 'dir' is the destination directory, 'do_move' moves the paths
-    instead of copying them, and 'window' is the current window.
+    The option :code:`dir` is the destination directory, :code:`do_move` moves
+    the paths instead of copying them, and :code:`window` is the parent window
+    (by default the top window of the wx app, if any).
+
+    Return a tuple of (error code, aborted), or `None` without paths.
     """
     if not paths:
         return
@@ -353,7 +354,7 @@ def insert2dir(
 
 class Process:
     def __init__(self) -> None:
-        """Create and initialize wmi for accessing processes."""
+        """Access the processes as of the last :meth:`update`."""
         self.wmi = win32com.client.GetObject("winmgmts:")
         win32com.client.Dispatch(self.wmi._oleobj_)
         self.update()  # initialize buffers!
@@ -361,7 +362,7 @@ class Process:
     # ========== #
 
     def update(self) -> None:
-        """Do updating the internal process buffers."""
+        """Read the running processes again."""
         plist = list(self.wmi.ExecQuery("SELECT * FROM Win32_Process"))
         # Processes are dynamic COM objects
         self.proc2pid: dict[int, Any] = {p.ProcessId: p for p in plist}
@@ -374,9 +375,10 @@ class Process:
         return os.getpid()
 
     def get_property_value(self, pid: int, property_name: str) -> object:
-        """Return the value of the property name of the process id.
+        """Return the property of the process, or `None` if not found.
 
-        See https://msdn.microsoft.com/en-us/library/aa394372(v=vs.85).aspx.
+        For the names see
+        https://msdn.microsoft.com/en-us/library/aa394372(v=vs.85).aspx.
         """
         process = self.proc2pid.get(pid)
         if process:
@@ -391,20 +393,20 @@ class Process:
         return list(self.proc2pid.keys())
 
     def get_name2pid(self, pid: int) -> str | None:
-        """Return the process name to the given process id."""
+        """Return the name of the process, or `None` if not found."""
         process = self.proc2pid.get(pid)
         if process:
             return process.Name
 
     def get_pids2name(self, name: str) -> list[int]:
-        """Return a list of process ids to the given process name."""
+        """Return the sorted ids of the processes with this name."""
         processes = self.proc2name.get(name)
         if processes:
             return sorted(p.ProcessId for p in processes)
         return []
 
     def get_child_pids(self, pid: int) -> list[int]:
-        """Return all child process ids to the given process id."""
+        """Return the ids of all descendants of the process."""
         total = [
             (p, self.get_property_value(p, "ParentProcessId"))
             for p in self.get_pids()
@@ -423,7 +425,7 @@ class Process:
     def terminate(
         self, pid_or_name: int | str, exitcode: int = 0
     ) -> Exception | None:
-        """Terminate the process with the exit code; return any error."""
+        """Terminate the process, or all with the name; return any error."""
         try:
             if isinstance(pid_or_name, int):
                 pids = [pid_or_name]
@@ -440,7 +442,7 @@ class Process:
 
 class Link:
     def __init__(self, filename: StrPath | None = None) -> None:
-        """Create a link-object."""
+        """Create a Windows link, or load an existing one."""
         self.link = pythoncom.CoCreateInstance(
             shell.CLSID_ShellLink,
             None,
@@ -455,15 +457,15 @@ class Link:
     # ========== #
 
     def load(self, filename: StrPath) -> None:
-        """Load the link from the given path."""
+        """Load the link from the file."""
         self.filename = Path(filename)  # store for later
         persist = self.link.QueryInterface(pythoncom.IID_IPersistFile)
         persist.Load(str(self.filename))
 
     def save(self, filename: StrPath | None = None) -> None:
-        """Save the link to the filename, or to the loaded one.
+        """Save the link to the file, or to the loaded one.
 
-        Raise :exc:`ValueError` if there is neither a filename nor a loaded one.
+        Raise :exc:`ValueError` if there is neither.
         """
         filename = filename or self.filename
         if filename is None:
@@ -473,53 +475,53 @@ class Link:
         )
 
     def get_arguments(self) -> str:
-        """Retrieve the cmd-line args associated with a link."""
+        """Return the command line arguments of the link."""
         return self.link.GetArguments()
 
     def set_arguments(self, argstring: str) -> None:
-        """Set the cmd-line args associated with a link."""
+        """Set the command line arguments of the link."""
         return self.link.SetArguments(argstring)
 
     def get_description(self) -> str:
-        """Retrieve the description string for a link."""
+        """Return the description of the link."""
         return self.link.GetDescription()
 
     def set_description(self, desc: str) -> None:
-        """Set the description string for a link."""
+        """Set the description of the link."""
         return self.link.SetDescription(desc)
 
     def get_icon_location(self) -> tuple[str, int]:
-        """Retrieve the location (path and index) of the icon for a link."""
+        """Return the path and the index of the icon."""
         return self.link.GetIconLocation()
 
     def set_icon_location(self, path: StrPath, index: int) -> None:
-        """Set the location (path and index) of the icon for a link."""
+        """Set the path and the index of the icon."""
         return self.link.SetIconLocation(os.fspath(path), index)
 
     def get_path(self, flags: int = shell.SLGP_UNCPRIORITY) -> tuple[str, Any]:
-        """Retrieve the location (path and win32_find_data) for a link."""
+        """Return the target path and its :code:`WIN32_FIND_DATA`."""
         return self.link.GetPath(flags)
 
     def set_path(self, path: StrPath) -> None:
-        """Set the path of a link."""
+        """Set the target path."""
         return self.link.SetPath(os.fspath(path))
 
     def set_relative_path(self, path: StrPath) -> None:
-        """Set the relative path for a link."""
+        """Set the relative path of the target."""
         return self.link.SetRelativePath(os.fspath(path))
 
     def get_working_dir(self) -> str:
-        """Retrieve the working directory for a link."""
+        """Return the working directory of the link."""
         return self.link.GetWorkingDirectory()
 
     def set_working_dir(self, path: StrPath) -> None:
-        """Set the working directory for a link."""
+        """Set the working directory of the link."""
         return self.link.SetWorkingDirectory(os.fspath(path))
 
     def get_show_command(self) -> int:
-        """Retrieve the show command (:code:`SW_`) for a link."""
+        """Return the show command (``SW_*``) of the link."""
         return self.link.GetShowCmd()
 
     def set_show_command(self, constant: int) -> None:
-        """Set the show command (:code:`SW_`) for a link."""
+        """Set the show command (``SW_*``) of the link."""
         return self.link.SetShowCmd(constant)

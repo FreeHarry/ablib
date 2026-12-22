@@ -1,9 +1,8 @@
 """Save and reload the dimensions of windows, dialogs and perspectives.
 
-Perspectives come from aui.AuiManager and wx.SplitterWindow.
-
-AUI widgets need the methods LoadPerspective and SavePerspective. A
-wx.SplitterWindow has to be initialised before loading its dimension.
+Perspectives come from :class:`wx.aui.AuiManager` and
+:class:`wx.SplitterWindow`. A splitter window has to be initialised before
+loading its dimension.
 """
 
 import hashlib
@@ -35,12 +34,8 @@ class Dimension(dict[str, Any]):
     ) -> None:
         """Load and save the dimensions of windows and dialogs.
 
-        It especially supports the perspectives of aui.AuiManager and
-        wx.SplitterWindow.
-
-        :param data: Dict like {id: dimension_info} or another Dimension.
-        :param cleaning_perspective_attr: Attributes to clean from AUI
-            perspective strings when saving.
+        ``data`` are dimensions saved before. ``cleaning_perspective_attr`` are
+        attributes to remove from AUI perspective strings when saving.
         """
         super().__init__()
         if data is not None:
@@ -57,10 +52,9 @@ class Dimension(dict[str, Any]):
     def __load_dimension_directly(
         self, idn: str, upd_aui_perspective: bool = False
     ) -> None:
-        """Load and set the window dimensions directly from the id.
+        """Set the saved dimensions of the id to its window.
 
-        :param idn: See :meth:`get_id2win`.
-        :param upd_aui_perspective: Realise the saved perspective on screen.
+        ``upd_aui_perspective`` shows a saved perspective on the screen.
         """
         if idn in self:
             win, typ = self.__id2win[idn]
@@ -128,10 +122,7 @@ class Dimension(dict[str, Any]):
                     win.Maximize(is_maximized)
 
     def __save_dimension_directly(self, idn: str) -> None:
-        """Save the window dimensions directly to the id.
-
-        :param idn: See :meth:`get_id2win`.
-        """
+        """Save the dimensions of the window registered to the id."""
         win, typ = self.__id2win[idn]
         if typ == TYP_AUI_MANAGER:
             perspective = win.SavePerspective()
@@ -165,10 +156,7 @@ class Dimension(dict[str, Any]):
             self[idn] = [monitor, rect, is_maximized]
 
     def __bind_close_event(self, idn: str) -> None:
-        """Save the dimensions automatically when the window closes.
-
-        :param idn: See :meth:`get_id2win`.
-        """
+        """Save the dimensions automatically when the window closes."""
         win, _typ = self.__id2win[idn]
 
         def bypass(
@@ -182,19 +170,14 @@ class Dimension(dict[str, Any]):
         win.Bind(wx.EVT_CLOSE, bypass(self.__win_close_event, idn))
 
     def __win_close_event(self, evt: wx.CloseEvent, idn: str) -> None:
-        """Save the dimensions to the id on a close event.
-
-        For ``idn`` see :meth:`get_id2win`.
-        """
+        """Save the dimensions to the id on a close event."""
         self.__save_dimension_directly(idn)
         evt.Skip()
 
     def __get_monitor_area(self, monitor: int) -> wx.Rect:
-        """Return the area rect of the given monitor.
+        """Return the area of the monitor, counted from zero.
 
-        If the monitor doesn't exist, return the area of the primary monitor.
-
-        :param monitor: Monitor number, starting from zero.
+        If it doesn't exist, return the area of the primary monitor.
         """
         for i in range(wx.Display.GetCount()):
             if i == monitor:
@@ -204,12 +187,12 @@ class Dimension(dict[str, Any]):
     def __is_rect_visible_on_display(
         self, rect: wx.Rect, area: wx.Rect, ratio: float = 1
     ) -> bool:
-        """Return `True` if rect is visible on the physical screen.
+        """Return `True` if the rectangle is visible within the monitor area.
 
         :param rect: Outer rectangle of the window to check.
         :param area: Outer rectangle of the monitor.
-        :param ratio: Outside ratio of the rectangle in percent, 0 to 100.
-        :raises ValueError: If the ratio is invalid.
+        :param ratio: Percentage of the rectangle that may be outside, 0 to 99.
+        :raises ValueError: If ``ratio`` is invalid.
         """
         if 0 > ratio > 99:
             raise ValueError("invalid ratio. Allowed is only 0-99")
@@ -237,13 +220,10 @@ class Dimension(dict[str, Any]):
         idn: str,
         auto_save_with_close_event: bool = False,
     ) -> None:
-        """Register a window to its id.
+        """Register the window to its id.
 
-        :param win: Window to register.
-        :param idn: See :meth:`get_id2win`.
-        :param auto_save_with_close_event: Save the dimensions automatically
-            on a close event.
-        :raises TypeError: If the window type isn't supported.
+        ``auto_save_with_close_event`` saves the dimensions when the window
+        closes. Raise :exc:`TypeError` if the window type isn't supported.
         """
         if idn not in self.__id2win or self.__id2win[idn] != win:
             if isinstance(win, (wx.Frame, wx.Dialog)):
@@ -263,12 +243,10 @@ class Dimension(dict[str, Any]):
     # ========== #
 
     def get_id2win(self, win: DimWindow | None) -> str:
-        """Return a unique id for the window.
+        """Return the id of the window.
 
-        The id is a hash of the window and all parent class names, like a
-        pseudo object path.
-
-        :param win: Window to register.
+        It depends on the classes of the window and all its parents, so windows
+        with the same classes share it.
         """
         # Build a pseudo object path
         obj_path: list[type | tuple[type, str]] = []
@@ -290,12 +268,12 @@ class Dimension(dict[str, Any]):
         return _id_cache.setdefault(win_id, m.hexdigest())
 
     def has_dim(self, win: DimWindow) -> bool:
-        """Return `True` if a dimension exist for the given window."""
+        """Return `True` if a dimension exists for the window."""
         idn = self.get_id2win(win)
         return idn in self
 
     def get_dim(self, win: DimWindow) -> str | list[Any] | None:
-        """Get the currently saved dimensions to the given window."""
+        """Return the saved dimension of the window, or `None`."""
         idn = self.get_id2win(win)
         return self.get(idn, None)
 
@@ -306,12 +284,14 @@ class Dimension(dict[str, Any]):
         auto_save_with_close_event: bool = False,
         fit_if_not_exist: bool = False,
     ) -> None:
-        """Load and set the window dimensions.
+        """Register the window and set its saved dimension.
 
-        :param win: Window to register.
-        :param upd_aui_perspective: Realise the saved perspective on screen.
-        :param auto_save_with_close_event: See :meth:`__register_win`.
-        :param fit_if_not_exist: Call win.Fit() if no dimension exists.
+        :param win: Window, dialog or perspective.
+        :param upd_aui_perspective: Show a saved perspective on the screen.
+        :param auto_save_with_close_event: Save the dimension automatically when
+            the window closes.
+        :param fit_if_not_exist: Fit the window to its content if no dimension
+            exists.
         """
         idn = self.get_id2win(win)
         self.__register_win(win, idn, auto_save_with_close_event)
@@ -326,10 +306,7 @@ class Dimension(dict[str, Any]):
                 win.Fit()
 
     def save_dim(self, win: DimWindow) -> None:
-        """Save the window dimensions.
-
-        :param win: Window to register.
-        """
+        """Register the window and save its dimension."""
         idn = self.get_id2win(win)
         self.__register_win(win, idn)
         self.__save_dimension_directly(idn)
@@ -337,9 +314,9 @@ class Dimension(dict[str, Any]):
     def remove_dim(
         self, *windows: DimWindow, exclude: Iterable[DimWindow] = ()
     ) -> None:
-        """Remove and unregister the windows not in exclude.
+        """Unregister the windows and remove their dimensions.
 
-        Without windows, all are removed except those in exclude.
+        Without ``windows``, all are removed. Those in ``exclude`` are kept.
         """
         if not windows:
             ids = list(self.keys())

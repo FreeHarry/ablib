@@ -16,7 +16,7 @@ from ablib.ui import clipboard, imglib, scaling, theme, top_window
 
 
 def set_clipbrd_text(text: str) -> None:
-    """Set text to clipboard."""
+    """Set the text to the clipboard."""
     clipboard.set_text(text)
 
 
@@ -25,10 +25,7 @@ def set_clipbrd_text(text: str) -> None:
 
 class HtmlWindow(wx.html.HtmlWindow):
     def __init__(self, parent: wx.Window) -> None:
-        """HTML window for showing simple HTML text.
-
-        :param parent: Parent window.
-        """
+        """Show simple HTML text."""
         super().__init__(parent, -1)
         self.SetBorders(5)
         self.Bind(wx.EVT_KEY_DOWN, self.key_stroke)
@@ -36,6 +33,7 @@ class HtmlWindow(wx.html.HtmlWindow):
         self.Bind(wx.EVT_SCROLLWIN, self.win_scroll)
 
     def key_stroke(self, evt: wx.KeyEvent) -> None:
+        """Copy the selected text with Ctrl+C."""
         key = evt.GetKeyCode()
         if evt.ControlDown() and key == ord("C"):
             text = self.SelectionToText()
@@ -43,12 +41,12 @@ class HtmlWindow(wx.html.HtmlWindow):
         evt.Skip()
 
     def html_link_clicked(self, evt: wx.html.HtmlLinkEvent) -> None:
-        """Open an url in current browser."""
+        """Open the link in the web browser."""
         url = evt.GetLinkInfo().GetHref()
         ospath.open_default_webbrowser(url)
 
     def win_scroll(self, evt: wx.ScrollWinEvent) -> None:
-        """Redraw all; else copies of the focus frame are scrolled along."""
+        """Redraw all, so no copies of the focus frame are scrolled."""
         evt.Skip()
         if self.HasFocus():
             wx.CallAfter(lambda: self and self.Refresh())
@@ -60,15 +58,12 @@ class StcTextCtrl(stc.StyledTextCtrl):
         parent: wx.Window,
         size: wx.Size | tuple[int, int] = wx.DefaultSize,
     ) -> None:
-        """StyledTextCtrl window for showing code text.
-
-        :param parent: Parent window.
-        :param size: Size of the dialog.
-        """
+        """Show code text."""
         super().__init__(parent, size=size, style=0)
         self.SetMarginWidth(1, 0)  # switch off margin typ 1
 
     def set_lex_config(self) -> None:
+        """Highlight the syntax of option files."""
         self.SetLexer(stc.STC_LEX_PROPERTIES)
         styles = {
             stc.STC_PROPS_DEFAULT: "fore:#000000",
@@ -99,7 +94,7 @@ class ScrolledMessageDialog(wx.Dialog):
         :param title: Dialog title.
         :param message: Text shown in the text box.
         :param msgmode: Message view mode (TEXT, STC, HTML, WEBVIEW).
-        :param readonly: Make the text read-only; default is `True`.
+        :param readonly: Make the text read-only.
         :param pos: Position of the dialog.
         :param size: Size of the dialog; `None` uses a default size.
         :param style: Window style flags.
@@ -196,6 +191,7 @@ class ScrolledMessageDialog(wx.Dialog):
     # ========== #
 
     def init_dialog(self, evt: wx.InitDialogEvent) -> None:
+        """Fit the dialog to an HTML page when it is shown."""
         evt.Skip()
         if self.msgmode == "HTML":
             wx.CallAfter(self.fit_to_html_page)  # after the first layout
@@ -209,7 +205,7 @@ class ScrolledMessageDialog(wx.Dialog):
     def get_best_width_to_text(
         self, minwidth: int = 100, maxwidth: int = 1000
     ) -> int:
-        """Get the best ctrl width of the view in relation to the text."""
+        """Return the best width of the view for the text, within the limits."""
         if self.msgmode not in ("HTML", "WEBVIEW"):
             width = 0
             if self.message:
@@ -230,7 +226,7 @@ class ScrolledMessageDialog(wx.Dialog):
         maxwidth: int = 1000,
         height: int | None = None,
     ) -> None:
-        """Set the best ctrl size of the view in relation to the text."""
+        """Set the best size of the view for the text, within the limits."""
         width = self.get_best_width_to_text(minwidth, maxwidth)
         if height is None:
             height = int(width * 0.66)
@@ -240,7 +236,7 @@ class ScrolledMessageDialog(wx.Dialog):
     def fit_to_html_page(self, max_part: float = 2 / 3) -> None:
         """Enlarge the dialog so the HTML page fits without scrolling.
 
-        :param max_part: Maximal part of the screen size.
+        ``max_part`` is the maximal part of the screen size.
         """
         cell = self.textview.GetInternalRepresentation()
         if not cell:
@@ -264,7 +260,7 @@ class ScrolledMessageDialog(wx.Dialog):
         self.textview.Layout()  # wraps the page to the new width
 
     def set_font(self, font: wx.Font) -> None:
-        """Set message box font."""
+        """Set the font of the message."""
         self.font = font
         if self.msgmode == "TEXT":
             self.textview.SetFont(font)
@@ -281,7 +277,7 @@ class ScrolledMessageDialog(wx.Dialog):
         self.Update()
 
     def toggle_view_pos(self, evt: wx.CommandEvent) -> None:
-        """Toggle the view pos to top or bottom of the page."""
+        """Go to the top or the bottom of the page in turn."""
         if self.view_pos:
             self.goto_top()
         else:
@@ -323,32 +319,32 @@ class ScrolledMessageDialog(wx.Dialog):
             self.textview.SetFocus()
 
     def show_view_pos_button(self, state: bool = True) -> None:
-        """Show go buttons."""
+        """Show or hide the button to go to the top or bottom."""
         self.toggle_view_pos_btn.Show(state)
         self.Update()
 
     def show_extra_button(self, state: bool = True) -> None:
-        """Show an extra button."""
+        """Show or hide the extra button."""
         self.extrabut.Show(state)
         self.Update()
 
     def show_save_button(self, state: bool = True) -> None:
-        """Show a save button."""
+        """Show or hide the save button."""
         self.savebut.Show(state)
         self.Update()
 
     def show_cancel_button(self, state: bool = True) -> None:
-        """Show a cancel button."""
+        """Show or hide the cancel button."""
         self.cancelbut.Show(state)
         self.Update()
 
     def show_ok_button(self, state: bool = True) -> None:
-        """Show a ok button."""
+        """Show or hide the Ok button."""
         self.okbut.Show(state)
         self.Update()
 
     def show_all_buttons(self, state: bool = True) -> None:
-        """Show all buttons."""
+        """Show or hide all buttons."""
         for btn in (
             self.show_view_pos_button,
             self.show_extra_button,
@@ -359,27 +355,27 @@ class ScrolledMessageDialog(wx.Dialog):
             btn(state)
 
     def set_extra_button_text(self, text: str) -> None:
-        """Set the extra button text."""
+        """Set the text of the extra button."""
         self.extrabut.SetLabel(text)
         self.Update()
 
     def set_save_button_text(self, text: str) -> None:
-        """Set the save button text."""
+        """Set the text of the save button."""
         self.savebut.SetLabel(text)
         self.Update()
 
     def set_cancel_button_text(self, text: str) -> None:
-        """Set the cancel button text."""
+        """Set the text of the cancel button."""
         self.cancelbut.SetLabel(text)
         self.Update()
 
     def set_ok_button_text(self, text: str) -> None:
-        """Set the ok button text."""
+        """Set the text of the Ok button."""
         self.okbut.SetLabel(text)
         self.Update()
 
     def set_message_storage(self, path: StrPath | None) -> None:
-        """Set the default path for saving the message via the save button."""
+        """Set the default path of the save button."""
         self.msg_storage = path
 
     def set_message(self, message: str = "") -> None:
@@ -396,7 +392,7 @@ class ScrolledMessageDialog(wx.Dialog):
         self.Update()
 
     def append_message(self, append_message: str = "") -> None:
-        """Add a message at the end of the current message."""
+        """Append the text to the message."""
         self.message += append_message
         if self.msgmode == "TEXT":
             self.textview.AppendText(append_message)
@@ -412,11 +408,11 @@ class ScrolledMessageDialog(wx.Dialog):
         self.Update()
 
     def get_message(self) -> str:
-        """Get the message."""
+        """Return the message as it was set."""
         return self.message
 
     def get_modified_message(self) -> str:
-        """Get the [eventually] modified message."""
+        """Return the message with the changes of the user."""
         if self.msgmode == "TEXT":
             return self.textview.GetValue()
         elif self.msgmode == "STC":
@@ -429,7 +425,7 @@ class ScrolledMessageDialog(wx.Dialog):
         self.close_window(evt)
 
     def save(self, evt: wx.CommandEvent) -> None:
-        """Save the message on the storage."""
+        """Save the message to a file chosen by the user."""
         ext = ".txt" if self.msgmode in ("TEXT", "STC") else ".html"
 
         if self.msg_storage:

@@ -1,11 +1,7 @@
-"""Image library builder.
+"""Build an image library from the images of a project.
 
-This script collects the images inside a project and builds an image library
-stored in a python file.
-
-It needs a config file as first argument, which contains the controlling
-options. See :func:`ablib.img.embed.build_image_db_from_cfg` about the
-specification of this config file.
+The library is a Python file with embedded images. The only argument is the
+config file, described at :func:`ablib.img.embed.build_image_db_from_cfg`.
 """
 
 import sys
@@ -15,12 +11,12 @@ from ablib.img import embed
 
 
 def build(fname: StrPath) -> None:
-    """Run build of image library."""
+    """Build the image library as set in the config file."""
     embed.build_image_db_from_cfg(fname)
 
 
 def launch() -> None:
-    """Run as cli-tool."""
+    """Run as command line tool."""
     argv = sys.argv[1:]
     if len(argv) != 1:
         print("To less/much arguments. Give me a single config file!")

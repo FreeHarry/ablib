@@ -1,6 +1,6 @@
 """Dialog to select a choice among strings or objects shown as strings.
 
-ChoiceDialog.get_selection_objects returns the objects themselves.
+:meth:`ChoiceDialog.get_selection_objects` returns the objects themselves.
 """
 
 from collections.abc import Iterable, Sequence
@@ -22,15 +22,10 @@ class ChoiceDialog(wx.Dialog):
         size: scaling.SizeSpec = (-1, -1),
         style: int = 0,
     ) -> None:
-        """Create the choice dialog.
+        """Show the choices in a list, below ``text``.
 
-        :param parent: Parent window.
-        :param title: Dialog title.
-        :param text: Optional text above the choice.
-        :param choices: List of strings or objects representable as strings.
-        :param pos: Position of the dialog.
-        :param size: Size of the dialog in dialog units.
-        :param style: Dialog style.
+        ``choices`` are strings, or objects shown as strings. ``size`` is in
+        dialog units.
         """
         super().__init__(
             parent,
@@ -89,16 +84,16 @@ class ChoiceDialog(wx.Dialog):
     # ========== #
 
     def set_selection(self, items: Iterable[int]) -> None:
-        """Set a list of selection ids."""
+        """Select the items with the given ids."""
         for i in items:
             self.lb1.Select(i)
 
     def get_selection(self) -> list[int]:
-        """Return a list of selection ids."""
+        """Return the ids of the selected items."""
         return self.lb1.GetSelections()
 
     def get_selection_objects(self) -> list[object]:
-        """Return a list of selected objects."""
+        """Return the selected objects."""
         sels = self.lb1.GetSelections()
         selstrings = []
         for sel in sels:

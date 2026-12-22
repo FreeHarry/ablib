@@ -16,7 +16,7 @@ type Child = wx.Window | wx.Sizer
 
 
 class StatusbarError(Exception):
-    pass
+    """Raised for an invalid field or a missing or existing child."""
 
 
 def default_state_colour(ready: bool) -> wx.Colour:
@@ -96,11 +96,10 @@ class Statusbar(wx.StatusBar):
         """Create the status bar.
 
         :param parent: Parent window.
-        :param fields: Fields of the status bar.
-        :param widths: List of field widths.
-        :param state: Add a last field with a circle in the state colour,
-            showing the process state (see set_state); the circle nearly fills
-            the whole field.
+        :param fields: Number of fields.
+        :param widths: Widths of the fields.
+        :param state: Add a last field that shows the process state as a
+            coloured circle, see :meth:`set_state`.
         :param style: Status bar style.
         """
         super().__init__(parent, style=style)
@@ -136,7 +135,7 @@ class Statusbar(wx.StatusBar):
 
     @override
     def SetStatusWidths(self, widths: list[int]) -> None:
-        """Set the widths of the fields in the status line."""
+        """Set the widths of the fields."""
         self.widths = widths
         super().SetStatusWidths(widths)
 
@@ -145,9 +144,8 @@ class Statusbar(wx.StatusBar):
     def __get_state_rect(self) -> wx.Rect:
         """Return the rectangle of the state circle.
 
-        It is the state field, a little smaller on all sides. The field width
-        is adapted to its height, so the circle has the same small gap on all
-        sides.
+        It is a little smaller than the state field, whose width is adapted to
+        its height.
         """
         field = self.GetFieldsCount() - 1
         rect = self.GetFieldRect(field)
@@ -161,13 +159,13 @@ class Statusbar(wx.StatusBar):
     # ========== #
 
     def size_change(self, evt: wx.SizeEvent) -> None:
-        """If size has changed."""
+        """Reposition the children when the size changes."""
         self.reposition()
         self.size_changed = True
         evt.Skip()
 
     def idle(self, evt: wx.IdleEvent) -> None:
-        """If size has changed."""
+        """Reposition the children after a size change."""
         if self.size_changed:
             self.reposition()
         evt.Skip()
@@ -189,11 +187,10 @@ class Statusbar(wx.StatusBar):
     # ========== #
 
     def set_child[C: Child](self, field: int, child: C) -> C:
-        """Set the child window to the status bar field; return the child.
+        """Put a control or sizer into the field; return it.
 
-        :param field: Status bar field.
-        :param child: Any control or sizer; its parent must be the status bar.
-        :raises StatusbarError: If the field is invalid or has a child.
+        The parent of the child must be the status bar. Raise
+        :exc:`StatusbarError` if the field is invalid or has a child.
         """
         fields = self.GetFieldsCount() - (1 if self.state_panel else 0)
         if field in self.children:
@@ -216,7 +213,7 @@ class Statusbar(wx.StatusBar):
         return self.children.get(self.get_field_to_point(point))
 
     def get_field_to_point(self, point: wx.Point) -> int | None:
-        """Get the field number from the given point within the statusbar."""
+        """Return the field at the point in the status bar, or `None`."""
         for field in range(self.GetFieldsCount()):
             rect = self.GetFieldRect(field)
             if rect.Contains(point):
@@ -224,7 +221,7 @@ class Statusbar(wx.StatusBar):
         return None
 
     def show_children(self, *fields: int, state: bool = True) -> None:
-        """Show or hides all children from the given fields."""
+        """Show or hide the children of the fields."""
         for field in fields:
             child = self.get_child(field)
             if isinstance(child, wx.Sizer):
@@ -240,7 +237,10 @@ class Statusbar(wx.StatusBar):
         minsize: int | None = None,
         maxsize: int | None = None,
     ) -> None:
-        """Fit all given fields to its best size."""
+        """Fit the fields to the width of their children or texts.
+
+        ``space`` is added to the width; all sizes are in pixels.
+        """
         widths = []
         for field, width in enumerate(self.widths):
             if field in fields:
@@ -260,7 +260,10 @@ class Statusbar(wx.StatusBar):
         wx.CallAfter(self.reposition)
 
     def get_state_panel(self) -> StateIndicator:
-        """Return the state panel or raise :exc:`StatusbarError` if not set."""
+        """Return the state indicator.
+
+        Raise :exc:`StatusbarError` if there is none.
+        """
         if not self.state_panel:
             raise StatusbarError("state panel wasn't set")
         return self.state_panel
@@ -268,13 +271,10 @@ class Statusbar(wx.StatusBar):
     def set_state(
         self, ready: bool, colour: wx.Colour | str | None = None
     ) -> None:
-        """Set the process state of the state circle.
+        """Show whether the process is ready or working.
 
-        If not ready, the parent window shows the busy cursor.
-
-        :param ready: `True` if ready, `False` if working.
-        :param colour: Optional colour; default is green (ready) or red
-            (working), see default_state_colour.
+        If not ready, the parent window shows the busy cursor. The default
+        ``colour`` is that of :func:`default_state_colour`.
         """
         panel = self.get_state_panel()
         if ready:

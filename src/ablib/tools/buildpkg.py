@@ -2,25 +2,21 @@
 
 The collection contains the different OS-specific packages.
 
-It is expecting the following files in the project directory:
+It uses the following files in the project directory:
 
 - ``pyproject.toml``
-- ``setup_nt.py`` (for creating the ms-windows executable)
+- ``setup_nt.py`` (for creating the Windows executable)
 - ``docs/make.py`` (the :code:`builddoc` config file)
-
-Based on these files the package building process is performed.
 
 Run build::
 
     buildpkg.py PROJECT_PATH [OUTPUT_PATH]
 
-The distribution packages are moved to the given output path, which is by
-default ``dist-pkg``. They are bundled within a versioned subdir that represent
-the distribution collection.
+The packages go to a versioned subdir of the output path, which is ``dist-pkg``
+by default.
 
-If the module variable :data:`clean_zipped_dirs` is `True`, the original
-generated dirs (winnt and docs) of the zipped packages will be cleaned
-afterwards, in case zipping was performed.
+If the module variable :data:`clean_zipped_dirs` is `True`, the generated dirs
+(:code:`winnt` and :code:`docs`) are removed after zipping them.
 """
 
 import functools
@@ -66,10 +62,9 @@ clean_zipped_dirs = False
 
 @functools.cache
 def read_pyproject_toml(project_path: Path) -> dict[str, t.Any]:
-    """Return the content of 'pyproject.toml' as a dict.
+    """Return the content of ``pyproject.toml`` as a dict.
 
-    It is read as is via :func:`tomllib.load`, without resolving dynamic fields
-    or any other transformation.
+    Dynamic fields aren't resolved.
     """
     tomlfile = Path(project_path, PYPROJECT_TOML)
     with tomlfile.open("rb") as f:
@@ -79,7 +74,7 @@ def read_pyproject_toml(project_path: Path) -> dict[str, t.Any]:
 
 @functools.cache
 def read_doc_config(make_py: Path) -> types.ModuleType:
-    """Read and return docs-config represented by the given ``make_py``."""
+    """Return the documentation config of ``make_py``."""
     return builddoc.load_config(make_py)
 
 
@@ -124,7 +119,7 @@ def move_path(src: Path, dst: Path, clean: bool = False) -> None:
 
 
 def remove_path(*paths: Path) -> None:
-    """Remove the given paths."""
+    """Remove the files or directories; missing ones are ignored."""
     for path in paths:
         if not path.exists():
             continue
@@ -135,7 +130,7 @@ def remove_path(*paths: Path) -> None:
 
 
 def zip_dir(zip_fname: Path, root_dir: StrPath) -> None:
-    """Zip ``root_dir`` into a zip file.
+    """Zip the content of ``root_dir`` into a zip file.
 
     If the module variable :data:`clean_zipped_dirs` is `True`, the directory
     is removed after archiving.
@@ -149,7 +144,7 @@ def zip_dir(zip_fname: Path, root_dir: StrPath) -> None:
 
 @contextmanager
 def perform_dist(project_path: Path) -> t.Generator[None]:
-    """Run the build operations in the project path and clean up afterwards."""
+    """Run the build in the project path and clean up afterwards."""
     # We will store the current 'cwd', set the new 'cwd' to the project path,
     # and after building the distribution, we reset 'cwd' back to the original
     # one.
@@ -169,9 +164,9 @@ def perform_dist(project_path: Path) -> t.Generator[None]:
 
 
 def create_iss_duplicate(project_path: Path, iss_file_org: Path) -> Path:
-    """Create and return a duplicate of the original iss-file.
+    """Create an updated duplicate of the iss-file and return its path.
 
-    It updates the following definitions while duplicating the file:
+    The following definitions get their current values:
 
     .. code-block:: text
 
@@ -179,7 +174,7 @@ def create_iss_duplicate(project_path: Path, iss_file_org: Path) -> Path:
        #define MyAppSourceDir ""
        #define MyAppInstallerMarker ""
 
-    The iss-file expects to be in encoding 'utf-8-sig'.
+    The iss-file must be encoded as ``utf-8-sig``.
     """
     # Subdir 'build' is fixed in 'setup_nt.py' and should not be changed.
     build_dir = Path(project_path, "build")
@@ -196,7 +191,7 @@ def create_iss_duplicate(project_path: Path, iss_file_org: Path) -> Path:
     }
 
     def _replacer(matchobj: re.Match[str]) -> str:
-        """Insert the correct value from the replace-map."""
+        """Return the definition with its current value."""
         full = matchobj.group(0)
         key = matchobj.group("key")
         if key in repl_map:
@@ -221,7 +216,10 @@ def create_iss_duplicate(project_path: Path, iss_file_org: Path) -> Path:
 
 
 def build_source_pkg(project_path: Path, output_path: Path) -> None:
-    """Build the source (sdist) and built (wheel) distributions."""
+    """Build the source (sdist) and built (wheel) distributions.
+
+    Nothing is built without ``pyproject.toml``.
+    """
     print("Build sdist and wheel packages...")
     tomlfile = Path(project_path, PYPROJECT_TOML)
     if not tomlfile.exists():
@@ -245,7 +243,8 @@ def build_winnt_pkg(
 ) -> None:
     """Build the Windows executable package and the installer.
 
-    If ``zip`` is `True`, the resulting 'winnt' folder is zipped too.
+    It works on Windows only and needs ``setup_nt.py``. ``zip`` also zips the
+    resulting :code:`winnt` folder.
     """
     if not IS_WINNT:
         return
@@ -296,7 +295,7 @@ def build_winnt_pkg(
 def build_doc(project_path: Path, fresh: bool = False) -> None:
     """Build the project documentation in auto mode.
 
-    If ``fresh`` is `True`, the build path is cleaned first.
+    ``fresh`` cleans the build directory first.
     """
     print("Build documentation...")
     make_py = Path(project_path, DOCS_MAKE_PY)
@@ -328,7 +327,7 @@ def copy_doc(
 ) -> None:
     """Copy the documentation matching the type pattern.
 
-    If ``zip`` is `True`, the resulting 'docs' folder is zipped too. Raise
+    ``zip`` also zips the resulting :code:`docs` folder. Raise
     :exc:`FileNotFoundError` if nothing matches ``doc_type_pattern``.
     """
     print(f"Copy documentation based on type pattern '{doc_type_pattern}'...")
@@ -427,7 +426,7 @@ def build(
 
 
 def launch() -> None:
-    """Run as cli-tool."""
+    """Run as command line tool."""
     argv = sys.argv[1:]
     if not argv:
         print("Give me a project directory and an optional output path.")

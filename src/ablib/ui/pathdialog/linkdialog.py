@@ -50,12 +50,8 @@ class LinkDialog(wx.Dialog):
     ) -> None:
         """Dialog to set the name and the origin of an own link.
 
-        :param parent: Parent window.
-        :param title: Dialog title.
-        :param name: Link name.
-        :param origin: Link origin (absolute or relative path).
-        :param curdir: Current dir of the path dialog; it can be taken over as
-            origin and is the start dir for browsing.
+        ``curdir`` is the current dir of the path dialog; it can be taken over
+        as origin and is the start dir for browsing.
         """
         super().__init__(
             parent, -1, title, style=wx.DEFAULT_DIALOG_STYLE | wx.RESIZE_BORDER
@@ -129,13 +125,16 @@ class LinkDialog(wx.Dialog):
     # ========== #
 
     def __origin_changed(self, evt: wx.CommandEvent | None = None) -> None:
+        """Show the description of the origin."""
         self.info.SetLabel(describe(self.origin_ctrl.GetValue()))
         self.Layout()
 
     def __take_curdir(self, evt: wx.CommandEvent) -> None:
+        """Take the current dir over as origin."""
         self.set_origin(str(self.curdir))
 
     def __browse(self, evt: wx.CommandEvent) -> None:
+        """Choose the origin in a folder dialog."""
         start: StrPath = ospath.expand(self.origin_ctrl.GetValue().strip())
         if not start.is_absolute() and self.curdir:
             start = self.curdir / start
@@ -147,6 +146,7 @@ class LinkDialog(wx.Dialog):
         dlg.Destroy()
 
     def __ok(self, evt: wx.CommandEvent) -> None:
+        """Close the dialog if there is an origin; complete an empty name."""
         name, origin = self.get_link()
         if not origin:
             wx.MessageBox(

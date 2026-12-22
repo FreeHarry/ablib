@@ -1,6 +1,6 @@
 """Dialog to show and check strings or objects shown as strings.
 
-CheckDialog.get_selection_objects returns the objects themselves.
+:meth:`CheckDialog.get_selection_objects` returns the objects themselves.
 """
 
 import fnmatch
@@ -25,15 +25,9 @@ class CheckDialog(wx.Dialog):
         size: scaling.SizeSpec = (-1, -1),
         style: int = 0,
     ) -> None:
-        """Create the check dialog.
+        """Show the choices with checkboxes, below ``text``.
 
-        :param parent: Parent window.
-        :param title: Dialog title.
-        :param text: Text above the checkboxes.
-        :param choices: List of strings or objects representable as strings.
-        :param pos: Position of the dialog.
-        :param size: Size of the dialog.
-        :param style: Dialog style.
+        ``choices`` are strings, or objects shown as strings.
         """
         super().__init__(
             parent,
@@ -137,6 +131,7 @@ class CheckDialog(wx.Dialog):
     # ========== #
 
     def check_list_box(self, evt: wx.CommandEvent | None = None) -> None:
+        """Show the state of all items in the common checkbox."""
         sel = self.lcb1.get_checked_items()
         if not sel:
             self.cb1.Set3StateValue(wx.CHK_UNCHECKED)
@@ -148,22 +143,26 @@ class CheckDialog(wx.Dialog):
         wx.CallAfter(self.set_check_box_text)
 
     def check_box(self, evt: wx.CommandEvent) -> None:
+        """Check or uncheck all items, like the common checkbox."""
         evt.Skip()
         for i in range(self.choices_len):
             self.lcb1.check(i, evt.IsChecked())
         wx.CallAfter(self.set_check_box_text)
 
     def select_hits(self, evt: wx.CommandEvent) -> None:
+        """Check the items that match the search text."""
         evt.Skip()
         filterstr = get_optimize_filterstr(self.sc1.GetValue())
         self.select_to_pattern(filterstr, True)
 
     def unselect_hits(self, evt: wx.CommandEvent) -> None:
+        """Uncheck the items that match the search text."""
         evt.Skip()
         filterstr = get_optimize_filterstr(self.sc1.GetValue())
         self.select_to_pattern(filterstr, False)
 
     def set_check_box_text(self) -> None:
+        """Show the number of checked and of all items."""
         all_items = self.choices_len
         sel_items = len(self.lcb1.get_checked_strings())
         self.cb1.SetLabel(f"{sel_items}|{all_items}")
@@ -172,7 +171,7 @@ class CheckDialog(wx.Dialog):
     # ========== #
 
     def select_to_pattern(self, pattern: str, state: bool = True) -> None:
-        """(Un)select all matching items in list to given pattern."""
+        """Check or uncheck all items that match the pattern."""
         if pattern:
             for index, s in enumerate(self.choices):
                 if fnmatch.fnmatch(str(s), pattern):
@@ -180,16 +179,16 @@ class CheckDialog(wx.Dialog):
             self.check_list_box()
 
     def set_selection(self, items: Container[int]) -> None:
-        """Set a list of check ids."""
+        """Check only the items with the given ids."""
         self.lcb1.set_checked_items(items)
         self.check_list_box()
 
     def get_selection(self) -> list[int]:
-        """Return a list of check ids."""
+        """Return the ids of the checked items."""
         return self.lcb1.get_checked_items()
 
     def get_selection_objects(self) -> list[object]:
-        """Return a list of checked objects."""
+        """Return the checked objects."""
         sels = self.lcb1.get_checked_items()
         selstrings = []
         for sel in sels:

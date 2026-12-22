@@ -1,8 +1,7 @@
-"""Write option files for saving and loading app settings.
+"""Save and load app settings in option files.
 
-The structure is very similar to a config file structure, with the difference
-of having single options before any sections. The values are always
-serialized json strings.
+An option file resembles a config file, but may have options before the first
+section. The values are JSON strings.
 """
 
 import ast
@@ -79,12 +78,12 @@ def getwritabledir(dirs: StrPath | Iterable[StrPath], fname: str = "") -> Path:
 
 
 def load_legacy(fname: StrPath, sep: str = "=") -> dict[Any, Any]:
-    """Load a legacy hhlib option file and return its options as dict.
+    """Return the options of a legacy hhlib option file.
 
-    The format is that of the predecessor library hhlib (module
-    hhConfigParser): every option is written as "repr(key) = repr(value)";
-    following lines starting with "~" continue the value. Use it to migrate
-    old option files once.
+    The format is that of the predecessor library hhlib (module hhConfigParser):
+    every option is written as ``repr(key) = repr(value)``; following lines
+    starting with ``~`` continue the value. Use it to migrate old option files
+    once.
 
     :param fname: File name of the legacy option file.
     :param sep: Separator between key and value.
@@ -117,7 +116,7 @@ def _split_legacy_option(line: str, sep: str) -> tuple[object, str]:
     """Return the key and the value string of a legacy option line.
 
     The key is a Python literal, so the line is split at the first separator
-    after a valid key (a key like 'a=b' contains the separator). Raise
+    after a valid key (a key like ``'a=b'`` contains the separator). Raise
     :exc:`ValueError` if there is no valid key.
     """
     pos = line.find(sep)
@@ -135,25 +134,25 @@ def _split_legacy_option(line: str, sep: str) -> tuple[object, str]:
 
 
 class ConfigFileError(Exception):
-    """Base class for configfile errors."""
+    """Base class for option file errors."""
 
     pass
 
 
 class OptionError(ConfigFileError):
-    """Class for option data errors."""
+    """Raised if an option name can't be saved."""
 
     pass
 
 
 class TransformError(ConfigFileError):
-    """Class for option data transform errors."""
+    """Raised if data can't be transformed from or to JSON."""
 
     pass
 
 
 class TransformTableError(ConfigFileError):
-    """Class for option data transform table errors."""
+    """Raised if a type or name is already registered."""
 
     pass
 
@@ -163,9 +162,9 @@ class TransformTableError(ConfigFileError):
 
 class TransformTable:
     def __init__(self) -> None:
-        """Mediate between Python structures and JSON-serialisable ones.
+        """Map Python types to JSON-serialisable data and back.
 
-        It helps to serialise Python objects that JSON normally excludes.
+        It makes types usable that JSON normally excludes.
         """
         self._py2json_table: dict[type, _TransformTableValues] = {}
         self._json2py_table: dict[str, _TransformTableValues] = {}
@@ -173,7 +172,7 @@ class TransformTable:
             self.register_transform_type(*args)
 
     def _defaults(self) -> list[tuple[str, type, Converter, Converter]]:
-        """Return the default transform values/instructions."""
+        """Return the arguments of the types registered by default."""
         defaults: list[tuple[str, type, Converter, Converter]] = [
             # Name, type, py2json, json2py
             ("bytes", bytes, lambda b: b.decode(), lambda s: s.encode()),
@@ -198,16 +197,17 @@ class TransformTable:
     def register_transform_type(
         self, name: str, typ: type, py2json: Converter, json2py: Converter
     ) -> None:
-        """Register a transform type and its values.
+        """Register a type with its functions for saving and loading.
 
-        :param name: Data name; it appears in the JSON stream and identifies
-            the type when loading.
+        :param name: Data name; it appears in the JSON string and identifies the
+            type when loading.
         :param typ: Data type to support, including its subclasses.
         :param py2json: Function that turns a Python object into a
             JSON-serialisable one.
-        :param json2py: Function that turns the JSON data back into the
-            Python object.
-        :raises TransformTableError: If typ or name is already registered.
+        :param json2py: Function that turns the JSON data back into the Python
+            object.
+        :raises TransformTableError: If ``typ`` or ``name`` is already
+            registered.
         """
         values = _TransformTableValues(name, typ, py2json, json2py)
         if typ in self._py2json_table:
@@ -218,23 +218,23 @@ class TransformTable:
         self._json2py_table[name] = values
 
     def has_type(self, typ: type) -> bool:
-        """Return `True` if the given data type is registered in table."""
+        """Return `True` if exactly this type is registered."""
         return typ in self._py2json_table
 
     def has_name(self, name: str) -> bool:
-        """Return `True` if the given data name is registered in table."""
+        """Return `True` if the data name is registered."""
         return name in self._json2py_table
 
     def get_values_to_type(self, typ: type) -> _TransformTableValues:
-        """Return the table values to the given data type."""
+        """Return the table values of the type."""
         return self._py2json_table[typ]
 
     def get_values_to_name(self, name: str) -> _TransformTableValues:
-        """Return the table values to the given data name."""
+        """Return the table values of the data name."""
         return self._json2py_table[name]
 
     def get_supertype(self, typ: type) -> type | None:
-        """Return the registered superclass of typ, or `None`."""
+        """Return the registered superclass of ``typ``, or `None`."""
         for supertyp in self._py2json_table:
             if issubclass(typ, supertyp):
                 return supertyp
@@ -243,16 +243,17 @@ class TransformTable:
 
 class DataTransformer:
     def __init__(self, ttable: TransformTable | None = None) -> None:
-        """Transform between the Python and the JSON format.
+        """Transform between Python objects and JSON strings.
 
-        The transformation follows the given transform table.
-
-        :param ttable: Transform table; `None` uses the default table.
+        Without ``ttable``, the default transform table is used.
         """
         self.ttable = ttable or TransformTable()
 
     def __prep2json(self, data: object) -> JsonData:
-        """Prepare the given data for serializing into json."""
+        """Return the data in a JSON-serialisable form.
+
+        Raise :exc:`TransformError` if a type isn't supported.
+        """
         # This buffer holds the supertypes to the visited data types.
         # A supertype is the first matching type inside the transform table
         # from which the given data type is a subclass. It will be
@@ -307,11 +308,17 @@ class DataTransformer:
         raise TransformError("Type not identifiable; to much keys in object")
 
     def to_json(self, py_data: object) -> str:
-        """Transform the given python data to a json string."""
+        """Return the Python data as JSON string.
+
+        Raise :exc:`TransformError` if a type isn't supported.
+        """
         return json.dumps(self.__prep2json(py_data), ensure_ascii=False)
 
     def to_py(self, json_string: str) -> object:
-        """Transform the given json string to python data."""
+        """Return the Python data of the JSON string.
+
+        Raise :exc:`TransformError` if a type name is unknown.
+        """
         return json.loads(json_string, object_hook=self.__transform2py)
 
 
@@ -328,14 +335,14 @@ class CfgFile(dict[str, Any]):
         ttable: TransformTable | None = None,
         grouping: bool = True,
     ) -> None:
-        """Initialise the option file, a dict.
+        """Hold the options of an option file, as a dict.
 
         :param fname: File name.
-        :param title: Title of the option file header.
+        :param title: Title for the header of the option file.
         :param save_at_system_exit: Save the file at system exit.
         :param ttable: Transform table; `None` uses the default table.
-        :param grouping: Save the options grouped by the categorator char in
-            their names. Groups are always read when loading.
+        :param grouping: Save options named like ``group/option`` in sections.
+            Sections are always read when loading.
         """
         super().__init__()
 
@@ -360,15 +367,14 @@ class CfgFile(dict[str, Any]):
         self.__register_exit_func()
 
     def __register_exit_func(self) -> None:
-        """Register the exit function."""
+        """Save the file at system exit."""
         if self.save_at_system_exit:
             atexit.register(self.save)
 
     def __check_fname_ext(self, fname: Path) -> None:
-        """Rename an existing file without extension to fname.
+        """Rename an existing file without extension to ``fname``.
 
-        Applies if fname has an extension and only the file without one
-        exists. Maybe just temporary!?
+        It applies only if ``fname`` has an extension and doesn't exist.
         """
         fname_wo_ext = fname.with_suffix("")
         if (
@@ -380,7 +386,7 @@ class CfgFile(dict[str, Any]):
                 fname_wo_ext.rename(fname)
 
     def __remove_file(self, fname: StrPath | None) -> None:
-        """Remove the given file silently and suppress exceptions."""
+        """Remove the file; a missing one and errors are ignored."""
         if fname:
             with contextlib.suppress(OSError):
                 Path(fname).unlink(missing_ok=True)
@@ -388,14 +394,14 @@ class CfgFile(dict[str, Any]):
     def __warning(
         self, err: Exception, category: str, details: str = ""
     ) -> None:
-        """Output an warning to stderr."""
+        """Write a warning to stderr."""
         warning = f"Warning in module {__name__} at {category}: {err!r}"
         if details:
             warning += f". {details}"
         sys.stderr.write(f"{warning}\n")
 
     def __get_file_header(self) -> str:
-        """Build and return the option file header."""
+        """Return the header of the option file."""
         appname = (self.title and f" of {self.title}") or ""
         border = "{a}{l}{a}".format(a=self.annotator, l="=" * 77)
         header = [
@@ -411,22 +417,17 @@ class CfgFile(dict[str, Any]):
     # ========== #
 
     def rename(self, old2new: Mapping[str, str]) -> None:
-        """Rename options.
-
-        :param old2new: Dict like {old_option_name: new_option_name}.
-        """
+        """Rename options as given in a dict like ``{old_name: new_name}``."""
         if self:
             for old, new in old2new.items():
                 if old in self and old != new:
                     self[new] = self.pop(old)
 
     def tidy(self, default: Collection[str], sort: bool = False) -> None:
-        """Discard all options not in default.
+        """Move all options not in ``default`` to :attr:`discarded`.
 
-        Discarded options go to the instance buffer self.discarded.
-
-        :param default: Any iterable of the default options.
-        :param sort: Sort the options to the given default.
+        ``default`` holds the option names, e.g. the dict of the default
+        options. ``sort`` also sorts the options, see :meth:`sort`.
         """
         for opt in list(self.keys()):
             if opt not in default:
@@ -435,11 +436,10 @@ class CfgFile(dict[str, Any]):
             self.sort(default)
 
     def sort(self, default: Iterable[str]) -> None:
-        """Sort all options to the given default.
+        """Sort the options in the order of ``default``, others at the end.
 
-        Other options are appended at the end.
-
-        :param default: Any iterable of the default options.
+        ``default`` holds option names, e.g. the dict of the default options.
+        Raise :exc:`KeyError` if one of them doesn't exist.
         """
         sorted_dict = {}
         for opt in default:
@@ -450,11 +450,7 @@ class CfgFile(dict[str, Any]):
         self.update(sorted_dict)
 
     def reset(self, default: Mapping[str, Any], *names: str) -> None:
-        """Reset the options from the default dict.
-
-        :param default: Dict of the default options.
-        :param names: Options to reset; without names, all are reset.
-        """
+        """Reset the named options, or all, to their values in ``default``."""
         for opt in default:
             if not names or opt in names:
                 self[opt] = default[opt]
@@ -465,13 +461,11 @@ class CfgFile(dict[str, Any]):
         tidy: bool = False,
         sort: bool = False,
     ) -> Exception | None:
-        """Load data from the physical file.
+        """Load the options from the file; return an error, if any.
 
-        It returns `None` or an error object if the operation failed.
-
-        :param default: Dict of the default options.
-        :param tidy: With default, discard all options not in default.
-        :param sort: With default, sort all options to default.
+        The options are cleared before. ``default``, a dict of the default
+        options, supplies missing ones. Only with it, ``tidy`` discards all
+        others and ``sort`` sorts them in its order.
         """
         # Load options from file
         error: Exception | None = None
@@ -534,9 +528,9 @@ class CfgFile(dict[str, Any]):
         return error
 
     def save(self) -> Exception | None:
-        """Save the data back to the physical file.
+        """Save the options to the file; return an error, if any.
 
-        It returns `None` or an error object if the operation failed.
+        After an error, the existing file is kept.
         """
         error: Exception | None = None
         temp_fname = None

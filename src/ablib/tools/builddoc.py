@@ -11,7 +11,7 @@ Build everything else in make-mode using mode ``-M`` in ``sphinx-build``::
     builddoc MAKE_PY
     builddoc MAKE_PY html
     builddoc MAKE_PY html -a -E
-    builddoc MAKE_PY txt
+    builddoc MAKE_PY text
     builddoc MAKE_PY gettext
     builddoc MAKE_PY linkcheck
     builddoc MAKE_PY clean
@@ -26,7 +26,7 @@ Show default help of ``sphinx-build`` command::
 
     See https://www.sphinx-doc.org/en/master/man/sphinx-build.html.
 
-Conventional building (just for information and as reminder)::
+Conventional building, for comparison::
 
     Linux:
 
@@ -115,7 +115,7 @@ def load_config(path: StrPath) -> types.ModuleType:
 
 
 def get_default_sphinx_env() -> dict[str, str]:
-    """Get the default environment for running sphinx as subprocess."""
+    """Return the environment for running Sphinx as subprocess."""
     env = os.environ.copy()
     bin = "Scripts" if IS_WINNT else "bin"
     # TODO: On windows `env` cannot override the PATH environment variable if
@@ -125,7 +125,7 @@ def get_default_sphinx_env() -> dict[str, str]:
 
 
 def get_full_builddir(builder: str, lang: str = "") -> Path:
-    """Return the build dir for the given language."""
+    """Return the build dir of the builder for the language."""
     subdir = f"{builder}-{lang}" if lang not in ["", "en"] else builder
     return Path(BUILDDIR, subdir)
 
@@ -133,7 +133,7 @@ def get_full_builddir(builder: str, lang: str = "") -> Path:
 def run_process(
     command: Sequence[StrPath], **kwargs: Unpack[RunOptions]
 ) -> subprocess.CompletedProcess[Any]:
-    """Run the specified command in a subprocess."""
+    """Run the command in a subprocess with the build environment."""
     sys.stdout.flush()  # Do flushing possible pending messages!
     # Build tools of the project's own configuration
     p = subprocess.run(command, env=ENVIRONMENT, **kwargs)  # noqa: S603
@@ -141,7 +141,11 @@ def run_process(
 
 
 def cli_build(builder: str, languages: str = "") -> None:
-    """Build to command line options, using the ``-M`` mode (make-mode)."""
+    """Build in make-mode (``-M``), or pass the options without builder.
+
+    With the builder :code:`gettext`, the translations of the comma-separated
+    ``languages`` are updated, too.
+    """
     command: list[str | Path] = [SPHINXBUILD]
     if builder:
         command += ["-M", builder, SOURCEDIR, BUILDDIR, *SPHINXOPTS]
@@ -157,7 +161,7 @@ def cli_build(builder: str, languages: str = "") -> None:
 
 
 def auto_build(config: types.ModuleType) -> None:
-    """Build with builder :code:`auto`, using the ``-b`` mode."""
+    """Build all configured builders and languages, using the ``-b`` mode."""
     translations = ["en", *config.translations]
     for lang in translations:
         for builder in config.builders:
@@ -209,11 +213,12 @@ def auto_build(config: types.ModuleType) -> None:
 def build(make_py: StrPath, *args: str) -> None:
     """Build the documentation as configured in ``make_py``.
 
-    The ``*args`` control the build process.
+    The other arguments are the builder (default :code:`help`) and options for
+    sphinx-build.
 
-    The builder :code:`auto` uses the ``-b`` mode of sphinx-build.
-    All others use the ``-M`` mode (make-mode). For the differences,
-    see https://www.sphinx-doc.org/en/master/man/sphinx-build.html.
+    The builder :code:`auto` uses the ``-b`` mode of sphinx-build. All others
+    use the ``-M`` mode (make-mode). For the differences, see
+    https://www.sphinx-doc.org/en/master/man/sphinx-build.html.
 
     Raise :exc:`ValueError` if ``make_py`` is no existing ``make.py``.
     """
@@ -248,7 +253,7 @@ def build(make_py: StrPath, *args: str) -> None:
 
 
 def launch() -> None:
-    """Run as cli-tool."""
+    """Run as command line tool."""
     argv = sys.argv[1:]
     if not argv:
         print("Give me a make.py and valid options.")

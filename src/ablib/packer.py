@@ -25,10 +25,9 @@ type Callback = Callable[[int], object]
 
 
 class IOAgent:
-    """IO agent that acts as a file object with a callback.
+    """File object that calls ``callback`` with the size of each read or write.
 
-    The arguments after the callback are those of :meth:`pathlib.Path.open`, the
-    first one being the path.
+    The other arguments are the path and those of :meth:`pathlib.Path.open`.
     """
 
     def __init__(
@@ -60,12 +59,14 @@ class IOAgent:
         return iter(self.__file_obj)
 
     def write(self, data: bytes | str) -> None:
+        """Write the data and report its size."""
         if data:
             self.__file_obj.write(data)
             if self.__callback:
                 self.__callback(len(data))
 
     def read(self, size: int = -1) -> bytes | str:
+        """Return the read data and report its size."""
         data = self.__file_obj.read(size)
         if self.__callback:
             self.__callback(len(data))
@@ -76,11 +77,7 @@ class IOAgent:
 
 
 class ZipFile(zipfile.ZipFile):
-    """Extension to the default Python zipfile module.
-
-    It adds a settable compression level and (de)compression with a callback
-    function.
-    """
+    """Zip file with a compression level and progress callbacks."""
 
     def __init__(
         self,
@@ -91,19 +88,18 @@ class ZipFile(zipfile.ZipFile):
     ) -> None:
         """Open the zip file.
 
-        :param file: Same as in module zipfile.
-        :param mode: Same as in module zipfile.
-        :param compr_level: 0-9; 0 is fast, 9 is maximal.
-        :param allow_zip64: Same as in module zipfile.
+        ``compr_level`` ranges from 0 (stored uncompressed) over 1 (fast) to 9
+        (best) and applies to the whole process; another value raises a
+        :exc:`ValueError`. The other arguments are those of
+        :class:`zipfile.ZipFile`.
         """
         compr_method = self.__set_compression_level(compr_level)
         super().__init__(file, mode, compr_method, allow_zip64)
 
     def __set_compression_level(self, level: int) -> int:
-        """Set the level for zip compression.
+        """Set the compression level process-wide; return the zip method.
 
-        :param level: Compression level 0-9; 0 is low, 9 is high.
-        :raises ValueError: If ``level`` is out of range.
+        Raise :exc:`ValueError` if ``level`` isn't in the range 0-9.
         """
         # zipfile reads this constant when it compresses; it isn't Final
         zlib.Z_DEFAULT_COMPRESSION = level  # ty: ignore[invalid-assignment]
@@ -117,20 +113,13 @@ class ZipFile(zipfile.ZipFile):
     # ========== #
 
     def get_archive_comment(self, encoding: str = "utf-8") -> str:
-        """Return the comment of the zip archive.
-
-        :param encoding: Default is utf-8.
-        """
+        """Return the comment of the zip archive."""
         return self.comment.decode(encoding)
 
     def set_archive_comment(
         self, comment: str, encoding: str = "utf-8"
     ) -> None:
-        """Set the comment of the zip archive.
-
-        :param comment: Comment to set.
-        :param encoding: Default is utf-8.
-        """
+        """Set the comment of the zip archive."""
         self.comment = comment.encode(encoding)
 
     def zip(
@@ -140,14 +129,16 @@ class ZipFile(zipfile.ZipFile):
         callback: Callback | None = None,
         store_winnt_file_attrs: bool = False,
     ) -> bool | None:
-        """Put the bytes from a file into the archive.
+        """Add a file or directory to the archive; return `True` on success.
 
-        :param filename: File or dir name.
-        :param arcmember: Name or zinfo object.
-        :param callback: Function with one argument, called as
-            callback(value=bufsize); default is `None`.
+        :param filename: Path of the file or directory.
+        :param arcmember: Name or zinfo object of the member; `None` uses
+            ``filename``.
+        :param callback: Function called with the number of bytes read; if it
+            raises :exc:`~ablib.etc.ProcessBreakError`, the method stops and
+            returns `None`.
         :param store_winnt_file_attrs: Store the Windows file attributes as
-            external_attr in the archive; ignored on POSIX platforms.
+            external attributes of the member; ignored on POSIX platforms.
         """
         # Make sure we have an info object
         if isinstance(arcmember, zipfile.ZipInfo):
@@ -196,15 +187,17 @@ class ZipFile(zipfile.ZipFile):
         pwd: bytes | None = None,
         restore_mdate: bool = False,
     ) -> bool | None:
-        """Extract the archive member.
+        """Extract a member of the archive; return `True` on success.
 
-        :param arcmember: Name or zinfo object.
-        :param filename: Resulting file name, or dir name if arcmember is a
-            directory.
-        :param callback: Function with one argument, called as
-            callback(value=bufsize); default is `None`.
+        An existing file is replaced; missing directories are created.
+
+        :param arcmember: Name or zinfo object of the member.
+        :param filename: Path of the resulting file or directory.
+        :param callback: Function called with the number of bytes written; if it
+            raises :exc:`~ablib.etc.ProcessBreakError`, the file is removed and
+            the method returns `None`.
         :param pwd: Password for encrypted files.
-        :param restore_mdate: Restore the member's file date.
+        :param restore_mdate: Restore the modification date of the file.
         """
         # Make sure we have an info object
         if isinstance(arcmember, zipfile.ZipInfo):

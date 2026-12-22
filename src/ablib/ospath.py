@@ -43,12 +43,12 @@ def _expand_text(text: str) -> str:
 def trimname(
     name: str, maxlen: int = 260, side: str = "L", ellipsis: str = "..."
 ) -> str:
-    """Return the name trimmed to the given maximum length.
+    """Return the name trimmed to a maximum length.
 
-    :param name: Name string.
-    :param maxlen: Maximum length.
-    :param side: Trimming side (R=right, C=centre, L=left).
-    :param ellipsis: Replacement chars for the trimmed part of the name.
+    :param name: Name to trim.
+    :param maxlen: Maximum length, including the ellipsis.
+    :param side: Part to keep: L=start, R=end, C=both ends.
+    :param ellipsis: Replacement for the trimmed part of the name.
     :raises ValueError: If ``side`` is invalid.
     """
     if len(name) <= maxlen:
@@ -72,14 +72,10 @@ def trimname(
 
 
 def trimpath(path: StrPath, maxlen: int = 50, sep: str = os.sep) -> str:
-    """Return the path trimmed to the given maximum length.
+    """Return the path trimmed to a maximum length.
 
     The trimming starts after the drive, which is always kept, and is marked
-    with an ellipsis.
-
-    :param path: Path.
-    :param maxlen: Maximum length.
-    :param sep: Path separator.
+    with an ellipsis. ``sep`` is the path separator.
     """
     path = os.fspath(path)
     if len(path) > maxlen:
@@ -143,7 +139,7 @@ def copyfile(
     dst: StrPath,
     copy_func: Callable[[StrPath, StrPath], object] = shutil.copy2,
 ) -> None:
-    """Copy a file only if mtimes or sizes are different."""
+    """Copy a file unless the target has the same mtime and size."""
     try:
         st_src = Path(src).stat()
         st_dst = Path(dst).stat()
@@ -174,12 +170,13 @@ def fnform(
     """Form a filename in relation to a second filename and/or directory.
 
     :param name: Filename.
-    :param mode: 0 = dstdir + basename of name; 1 = dstdir + name without
-        drive; 2 = dstdir + name; a path = name relative to it.
+    :param mode: 0 = ``dstdir`` + basename of ``name``; 1 = ``dstdir`` +
+        ``name`` without drive; 2 = ``dstdir`` + ``name``; a path = ``dstdir`` +
+        ``name`` relative to it.
     :param dstdir: Destination directory.
-    :param repl: Tuple of (old, new); replaces old with new in the name
-        before joining it with dstdir.
-    :raises ValueError: If mode is not 0, 1, 2 or a path.
+    :param repl: Tuple of (old, new); replaces old with new in the name before
+        joining it with ``dstdir``.
+    :raises ValueError: If ``mode`` is not 0, 1, 2 or a path.
     """
     name = os.fspath(name)
     if isinstance(mode, (str, os.PathLike)):
@@ -201,9 +198,8 @@ def fnform(
 def startfile(path: StrPath, open_with_fallback: bool = False) -> None:
     """Start a file with its associated application, on any system.
 
-    :param path: File to start.
-    :param open_with_fallback: On Windows, show the 'Open with' dialog instead
-        of raising an OSError if no application is associated.
+    On Windows, ``open_with_fallback`` shows the "Open with" dialog instead of
+    raising an :exc:`OSError` if no application is associated.
     """
     path = os.fspath(path)
     # The system's file openers are started with the path as single argument
@@ -246,18 +242,18 @@ def open_in_file_manager(path: StrPath) -> None:
 
 
 def can_trash() -> bool:
-    """Return `True` if trash() moves the paths to the trash (posix: 'gio')."""
+    """Return `True` if :func:`trash` can move paths to the trash.
+
+    On POSIX it needs the command :code:`gio`.
+    """
     return IS_WIN32 or bool(shutil.which("gio"))
 
 
 def trash(paths: Iterable[StrPath], allowundo: bool = True) -> list[str]:
     """Delete the paths without asking; return a list of error messages.
 
-    The paths go to the recycle bin/trash if allowundo and can_trash() are
+    They go to the recycle bin/trash if ``allowundo`` and :func:`can_trash` are
     `True`; otherwise they are deleted permanently.
-
-    :param paths: Paths.
-    :param allowundo: Move the paths to the recycle bin/trash.
     """
     paths = [os.fspath(p) for p in paths]
     if not paths:
@@ -304,18 +300,18 @@ LINK_EXT = ".lnk"
 
 
 def is_link(path: StrPath) -> bool:
-    """Return `True` if the path is a windows link (``*.lnk``)."""
+    """Return `True` if the path is a Windows link (``*.lnk``)."""
     return IS_WIN32 and os.fspath(path).lower().endswith(LINK_EXT)
 
 
 def strip_link_ext(name: StrPath) -> str:
-    """Return the name without the extension, if it is a windows link."""
+    """Return the name, for a Windows link without its extension."""
     name = os.fspath(name)
     return name[: -len(LINK_EXT)] if is_link(name) else name
 
 
 def open_default_webbrowser(url: str) -> None:
-    """Try to open an url in the default system webbrowser."""
+    """Try to open a URL in the default web browser of the system."""
     if os.name == "nt":
         # On windows we prioritize ``os.startfile`` directly. Opening via the
         # webbrowser module can slow down the process if there are many lazy
@@ -340,17 +336,17 @@ def restart_app(args: list[str] | None = None) -> NoReturn:
     """Restart the application; never returns.
 
     Call it at the end, after the GUI main loop has ended and all resources
-    are released (e.g. a wx.SingleInstanceChecker).
+    are released (e.g. a :class:`wx.SingleInstanceChecker`).
 
-    The exit functions (atexit) run before, so e.g. the options are saved
+    The exit functions (:mod:`atexit`) run before, so e.g. the options are saved
     before the restarted application reads them. A calling shell waits until
     the restarted application is closed, so its prompt appears afterwards: on
     Linux and macOS the process is replaced (same process id); on Windows the
     restarted application runs as child process, which is waited for (the old
     process stays without windows until then).
 
-    :param args: Command line; `None` restarts the current program without
-        arguments.
+    ``args`` is the command line; `None` restarts the current program without
+    arguments.
     """
     if args is None:
         args = [sys.executable]
@@ -373,12 +369,12 @@ def restart_app(args: list[str] | None = None) -> NoReturn:
 
 
 def _xdg_config_home() -> Path:
-    """Return the xdg dir of the user configuration."""
+    """Return the XDG dir of the user configuration."""
     return Path(os.getenv("XDG_CONFIG_HOME") or Path.home() / ".config")
 
 
 def _get_xdg_user_dirs() -> dict[str, Path]:
-    """Return a dict of the xdg user dirs like {'DESKTOP': path, ...}."""
+    """Return the XDG user dirs in a dict like ``{"DESKTOP": path, ...}``."""
     home = Path.home()
     dirs = {"DESKTOP": home / "Desktop"}
     try:
@@ -400,10 +396,10 @@ def _get_xdg_user_dirs() -> dict[str, Path]:
 def user_config_dir(
     appname: str | None = None, brand: str | None = None, move: bool = False
 ) -> Path:
-    """Return the user configuration directory for the appname and brand.
+    """Return the user configuration directory for the app and brand.
 
-    If move is `True` and appname and brand are given it will try to move
-    a possible existing application folder into its brand folder.
+    If ``move`` is `True` and both are given, an existing application folder
+    outside the brand folder is moved into it.
     """
     if sys.platform.startswith("linux"):
         root = _xdg_config_home()
@@ -432,7 +428,7 @@ def user_config_dir(
 def site_config_dir(
     appname: str | None = None, brand: str | None = None
 ) -> Path:
-    """Return the site configuration directory for the appname and brand."""
+    """Return the site configuration directory for the app and brand."""
     if sys.platform.startswith("linux"):
         path = Path("/etc/xdg")
     elif sys.platform.startswith("darwin"):
@@ -467,7 +463,7 @@ def get_drives() -> list[tuple[Path, str]]:
     """Return a list of (path, kind) tuples of the drives.
 
     Windows: all drives. Posix: the root, home and mount points of removable
-    and remote drives. The kind is one of the DRIVE_* constants.
+    and remote drives. The kind is one of the ``DRIVE_*`` constants.
     """
     if IS_WIN32:
         # Lazy: winnt imports ospath and needs pywin32
@@ -504,7 +500,7 @@ def get_drives() -> list[tuple[Path, str]]:
 
 
 def get_volume_name(path: StrPath) -> str:
-    """Return the volume name of the drive (windows) or the base name."""
+    """Return the volume name of the drive (Windows) or the base name."""
     if IS_WIN32:
         # Lazy: winnt imports ospath and needs pywin32
         from ablib import winnt  # noqa: PLC0415
@@ -547,9 +543,9 @@ SIZE_UNITS = {"B": 1, "KB": 10**3, "MB": 10**6, "GB": 10**9, "TB": 10**12}
 
 
 def __getfilesize(path_or_int: float | StrPath) -> float:
-    """Return a usable size.
+    """Return the size of the file, or a given size unchanged, in bytes.
 
-    :param path_or_int: File or file size.
+    The size of a directory is that of all its files; it is 0 if unreadable.
     """
     if isinstance(path_or_int, (str, os.PathLike)):
         try:
@@ -567,14 +563,14 @@ def __getfilesize(path_or_int: float | StrPath) -> float:
 def _format_size(
     path_or_int: float | StrPath, unit: str, precision: int = 0
 ) -> str:
-    """Return the size as string in the given unit (a key of SIZE_UNITS).
+    """Return the size as string in a unit of :data:`SIZE_UNITS`.
 
     A size between 0 and 1 unit shows at least the smallest value of the
     precision.
 
-    :param path_or_int: File or file size.
+    :param path_or_int: File, directory or size in bytes.
     :param unit: Unit of the result.
-    :param precision: Number of digits to display.
+    :param precision: Number of decimal places.
     """
     size = __getfilesize(path_or_int) / SIZE_UNITS[unit]
     if 0 < size < 1:
@@ -583,38 +579,34 @@ def _format_size(
 
 
 def b(path_or_int: float | StrPath) -> str:
-    """Return the size as bytes string (B).
-
-    :param path_or_int: File or file size.
-    """
+    """Return the size of a file, or a number of bytes, as string in B."""
     return f"{__getfilesize(path_or_int)} B"
 
 
 def kb(path_or_int: float | StrPath, precision: int = 0) -> str:
-    """Return size as kilo bytes string (KB), see _format_size."""
+    """Return the size in KB; ``precision`` is the number of decimals."""
     return _format_size(path_or_int, "KB", precision)
 
 
 def mb(path_or_int: float | StrPath, precision: int = 0) -> str:
-    """Return size as mega bytes string (MB), see _format_size."""
+    """Return the size in MB; ``precision`` is the number of decimals."""
     return _format_size(path_or_int, "MB", precision)
 
 
 def gb(path_or_int: float | StrPath, precision: int = 0) -> str:
-    """Return size as giga bytes string (GB), see _format_size."""
+    """Return the size in GB; ``precision`` is the number of decimals."""
     return _format_size(path_or_int, "GB", precision)
 
 
 def tb(path_or_int: float | StrPath, precision: int = 0) -> str:
-    """Return size as tera bytes string (TB), see _format_size."""
+    """Return the size in TB; ``precision`` is the number of decimals."""
     return _format_size(path_or_int, "TB", precision)
 
 
 def ab(path_or_int: float | StrPath, with_bytes: bool = False) -> str:
-    """Return the size as string in auto format B, KB, MB, GB or TB.
+    """Return the size as string in the best unit from B to TB.
 
-    :param path_or_int: File or file size.
-    :param with_bytes: Also show the value in bytes.
+    ``with_bytes`` also shows the value in bytes.
     """
     size = __getfilesize(path_or_int)
     if size >= SIZE_UNITS["TB"]:
@@ -637,10 +629,10 @@ def ab(path_or_int: float | StrPath, with_bytes: bool = False) -> str:
 
 
 def get_optimize_filterstr(filterstr: str) -> str:
-    """Return the filter string for fnmatch.
+    """Return the filter string as pattern for :mod:`fnmatch`.
 
-    A string without wildcards (*, ?) is enclosed in '*', so that it matches
-    as substring.
+    A string without wildcards (``*, ?``) is enclosed in ``*``, so that it
+    matches as substring.
     """
     if filterstr and not IS_WILDCARD.search(filterstr):
         return f"*{filterstr}*"
@@ -648,12 +640,12 @@ def get_optimize_filterstr(filterstr: str) -> str:
 
 
 def _escape_brackets(pattern: str) -> str:
-    """Escape the brackets of a fnmatch pattern, so they match literally."""
+    """Escape the brackets of a pattern, so they match literally."""
     return re.sub(r"[][]", lambda m: f"[{m[0]}]", pattern)
 
 
 def get_filter2pattern(pattern: str) -> "Filter":
-    """Return a Filter object from a filter pattern string.
+    """Return the :class:`Filter` of a filter pattern string.
 
     An empty ``pattern`` matches all. File filter pattern conditions:
 
@@ -684,8 +676,9 @@ def get_dirs2pattern(pattern: StrPath, normalize: bool = False) -> list[Path]:
     """Return all directory paths matching a glob-style path pattern.
 
     ``pattern`` accepts wildcards (``*, ?``); brackets match literally (e.g. a
-    directory named '[old]'). An empty pattern matches nothing. ``normalize``
-    normalises the directory names.
+    directory named ``[old]``). An empty pattern matches nothing. A pattern
+    without wildcards also returns an existing file. ``normalize`` normalises
+    the pattern.
 
     Examples: ``c:/mydir/*``, ``c:/*/*/mydir``, ``c:/*/*dir2*/mydir``.
     """
@@ -706,14 +699,12 @@ def get_dirs2pattern(pattern: StrPath, normalize: bool = False) -> list[Path]:
 def get_info2pattern(
     pattern: str, normalize: bool = False
 ) -> tuple["Info", bool]:
-    r"""Return a tuple of (Info object, is_excluded) for a path pattern.
+    r"""Return a tuple of (:class:`Info`, is_excluded) for a path pattern.
 
-    The Info object searches all paths of the pattern's roots recursively.
-    ``normalize`` normalises the path names.
+    ``normalize`` normalises the pattern.
 
     Path pattern conditions:
 
-    - A pattern with a leading '#' or ';' is ignored.
     - A pattern starting with a bang (!) is excluded.
     - A pattern can be a directory pattern or a full file path.
     - A pattern ending with ``/**`` or ``\**`` also searches the subdirs.
@@ -766,13 +757,14 @@ class Filter:
     def __init__(
         self, include: FilterPattern, exclude: FilterPattern = None
     ) -> None:
-        """Represent a path filter.
+        """Filter paths by patterns, ignoring case except for regexes.
 
-        :param include: `None`, a boolean, a shell pattern string, a list of
-            shell pattern strings, a regular expression object or a list of
-            regular expression objects.
-        :param exclude: Same as include, but for excluding; it always
-            operates after the including filter.
+        :param include: Shell pattern, list of shell patterns, regular
+            expression object, or a boolean for all or nothing. An empty value
+            matches nothing, or everything if ``exclude`` is given.
+        :param exclude: Same as ``include``, but for excluding from the included
+            paths.
+        :raises ValueError: If a pattern has another type.
         """
         self.include = self.__compile_pattern(include)
         self.exclude = self.__compile_pattern(exclude)
@@ -810,7 +802,7 @@ class Filter:
     # ========== #
 
     def match(self, name: StrPath) -> bool:
-        """Check name to filter."""
+        """Return `True` if the path is included and not excluded."""
         name = os.fspath(name)
         if isinstance(self.include, bool):
             include_match = self.include
@@ -836,7 +828,7 @@ class Entry:
         st: os.stat_result | None = None,
         name: str | None = None,
     ) -> None:
-        """Represent a path entry, nearly identical to os.DirEntry.
+        """Represent a path entry, similar to :class:`os.DirEntry`.
 
         :param path: Path.
         :param typ: Path type: 0 file, 1 dir, 2 empty dir.
@@ -849,15 +841,19 @@ class Entry:
         self.name = name or self.path.name
 
     def is_dir(self) -> bool:
+        """Return `True` for a directory."""
         return self.typ > 0
 
     def is_empty_dir(self) -> bool:
+        """Return `True` for a directory without any entry."""
         return self.typ == 2
 
     def is_file(self) -> bool:
+        """Return `True` for a file."""
         return not self.typ
 
     def stat(self) -> os.stat_result:
+        """Return the stat result of the path."""
         return self.st
 
 
@@ -870,15 +866,15 @@ class Info:
         subdir: bool = True,
         match_whole_path: bool = True,
     ) -> None:
-        """Represent the path information of a set of roots.
+        """Collect the files and directories below a set of roots.
 
-        :param roots: Top roots; environment variables are allowed, empty
-            roots are skipped.
-        :param fp: File pattern filter; an empty value means `None`. Accepts
-            the types of the :class:`Filter` patterns, or a Filter object.
-        :param dp: Same as fp, but for directories.
-        :param subdir: Search through all found subdirectories.
-        :param match_whole_path: Match the whole paths against the filter;
+        :param roots: Top roots; environment variables are expanded, empty roots
+            are skipped.
+        :param fp: File filter: a :class:`Filter` or a pattern for its
+            :code:`include`. An empty value matches nothing.
+        :param dp: Same as ``fp``, but for directories.
+        :param subdir: Search all subdirectories, too.
+        :param match_whole_path: Match the whole paths against the filters;
             otherwise only the base names.
         """
         # Path("") would be the working directory
@@ -896,11 +892,11 @@ class Info:
     # ========== #
 
     def __iter__(self) -> Iterator[Entry]:
-        """Iterate recursively through all the given roots. See self.walk."""
+        """Iterate over all roots, see :meth:`walk`."""
         return iter(self.walk())
 
     def __is_match(self, entry: Entry) -> bool:
-        """Check if the given entry is matched to the corresponding filter."""
+        """Return `True` if the entry matches the filter of its type."""
         name = entry.path if self.match_whole_path else entry.name
         if entry.is_dir():
             return self.dir_filter.match(name)
@@ -912,9 +908,9 @@ class Info:
     def walk(
         self, onerror: Callable[[OSError], object] | None = None
     ) -> Iterator[Entry]:
-        """Walk recursively through all roots and yield Entry objects.
+        """Walk through all roots and yield an :class:`Entry` per match.
 
-        :param onerror: Same meaning as in os.walk().
+        ``onerror`` is called with each :exc:`OSError`, as in :func:`os.walk`.
         """
 
         # os.scandir, unlike Path.walk, gives each entry's stat without an
@@ -988,7 +984,7 @@ class Info:
                 yield from scantree(Entry(root, typ=1, st=st))
 
     def update(self) -> Self:
-        """Update all class buffers and return the class itself."""
+        """Read the paths again; return the instance itself."""
         self._emptydirs: dict[Path, Entry] = {}
         self._dirs: dict[Path, Entry] = {}
         self._files: dict[Path, Entry] = {}
@@ -1013,35 +1009,35 @@ class Info:
 
     @property
     def emptydirs(self) -> dict[Path, Entry]:
-        """Return the emptydir buffer => dict(path, Entry(), ..)."""
+        """The entries of the empty directories by path."""
         if not self.buffers_loaded:
             self.update()
         return self._emptydirs
 
     @property
     def dirs(self) -> dict[Path, Entry]:
-        """Return the dirs buffer => dict(path, Entry(), ..)."""
+        """The entries of all directories by path, including the empty ones."""
         if not self.buffers_loaded:
             self.update()
         return self._dirs
 
     @property
     def files(self) -> dict[Path, Entry]:
-        """Return the files buffer => dict(path, Entry(), ..)."""
+        """The entries of the files by path."""
         if not self.buffers_loaded:
             self.update()
         return self._files
 
     @property
     def errors(self) -> dict[Path, OSError]:
-        """Return the errors buffer => dict(path, error, ..)."""
+        """The errors by path."""
         if not self.buffers_loaded:
             self.update()
         return self._errors
 
     @property
     def size(self) -> int:
-        """Return the whole size."""
+        """The total size of the files in bytes."""
         if not self.buffers_loaded:
             self.update()
         return self._size
@@ -1054,15 +1050,14 @@ class FileCache:
     def __init__(
         self, cachedir: StrPath | None, auto_create: bool = True
     ) -> None:
-        """Represent a file cache.
+        """Cache files locally and detect modified ones.
 
-        It helps to open network files faster by using cached files on a local
-        directory. You can also check if a file is modified and has to be
+        It helps to open network files faster and tells if a file has to be
         reloaded.
 
-        :param cachedir: Cache directory on a local root; `None` or an empty
-            path keeps only the file states.
-        :param auto_create: Create the cache dir if it doesn't exist.
+        :param cachedir: Local cache directory; with `None` or an empty path
+            only the file states are kept.
+        :param auto_create: Create the cache directory if it doesn't exist.
         """
         # Path("") would be the working directory
         self.cachedir = Path(cachedir) if cachedir else None
@@ -1082,16 +1077,16 @@ class FileCache:
 
     @staticmethod
     def __build_cached_path(cachedir: Path, path: Path) -> Path:
-        """Build and return the cached path relating to the given ``path``."""
+        """Return the path of the cached copy of ``path``."""
         name = ablib.etc.insert_hash(path.name, index=".", inp=str(path))
         return cachedir / name
 
     # ========== #
 
     def modified(self, *paths: StrPath) -> bool:
-        """Return `True` if one of the configfile ``paths`` is new or modified.
+        """Return `True` if one of the files is new or changed.
 
-        Non-existing files are treated as `False`.
+        That means since the last :meth:`add`. Missing files are ignored.
         """
         for path in paths:
             curstat = self.__file_stat(path)
@@ -1105,8 +1100,8 @@ class FileCache:
     def add(self, path: StrPath) -> None:
         """Add ``path`` to the cache directory and update the file states.
 
-        Without a cache directory only the file states are updated. OSErrors
-        are silently ignored.
+        Without a cache directory only the file states are updated. Any
+        :exc:`OSError` is ignored.
         """
         try:
             src_stat = self.__file_stat(path)
@@ -1142,5 +1137,5 @@ class FileCache:
         return path
 
     def reset_file_stat(self, path: StrPath) -> None:
-        """Reset the stored last file state of the given ``path``."""
+        """Forget the file state, so :meth:`modified` returns `True`."""
         self.file_stats.pop(Path(path), None)

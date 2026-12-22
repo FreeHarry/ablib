@@ -1,8 +1,6 @@
 """Virtual list control of the path dialog.
 
 It shows the drives, or the dirs and files of the current dir.
-
-Integrated from the predecessor library hhlib (package hhPathDialog).
 """
 
 import stat
@@ -51,7 +49,7 @@ def _sort_value(value: object) -> tuple[int, Any]:
 def find_item_ids(
     listctrl: wx.ListCtrl, state: int = wx.LIST_STATE_SELECTED
 ) -> list[int]:
-    """Return the ids of the items of the list control with the given state."""
+    """Return the ids of the items with the state."""
     res = []
     item_id = listctrl.GetNextItem(-1, wx.LIST_NEXT_ALL, state)
     while item_id != -1:
@@ -76,10 +74,11 @@ class _Column:
     ) -> None:
         """Describe a column of the list control.
 
-        :param attr: Attribute of the shown value (see PathInfo.get).
+        :param attr: Attribute of the shown value, see
+            :meth:`~ablib.ui.pathdialog.pathdata.PathInfo.get`.
         :param label: Column label.
         :param width: Column width in DIP; updated by the user.
-        :param align: Column alignment (wx.LIST_FORMAT_*).
+        :param align: Column alignment (``wx.LIST_FORMAT_*``).
         :param sort_attr: Attribute of the sort value.
         """
         self.attr = attr
@@ -122,11 +121,9 @@ class PathListCtrl(wx.ListCtrl):
     def __init__(
         self, parent: wx.Window, buf: pathdata.DataBuffer, style: int = 0
     ) -> None:
-        """Create a virtual list control to show drives, or dirs and files.
+        """Create the list.
 
-        :param parent: Parent window.
-        :param buf: The pathdata.DataBuffer.
-        :param style: List control style, including the view (see VIEW_MASK).
+        ``style`` includes the view, see :data:`VIEW_MASK`.
         """
         wx.ListCtrl.__init__(
             self, parent, -1, wx.DefaultPosition, wx.DefaultSize, style
@@ -162,7 +159,7 @@ class PathListCtrl(wx.ListCtrl):
 
     @override
     def OnGetItemText(self, item: int, column: int) -> str:
-        """Overwrite original wx-method."""
+        """Return the item text on demand; overrides the wx method."""
         column = max(column, 0)
         obj = self.get_data_from_index(item)
         # The shown attributes hold strings
@@ -173,12 +170,12 @@ class PathListCtrl(wx.ListCtrl):
 
     @override
     def OnGetItemImage(self, item: int) -> int:
-        """Overwrite original wx-method."""
+        """Return the item image on demand; overrides the wx method."""
         return self.get_data_from_index(item).get_icon()
 
     @override
     def OnGetItemAttr(self, item: int) -> wx.ItemAttr | None:
-        """Overwrite original wx-method."""
+        """Return the item attribute on demand; overrides the wx method."""
         obj = self.get_data_from_index(item)
         attr_bit = cast("int", obj.get("attr_bit", 0))
         # The cut state shows hidden files and files cut to the clipboard
@@ -276,11 +273,11 @@ class PathListCtrl(wx.ListCtrl):
         return [self.data_map[key] for key in self.index_map]
 
     def find_data(self, state: int = wx.LIST_STATE_SELECTED) -> list[ObjInfo]:
-        """Return the objects of the items with the given state."""
+        """Return the objects of the items with the state."""
         return [self.get_data_from_index(i) for i in find_item_ids(self, state)]
 
     def append_data(self, info: ObjInfo) -> int:
-        """Append the object as last item; returns the item id."""
+        """Append the object as last item; return the item id."""
         key = max(self.data_map, default=-1) + 1
         self.index_map.append(key)
         self.data_map[key] = info
@@ -294,10 +291,9 @@ class PathListCtrl(wx.ListCtrl):
         self.SetItemCount(len(self.index_map))
 
     def update_list(self, objects: Sequence[ObjInfo], label_id: int) -> None:
-        """Update the list with the given objects.
+        """Show the objects in the list.
 
-        :param objects: List of PathInfo or DriveInfo objects.
-        :param label_id: LABEL_MODE_DRIVE or LABEL_MODE_PATH.
+        ``label_id`` is :data:`LABEL_MODE_DRIVE` or :data:`LABEL_MODE_PATH`.
         """
         # Create maps
         self.data_map = dict(enumerate(objects))
@@ -314,7 +310,7 @@ class PathListCtrl(wx.ListCtrl):
             self.set_best_col_size()
 
     def set_labels(self, label_id: int, force: bool = False) -> None:
-        """Set the columns of the label mode; with force, recreate them."""
+        """Set the columns of the label mode; ``force`` recreates them."""
         if self.cur_label_id == label_id and not force:
             self.DeleteAllItems()
             return
@@ -338,7 +334,11 @@ class PathListCtrl(wx.ListCtrl):
         self.cur_label_id = label_id
 
     def set_view_style(self, style: int) -> None:
-        """Set the view style (wx.LC_ICON, wx.LC_LIST or wx.LC_REPORT)."""
+        """Set the view style: icon, list or report.
+
+        ``style`` is :data:`wx.LC_ICON`, :data:`wx.LC_LIST` or
+        :data:`wx.LC_REPORT`.
+        """
         self.Freeze()
         self.save_column_width()
 
@@ -368,7 +368,7 @@ class PathListCtrl(wx.ListCtrl):
         self.Thaw()
 
     def get_view_style(self) -> int:
-        """Return the view style (wx.LC_ICON, wx.LC_LIST or wx.LC_REPORT)."""
+        """Return the view style, see :meth:`set_view_style`."""
         return self.GetWindowStyleFlag() & (
             wx.LC_ICON | wx.LC_LIST | wx.LC_REPORT
         )

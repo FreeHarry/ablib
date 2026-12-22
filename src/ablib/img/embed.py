@@ -160,17 +160,15 @@ class SourceNameScanner:
     ) -> None:
         """Scan Python files for image names.
 
-        Its 'findall' method can be used as filter function of
-        'find_imgnames'. The filter should find complete objects, each a
-        Python object in the AST.
+        Use :meth:`findall` as filter function of :func:`find_imgnames`. Start
+        and end must enclose a complete Python expression.
 
-        :param obj_start: Object start (str or regex); e.g.
-            'module.class.function('.
-        :param obj_end: Object end (str or regex); e.g. ')'.
-        :param obj_arg_id: Index of the string to extract; default is the
-            first (0). Negative indices are allowed.
-        :param obj_arg_name: Keyword of the argument to extract, e.g. 'bmp';
-            calls without this keyword fall back to ``obj_arg_id``.
+        :param obj_start: Text or regex at the start, e.g. ``module.function(``.
+        :param obj_end: Text or regex at the end, e.g. ``)``.
+        :param obj_arg_id: Index of the string to extract; default is the first
+            (0). Negative indices are allowed.
+        :param obj_arg_name: Keyword of the argument to extract, e.g.
+            :code:`bmp`; calls without this keyword fall back to ``obj_arg_id``.
         :param exclude: Skip found names that contain this text, or that the
             regex matches anywhere (:func:`re.search`); `None` keeps all names.
         """
@@ -231,13 +229,13 @@ class SourceNameScanner:
     # ========== #
 
     def is_exclude(self, name: str) -> re.Match[str] | None:
-        """Return `True` if name should become exclude."""
+        """Return the match if the name is excluded, else `None`."""
         if self.exclude:
             return self.exclude.search(name)
         return None
 
     def findall(self, pyfile: StrPath) -> list[Any]:
-        """Find the argument strings in the Python file and return them."""
+        """Return the names found in the Python file."""
         names = []
         buf = Path(pyfile).read_text(encoding="utf-8")
 
@@ -289,13 +287,13 @@ def find_imgnames(
     add_fext: str = "",
     ign_runscript: bool = True,
 ) -> list[str]:
-    """Return a list of image names.
+    """Return the image names used in Python files, without duplicates.
 
     :param dir_or_files: Dirs with Python files, or Python file names.
     :param filtfuncs: Filter functions; each takes the path of a Python file
         and returns a list of image names.
     :param add_fext: File extension to add to the found image names.
-    :param ign_runscript: Ignore the running script when searching.
+    :param ign_runscript: Skip the running script.
     """
     pyfiles = []
     # Search python files
@@ -329,13 +327,12 @@ def extract_images_from_zipfile(
     zipsource: StrPath,
     initialroot: str = "",
 ) -> None:
-    """Extract images from a zip file.
+    """Extract images from a zip file; print the missing ones.
 
-    :param names: List of image names.
-    :param outputdir: Name of the output dir.
-    :param zipsource: Name of the zip file the images come from; variables
-        are expanded.
-    :param initialroot: Initial root for archive path names.
+    :param names: Paths of the images, relative to ``initialroot``.
+    :param outputdir: Output dir; it gets the same subdirs.
+    :param zipsource: Path of the zip file; variables are expanded.
+    :param initialroot: Dir of the images within the archive.
     """
     with zipfile.ZipFile(ospath.expand(zipsource)) as fzip:
         for path in names:
@@ -355,11 +352,11 @@ def extract_images_from_zipfile(
 def extract_images_from_path(
     names: Iterable[str], outputdir: StrPath, pathsource: StrPath
 ) -> None:
-    """Extract images from a given path source.
+    """Copy images from a source dir; print the missing ones.
 
-    :param names: List of image names.
-    :param outputdir: Name of the output dir.
-    :param pathsource: Path to the source; variables are expanded.
+    :param names: Paths of the images, relative to ``pathsource``.
+    :param outputdir: Output dir; it gets the same subdirs.
+    :param pathsource: Source dir; variables are expanded.
     """
     pathsource = ospath.expand(pathsource)
     for path in names:
@@ -384,11 +381,11 @@ def build_image_db(
     The images can be SVG files or other image types like PNG.
 
     :param paths: Images, dirs of images, or glob patterns.
-    :param initialroot: Image names are set relative to it; `None` is the
+    :param initialroot: The image names are relative to it; `None` is the
         working directory.
-    :param outputfile: Name of the Python output file.
-    :param append: Append new images to a possibly existing file.
-    :param ign_fext: Ignore the file extension in image names.
+    :param outputfile: Python file to create.
+    :param append: Append the images to an existing file.
+    :param ign_fext: Drop the file extension in the image names.
     """
 
     def normalized(path: StrPath) -> Path:
@@ -458,20 +455,21 @@ def build_image_db(
 
 
 def build_image_db_from_cfg(fname: StrPath) -> None:
-    """Create a Python file with embedded images, as set in config ``fname``.
+    """Create a Python file with embedded images, as set in a config file.
 
-    Specification of the configfile::
+    Structure of the config file::
 
         [Base]
         imagedir=
         imagepattern=
         outputfile=
 
-    The options 'imagedir' and 'outputfile' can be set as relative paths to
-    the directory of ``fname``. The option 'imagepattern' is a shell-style
-    pattern.
+    The paths :code:`imagedir` and :code:`outputfile` may be relative to the
+    directory of ``fname``. The option :code:`imagepattern` holds shell-style
+    patterns, separated by semicolons; default is ``*.png``.
 
-    Raise :exc:`Exception` if ``fname`` or one of the paths is missing.
+    Raise :exc:`Exception` if ``fname`` doesn't exist or one of the paths is
+    empty.
     """
     fname = Path(fname)
     base_dir = fname.absolute().parent
@@ -517,10 +515,8 @@ def build_image_db_from_cfg(fname: StrPath) -> None:
 def getimgdatastr(*names: StrPath | Sequence[StrPath]) -> str:
     """Return the image data as Python source string.
 
-    It holds one base64-encoded tuple of strings per image, named by the
-    image base name.
-
-    :param names: File names as arguments, or one list of files.
+    It holds one variable per image with its base64 text, named like the file
+    without extension. ``names`` are the files, or a single list of them.
     """
     files = names
     if len(names) == 1 and isinstance(names[0], (tuple, list)):

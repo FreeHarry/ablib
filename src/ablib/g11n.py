@@ -109,8 +109,8 @@ def get_languages_from_file(
 ) -> list[str]:
     """Return the languages stored in a language file.
 
-    Used to read the user's language choice; the list is extended at least
-    by the given default languages. Needs no wx.
+    Used to read the user's language choice; a list shorter than ``default`` is
+    filled up from it. Needs no wx.
     """
     try:
         text = Path(path).read_text(encoding="utf-8")
@@ -125,7 +125,10 @@ def get_languages_from_file(
 def set_languages_to_file(
     path: StrPath, languages: Iterable[str], sep: str = ";"
 ) -> None:
-    """Store the user's language choice in a language file; needs no wx."""
+    """Store the user's language choice in a language file.
+
+    Write errors are ignored. Needs no wx.
+    """
     with contextlib.suppress(OSError):
         Path(path).write_text(sep.join(languages), encoding="utf-8")
 
@@ -153,9 +156,10 @@ class Translation:
     ) -> None:
         """Manage an app's UI language from start to a user's switch.
 
-        :param langfile: Path to the language config file.
-        :param localedir: Directory of the locale folder.
-        :param domain: Domain.
+        :param langfile: File that stores the language choice.
+        :param localedir: Directory of the translations; `None` uses gettext's
+            default.
+        :param domain: Gettext domain, the name of the translation files.
         """
         self.langfile = langfile
         self.localedir = localedir

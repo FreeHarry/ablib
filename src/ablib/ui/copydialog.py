@@ -33,12 +33,7 @@ class CopyDialog(wx.Dialog):
     def __init__(
         self, parent: wx.Window | None, title: str, message: str = ""
     ) -> None:
-        """Create the copy dialog.
-
-        :param parent: Parent window.
-        :param title: Dialog title.
-        :param message: Message shown next to the copy icon.
-        """
+        """Create the dialog; ``message`` is shown next to the copy icon."""
         super().__init__(
             parent,
             -1,
@@ -118,12 +113,9 @@ class CopyDialog(wx.Dialog):
     ) -> tuple[list[Path], list[tuple[Path, Path]], int]:
         """Search the paths (folders or files) to copy.
 
-        Return a tuple of the new object names, all found folders and files
-        and the total size of the found objects.
-
-        :param objects: Objects to copy (list of folders and files).
-        :param dst: Destination folder to copy the objects into.
-        :param move: Move the objects instead of copying them.
+        Return a tuple of the new paths of the objects, the (source,
+        destination) pairs of all folders and files, and the total size in
+        bytes.
         """
         srcobj: list[Path] = []
         dstobj: list[tuple[Path, Path]] = []
@@ -194,10 +186,7 @@ class CopyDialog(wx.Dialog):
         return srcobj, dstobj, size
 
     def __build_new_name(self, name: Path) -> Path:
-        """Build a new name for an existing folder or file.
-
-        :param name: Object to verify.
-        """
+        """Return a free path for a copy in the same folder."""
         stem, ext = name.name, ""
         if name.is_file():
             stem, ext = name.stem, name.suffix
@@ -211,10 +200,9 @@ class CopyDialog(wx.Dialog):
     def __del_old_file(
         self, name: StrPath, ignore_error: bool = False
     ) -> bool | None:
-        """Delete a file.
+        """Delete the file, also a read-only one.
 
-        :param name: Name of the file.
-        :param ignore_error: Ignore errors, else raise them.
+        Return `True`, or `None` if an error was ignored.
         """
         try:
             path = Path(name)
@@ -231,11 +219,7 @@ class CopyDialog(wx.Dialog):
         return True
 
     def __set_copy_info(self, src: Path, dst: Path) -> None:
-        """Set the info in the copy dialog.
-
-        :param src: Source file.
-        :param dst: Destination file.
-        """
+        """Show the source and the destination file."""
         srcdir, dstdir, base = src.parent, dst.parent, dst.name
         self.text2.SetLabel(base)
         if CopyDialog._last_copy_info != (srcdir, dstdir):
@@ -248,6 +232,11 @@ class CopyDialog(wx.Dialog):
     def __set_progress(
         self, curval: float = 0, maxval: float = 0, reset: bool = False
     ) -> None:
+        """Start, update or reset the progress bar.
+
+        ``maxval`` starts it, ``reset`` ends it, otherwise ``curval`` is shown.
+        Raise :exc:`~ablib.etc.ProcessBreakError` if the user stops the process.
+        """
         if maxval:
             self.copy_process_isrun = True
             self.stop = False
@@ -280,11 +269,7 @@ class CopyDialog(wx.Dialog):
                 self.text4.SetLabel(msg)
 
     def __check_overwrite(self, src: Path, dst: Path) -> bool | None:
-        """Test whether the file exists; ask to overwrite it.
-
-        :param src: Source file.
-        :param dst: Destination file.
-        """
+        """Ask whether to overwrite the destination file, if it exists."""
         # Test, to show replace dialog
         if self.replstate == wx.ID_YESTOALL:
             return True
@@ -329,12 +314,7 @@ class CopyDialog(wx.Dialog):
     def __copy_file(
         self, src: Path, dst: Path, move: bool = False
     ) -> bool | None:
-        """Copy file src to dst.
-
-        :param src: Source file name.
-        :param dst: Destination file name.
-        :param move: Move src instead of copying it.
-        """
+        """Copy the file, or move it."""
         # Copy file
         try:
             # Reset dst file attribute
@@ -382,29 +362,22 @@ class CopyDialog(wx.Dialog):
     # ========== #
 
     def break_process(self, evt: wx.Event) -> None:
-        """Break process by user."""
+        """Stop the process; the user is asked to confirm."""
         if self.copy_process_isrun:
             self.stop = True
         else:
             self.close_dialog()
 
     def move(self, objects: Iterable[StrPath], folder: StrPath) -> list[Path]:
-        """Start the process and move all objects to the folder.
-
-        :param objects: List of folder or file objects.
-        :param folder: Destination folder.
-        """
+        """Move the files and folders into ``folder``; return the new paths."""
         return self.copy(objects, folder, move=True)
 
     def copy(
         self, objects: Iterable[StrPath], folder: StrPath, move: bool = False
     ) -> list[Path]:
-        """Start the process and copy or move all objects to the folder.
+        """Copy the files and folders into ``folder``, or move them.
 
-        :param objects: List of folder or file objects.
-        :param folder: Destination folder.
-        :param move: Move the objects instead of copying them.
-        :return: The new paths of the objects.
+        Return the new paths.
         """
         self.Update()
         self.replstate = wx.ID_NO
@@ -448,6 +421,6 @@ class CopyDialog(wx.Dialog):
         return newobjects
 
     def close_dialog(self) -> None:
-        """Close copy file dialog."""
+        """Close the dialog."""
         if self:
             self.Destroy()

@@ -13,7 +13,7 @@ type SizeSpec = wx.Size | tuple[int, int]
 
 
 def size_tuple(size: SizeSpec | Iterable[int]) -> tuple[int, int]:
-    """Return the size as tuple (width, height), e.g. from a wx.Size."""
+    """Return the size, e.g. a :class:`wx.Size`, as (width, height)."""
     if isinstance(size, wx.Size):
         return size.Get()
     # A width and a height; other lengths fail later, as they always did
@@ -27,10 +27,8 @@ def dlu(win: wx.Window, value: SizeSpec) -> wx.Size: ...
 def dlu(win: wx.Window, value: float | SizeSpec) -> int | wx.Size:
     """Convert dialog units to pixels.
 
-    Dialog units grow with the font.
-
-    :param win: Related window.
-    :param value: A number or a size like (width, height); -1 is preserved.
+    Dialog units grow with the font of the window. The value is a number or a
+    size like (width, height); -1 is preserved.
     """
     if isinstance(value, (int, float)):
         if value == -1:
@@ -40,7 +38,7 @@ def dlu(win: wx.Window, value: float | SizeSpec) -> int | wx.Size:
 
 
 def icon_size() -> wx.Size:
-    """Return the icon size in DIP, which fits to the system font."""
+    """Return the icon size in DIP that fits the system font."""
     dc = wx.ScreenDC()
     dc.SetFont(wx.SystemSettings.GetFont(wx.SYS_DEFAULT_GUI_FONT))
     # The static form (size, window) is missing in the wx stubs
@@ -52,10 +50,8 @@ def icon_size() -> wx.Size:
 def fit_notebook_pages(win: wx.Window, notebook: wx.BookCtrlBase) -> None:
     """Enlarge the shown window if a notebook page is below its best size.
 
-    GTK underestimates the height of the tabs.
-
-    :param win: Window fitted to its sizer.
-    :param notebook: Notebook within the window.
+    GTK underestimates the height of the tabs. ``win`` must be fitted to its
+    sizer and contain the notebook.
     """
 
     def grow_after_show(evt: wx.ShowEvent) -> None:

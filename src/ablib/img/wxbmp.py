@@ -1,8 +1,8 @@
 """Bitmap helpers for wxPython.
 
-Art provider bitmaps and icons in exact sizes, the base and file bitmaps of
-path lists and a panel showing a bitmap. On Windows the shell icons are
-used, on other platforms the wx art provider.
+Art provider bitmaps and icons in exact sizes, the base and file bitmaps of path
+lists and a panel showing a bitmap. The icons come from the shell on Windows and
+from the wx art provider on other platforms.
 """
 
 import os
@@ -111,8 +111,7 @@ class BitmapPanel(wx.Panel):
     ) -> None:
         """Panel showing a bitmap, e.g. the icon of a dialog.
 
-        :param parent: Parent window.
-        :param bmp: A wx.Bitmap or an art id (wx.ART_*), shown in 32x32 (dip).
+        ``bmp`` is a bitmap or an art id (``wx.ART_*``), shown in 32x32 DIP.
         """
         super().__init__(parent, -1)
 

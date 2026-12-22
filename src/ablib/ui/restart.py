@@ -1,10 +1,10 @@
 """Restart an application on request, e.g. after a language or theme change.
 
-The question is asked at a quiet moment only: not while a long process runs
-(it handles pending events by yielding) or a modal dialog is open. If the user
+The question is asked at a quiet moment only: not while a long process runs (it
+handles pending events by yielding) or a modal dialog is open. If the user
 chooses to restart, the application closes its main window as usual (with all
-its queries, e.g. for saving) and sets the restart request with 'request'. The
-launcher restarts it after the main loop has ended (see 'main_loop').
+its queries, e.g. for saving) and sets the restart request with :func:`request`.
+The launcher restarts it after the main loop has ended (see :func:`main_loop`).
 """
 
 from collections.abc import Callable
@@ -45,7 +45,7 @@ def call_when_quiet(
 ) -> None:
     """Call the function without arguments at the next quiet moment.
 
-    See 'is_quiet'.
+    For the moment and ``is_busy`` see :func:`is_quiet`.
     """
 
     def idle(evt: wx.IdleEvent) -> None:
@@ -82,11 +82,11 @@ def offer(
     Only one message is pending at a time.
 
     :param frame: Main window.
-    :param msg: Message, e.g. 'The new theme is used after a restart'.
-    :param restart_func: Function without arguments that closes the main
-        window and calls 'request' right before it is destroyed; if the user
+    :param msg: Message, e.g. "The new theme is used after a restart".
+    :param restart_func: Function without arguments that closes the main window
+        and calls :func:`request` right before it is destroyed; if the user
         cancels the closing (e.g. a query for saving), there is no restart.
-    :param is_busy: See 'is_quiet'.
+    :param is_busy: See :func:`is_quiet`.
     """
     if getattr(frame, "restart_offer_pending", False):
         return
@@ -113,8 +113,8 @@ def request() -> None:
 def main_loop(app: wx.App) -> None:
     """Run the main loop, then restart the application if requested.
 
-    See 'request'. The application's attribute 'instance' (a
-    wx.SingleInstanceChecker, if existing) is released before, so the
+    See :func:`request`. The application's attribute :code:`instance` (a
+    :class:`wx.SingleInstanceChecker`, if existing) is released before, so the
     restarted application doesn't see the old one still running.
     """
     app.MainLoop()

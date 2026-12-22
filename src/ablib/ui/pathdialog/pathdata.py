@@ -1,9 +1,7 @@
 """Data objects of the path dialog.
 
-The information of a dir, a file or a drive and a buffer for the icons and
-file types.
-
-Integrated from the predecessor library hhlib (package hhPathDialog).
+They hold the information of a dir, a file or a drive, and the buffer for icons
+and file types.
 """
 
 import contextlib
@@ -66,13 +64,9 @@ _ftypes: dict[tuple[int, int], dict[str, tuple[str, int]]] = {}
 
 
 def get_attr_bits(name: str, st: os.stat_result) -> int:
-    """Return the file attributes as bits (stat.FILE_ATTRIBUTE_*).
+    """Return the file attributes as bits (``stat.FILE_ATTRIBUTE_*``).
 
-    On POSIX they are built from the file mode: hidden (dot files), read only
-    and directory.
-
-    :param name: File name.
-    :param st: The os.stat_result of the file.
+    On POSIX they are only: hidden (dot files), read-only and directory.
     """
     if hasattr(st, "st_file_attributes"):
         return st.st_file_attributes
@@ -87,12 +81,12 @@ def get_attr_bits(name: str, st: os.stat_result) -> int:
 
 
 def get_attr_chars(bits: int) -> str:
-    """Return the file attributes as letters (see ATTR_CHARS)."""
+    """Return the file attributes as letters, see :data:`ATTR_CHARS`."""
     return "".join(char for char, bit in ATTR_CHARS if bits & bit)
 
 
 def get_time_str(sec: float) -> str:
-    """Return the time string of the given seconds since the epoch."""
+    """Return the time string of the seconds since the epoch."""
     try:
         return time.strftime("%x %H:%M", time.localtime(int(sec)))
     except (TypeError, ValueError, OverflowError, OSError):
@@ -104,10 +98,7 @@ def get_time_str(sec: float) -> str:
 
 class DataBuffer:
     def __init__(self, size: Iterable[int] | wx.Size = (16, 16)) -> None:
-        """Hold the icon and file type data as long as the module exists.
-
-        :param size: Current icon size.
-        """
+        """Hold the icons and file types; ``size`` is the current icon size."""
         self.size = size_tuple(size)
 
     # ========== #
@@ -119,7 +110,7 @@ class DataBuffer:
     def get_imglist(
         self, size: Iterable[int] | wx.Size | None = None
     ) -> wx.ImageList:
-        """Return the image list of the given size."""
+        """Return the image list of the size, by default the current one."""
         key = size_tuple(size or self.size)
         if key not in _imgl:
             imgl = wx.ImageList(*key)
@@ -158,13 +149,7 @@ class PathInfo:
     def __init__(
         self, curdir: StrPath, name: str, st: os.stat_result, buf: DataBuffer
     ) -> None:
-        """Present the path data of a dir or file.
-
-        :param curdir: Parent dir.
-        :param name: Base name.
-        :param st: The os.stat_result of the path.
-        :param buf: The DataBuffer.
-        """
+        """Hold the data of the dir or file ``name`` in ``curdir``."""
         self.buf = buf
         self.base = name
         self.path = Path(curdir, name)
@@ -192,7 +177,7 @@ class PathInfo:
 
     @classmethod
     def from_path(cls, path: StrPath, buf: DataBuffer) -> Self:
-        """Create the path info of the given path."""
+        """Create the path info of the path."""
         normpath = Path(os.path.normpath(path))
         try:
             st = normpath.stat()
@@ -234,10 +219,7 @@ class PathInfo:
         return self.objType == OBJ_DIR
 
     def rename(self, newbase: str) -> str | None:
-        """Rename the path; return an error message if it fails.
-
-        :param newbase: New base name.
-        """
+        """Change the base name; return an error message if it fails."""
         if self.objType == OBJ_LINK:
             newbase += ospath.LINK_EXT
         newpath = self.path.parent / newbase
@@ -263,10 +245,10 @@ class PathInfo:
 
 class DriveInfo:
     def __init__(self, path: StrPath, kind: str) -> None:
-        """Present the drive data.
+        """Hold the data of a drive.
 
-        :param path: Drive path or mount point.
-        :param kind: Drive kind (see ablib.ospath.DRIVE_*).
+        ``path`` is the drive path or mount point, ``kind`` one of the constants
+        ``ablib.ospath.DRIVE_*``.
         """
         self.path = Path(path)
         self.objType = OBJ_DIR
@@ -309,7 +291,7 @@ class DriveInfo:
         return self.icon_id
 
     def isdir(self) -> bool:
-        """Return `True` if it is a dir."""
+        """Return `True`, as a drive is a dir."""
         return self.objType == OBJ_DIR
 
 

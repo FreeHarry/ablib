@@ -25,21 +25,20 @@ class BusyWindow(wx.Dialog):
     ) -> None:
         """Show a busy window.
 
-        Without 'timeout' and 'close_on_loosing_focus', the caller must close
-        or destroy the window!
+        Without ``timeout`` and ``close_on_loosing_focus``, the caller must
+        close or destroy the window.
 
         :param parent: Parent window.
         :param msg: Message to show in the window.
-        :param timeout: Timeout in seconds to close the window; without it,
-            the user must close the window.
+        :param timeout: Time in seconds until the window closes; 0 for no limit.
         :param show2mouse: Show the window at the mouse position, else centre
             it on the parent, or on the screen without parent.
-        :param blocking: Show the window modal.
+        :param blocking: Show the window modally.
         :param close_on_loosing_focus: Close the window as soon as it loses
             focus.
-        :param border: Border size around the text.
+        :param border: Width of the border around the text.
         :param pos: Position of the window.
-        :param transparency: `None` or an alpha value 0..255.
+        :param transparency: Alpha value from 0 to 255; `None` is opaque.
         """
         super().__init__(parent, -1, "", style=0)
 
@@ -91,12 +90,12 @@ class BusyWindow(wx.Dialog):
             self.__yield()
 
     def __loose_focus(self, evt: wx.FocusEvent) -> None:
-        """Set window to closing state."""
+        """Mark the window for closing."""
         self.__close = True
         evt.Skip()
 
     def __yield(self) -> None:
-        """Do safely control pending messages in the windowing system."""
+        """Process pending GUI events."""
         try:
             # wx accepts None as window; the stubs don't
             app = cast("wx.App", wx.GetApp())

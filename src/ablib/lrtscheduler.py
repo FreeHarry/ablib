@@ -1,4 +1,4 @@
-"""Helps to schedule and update long running tasks (LRT), based on threading."""
+"""Schedule long-running tasks (LRT) in a thread."""
 
 import contextlib
 import logging
@@ -13,7 +13,7 @@ logger = logging.getLogger(__name__)
 
 
 class TaskInterruptionError(Exception):
-    """Use it to interrupts the current schedule task."""
+    """Raised to interrupt the current task of the scheduler."""
 
     pass
 
@@ -28,12 +28,12 @@ class LrtScheduler(threading.Thread):
     def __init__(
         self, skip_preceding: bool = True, interval: float = 0.1
     ) -> None:
-        """Initialise the scheduler.
+        """Start the scheduler.
 
         :param skip_preceding: Skip all preceding tasks queued within one loop
             interval and run only the last; otherwise run all in order.
-        :param interval: Schedule interval in seconds or fractions of it;
-            ignored if 'skip_preceding' is `False`.
+        :param interval: Loop interval in seconds; ignored if ``skip_preceding``
+            is `False`.
         """
         super().__init__()
 
@@ -52,6 +52,7 @@ class LrtScheduler(threading.Thread):
     def __call(
         self, func: Callable[..., object], *args: object, **kwargs: object
     ) -> None:
+        """Run the task; an interruption or error only ends this task."""
         try:
             func(*args, **kwargs)
         except TaskInterruptionError:
@@ -62,7 +63,7 @@ class LrtScheduler(threading.Thread):
             self.stop.set()
 
     def run(self) -> None:
-        """Presents the scheduler loop."""
+        """Run the scheduler loop."""
         while not self.skip_preceding or not self.stop.wait(self.interval):
             try:
                 # Process the queueing tasks
@@ -103,44 +104,29 @@ class LrtScheduler(threading.Thread):
     def add(
         self, func: Callable[..., object], *args: object, **kwargs: object
     ) -> None:
-        """Add a new task to the scheduler queue.
-
-        :param func: Task function.
-        :param args: Task function arguments.
-        :param kwargs: Task function keyword arguments.
-        """
+        """Queue a task: ``func`` called with the remaining arguments."""
         task = [func, False, args, kwargs]
         self.taskqueue.put(task)
 
     def add_wx(
         self, func: Callable[..., object], *args: object, **kwargs: object
     ) -> None:
-        """Add a new wxPython task to the scheduler queue.
-
-        It uses wx.CallAfter() internally. The wx module has to be loaded in
-        one of the parent modules!
-
-        :param func: Task function.
-        :param args: Task function arguments.
-        :param kwargs: Task function keyword arguments.
-        """
+        """Queue a task like :meth:`add`, but run it in the GUI thread of wx."""
         task = [func, True, args, kwargs]
         self.taskqueue.put(task)
 
     def empty(self) -> bool:
-        """Return `True` if the task queue is currently empty."""
+        """Return `True` if no task is queued."""
         return self.taskqueue.empty()
 
     def interrupt(self, always: bool = False, wx_yield: bool = False) -> None:
-        """Interrupt the current task within the scheduler loop.
+        """Interrupt the running task if a new one is queued.
 
-        It interrupts if there is a new task in the queue or argument
-        ``always`` is `True`. If the scheduler loop is already finished,
-        nothing is done. Calling this function inside a long running task will
-        break its execution.
+        Call it regularly inside a long-running task. It does nothing if the
+        scheduler is terminated.
 
-        :param always: Always trigger an interruption.
-        :param wx_yield: Call the equivalent wxPython function.
+        :param always: Interrupt even without a new task.
+        :param wx_yield: Process pending GUI events first.
         :raises TaskInterruptionError: To break the running task.
         """
         if not self.is_terminated:
@@ -153,9 +139,9 @@ class LrtScheduler(threading.Thread):
                 raise TaskInterruptionError
 
     def terminate(self, timeout: float = 0) -> None:
-        """Terminate the task scheduler.
+        """Terminate the scheduler after the running task.
 
-        :param timeout: Same meaning as in threading.Thread().join().
+        Wait for it at most ``timeout`` seconds.
         """
         # Put an empty task (None) on the queue to trigger the termination of
         # the scheduler loop.

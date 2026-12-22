@@ -2,7 +2,7 @@
 
 Other programs (e.g. the clipboard history of Windows, clipboard managers or
 remote desktop sessions) open the clipboard shortly after its content changed.
-Meanwhile it can't be opened or flushed ('OpenClipboard Failed'). So every
+Meanwhile it can't be opened or flushed ("OpenClipboard Failed"). So every
 access is tried several times without showing wx error messages.
 """
 
@@ -27,7 +27,7 @@ _cut_paths: list[Path] = []
 
 
 def _retry(func: Callable[[], bool]) -> bool:
-    """Call func until it returns `True`. Returns `False` if it never did."""
+    """Call ``func`` until it returns `True`; return `False` if it never did."""
     nolog = wx.LogNull()  # noqa: F841 - suppress wx error messages meanwhile
     for _i in range(RETRIES):
         if func():
@@ -37,7 +37,7 @@ def _retry(func: Callable[[], bool]) -> bool:
 
 
 def set_data(data: wx.DataObject, flush: bool = True) -> bool:
-    """Set a wx.DataObject to the clipboard; return `True` on success.
+    """Set the data object to the clipboard; return `True` on success.
 
     ``flush`` keeps the data in the clipboard after the application exits.
     """
@@ -54,7 +54,7 @@ def set_data(data: wx.DataObject, flush: bool = True) -> bool:
 
 
 def get_data(data: wx.DataObject) -> bool:
-    """Fill the wx.DataObject with the clipboard data; `True` on success."""
+    """Fill the data object from the clipboard; return `True` on success."""
     clipboard = wx.TheClipboard
     if not _retry(clipboard.Open):
         return False
@@ -73,7 +73,7 @@ def set_text(text: str, flush: bool = True) -> bool:
 
 
 def get_text() -> str:
-    """Return the text of the clipboard or an empty string."""
+    """Return the text in the clipboard, or an empty string."""
     data = wx.TextDataObject()
     if get_data(data):
         return data.GetText()
@@ -83,11 +83,11 @@ def get_text() -> str:
 def flush_data() -> bool:
     """Keep the current clipboard data after the application exits.
 
-    The clipboard must not be open, otherwise 'OleFlushClipboard' fails on
-    Windows. Skipped on wxGTK: there the clipboard manager keeps the data, and
-    Flush blocks for 10 seconds (until gtk_clipboard_store times out) if
-    another application owns the clipboard.
+    The clipboard must not be open. On wxGTK it does nothing, as the clipboard
+    manager keeps the data there.
     """
+    # On wxGTK, Flush blocks for 10 seconds (until gtk_clipboard_store times
+    # out) if another application owns the clipboard
     if wx.Platform == "__WXGTK__":
         return True
     clipboard = wx.TheClipboard
@@ -101,7 +101,7 @@ def flush_data() -> bool:
 
 
 def get_paths() -> list[Path]:
-    """Return the list of paths in the clipboard."""
+    """Return the paths in the clipboard."""
     if ospath.IS_WIN32:
         return winnt.get_paths_from_clipbrd()
     data = wx.FileDataObject()
@@ -113,8 +113,7 @@ def get_paths() -> list[Path]:
 def set_paths(paths: Iterable[StrPath], cut: bool = False) -> None:
     """Set the paths to the clipboard.
 
-    :param paths: List of paths.
-    :param cut: Move the paths when they are inserted.
+    ``cut`` moves the paths when they are inserted.
     """
     if ospath.IS_WIN32:
         winnt.set_paths_to_clipbrd(paths)
@@ -129,12 +128,12 @@ def set_paths(paths: Iterable[StrPath], cut: bool = False) -> None:
 
 
 def is_cut(paths: Iterable[StrPath]) -> bool:
-    """Return `True` if the given clipboard paths were cut."""
+    """Return `True` if the clipboard paths were cut."""
     if ospath.IS_WIN32:
         return winnt.get_dropeffect_from_clipbrd() == 2
     return bool(_cut_paths) and [Path(p) for p in paths] == _cut_paths
 
 
 def reset_cut() -> None:
-    """Reset the cut state after moving (posix only)."""
+    """Reset the cut state after moving (POSIX only)."""
     _cut_paths[:] = []

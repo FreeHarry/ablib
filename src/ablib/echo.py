@@ -30,12 +30,10 @@ class PrintKwargs(TypedDict, total=False):
 
 
 class EchoingScheduler(threading.Thread):
-    r"""Control the output of messages as a time-controlled echoing scheduler.
+    r"""Print queued messages at timed intervals.
 
-    It works during a queue and outputs only what is
-    necessary within a time interval (messages printed with argument end='\r'
-    are collected and reduced before printing). That minimizes the output
-    and process time.
+    Of consecutive messages ending with ``\r`` within an interval, only the last
+    one is printed. That reduces the output and the time it takes.
     """
 
     def __init__(self) -> None:
@@ -52,7 +50,7 @@ class EchoingScheduler(threading.Thread):
         self.start()
 
     def run(self) -> None:
-        """Presents the scheduler loop."""
+        """Run the scheduler loop."""
         remain_interval = 0.0
         while not self.stop.wait(remain_interval):
             try:
@@ -77,7 +75,7 @@ class EchoingScheduler(threading.Thread):
                 logger.debug(err)
 
     def terminate(self) -> None:
-        """Terminate the echoing scheduler."""
+        """Print the remaining messages and stop the scheduler."""
         global _echoingscheduler
         self.echo_queue.join()
         self.stop.set()
@@ -87,11 +85,11 @@ class EchoingScheduler(threading.Thread):
 
 class FileWrapper:
     def __init__(self, file: TextIO) -> None:
-        """Write to the file, resolving UnicodeEncodeErrors."""
+        """Write to ``file``, escaping characters its encoding lacks."""
         self.file = file
 
     def write(self, s: str) -> None:
-        """Write the string to the file object."""
+        """Write the string to the file."""
         try:
             self.file.write(s)
         except UnicodeEncodeError:
@@ -100,7 +98,7 @@ class FileWrapper:
             self.file.write(s)
 
     def flush(self) -> None:
-        """Flush the file object."""
+        """Flush the file."""
         self.file.flush()
 
 
@@ -108,10 +106,10 @@ class FileWrapper:
 
 
 def iecho(*objects: object, **kwargs: Unpack[PrintKwargs]) -> None:
-    """Print the given objects instantly.
+    """Print the objects instantly.
 
-    It uses Python's print function, encoded for the stdout encoding. The
-    arguments are those of print.
+    The arguments are those of :func:`print`. Characters the encoding of the
+    output lacks are escaped.
     """
     wrapper = FileWrapper(kwargs.get("file", sys.stdout))
     # Forwards print's own options as given; ty can't pick an overload
@@ -121,10 +119,9 @@ def iecho(*objects: object, **kwargs: Unpack[PrintKwargs]) -> None:
 
 
 def qecho(*objects: object, **kwargs: Unpack[PrintKwargs]) -> None:
-    """Print the given objects queued.
+    """Print the objects via the queue of the echoing scheduler.
 
-    It pipes the messages to the echoing scheduler, which prints them combined
-    and scheduled. The arguments are those of print.
+    The arguments are those of :func:`print`; see :class:`EchoingScheduler`.
     """
     global _echoingscheduler
     if _echoingscheduler is None:

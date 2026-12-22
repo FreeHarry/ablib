@@ -1,4 +1,4 @@
-"""Shows an password dialog."""
+"""Password dialog and field."""
 
 import wx
 
@@ -14,12 +14,9 @@ class PwdField(wx.Panel):
         show_pwd: bool = False,
         size: wx.Size | tuple[int, int] = wx.DefaultSize,
     ) -> None:
-        """Initialise a password field panel.
+        """Password field with a checkbox to show the password.
 
-        :param parent: Parent window.
-        :param password: Password.
-        :param show_pwd: Show the password initially.
-        :param size: Size of the panel.
+        ``show_pwd`` shows it initially.
         """
         super().__init__(
             parent,
@@ -63,6 +60,7 @@ class PwdField(wx.Panel):
         wx.CallAfter(self.pwd_view1.SetInsertionPointEnd)
 
     def show_pwd(self, evt: wx.CommandEvent) -> None:
+        """Show or hide the password."""
         state = evt.IsChecked()
         if state:
             insertp = self.pwd_view2.GetInsertionPoint()
@@ -89,7 +87,7 @@ class PwdField(wx.Panel):
         self.pwd_view2.SetValue(password)
 
     def get_password(self) -> str:
-        """Get the password."""
+        """Return the password."""
         if self.pwd_view1.IsShown():
             return self.pwd_view1.GetValue()
         return self.pwd_view2.GetValue()
@@ -106,16 +104,7 @@ class PwdDialog(wx.Dialog):
         size: wx.Size | tuple[int, int] = wx.DefaultSize,
         style: int = wx.DEFAULT_DIALOG_STYLE,
     ) -> None:
-        """Show a password dialog.
-
-        :param parent: Parent window.
-        :param title: Dialog title.
-        :param password: Password.
-        :param message: Message above the input control.
-        :param pos: Position of the dialog.
-        :param size: Size of the dialog.
-        :param style: Window style flags.
-        """
+        """Ask for a password; ``message`` is shown above the field."""
         super().__init__(parent, -1, title, pos, size, style)
         self.SetIcon(top_window().GetIcon())
 
@@ -172,21 +161,22 @@ class PwdDialog(wx.Dialog):
     # ========== #
 
     def enter_text_view(self, evt: wx.CommandEvent) -> None:
+        """Close the dialog with Ok by the enter key."""
         evt.SetId(wx.ID_OK)
         self.close_window(evt)
 
     def set_ok_button_text(self, text: str) -> None:
-        """Set the button text."""
+        """Set the text of the Ok button."""
         self.okbut.SetLabel(text)
         self.Update()
 
     def show_cancel_button(self, state: bool = True) -> None:
-        """Show a cancel button."""
+        """Show or hide the cancel button."""
         self.cancelbut.Show(state)
         self.Update()
 
     def show_ok_button(self, state: bool = True) -> None:
-        """Show the Ok button."""
+        """Show or hide the Ok button."""
         self.okbut.Show(state)
         self.Update()
 
@@ -195,7 +185,7 @@ class PwdDialog(wx.Dialog):
         self.pwd_field.set_password(password)
 
     def get_password(self) -> str:
-        """Get the password."""
+        """Return the password."""
         return self.pwd_field.get_password()
 
     def commit(self, evt: wx.CommandEvent) -> None:

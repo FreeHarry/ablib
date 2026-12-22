@@ -1,4 +1,4 @@
-"""Shows a regular expression info dialog and info button."""
+"""Info dialog and button about regular expressions."""
 
 import string
 
@@ -12,10 +12,7 @@ from ablib.ui import scaling, scrollmsgdialog, theme
 
 class InfoDialog(scrollmsgdialog.ScrolledMessageDialog):
     def __init__(self, parent: wx.Window) -> None:
-        """Show an info window about using regular expressions.
-
-        :param parent: Parent window.
-        """
+        """Show how to use regular expressions."""
         super().__init__(
             parent,
             _("Regular expression info - Quick reference"),
@@ -31,6 +28,7 @@ class InfoDialog(scrollmsgdialog.ScrolledMessageDialog):
         self.Bind(wx.EVT_CHAR_HOOK, self.keystroke_all)
 
     def keystroke_all(self, evt: wx.KeyEvent) -> None:
+        """Close the dialog with the escape key."""
         if evt.GetKeyCode() == wx.WXK_ESCAPE:
             if self.IsModal():
                 self.EndModal(0)
@@ -43,11 +41,7 @@ class InfoButton(wx.StaticBitmap):
     def __init__(
         self, parent: wx.Window, size: scaling.SizeSpec = (-1, -1)
     ) -> None:
-        """Show a regular expression info button.
-
-        :param parent: Parent window.
-        :param size: Button size.
-        """
+        """Button that opens :class:`InfoDialog`."""
         bmp = wx.ArtProvider.GetBitmap(
             wx.ART_TIP, size=wx.Window.FromDIP(scaling.icon_size(), parent)
         )
@@ -61,6 +55,7 @@ class InfoButton(wx.StaticBitmap):
         self.Bind(wx.EVT_LEFT_DOWN, self.show_regex_help)
 
     def mouse_motion_event(self, evt: wx.MouseEvent) -> None:
+        """Show the link cursor over the button."""
         if evt.Moving():
             self.SetCursor(self._visit_cursor)
         else:
@@ -68,6 +63,7 @@ class InfoButton(wx.StaticBitmap):
         evt.Skip()
 
     def show_regex_help(self, evt: wx.MouseEvent) -> None:
+        """Show the info dialog; it is created only once."""
         if not self.dlg:
             self.dlg = InfoDialog(self)
             self.dlg.CenterOnParent()
@@ -312,7 +308,7 @@ RE_INFO = r"""
 
 
 def get_re_info() -> str:
-    """Return the info page with colors suitable to the system theme."""
+    """Return the info page in colours suitable to the system theme."""
     colors: dict[str, object]
     if theme.is_dark():
         colors = {

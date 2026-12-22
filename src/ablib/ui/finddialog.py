@@ -1,4 +1,4 @@
-"""Show a find & replace dialog and help to execute its operations."""
+"""Find and replace dialog with helpers to execute its operations."""
 
 import copy
 import re
@@ -47,33 +47,33 @@ EVT_FIND_CLOSE = wx.PyEventBinder(EVT_TYPE_FIND_CLOSE, 1)
 
 
 class FindEvent(wx.PyCommandEvent):
-    """Event for the find and replace buttons in FindReplacePanel."""
+    """Event of the find and replace buttons in :class:`FindReplacePanel`."""
 
     def __init__(self, evt_type: int, finddata: "FindData") -> None:
         super().__init__(evt_type)
         self.set_find_data(finddata)
 
     def set_find_data(self, finddata: "FindData") -> None:
-        """Set a copy of the given finddata."""
+        """Set a copy of the find data."""
         self.finddata = copy.copy(finddata)
 
     def get_find_data(self) -> "FindData":
-        """Return the current finddata."""
+        """Return the find data."""
         return self.finddata
 
 
 class PseudoFindEvent:
-    """Imitate the FindEvent to transmit finddata as a pseudo FindEvent."""
+    """Imitate :class:`FindEvent` to pass on find data without a dialog."""
 
     def __init__(self, finddata: "FindData") -> None:
         self.set_find_data(finddata)
 
     def set_find_data(self, finddata: "FindData") -> None:
-        """Set a copy of the given finddata."""
+        """Set a copy of the find data."""
         self.finddata = copy.copy(finddata)
 
     def get_find_data(self) -> "FindData":
-        """Return the current finddata."""
+        """Return the find data."""
         return self.finddata
 
 
@@ -82,16 +82,21 @@ class PseudoFindEvent:
 
 class FindService:
     def __init__(self, backward_buf_len: int = 1000) -> None:
-        """Initialise the find service, which offers find methods.
+        """Find text as set in the find data.
 
-        :param backward_buf_len: Buffer length for searching up (back).
+        ``backward_buf_len`` is the size of the text blocks for searching
+        backwards.
         """
         self.backward_buf_len = backward_buf_len
 
     def get_re_object(
         self, finddata: "FindData", encoding: str | None = None
     ) -> re.Pattern[Any] | None:
-        """Return the regex to the given finddata and encoding."""
+        """Return the regex of the find data.
+
+        It is a bytes pattern if ``encoding`` is given. If the regex is invalid,
+        show the error and return `None`.
+        """
         find_string = finddata.get_find_string()
 
         # Create new regular expression
@@ -127,7 +132,7 @@ class FindService:
             return None
 
     def show_no_ref_message(self, finddata: "FindData") -> None:
-        """Show a no reference found message to the given finddata."""
+        """Show the message that the text of the find data wasn't found."""
         msg = _("Search string not found!")
         if not finddata.match_wrap:
             if finddata.match_down:
@@ -150,13 +155,13 @@ class FindService:
         show_msg: bool = True,
         encoding: str = "utf-8",
     ) -> "FindObj":
-        """Search the text as set in finddata; return a FindObj instance.
+        """Search the text as set in the find data.
 
-        :param text: Text to search; bytes are decoded with encoding.
-        :param finddata: The finddata instance.
-        :param start_loc: Start location.
-        :param show_msg: Show a 'not found' message if the search fails.
-        :param encoding: Encoding, only for text given as bytes.
+        :param text: Text to search.
+        :param finddata: Find data.
+        :param start_loc: Position in ``text`` to start at.
+        :param show_msg: Show a message if nothing is found.
+        :param encoding: Encoding of a text given as bytes.
         """
         if isinstance(text, bytes):
             regex = self.get_re_object(finddata, encoding=encoding)
@@ -245,13 +250,10 @@ class FindObj:
         finddata: "FindData | None" = None,
         eof: bool = False,
     ) -> None:
-        """Initialise the find object.
+        """Hold the result of a search.
 
-        :param match: Match object.
-        :param sel: Current selection span.
-        :param regex: Regular expression.
-        :param finddata: The finddata.
-        :param eof: `True` if the top or end of the text was passed.
+        ``sel`` is the span of the match; ``eof`` is `True` if the search passed
+        the start or end of the text.
         """
         self.match = match
         self.sel = sel
@@ -260,9 +262,9 @@ class FindObj:
         self.eof = eof
 
     def expand(self, template: str, encoding: str = "utf-8") -> str | None:
-        """Expand like match.expand of Python's re module.
+        """Return the template expanded like :meth:`re.Match.expand`.
 
-        A bytes pattern is expanded with the given encoding.
+        ``encoding`` is used if the pattern is a bytes pattern.
         """
         # Only called for hits, which have all three; else AttributeError
         finddata = cast("FindData", self.finddata)
@@ -303,9 +305,9 @@ class FindData:
     }
 
     def __init__(self, **kwargs: object) -> None:
-        """Initialise the finddata instance.
+        """Hold the texts and options for finding and replacing.
 
-        :param kwargs: Values for existing attributes.
+        The arguments are values for existing attributes.
         """
         self.__dict__.update(self._default)  # first set default
         self.set_data(kwargs)
@@ -313,7 +315,7 @@ class FindData:
     def show_reg_ex_err(
         self, err: Exception, show_repl_str: bool = False
     ) -> None:
-        """Show the given regex error in a message dialog."""
+        """Show the regex error in a message dialog."""
         msg = str(err).capitalize()
         msg += "\n \n"
         msg += "{}: '{}'".format(_("Pattern"), self.get_find_string())
@@ -326,49 +328,49 @@ class FindData:
         dlg.ShowModal()
 
     def get_data(self) -> dict[str, Any]:
-        """Return the whole finddata as dictionary."""
+        """Return the find data as dict."""
         return self.__dict__
 
     def get_find_string(self, default: str = "") -> str:
-        """Return the first string from the find history or default."""
+        """Return the latest find string, or ``default``."""
         return (self.find_strings[0] if self.find_strings else "") or default
 
     def get_find_strings(self) -> list[str]:
-        """Return the complete find string history."""
+        """Return the history of the find strings."""
         return self.find_strings
 
     def get_replace_string(self, default: str = "") -> str:
-        """Return the first string from the replace history or default."""
+        """Return the latest replace string, or ``default``."""
         return (self.repl_strings[0] if self.repl_strings else "") or default
 
     def get_replace_strings(self) -> list[str]:
-        """Return the complete replace string history."""
+        """Return the history of the replace strings."""
         return self.repl_strings
 
     #
     def set_data(self, data: Mapping[str, object]) -> None:
-        """Set/update the data with the given dictionary."""
+        """Update the find data from the dict."""
         self.__dict__.update(data)
 
     def set_find_string(self, value: str, maxnum: int = 30) -> None:
-        """Put the find string first in the history, trimmed to maxnum."""
+        """Put the find string first in the history of at most ``maxnum``."""
         if value:
             value in self.find_strings and self.find_strings.remove(value)
             self.find_strings.insert(0, value)
             del self.find_strings[maxnum:]
 
     def set_find_strings(self, values: list[str], maxnum: int = 30) -> None:
-        """Set the find string history and reduce it to value maxnum."""
+        """Set the history of the find strings, trimmed to ``maxnum``."""
         self.find_strings = values[:maxnum]
 
     def set_replace_string(self, value: str, maxnum: int = 30) -> None:
-        """Put the replace string first in the history, trimmed to maxnum."""
+        """Put the replace string first in the history of at most ``maxnum``."""
         value in self.repl_strings and self.repl_strings.remove(value)
         self.repl_strings.insert(0, value)
         del self.repl_strings[maxnum:]
 
     def set_replace_strings(self, values: list[str], maxnum: int = 30) -> None:
-        """Set the replace string history and reduce it to value maxnum."""
+        """Set the history of the replace strings, trimmed to ``maxnum``."""
         self.repl_strings = values[:maxnum]
 
 
@@ -387,13 +389,13 @@ class FindReplaceDialog(wx.Dialog):
         insel: bool = False,
         title: str = "",
     ) -> None:
-        """Open the find/replace dialog.
+        """Find and replace dialog; it sends a :class:`FindEvent` to its parent.
 
         :param parent: Parent window.
-        :param finddata: The finddata instance.
-        :param replace: Open the replace panel right away.
-        :param insel: Show the 'count/replace in selection' option.
-        :param title: Window title.
+        :param finddata: Initial find data.
+        :param replace: Show the replace page first.
+        :param insel: Offer to count and replace within the selection.
+        :param title: Dialog title.
         """
         super().__init__(
             parent, -1, style=wx.DEFAULT_DIALOG_STYLE | wx.RESIZE_BORDER
@@ -446,6 +448,7 @@ class FindReplaceDialog(wx.Dialog):
     # ========== #
 
     def page_changed(self, evt: wx.BookCtrlEvent) -> None:
+        """Take over the find data to the chosen page."""
         sel = evt.GetSelection()
         if sel == 0:
             self.finddata = self.win2.get_find_data(self.finddata)
@@ -456,9 +459,11 @@ class FindReplaceDialog(wx.Dialog):
         evt.Skip()
 
     def get_find_data(self) -> FindData:
+        """Return the find data."""
         return self.finddata
 
     def close_window(self, evt: wx.CloseEvent) -> None:
+        """Send the close event of the current page and close the dialog."""
         sel = self.nb.GetSelection()
         if sel:
             self.win2.execute_event(evt)
@@ -467,6 +472,7 @@ class FindReplaceDialog(wx.Dialog):
         self.close_dialog(evt)
 
     def close_dialog(self, evt: wx.Event) -> None:
+        """Save the position and close the dialog."""
         OPTIONS["position"] = self.GetPosition()
         if self.parent and self.IsModal():
             self.EndModal(evt.GetId())
@@ -478,11 +484,11 @@ class FindReplacePanel(wx.Panel):
     def __init__(
         self, parent: wx.Window, replace: bool = False, insel: bool = False
     ) -> None:
-        """Initialise a find/replace panel.
+        """Create the find page, or the replace page.
 
-        :param parent: Parent window, normally a wx.Notebook.
-        :param replace: Show a replace panel instead of a find panel.
-        :param insel: Show the 'replace in selection' option.
+        :param parent: Parent window, normally a :class:`wx.Notebook`.
+        :param replace: Create the replace page.
+        :param insel: Offer to work within the selection.
         """
         super().__init__(parent, -1, size=scaling.dlu(parent, (225, -1)))
 
@@ -712,6 +718,7 @@ class FindReplacePanel(wx.Panel):
     # ========== #
 
     def change_find_ctrl_text(self, evt: wx.CommandEvent | None = None) -> None:
+        """Enable the buttons only if there is a text to find."""
         text = self.find_ctrl.GetValue()
         self.find_btn_prev.Enable(bool(text))
         self.find_btn_next.Enable(bool(text))
@@ -723,6 +730,7 @@ class FindReplacePanel(wx.Panel):
             self.repl_in_all_files_btn.Enable(bool(text))
 
     def edit_multiline_text(self, evt: wx.CommandEvent) -> None:
+        """Edit the find or replace text in a dialog for several lines."""
         win = evt.GetEventObject()
         if win == self.find_btn_multiline:
             textctrl = self.find_ctrl
@@ -734,6 +742,7 @@ class FindReplacePanel(wx.Panel):
             textctrl.ChangeValue(dlg.get_text())
 
     def execute_event(self, evt: wx.Event) -> None:
+        """Send the :class:`FindEvent` of the pressed button to the parent."""
         idn = evt.GetId()
 
         # Save last values from controls
@@ -785,6 +794,7 @@ class FindReplacePanel(wx.Panel):
             self.grandparent.close_dialog(evt)
 
     def slider_change(self, evt: wx.ScrollEvent) -> None:
+        """Set the transparency of the dialog."""
         alpha = self.slider.GetValue()
         if OPTIONS["transparency"] != alpha:
             self.grandparent.SetTransparent(alpha)
@@ -793,6 +803,7 @@ class FindReplacePanel(wx.Panel):
         OPTIONS["transparency"] = alpha
 
     def set_find_data(self, finddata: FindData) -> None:
+        """Show the find data in the controls."""
         self.finddata = finddata
         self.find_ctrl.SetItems(finddata.get_find_strings())
         self.find_ctrl.SetValue(finddata.get_find_string())
@@ -811,6 +822,10 @@ class FindReplacePanel(wx.Panel):
         wx.CallAfter(self.find_ctrl.SetFocus)
 
     def get_find_data(self, finddata: FindData | None = None) -> FindData:
+        """Update the find data from the controls and return it.
+
+        Without ``finddata``, the current one is used.
+        """
         finddata = finddata or self.finddata
         finddata.set_find_string(self.find_ctrl.GetValue())
         if self.replace:
@@ -827,6 +842,7 @@ class FindReplacePanel(wx.Panel):
 
 class TextEditDialog(wx.Dialog):
     def __init__(self, parent: wx.Window | None, title: str, text: str) -> None:
+        """Edit a text with several lines."""
         super().__init__(
             parent,
             -1,
@@ -910,6 +926,7 @@ class TextEditDialog(wx.Dialog):
     def toggle_line_wrapping(
         self, evt: wx.CommandEvent | None, state: bool = False
     ) -> None:
+        """Wrap long lines or not; ``state`` is used without an event."""
         if evt:
             state = evt.IsChecked()
             evt.Skip()
@@ -921,6 +938,10 @@ class TextEditDialog(wx.Dialog):
     def toggle_view_all_chars(
         self, evt: wx.CommandEvent | None, state: bool = False
     ) -> None:
+        """Show or hide whitespace and line ends.
+
+        ``state`` is used without an event.
+        """
         if evt:
             state = evt.IsChecked()
             evt.Skip()
@@ -929,12 +950,15 @@ class TextEditDialog(wx.Dialog):
         self.textview.SetViewWhiteSpace(int(state))
 
     def get_text(self) -> str:
+        """Return the edited text."""
         return self.textview.GetText()
 
     def commit(self, evt: wx.CommandEvent) -> None:
+        """Close the dialog with the Ok button."""
         self.close_window(evt)
 
     def close_window(self, evt: wx.Event) -> None:
+        """Close the dialog."""
         if self.parent and self.IsModal():
             self.EndModal(evt.GetId())
         else:
