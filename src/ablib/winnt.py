@@ -9,6 +9,7 @@ from typing import Any, Protocol, Required, TypedDict, Unpack
 
 # pywin32 ships no stubs; it's only installed on Windows
 import pythoncom  # ty: ignore[import-not-found]
+import pywintypes  # ty: ignore[import-not-found]
 import win32api  # ty: ignore[import-not-found]
 import win32clipboard  # ty: ignore[import-not-found]
 import win32com.client  # ty: ignore[import-not-found]
@@ -31,6 +32,9 @@ DROPEFFECT_FORMAT = win32clipboard.RegisterClipboardFormat(
 )
 
 logger = logging.getLogger(__name__)
+
+# Exceptions of pywin32; both inherit directly from Exception
+WIN32_ERRORS = (pywintypes.error, pywintypes.com_error)
 
 # ============================================================================ #
 # Types
@@ -73,7 +77,7 @@ def get_drive_unc_map(swap: bool = False) -> dict[str, str]:
         drive_letter = drive[:2]  # e.g. 'Z:'
         try:
             unc_share = win32wnet.WNetGetConnection(drive_letter)
-        except Exception:  # noqa: BLE001, S112 - local drive or no UNC mapping
+        except WIN32_ERRORS:  # local drive or no UNC mapping
             continue
         if swap:
             mapping.setdefault(unc_share.lower(), drive_letter)
@@ -133,7 +137,7 @@ def get_volume_name(path: StrPath) -> str:
     """Return the volume name of the path's drive or an empty string."""
     try:
         return win32api.GetVolumeInformation(Path(path).drive + "\\")[0]
-    except Exception:  # noqa: BLE001 - pywin32 raises its own errors
+    except WIN32_ERRORS:
         return ""
 
 
@@ -164,7 +168,7 @@ def get_special_folders() -> list[tuple[str, Path]]:
                 path = shell.SHGetSpecialFolderPath(-1, key, 0)
             else:
                 path = os.environ[key]
-        except Exception:  # noqa: BLE001, S112 - folder not available on this system
+        except (*WIN32_ERRORS, KeyError):  # not available on this system
             continue
         folders.append((name, Path(path)))
     return folders
@@ -178,7 +182,7 @@ def get_link_target(path: StrPath) -> Path | None:
     if ospath.is_link(path):
         try:
             target = Link(path).get_path()[0]
-        except Exception:  # noqa: BLE001 - pywin32 raises its own errors
+        except WIN32_ERRORS:
             return None
         # Path("") would be the working directory
         return Path(target) if target else None
@@ -200,7 +204,7 @@ def __open_clibbrd(flush: bool = False) -> bool:
             if flush:
                 win32clipboard.EmptyClipboard()
             return True
-        except Exception:  # noqa: BLE001 - pywin32 raises its own errors
+        except WIN32_ERRORS:
             print("Fail to open clipboard!")
             pass
     return False
@@ -434,7 +438,7 @@ class Process:
                 handle = win32api.OpenProcess(1, False, pid)
                 win32api.TerminateProcess(handle, exitcode)
                 win32api.CloseHandle(handle)
-        except Exception as err:  # noqa: BLE001 - pywin32 raises its own errors
+        except WIN32_ERRORS as err:
             return err
 
 

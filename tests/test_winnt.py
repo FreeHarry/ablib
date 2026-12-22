@@ -13,7 +13,7 @@ import pytest
 
 import ablib
 from ablib import ospath
-from tests.conftest import FakeShellLink
+from tests.conftest import FakeComError, FakeShellLink, FakeWin32Error
 
 if TYPE_CHECKING:
     import ablib.winnt
@@ -91,7 +91,7 @@ def test_get_volume_name(
     assert pywin32.calls[-1] == ("GetVolumeInformation", "C:\\")
     assert winnt.get_volume_name(WinPath("C:\\dir")) == "Data"
     assert pywin32.calls[-1] == ("GetVolumeInformation", "C:\\")
-    failing = pywin32.calls.make("GetVolumeInformation", error=OSError())
+    failing = pywin32.calls.make("GetVolumeInformation", error=FakeWin32Error())
     monkeypatch.setattr(pywin32.win32api, "GetVolumeInformation", failing)
     assert winnt.get_volume_name("X:") == ""
 
@@ -130,7 +130,7 @@ def test_get_link_target(
 
     monkeypatch.setattr(FakeShellLink, "GetPath", no_target, raising=False)
     assert winnt.get_link_target("C:\\a.lnk") is None
-    failing = pywin32.calls.make("CoCreateInstance", error=OSError())
+    failing = pywin32.calls.make("CoCreateInstance", error=FakeComError())
     monkeypatch.setattr(pywin32.pythoncom, "CoCreateInstance", failing)
     assert winnt.get_link_target("C:\\a.lnk") is None
 
@@ -279,7 +279,7 @@ def test_process_terminate(
     assert processes.terminate(2) is None
     opened = [c for c in pywin32.calls if c[0] == "OpenProcess"]
     assert [c[3] for c in opened] == [3, 4, 2]
-    error = OSError("denied")
+    error = FakeWin32Error("denied")
     failing = pywin32.calls.make("OpenProcess", error=error)
     monkeypatch.setattr(pywin32.win32api, "OpenProcess", failing)
     assert processes.terminate(2) is error

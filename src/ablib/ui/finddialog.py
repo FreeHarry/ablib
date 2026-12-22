@@ -127,7 +127,12 @@ class FindService:
 
             return regex
 
-        except Exception as err:  # noqa: BLE001 - shown to the user
+        except (
+            re.PatternError,
+            ValueError,
+            OverflowError,
+            RecursionError,
+        ) as err:
             finddata.show_reg_ex_err(err)
             return None
 
@@ -277,7 +282,7 @@ class FindObj:
                 return match.expand(template.encode(encoding)).decode(encoding)
             else:
                 return match.expand(template)
-        except Exception as err:  # noqa: BLE001 - shown to the user
+        except (re.PatternError, LookupError, ValueError) as err:
             finddata.show_reg_ex_err(err, show_repl_str=True)
             return None
 

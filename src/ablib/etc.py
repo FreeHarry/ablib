@@ -475,12 +475,18 @@ class Config:
         self.modified: dict[str, dict[str, object]] = {}
 
     def __add(self, section: str, option: str, value: str) -> None:
-        """Store the raw and the converted value of the option."""
-        self.raw.setdefault(section, {})[option] = value
-        evaluated = save_eval(value) if value else ""
+        """Store the raw and the converted value of the option.
 
-        ret = self.convert(section, option, evaluated)
-        self.modified.setdefault(ret[0], {})[ret[1]] = ret[2]
+        Raise :exc:`ConfigValueError` if the value is invalid.
+        """
+        self.raw.setdefault(section, {})[option] = value
+        try:
+            evaluated = save_eval(value) if value else ""
+            ret = self.convert(section, option, evaluated)
+            self.modified.setdefault(ret[0], {})[ret[1]] = ret[2]
+        except Exception as err:
+            msg = f"Invalid value in option {section}.{option} -> {err}"
+            raise ConfigValueError(msg) from err
 
     # ========== #
 
@@ -527,7 +533,12 @@ class Config:
         for fname in paths:
             try:
                 self.parser.read(fname, encoding=encoding)
-            except Exception as err:  # noqa: BLE001 - collected
+            except (
+                configparser.Error,
+                OSError,
+                ValueError,
+                LookupError,
+            ) as err:
                 errors.append(err)
 
         # Perform value type evaluations and do necessary adaptions
@@ -536,10 +547,6 @@ class Config:
                 option, value = pair
                 try:
                     self.__add(section.strip(), option.strip(), value.strip())
-                except Exception as err:  # noqa: BLE001 - collected
-                    msg = f"Invalid value in option {section}.{option} -> {err}"
-                    try:
-                        raise ConfigValueError(msg)
-                    except ConfigValueError as err:
-                        errors.append(err)
+                except ConfigValueError as err:
+                    errors.append(err)
         return errors

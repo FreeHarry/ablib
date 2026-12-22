@@ -16,11 +16,15 @@ from ablib.img.wxbmp import BitmapPanel
 from ablib.ui import repldialog, scaling, top_window
 
 if os.name == "nt":
-    import win32file  # ty: ignore[import-not-found] - pywin32 has no stubs
+    # pywin32 has no stubs
+    import pywintypes  # ty: ignore[import-not-found]
+    import win32file  # ty: ignore[import-not-found]
 
     IS_WINNT = True
+    COPY_ERRORS = (OSError, pywintypes.error)
 else:
     IS_WINNT = False
+    COPY_ERRORS = (OSError,)
 
 
 # ============================================================================ #
@@ -351,7 +355,7 @@ class CopyDialog(wx.Dialog):
             if not move:
                 self.__del_old_file(dst, True)  # delete defect file, if exist
 
-        except Exception as err:  # noqa: BLE001 - shown to the user
+        except COPY_ERRORS as err:
             dlg = wx.MessageDialog(
                 self, str(err), _("Error"), wx.OK | wx.ICON_ERROR
             )
@@ -405,7 +409,7 @@ class CopyDialog(wx.Dialog):
                     if not self.__copy_file(src, dst, move):
                         break
 
-        except Exception as err:  # noqa: BLE001 - shown to the user
+        except COPY_ERRORS as err:
             dlg = wx.MessageDialog(
                 self, str(err), _("Error"), wx.OK | wx.ICON_ERROR
             )

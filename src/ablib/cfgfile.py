@@ -8,6 +8,7 @@ import ast
 import atexit
 import contextlib
 import json
+import logging
 import os
 import shutil
 import sys
@@ -21,6 +22,8 @@ from typing import Any, cast
 import wx
 
 from ablib.ospath import StrPath
+
+logger = logging.getLogger(__name__)
 
 # Data store for holding the values/instructions of a transform table row
 _TransformTableValues = namedtuple(
@@ -509,7 +512,8 @@ class CfgFile(dict[str, Any]):
                                     ),
                                 )
 
-        except Exception as err:  # noqa: BLE001 - kept in error
+        except Exception as err:
+            logger.debug(err, exc_info=True)
             error = err
             self.__warning(err, category="loading")
 
@@ -583,7 +587,8 @@ class CfgFile(dict[str, Any]):
             self.__remove_file(self.fname)
             shutil.move(temp_fname, self.fname)
 
-        except Exception as err:  # noqa: BLE001 - kept in error
+        except Exception as err:
+            logger.debug(err, exc_info=True)
             error = err
             self.__warning(err, category="saving")
             self.__remove_file(temp_fname)

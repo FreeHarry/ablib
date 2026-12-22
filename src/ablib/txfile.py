@@ -76,6 +76,9 @@ CLOSE_PART_TYP_T3_5 = 2  # => "End            : 'VALUE'"
 
 # Save tree data temporary in tempfile and not in RAM while reading file(s)
 USE_CACHE = False
+
+# Errors of a defective format string or a value that doesn't match it
+FORMAT_ERRORS = (AttributeError, LookupError, TypeError, ValueError)
 if USE_CACHE:
     with tempfile.TemporaryFile() as f:
         _db_name = f.name
@@ -649,10 +652,10 @@ class Tree(BaseData):
                 try:
                     # If elem and format is digitable
                     value = form.format(float(value))
-                except Exception:  # noqa: BLE001 - any defective input
+                except FORMAT_ERRORS:
                     # Keep the value if the format is defective or doesn't
                     # match the elem
-                    with contextlib.suppress(Exception):
+                    with contextlib.suppress(*FORMAT_ERRORS):
                         # If elem is match with format
                         value = form.format(value)
 
@@ -765,7 +768,7 @@ class Tree(BaseData):
                 # Get the pattern according to the typ
                 try:
                     pattern = configp.get(child.typ, "pattern")
-                except Exception:  # noqa: BLE001 - any defective input
+                except configparser.Error:
                     pattern = ""
 
                 # Form the new name correspond to the pattern

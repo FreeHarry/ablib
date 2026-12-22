@@ -3,6 +3,7 @@
 It shows the drives, or the dirs and files of the current dir.
 """
 
+import logging
 import stat
 from collections.abc import Iterable, Sequence
 from typing import Any, cast, override
@@ -14,6 +15,8 @@ from ablib.etc import _  # init gettext translation
 from ablib.ui import theme
 from ablib.ui.pathdialog import pathdata
 from ablib.ui.pathdialog.pathdata import ObjInfo
+
+logger = logging.getLogger(__name__)
 
 # Label ids
 LABEL_MODE_DRIVE = 0
@@ -187,8 +190,8 @@ class PathListCtrl(wx.ListCtrl):
                 self.SetItemState(item, wx.LIST_STATE_CUT, wx.LIST_STATE_CUT)
             else:
                 self.SetItemState(item, 0, wx.LIST_STATE_CUT)
-        except Exception as err:  # noqa: BLE001 - while dragging
-            print(err)  # can happen while drag and drop
+        except Exception as err:  # can happen while drag and drop
+            logger.debug(err, exc_info=True)
 
         if attr_bit & stat.FILE_ATTRIBUTE_READONLY:
             return self.attr_readonly

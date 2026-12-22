@@ -100,8 +100,8 @@ class BusyWindow(wx.Dialog):
             # wx accepts None as window; the stubs don't
             app = cast("wx.App", wx.GetApp())
             app.SafeYield(None, onlyIfNeeded=True)  # ty: ignore[invalid-argument-type]
-        except Exception as err:  # noqa: BLE001 - yield is optional
-            logger.debug(err)
+        except Exception as err:
+            logger.debug(err, exc_info=True)  # yield is optional
 
     def __close_window(self) -> None:
         """Close the window at timeout, unless it closes on losing focus."""

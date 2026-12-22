@@ -300,7 +300,7 @@ class GuiBar(Bar):
             guibar.SetValue(int(x))
             try:
                 wxyield(onlyIfNeeded=False)
-            except Exception as err:  # noqa: BLE001 - yield is optional
-                logger.debug(err)
+            except Exception as err:
+                logger.debug(err, exc_info=True)  # yield is optional
 
         self.set_guibar(guibar, gui_printer, guibar.SetRange)

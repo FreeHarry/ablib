@@ -6,7 +6,9 @@ import re
 import winreg
 from pathlib import Path
 
-import win32gui  # ty: ignore[import-not-found] - pywin32 has no stubs
+# pywin32 has no stubs
+import pywintypes  # ty: ignore[import-not-found]
+import win32gui  # ty: ignore[import-not-found]
 import wx
 
 from ablib import ospath, winnt
@@ -31,6 +33,30 @@ DEFAULT_ICON_SERVER = f"{SHELL_PATH};{9}"
 DEFAULT_ICON_USB = f"{SHELL_PATH};{7}"
 DEFAULT_ICON_MISSING = f"{SHELL_PATH};{10}"
 DEFAULT_ICON_SYSTEMFOLDER = f"{SHELL_PATH};{205}"
+
+# ============================================================================ #
+
+
+class IconGenerationError(Exception):
+    """Raised if an icon can't be created from its path."""
+
+
+class IconPathError(Exception):
+    """Raised if a file type has no valid icon path."""
+
+
+# Errors of a missing or defective icon, registry entry or link
+ICON_ERRORS = (
+    IconGenerationError,
+    IconPathError,
+    LookupError,
+    OSError,
+    TypeError,
+    ValueError,
+    *winnt.WIN32_ERRORS,
+)
+
+# ============================================================================ #
 
 
 def correct_invalid_icon(index: str, size: SizeSpec = (-1, -1)) -> wx.Icon:
@@ -78,14 +104,6 @@ def get_folder_bmp(size: SizeSpec = (-1, -1)) -> wx.Bitmap:
 # ============================================================================ #
 
 
-class IconGenerationError(Exception):
-    """Raised if an icon can't be created from its path."""
-
-
-class IconPathError(Exception):
-    """Raised if a file type has no icon path."""
-
-
 class FileTyp:
     def __init__(
         self, name: StrPath, islink: bool = False, buffered: bool = False
@@ -122,11 +140,11 @@ class FileTyp:
         """Return the icon of the path in the given width and height.
 
         ``path`` may have an icon number, like ``path;number``. Raise
-        :exc:`Exception` if an absolute path doesn't exist.
+        :exc:`IconPathError` if an absolute path doesn't exist.
         """
         testpath = Path(os.path.expandvars(path.split(";")[0]))
         if testpath.is_absolute() and not testpath.exists():
-            raise Exception
+            raise IconPathError(f"icon file not found: {testpath}")
 
         # Create icon
         if not self.buffered:
@@ -262,13 +280,10 @@ class FileTyp:
         icon_path = icon_path.replace(",", ";")
         if "%1" in icon_path:
             if self.ext in (".exe", ".scr"):
-                try:
+                icon_path = DEFAULT_ICON_EXE
+                with contextlib.suppress(pywintypes.error):
                     if win32gui.ExtractIcon(-1, self.name, 0):
                         icon_path = f"{self.name};0"
-                    else:
-                        raise Exception
-                except Exception:  # noqa: BLE001 - fall back to default icon
-                    icon_path = DEFAULT_ICON_EXE
             elif self.ext == ".ico" and from_iconfile:
                 icon_path = self.name
             else:
@@ -328,7 +343,7 @@ class FileTyp:
             else:
                 raise IconPathError("invalid path, no icon found")
 
-        except Exception:  # noqa: BLE001 - fall back to default icon
+        except ICON_ERRORS:
             # Create default file icon
             icon = get_shell_icon(DEFAULT_ICON_FILE, size)
             if not icon.IsOk():

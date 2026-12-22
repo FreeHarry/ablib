@@ -10,7 +10,7 @@ from typing import override
 import pytest
 import wx
 
-from tests.conftest import module
+from tests.conftest import FakeWin32Error, module
 
 REGISTRY = {
     ".txt": "txtfile",
@@ -65,7 +65,7 @@ EXTRACTED: dict[str, int | None] = {"result": 1}
 
 def extract_icon(hinst: int, name: str, index: int) -> int:
     if EXTRACTED["result"] is None:
-        raise OSError(name)
+        raise FakeWin32Error(name)
     return EXTRACTED["result"]
 
 

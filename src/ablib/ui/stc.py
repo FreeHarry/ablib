@@ -16,6 +16,17 @@ NONE_WORD_CHARS = re.escape(
     """\t\n\x0b\x0c\r !"#$%&'()*+,-./:;<=>?@[\\]^`{|}~"""
 )
 
+# Errors of an invalid operation in the dialog of 'modify_digits'
+EVAL_ERRORS = (
+    ArithmeticError,
+    AttributeError,
+    LookupError,
+    NameError,
+    SyntaxError,
+    TypeError,
+    ValueError,
+)
+
 # ============================================================================ #
 
 
@@ -909,8 +920,7 @@ class Stc(stc.StyledTextCtrl):
                             fmt = b"%%.%if" % (len(bytstr) - dpos - 1)
                     # Arithmetic of the user's own input
                     return fmt % float(eval(bytstr + op))  # noqa: S307
-            except Exception:  # noqa: BLE001 - any input may fail
-                # Do nothing if any error occurred
+            except EVAL_ERRORS:  # keep the number
                 return bytstr
 
         ###

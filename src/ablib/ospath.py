@@ -554,7 +554,7 @@ def __getfilesize(path_or_int: float | StrPath) -> float:
                 return path.stat().st_size
             else:
                 return Info(path).size
-        except Exception:  # noqa: BLE001 - size is unknown
+        except (OSError, ValueError):
             return 0
     else:
         return path_or_int

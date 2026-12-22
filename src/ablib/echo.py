@@ -71,8 +71,8 @@ class EchoingScheduler(threading.Thread):
                     iecho(*buf[0], **buf[1])
                 remain_interval = max(tstamp - _timer(), 0.0)
 
-            except Exception as err:  # noqa: BLE001 - thread must go on
-                logger.debug(err)
+            except Exception as err:  # the thread must go on
+                logger.debug(err, exc_info=True)
 
     def terminate(self) -> None:
         """Print the remaining messages and stop the scheduler."""

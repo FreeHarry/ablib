@@ -58,6 +58,14 @@ class Calls(list[tuple[object, ...]]):
         return call
 
 
+class FakeWin32Error(Exception):
+    """Stand in for :code:`pywintypes.error`."""
+
+
+class FakeComError(Exception):
+    """Stand in for :code:`pywintypes.com_error`."""
+
+
 class FakeShellLink:
     """A shell link object that keeps the values set."""
 
@@ -99,7 +107,7 @@ class FakeClipboard(types.ModuleType):
     def OpenClipboard(self) -> None:  # noqa: N802 - mirrors the win32 API
         if self.busy:
             self.busy -= 1
-            raise OSError("busy")
+            raise FakeWin32Error("busy")
 
     def EmptyClipboard(self) -> None:  # noqa: N802 - mirrors the win32 API
         self.data.clear()
@@ -125,7 +133,15 @@ def special_folder(hwnd: int, csidl: int, create: bool) -> str:
     """Return a path for odd CSIDL numbers; the even ones are missing."""
     if csidl % 2:
         return f"C:\\csidl{csidl}"
-    raise OSError("no folder")
+    raise FakeComError("no folder")
+
+
+def net_connection(letter: str) -> str:
+    """Return the share point of the drive; other drives are local."""
+    shares = {"Y:": "\\\\server\\share", "Z:": "\\\\Server\\Share"}
+    if letter not in shares:
+        raise FakeWin32Error("not connected")
+    return shares[letter]
 
 
 def module(name: str, **attrs: object) -> types.ModuleType:
@@ -182,6 +198,9 @@ def pywin32(monkeypatch: pytest.MonkeyPatch) -> types.SimpleNamespace:
             IID_IPersistFile="persist",
             CoCreateInstance=lambda *args: FakeShellLink(),
         ),
+        pywintypes=module(
+            "pywintypes", error=FakeWin32Error, com_error=FakeComError
+        ),
         win32api=module(
             "win32api",
             GetVolumeInformation=calls.make("GetVolumeInformation", ("Data",)),
@@ -202,10 +221,7 @@ def pywin32(monkeypatch: pytest.MonkeyPatch) -> types.SimpleNamespace:
         ),
         win32wnet=module(
             "win32wnet",
-            WNetGetConnection=lambda letter: {
-                "Y:": "\\\\server\\share",
-                "Z:": "\\\\Server\\Share",
-            }[letter],
+            WNetGetConnection=net_connection,
         ),
         shell=shell,
         shellcon=shellcon,
@@ -220,6 +236,7 @@ def pywin32(monkeypatch: pytest.MonkeyPatch) -> types.SimpleNamespace:
     win32com = module("win32com", client=client, shell=shellpkg)
     for name, mod in {
         "pythoncom": mods.pythoncom,
+        "pywintypes": mods.pywintypes,
         "win32api": mods.win32api,
         "win32clipboard": mods.win32clipboard,
         "win32file": mods.win32file,

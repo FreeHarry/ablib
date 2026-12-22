@@ -117,8 +117,8 @@ class RedirectTextOut:
             self.textctrl.LineDown()
             try:
                 wx.GetApp().Yield(onlyIfNeeded=False)
-            except Exception as err:  # noqa: BLE001 - yield is optional
-                logger.debug(err)
+            except Exception as err:
+                logger.debug(err, exc_info=True)  # yield is optional
 
         if evt is not None:
             evt.set()

@@ -57,8 +57,8 @@ class LrtScheduler(threading.Thread):
             func(*args, **kwargs)
         except TaskInterruptionError:
             pass  # catch a task interruption and continue
-        except Exception as err:  # noqa: BLE001 - any task may fail
-            logger.debug(err)
+        except Exception as err:
+            logger.debug(err, exc_info=True)
         finally:
             self.stop.set()
 
@@ -96,8 +96,8 @@ class LrtScheduler(threading.Thread):
                     with contextlib.suppress(TaskInterruptionError):
                         func(*args, **kwargs)
 
-            except Exception as err:  # noqa: BLE001 - any task may fail
-                logger.debug(err)
+            except Exception as err:
+                logger.debug(err, exc_info=True)
 
         self.is_terminated = True
 
@@ -133,8 +133,8 @@ class LrtScheduler(threading.Thread):
             if wx_yield:
                 try:
                     wx.GetApp().Yield(onlyIfNeeded=False)
-                except Exception as err:  # noqa: BLE001 - any task may fail
-                    logger.debug(err)
+                except Exception as err:
+                    logger.debug(err, exc_info=True)
             if always or not self.empty():
                 raise TaskInterruptionError
 
