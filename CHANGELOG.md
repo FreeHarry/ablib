@@ -21,10 +21,18 @@ this file.
 - `FindEvent`: argument `evtType` renamed to `evt_type`.
 - `RotatingFileHandlerWithHeader`: arguments `max_bytes` and `backup_count`.
 - `PathInfo.iId` renamed to `icon_id`.
+- `txfile.BaseData.iterate`: argument `path` renamed to `prefix`.
 - `PathListCtrl`: own sorting (`sort_list_items`) without `ColumnSorterMixin`.
 
 ### Fixed
 - `SourceNameScanner`: nested calls no longer cut short; strings in source order.
+- `ospath.site_config_dir`: no stray apostrophe in the macOS path.
+- `winnt.get_drive_unc_map(swap=True)`: the first drive of a share wins.
+- `etc.decode_number`: respects `negative_number_sign`.
+- `txfile.Tree.rename_parts`: works with a `path`; `KeyError` if it's missing.
+- `Dimension`: close event bound once; windows close after `remove_dim`, too.
+- `GuiBar`: the gauge value stays in its range at the end.
+- `Stc.modify_digits`: counting (`=5;2`) works beyond the first number.
 
 ## [1.2.0] - 2026-12-19
 

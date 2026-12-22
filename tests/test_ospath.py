@@ -454,7 +454,7 @@ def test_site_config_dir_per_platform(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(sys, "platform", "linux")
     assert ospath.site_config_dir("app", "brand") == Path("/etc/xdg/brand/app")
     monkeypatch.setattr(sys, "platform", "darwin")
-    assert str(ospath.site_config_dir()).startswith("/Library/Preferences")
+    assert ospath.site_config_dir() == Path("/Library/Preferences")
     monkeypatch.setattr(sys, "platform", "win32")
     monkeypatch.setenv("PROGRAMDATA", "/data")
     assert ospath.site_config_dir("app") == Path("/data/app")

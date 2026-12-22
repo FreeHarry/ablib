@@ -7,6 +7,7 @@ import wx
 from wx import aui
 
 from ablib.ui import dim
+from tests.ui.conftest import gone, private, pump
 
 
 @pytest.fixture
@@ -71,6 +72,36 @@ def test_auto_save_on_close(frame: wx.Frame) -> None:
     assert not dims.has_dim(frame)
     frame.ProcessEvent(wx.CloseEvent(wx.wxEVT_CLOSE_WINDOW, frame.GetId()))
     assert dims.has_dim(frame)
+
+
+def test_close_event_is_bound_once(
+    frame: wx.Frame, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    dims = dim.Dimension()
+    dims.save_dim(frame)
+    bound = []
+    monkeypatch.setattr(frame, "Bind", lambda *args: bound.append(args))
+    for _i in range(3):
+        dims.load_dim(frame, auto_save_with_close_event=True)
+    assert len(bound) == 1
+
+
+def test_close_after_remove(frame: wx.Frame) -> None:
+    dims = dim.Dimension()
+    dims.load_dim(frame, auto_save_with_close_event=True)
+    dims.remove_dim(frame)
+    frame.Close()
+    assert pump(lambda: gone(frame))
+    assert not dims.has_dim(frame)
+
+
+@pytest.mark.parametrize("ratio", [-1, 100])
+def test_invalid_visible_ratio(wx_app: wx.App, ratio: float) -> None:
+    is_visible = private(dim.Dimension(), "is_rect_visible_on_display")
+    rect = wx.Rect(0, 0, 10, 10)
+    assert is_visible(rect, rect, 0)
+    with pytest.raises(ValueError, match="ratio"):
+        is_visible(rect, rect, ratio)
 
 
 def test_maximized_frame_is_restored(

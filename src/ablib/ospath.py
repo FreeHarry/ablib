@@ -432,7 +432,7 @@ def site_config_dir(
     if sys.platform.startswith("linux"):
         path = Path("/etc/xdg")
     elif sys.platform.startswith("darwin"):
-        path = Path("/Library/Preferences'")
+        path = Path("/Library/Preferences")
     else:
         path = Path(os.getenv("PROGRAMDATA") or Path.home() / "ProgramData")
 

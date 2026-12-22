@@ -48,6 +48,8 @@ class Dimension(dict[str, Any]):
         )
         # The window type follows from the type id, so Any per entry
         self.__id2win: dict[str, tuple[Any, int]] = {}
+        # Ids of the windows with a bound close event
+        self.__auto_save_ids: set[str] = set()
 
     def __load_dimension_directly(
         self, idn: str, upd_aui_perspective: bool = False
@@ -171,7 +173,8 @@ class Dimension(dict[str, Any]):
 
     def __win_close_event(self, evt: wx.CloseEvent, idn: str) -> None:
         """Save the dimensions to the id on a close event."""
-        self.__save_dimension_directly(idn)
+        if idn in self.__id2win:  # not removed in between
+            self.__save_dimension_directly(idn)
         evt.Skip()
 
     def __get_monitor_area(self, monitor: int) -> wx.Rect:
@@ -194,7 +197,7 @@ class Dimension(dict[str, Any]):
         :param ratio: Percentage of the rectangle that may be outside, 0 to 99.
         :raises ValueError: If ``ratio`` is invalid.
         """
-        if 0 > ratio > 99:
+        if not 0 <= ratio <= 99:
             raise ValueError("invalid ratio. Allowed is only 0-99")
 
         rw = rect.width * ratio * 0.01
@@ -225,7 +228,7 @@ class Dimension(dict[str, Any]):
         ``auto_save_with_close_event`` saves the dimensions when the window
         closes. Raise :exc:`TypeError` if the window type isn't supported.
         """
-        if idn not in self.__id2win or self.__id2win[idn] != win:
+        if idn not in self.__id2win or self.__id2win[idn][0] is not win:
             if isinstance(win, (wx.Frame, wx.Dialog)):
                 typ = TYP_DEFAULT
             elif isinstance(win, aui.AuiManager):
@@ -237,8 +240,11 @@ class Dimension(dict[str, Any]):
                 raise TypeError(errmsg.format(type(win)))
 
             self.__id2win[idn] = (win, typ)
-            if auto_save_with_close_event:
-                self.__bind_close_event(idn)
+            self.__auto_save_ids.discard(idn)
+
+        if auto_save_with_close_event and idn not in self.__auto_save_ids:
+            self.__bind_close_event(idn)
+            self.__auto_save_ids.add(idn)
 
     # ========== #
 

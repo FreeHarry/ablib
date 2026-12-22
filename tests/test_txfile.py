@@ -304,6 +304,21 @@ def test_tree_rename_parts(capsys: pytest.CaptureFixture[str]) -> None:
     assert "Tool: 'T1' => 'D10.5 1 T" in capsys.readouterr().out
 
 
+def test_tree_rename_parts_below_path() -> None:
+    configp = configparser.ConfigParser(interpolation=None)
+    configp.read_string("[Searcher]\n[Tool]\npattern = new\n")
+    tree = txfile.Tree()
+    for path in (("F", "a"), ("F", "Sub", "b"), ("G", "c")):
+        tree.set(path, txfile.Part("Tool", path[-1]))
+    tree.rename_parts(configp, ("F",))
+    assert tree.exist(("F", "new"))
+    assert tree.exist(("F", "Sub", "new"))
+    assert not tree.exist(("F", "a"))
+    assert tree.exist(("G", "c"))
+    with pytest.raises(KeyError):
+        tree.rename_parts(configp, ("missing",))
+
+
 def test_tree_rename_parts_adds_index_to_doubled_names() -> None:
     configp = configparser.ConfigParser(interpolation=None)
     configp.read_string("[Searcher]\n[Tool]\npattern = same\n")

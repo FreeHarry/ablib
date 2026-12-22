@@ -251,7 +251,7 @@ class GuiBar(Bar):
         :class:`Bar`.
         """
         super().__init__(
-            maxval, curval, scope, 0, end=maxval, printer=lambda x: str(x)
+            maxval, curval, scope, 0, end=scope, printer=lambda x: str(x)
         )
 
         self.guibar: object = None
@@ -265,6 +265,8 @@ class GuiBar(Bar):
         The range of the GUI bar is set to :code:`scope`, because a GUI range
         may have a limited integer size.
         """
+        # The end is the full range, also if the scope changes
+        kwargs.setdefault("end", kwargs.get("scope", self.scope))
         super().reset(*args, **kwargs)
         try:
             if self.rangesetter:

@@ -65,7 +65,8 @@ class InsertOptions(TypedDict, total=False):
 def get_drive_unc_map(swap: bool = False) -> dict[str, str]:
     """Return a dict mapping the drive letters to their UNC share points.
 
-    ``swap`` maps vice versa, with the share points in lowercase.
+    ``swap`` maps vice versa, with the share points in lowercase; the first
+    drive of a share point is used.
     """
     mapping = {}
     for drive in os.listdrives():
@@ -75,10 +76,7 @@ def get_drive_unc_map(swap: bool = False) -> dict[str, str]:
         except Exception:  # noqa: BLE001, S112 - local drive or no UNC mapping
             continue
         if swap:
-            if drive_letter not in mapping:
-                # Prioritize the first mapping if share point is mapped more
-                # than once.
-                mapping[unc_share.lower()] = drive_letter
+            mapping.setdefault(unc_share.lower(), drive_letter)
         else:
             mapping[drive_letter] = unc_share
     return mapping

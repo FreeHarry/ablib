@@ -892,11 +892,7 @@ class Stc(stc.StyledTextCtrl):
                     elif counter[0] is None:
                         counter[0] = int(initial)
                     else:
-                        # Arithmetic of the user's own input; literal_eval
-                        # would reject it
-                        counter[0] = eval(  # noqa: S307
-                            b"%s+%s" % (counter[0], (inc or b"0"))
-                        )
+                        counter[0] += int(inc or b"0")
                     return b"%i" % counter[0]
                 else:
                     dpos = bytstr.rfind(b".")

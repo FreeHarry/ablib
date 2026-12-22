@@ -304,9 +304,10 @@ class FakeCalcDlg:
         ("+1", False, "a1 b-2.50 c", "a2 b-1.50 c"),
         ("*2", True, "a1 b-2.5", "a2 b-5.0"),
         ("/2.00", False, "x4", "x2.00"),
-        # The counter fails after the first number: b"%s" % int raises
-        ("=5;2", False, "a1 b1 c1", "a5 b1 c1"),
-        ("=7", False, "a1 b1", "a7 b1"),
+        ("=5;2", False, "a1 b1 c1", "a5 b7 c9"),
+        ("=5; -2", False, "a1 b1 c1", "a5 b3 c1"),
+        ("=5;x", False, "a1 b1", "a5 b1"),
+        ("=7", False, "a1 b1", "a7 b7"),
         ("=", False, "a1", "a1"),
         ("+x", False, "a1", "a1"),
         ("+1", False, "none", "none"),

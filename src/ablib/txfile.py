@@ -315,15 +315,15 @@ class BaseData:
     # ========== #
 
     def iterate(
-        self, recursive: bool = False, path: TreePath = ()
+        self, recursive: bool = False, prefix: TreePath = ()
     ) -> Iterator[tuple[TreePath, "BaseData"]]:
         """Iterate over the children; yield a (path, child) tuple per element.
 
-        ``recursive`` includes all descendants; ``path`` is the prefix of the
-        yielded paths.
+        ``recursive`` includes all descendants; ``prefix`` is put in front of
+        the yielded paths.
         """
         for name, child in self.getchilditems():
-            childpath = (*path, name)
+            childpath = (*prefix, name)
             yield childpath, child
             if recursive:
                 yield from child.iterate(recursive, childpath)
@@ -732,6 +732,7 @@ class Tree(BaseData):
         :param configp: Configuration structured as below.
         :param path: Path of the parts; empty for all.
         :param log: Print the renamed parts.
+        :raises KeyError: If the path doesn't exist.
 
         The option :code:`name` stands for any number of named expressions,
         usable in the patterns; :code:`Typ` stands for a part type::
@@ -742,12 +743,16 @@ class Tree(BaseData):
             [Typ]
             pattern = string
         """
+        start = self.get(path)
+        if start is None:
+            raise KeyError(path)
+
         searchdict = {}
         for opt in configp.options("Searcher"):
             regex = ast.literal_eval(configp.get("Searcher", opt))
             searchdict[opt] = regex
 
-        for subpath, child in self.iterate(True, path):
+        for subpath, child in start.iterate(True, prefix=path):
             if isinstance(child, Part):
                 dname, name = subpath[:-1], subpath[-1]
                 datadict = child.getdatadict()
@@ -902,7 +907,7 @@ class TxfFile:
         ``recursive`` includes all descendants; ``path`` is the folder to start
         at.
         """
-        return self.lib.get(path).iterate(recursive, path)
+        return self.lib.get(path).iterate(recursive, prefix=path)
 
     def update(self, obj: object) -> None:
         """Take over everything of another :class:`TxfFile` but its file name.

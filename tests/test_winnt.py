@@ -55,8 +55,8 @@ class Window:
 def test_drive_unc_map(winnt: types.ModuleType) -> None:
     winnt.os.listdrives = lambda: [*DRIVES, "Y:\\", "Z:\\"]
     assert winnt.get_drive_unc_map() == SHARES
-    # The last drive of a share point wins
-    assert winnt.get_drive_unc_map(swap=True) == {"\\\\server\\share": "Z:"}
+    # The first drive of a share point wins
+    assert winnt.get_drive_unc_map(swap=True) == {"\\\\server\\share": "Y:"}
 
 
 def test_unc_to_drive(winnt: types.ModuleType) -> None:

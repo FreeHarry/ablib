@@ -158,6 +158,16 @@ def test_encode_number_with_own_table() -> None:
     assert etc.decode_number("101", "01") == 5
 
 
+def test_number_with_own_negative_sign() -> None:
+    code = etc.encode_number(-5, "01", length=6, negative_number_sign="~")
+    assert code == "~000101"
+    assert etc.decode_number(code, "01", negative_number_sign="~") == -5
+    # The minus sign may be part of the table then
+    code = etc.encode_number(-5, "0-", negative_number_sign="~")
+    assert code == "~-0-"
+    assert etc.decode_number(code, "0-", negative_number_sign="~") == -5
+
+
 def test_encode_number_rejects_invalid_tables() -> None:
     with pytest.raises(ValueError, match="sign"):
         etc.encode_number(1, "a-b")

@@ -328,6 +328,18 @@ def test_gui_bar(wx_app: "wx.App") -> None:
     assert gauge.values == [0, 10]
 
 
+def test_gui_bar_stays_in_range_at_the_end(wx_app: "wx.App") -> None:
+    gauge = FakeGauge()
+    bar = progressbar.GuiBar(5000, scope=20, wxgauge=gauge)
+    bar.set(5000)
+    assert max(gauge.values) == 20
+    gauge.values.clear()
+    bar.reset(5000, scope=50)
+    bar.finalize()
+    assert gauge.ranges == [50]
+    assert gauge.values[-1] == max(gauge.values) == 50
+
+
 def test_gui_bar_without_gauge(monkeypatch: pytest.MonkeyPatch) -> None:
     bar = progressbar.GuiBar(4)
     assert bar.set(4)

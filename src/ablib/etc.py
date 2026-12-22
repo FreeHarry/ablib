@@ -329,8 +329,8 @@ def decode_number(
     elif len(basetable) < 2:
         raise ArithmeticError("basetable must be minimum two chars long")
 
-    op = not codestr.startswith("-")
-    codestr = codestr.lstrip("-" + basetable[0])
+    op = not codestr.startswith(negative_number_sign)
+    codestr = codestr.removeprefix(negative_number_sign).lstrip(basetable[0])
     number = 0
     while codestr:
         number += basetable.index(codestr[0]) * (
