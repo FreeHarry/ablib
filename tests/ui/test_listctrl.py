@@ -1,4 +1,4 @@
-"""Tests for ``ablib.ui.listctrl``."""
+"""Tests for :mod:`ablib.ui.listctrl`."""
 
 import pytest
 import wx

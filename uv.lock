@@ -39,6 +39,7 @@ gui = [
 dev = [
     { name = "build" },
     { name = "cx-freeze", marker = "sys_platform == 'win32'" },
+    { name = "docinspector" },
     { name = "furo" },
     { name = "hypothesis" },
     { name = "myst-parser" },
@@ -62,6 +63,7 @@ docs = [
     { name = "sphinx-copybutton" },
 ]
 lint = [
+    { name = "docinspector" },
     { name = "ruff" },
     { name = "ty" },
 ]
@@ -87,6 +89,7 @@ provides-extras = ["gui"]
 dev = [
     { name = "build", specifier = ">=1.6.1" },
     { name = "cx-freeze", marker = "sys_platform == 'win32'", specifier = ">=8.6" },
+    { name = "docinspector", specifier = ">=0.1.0" },
     { name = "furo", specifier = ">=2025.12.19" },
     { name = "hypothesis", specifier = ">=6.177.0" },
     { name = "myst-parser", specifier = ">=5.2.0" },
@@ -110,6 +113,7 @@ docs = [
     { name = "sphinx-copybutton", specifier = ">=0.5.2" },
 ]
 lint = [
+    { name = "docinspector", specifier = ">=0.1.0" },
     { name = "ruff", specifier = ">=0.17.7" },
     { name = "ty", specifier = ">=1.4.0" },
 ]
@@ -439,6 +443,18 @@ dependencies = [
 sdist = { url = "https://files.pythonhosted.org/packages/02/09/1155c57739b8cf7113d3819e6a193f8c6413eac449d1d486320ab7cf882f/cx_freeze-8.8.0.tar.gz", hash = "sha256:cb378ad71b78801923ee844836092f4cb814896563b8a4842e491e471eac9f37", size = 1407272, upload-time = "2026-12-14T06:52:33.661Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/e0/55/2d396dcc96ec1a8c075f930e0d6fb314b0931f455ba9ca774586388939f9/cx_freeze-8.8.0-py3-none-any.whl", hash = "sha256:dadbac388fa60fafd512f3380e6b445d9144af322af58704eb22993e6ddc7b38", size = 1499013, upload-time = "2026-12-14T06:52:31.547Z" },
+]
+
+[[package]]
+name = "docinspector"
+version = "0.1.0"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "docutils" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/3f/72/652714909917eb2aa4b87aa84cf063a0e8e611e198fd7f1dbeb086e3b695/docinspector-0.1.0.tar.gz", hash = "sha256:417480f2548b9e5175d91d7ca7d77f9bacd95d25e4da95ba24e2d61a2bfe0ff4", size = 43862, upload-time = "2026-12-22T15:50:45.966Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/24/ff/5a696758bea5848cfe1db3e32b97fd969af19fafd5c3f472206879fa58ad/docinspector-0.1.0-py3-none-any.whl", hash = "sha256:22641f1d9df2f0644e0cf4c30939f8561aff059c191c8664c2dee0c3652e55f4", size = 24263, upload-time = "2026-12-22T15:50:44.921Z" },
 ]
 
 [[package]]

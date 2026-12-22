@@ -11,7 +11,7 @@ from pathlib import Path
 import wx
 
 from ablib import ospath, progressbar
-from ablib.etc import ProcessBreak, StrPath, _  # init gettext translation
+from ablib.etc import ProcessBreakError, StrPath, _  # init gettext translation
 from ablib.img.wxbmp import BitmapPanel
 from ablib.ui import repldialog, scaling, top_window
 
@@ -39,7 +39,6 @@ class CopyDialog(wx.Dialog):
         :param title: Dialog title.
         :param message: Message shown next to the copy icon.
         """
-
         super().__init__(
             parent,
             -1,
@@ -266,7 +265,7 @@ class CopyDialog(wx.Dialog):
                     wx.YES_NO | wx.ICON_INFORMATION,
                 )
                 if dlg.ShowModal() == wx.ID_YES:
-                    raise ProcessBreak("user termination!")
+                    raise ProcessBreakError("user termination!")
                 else:
                     self.stop = False
 
@@ -368,11 +367,11 @@ class CopyDialog(wx.Dialog):
                 self.__del_old_file(src, True)
             return True
 
-        except ProcessBreak:
+        except ProcessBreakError:
             if not move:
                 self.__del_old_file(dst, True)  # delete defect file, if exist
 
-        except Exception as err:
+        except Exception as err:  # noqa: BLE001 - shown to the user
             dlg = wx.MessageDialog(
                 self, str(err), _("Error"), wx.OK | wx.ICON_ERROR
             )
@@ -433,7 +432,7 @@ class CopyDialog(wx.Dialog):
                     if not self.__copy_file(src, dst, move):
                         break
 
-        except Exception as err:
+        except Exception as err:  # noqa: BLE001 - shown to the user
             dlg = wx.MessageDialog(
                 self, str(err), _("Error"), wx.OK | wx.ICON_ERROR
             )

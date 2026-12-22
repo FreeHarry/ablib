@@ -1,4 +1,4 @@
-"""Tests for ``ablib.ui.copydialog``."""
+"""Tests for :mod:`ablib.ui.copydialog`."""
 
 import errno
 from pathlib import Path
@@ -7,7 +7,7 @@ from typing import Any, Never
 import pytest
 import wx
 
-from ablib.etc import ProcessBreak
+from ablib.etc import ProcessBreakError
 from ablib.ui import copydialog
 from tests.ui.conftest import click, gone, private, pump
 
@@ -202,7 +202,7 @@ def test_break_by_user(
     set_progress = private(dlg, "set_progress")
     set_progress(maxval=10)
     dlg.stop = True
-    with pytest.raises(ProcessBreak):
+    with pytest.raises(ProcessBreakError):
         set_progress(1)
 
 

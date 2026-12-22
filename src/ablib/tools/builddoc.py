@@ -1,8 +1,8 @@
 """Python version of the sphinx-quickstart makefile, configured by make.py.
 
-It adds the builder ``auto`` and the Python configuration file ``make.py``.
+It adds the builder :code:`auto` and the Python configuration file ``make.py``.
 
-Build with ``auto`` builder using mode ``-b`` in ``sphinx-build``::
+Build with :code:`auto` builder using mode ``-b`` in ``sphinx-build``::
 
     builddoc MAKE_PY auto
 
@@ -46,8 +46,8 @@ Default configuration (which can be changed in ``make.py``):
     - translations: []
     - builders: ["html"]
     - hhc: ""
-    - preprocess: None
-    - postprocess: None
+    - preprocess: `None`
+    - postprocess: `None`
 """
 
 import importlib.util
@@ -94,14 +94,14 @@ DEFAULT_CONFIG = {
 
 
 class RunOptions(TypedDict, total=False):
-    """Options of `run_process`, passed to `subprocess.run`."""
+    """Options of :func:`run_process`, passed to :func:`subprocess.run`."""
 
     capture_output: bool
     text: bool
 
 
 def load_config(path: StrPath) -> types.ModuleType:
-    """Load the configuration from the given python file."""
+    """Load the configuration from a Python file or raise :exc:`ImportError`."""
     spec = importlib.util.spec_from_file_location("builddoc_makepy", path)
     if spec is None or spec.loader is None:
         raise ImportError(f"Can't load the configuration {path}")
@@ -157,7 +157,7 @@ def cli_build(builder: str, languages: str = "") -> None:
 
 
 def auto_build(config: types.ModuleType) -> None:
-    """Build with builder ``auto``, using the ``-b`` mode."""
+    """Build with builder :code:`auto`, using the ``-b`` mode."""
     translations = ["en", *config.translations]
     for lang in translations:
         for builder in config.builders:
@@ -211,9 +211,11 @@ def build(make_py: StrPath, *args: str) -> None:
 
     The ``*args`` control the build process.
 
-    The builder ``auto`` is using the ``-b`` mode, while running sphinx-build.
-    All other modes are using the ``-M`` mode (make-mode). For the differences,
-    see on https://www.sphinx-doc.org/en/master/man/sphinx-build.html.
+    The builder :code:`auto` uses the ``-b`` mode of sphinx-build.
+    All others use the ``-M`` mode (make-mode). For the differences,
+    see https://www.sphinx-doc.org/en/master/man/sphinx-build.html.
+
+    Raise :exc:`ValueError` if ``make_py`` is no existing ``make.py``.
     """
     cfgpath = Path(make_py).resolve()
     if not (cfgpath.name.lower() == "make.py" and cfgpath.exists()):

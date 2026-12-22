@@ -172,7 +172,7 @@ class SourceNameScanner:
         :param obj_arg_name: Keyword of the argument to extract, e.g. 'bmp';
             calls without this keyword fall back to ``obj_arg_id``.
         :param exclude: Skip found names that contain this text, or that the
-            regex matches anywhere (``re.search``); None keeps all names.
+            regex matches anywhere (:func:`re.search`); `None` keeps all names.
         """
         self.obj_start = obj_start
         self.obj_end = obj_end
@@ -231,12 +231,12 @@ class SourceNameScanner:
     # ========== #
 
     def is_exclude(self, name: str) -> re.Match[str] | None:
-        """Returns True if name should become exclude."""
+        """Return `True` if name should become exclude."""
         if self.exclude:
             return self.exclude.search(name)
         return None
 
-    def findall(self, pyfile: StrPath) -> list:
+    def findall(self, pyfile: StrPath) -> list[Any]:
         """Find the argument strings in the Python file and return them."""
         names = []
         buf = Path(pyfile).read_text(encoding="utf-8")
@@ -384,7 +384,7 @@ def build_image_db(
     The images can be SVG files or other image types like PNG.
 
     :param paths: Images, dirs of images, or glob patterns.
-    :param initialroot: Image names are set relative to it; None is the
+    :param initialroot: Image names are set relative to it; `None` is the
         working directory.
     :param outputfile: Name of the Python output file.
     :param append: Append new images to a possibly existing file.
@@ -467,10 +467,11 @@ def build_image_db_from_cfg(fname: StrPath) -> None:
         imagepattern=
         outputfile=
 
-    The options ``imagedir`` and ``outputfile`` can be set as relative paths to
-    the directory of ``fname``. The options ``imagepattern`` is a shell-style
+    The options 'imagedir' and 'outputfile' can be set as relative paths to
+    the directory of ``fname``. The option 'imagepattern' is a shell-style
     pattern.
 
+    Raise :exc:`Exception` if ``fname`` or one of the paths is missing.
     """
     fname = Path(fname)
     base_dir = fname.absolute().parent

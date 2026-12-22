@@ -1,4 +1,4 @@
-"""Tests for ``ablib.etc``."""
+"""Tests for :mod:`ablib.etc`."""
 
 import argparse
 import builtins

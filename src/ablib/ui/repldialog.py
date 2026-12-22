@@ -97,27 +97,27 @@ class ReplDialog(wx.Dialog):
         self.st1.Refresh()
 
     def replace(self, evt: wx.CommandEvent) -> None:
-        """The function to the first button. Return wx.ID_YES."""
+        """Close the dialog with wx.ID_YES."""
         self.close_window(wx.ID_YES)
 
     def replace_all(self, evt: wx.CommandEvent) -> None:
-        """The function to the second button. Return wx.ID_YESTOALL."""
+        """Close the dialog with wx.ID_YESTOALL."""
         self.close_window(wx.ID_YESTOALL)
 
     def replace_not(self, evt: wx.CommandEvent) -> None:
-        """The function to the third button. Return wx.ID_NO."""
+        """Close the dialog with wx.ID_NO."""
         self.close_window(wx.ID_NO)
 
     def replace_nothing(self, evt: wx.CommandEvent) -> None:
-        """The function to the fourth button. Return wx.ID_NOTOALL."""
+        """Close the dialog with wx.ID_NOTOALL."""
         self.close_window(wx.ID_NOTOALL)
 
     def cancel(self, evt: wx.CloseEvent) -> None:
-        """The function to the close button. Return wx.ID_CANCEL."""
+        """Close the dialog with wx.ID_CANCEL."""
         self.close_window(wx.ID_CANCEL)
 
     def close_window(self, state: int) -> None:
-        """The function to end the dialog."""
+        """End the dialog."""
         if self.parent and self.IsModal():
             self.EndModal(state)
         else:

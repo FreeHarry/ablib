@@ -8,8 +8,9 @@ import wx
 def top_window() -> wx.TopLevelWindow:
     """Return the top window of the running application.
 
-    The wx stubs type ``wx.GetApp()`` as ``AppConsole`` and its top window as
-    ``Window``; a GUI application has a ``wx.App`` with a top-level window.
+    The wx stubs type :func:`wx.GetApp` as :class:`wx.AppConsole` and its top
+    window as :class:`wx.Window`; a GUI application has a :class:`wx.App` with a
+    top-level window.
     """
     app = cast("wx.App", wx.GetApp())
     return cast("wx.TopLevelWindow", app.GetTopWindow())

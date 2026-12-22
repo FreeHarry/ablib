@@ -61,6 +61,6 @@ def get_dlg(
 def show(
     parent: wx.Window | None, caption: str, pkg_info: Mapping[str, Any]
 ) -> None:
-    """Show the about dialog; the arguments are those of `get_dlg`."""
+    """Show the about dialog; the arguments are those of :func:`get_dlg`."""
     dlg = get_dlg(parent, caption, pkg_info)
     dlg.ShowModal()

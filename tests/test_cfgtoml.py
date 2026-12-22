@@ -1,4 +1,4 @@
-"""Tests for ``ablib.cfgtoml`` and the package metadata in ``ablib``."""
+"""Tests for :mod:`ablib.cfgtoml` and the package metadata in :mod:`ablib`."""
 
 import importlib.metadata
 import importlib.util
@@ -6,7 +6,7 @@ import os
 import sys
 import types
 from pathlib import Path
-from typing import ClassVar, Never
+from typing import Any, ClassVar, Never
 
 import pytest
 
@@ -19,7 +19,7 @@ USER = (RESOURCES_DIR / "cfgtoml_user.toml").resolve()
 
 
 class AppConfig(cfgtoml.Config):
-    CONVERTERS: ClassVar[dict] = {
+    CONVERTERS: ClassVar[dict[str, Any]] = {
         "editor": lambda v: v.data or "nano",
         "work_dir": cfgtoml.expand_path,
         "server": {

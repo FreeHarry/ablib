@@ -1,4 +1,4 @@
-"""Tests for ``ablib.winnt`` against stub pywin32 modules."""
+"""Tests for :mod:`ablib.winnt` against stub pywin32 modules."""
 
 import importlib
 import os
@@ -44,7 +44,7 @@ def winnt(
 
 
 class Window:
-    def GetHandle(self) -> int:
+    def GetHandle(self) -> int:  # noqa: N802 - mirrors the win32 API
         return 7
 
 

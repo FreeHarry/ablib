@@ -9,7 +9,7 @@ from ablib.ospath import get_optimize_filterstr
 
 
 def get_screen_rect_to_windows(*windows: wx.Window) -> wx.Rect:
-    """Returns the union screen size of given windows."""
+    """Return the union screen size of given windows."""
     rect = wx.Rect()
     for win in windows:
         rect.Union(win.GetScreenRect())

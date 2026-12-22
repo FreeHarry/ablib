@@ -26,36 +26,16 @@ Rules ruff and ty cannot enforce. Line length 80 (ruff).
 
 ## Docstrings
 
-1. Sphinx style; summary is one short sentence on the first line, after the
-   opening quotes, never wrapped.
-2. Prefer one line:
+`docinspector` checks markup, names, fields and exceptions in the gate.
 
-    ```python
-    def run(args: argparse.Namespace) -> None:
-        """Do the actual work."""
-    ```
-
-3. Longer docstring: blank line after the summary, then the why:
-
-    ```python
-    def init_logging(verbose: bool = False) -> None:
-        """Log to stderr, or to a logfile if there is none.
-
-        Frozen builds have no console, so the logfile is the fallback.
-        """
-    ```
-
-4. Add fields when parameters or errors need explaining; only Sphinx fields,
-   never `name = desc` lists:
-
-    ```python
-    def read_version(projdir: Path) -> str:
-        """Return the version from ``pyproject.toml`` or the metadata.
-
-        :param projdir: Directory that may contain ``pyproject.toml``.
-        :raises LookupError: If neither source provides a version.
-        """
-    ```
+1. Write reStructuredText prose with Sphinx's Python roles; no sections.
+2. Describe what callers need: purpose, effects, constraints, units; never
+   implementation steps, types or history.
+3. Prefer one line, if name, types and summary say enough; else add prose
+   that explains only what isn't clear.
+4. Use fields only if most parameters need explaining and prose gets hard to
+   read; then for every parameter.
+5. Mention return values only if they need explaining.
 
 ## Comments
 
@@ -84,8 +64,9 @@ Rules ruff and ty cannot enforce. Line length 80 (ruff).
 1. Method order: magics → nonpublic (`__name`, `_name`) → wx overrides →
    event handlers → own public methods.
 2. Icons: `wx.ArtProvider` or SVG. No Unicode glyphs.
-3. Import `wx` at module level only in `ui/`; elsewhere only inside the
-   functions that need it (`PLC0415`). Entry point imports `ui` lazily.
+3. Visible wx parts (windows, dialogs, images) only in `ui/`; import
+   non-visual wx elsewhere only where needed. Entry point imports `ui`
+   lazily.
 
 ## Tests
 

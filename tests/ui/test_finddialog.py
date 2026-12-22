@@ -1,4 +1,4 @@
-"""Tests for ``ablib.ui.finddialog``."""
+"""Tests for :mod:`ablib.ui.finddialog`."""
 
 import re
 
@@ -75,7 +75,7 @@ def test_regex_errors(messages: list[str]) -> None:
 
 def test_events() -> None:
     fd = data("a")
-    evt = finddialog.FindEvent(finddialog.myEVT_FIND, fd)
+    evt = finddialog.FindEvent(finddialog.EVT_TYPE_FIND, fd)
     assert evt.get_find_data() is not fd
     assert evt.get_find_data().get_find_string() == "a"
     pseudo = finddialog.PseudoFindEvent(fd)
@@ -209,7 +209,7 @@ def record(evt: finddialog.FindEvent) -> tuple[str, finddialog.FindData]:
     names = {
         getattr(finddialog, name): name
         for name in dir(finddialog)
-        if name.startswith("myEVT_")
+        if name.startswith("EVT_TYPE_")
     }
     return names[evt.GetEventType()], evt.get_find_data()
 
@@ -233,9 +233,9 @@ def test_find_panel_buttons(
     click(panel.count_btn)
     assert pump(lambda: len(received) == 3)
     assert event_names(received) == [
-        "myEVT_FIND",
-        "myEVT_FIND_NEXT",
-        "myEVT_COUNT",
+        "EVT_TYPE_FIND",
+        "EVT_TYPE_FIND_NEXT",
+        "EVT_TYPE_COUNT",
     ]
     first = received[0][1]
     assert first.get_find_string() == "word"
@@ -265,10 +265,10 @@ def test_replace_panel_buttons(
         click(getattr(panel, btn))
     assert pump(lambda: len(received) == 4)
     assert event_names(received) == [
-        "myEVT_FIND_REPLACE",
-        "myEVT_FIND_REPLACE",
-        "myEVT_FIND_REPLACE_ALL",
-        "myEVT_FIND_REPLACE_IN_ALL_OPEN_FILES",
+        "EVT_TYPE_FIND_REPLACE",
+        "EVT_TYPE_FIND_REPLACE",
+        "EVT_TYPE_FIND_REPLACE_ALL",
+        "EVT_TYPE_FIND_REPLACE_IN_ALL_OPEN_FILES",
     ]
     assert received[0][1].get_replace_string() == "y"
     assert not received[0][1].match_down
@@ -302,7 +302,7 @@ def test_cancel_closes(
     assert modal(dlg, lambda: click(panel.cancel_btn)) == 0
     assert options["position"] == dlg.GetPosition()
     assert pump(lambda: received)
-    assert event_names(received) == ["myEVT_FIND_CLOSE"]
+    assert event_names(received) == ["EVT_TYPE_FIND_CLOSE"]
 
 
 @pytest.mark.parametrize("replace", [False, True])

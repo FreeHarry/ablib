@@ -312,7 +312,7 @@ RE_INFO = r"""
 
 
 def get_re_info() -> str:
-    """Returns the info page with colors suitable to the system theme."""
+    """Return the info page with colors suitable to the system theme."""
     colors: dict[str, object]
     if theme.is_dark():
         colors = {

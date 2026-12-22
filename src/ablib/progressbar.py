@@ -14,14 +14,14 @@ type Printer = Callable[[Any], object]
 
 
 class Gauge(Protocol):
-    """A GUI progress bar like ``wx.Gauge``."""
+    """A GUI progress bar like :class:`wx.Gauge`."""
 
-    def SetValue(self, pos: int, /) -> object: ...
-    def SetRange(self, range: int, /) -> object: ...
+    def SetValue(self, pos: int, /) -> object: ...  # noqa: N802 - mirrors wx.Gauge
+    def SetRange(self, range: int, /) -> object: ...  # noqa: N802 - mirrors wx.Gauge
 
 
 def std_printer(value: str) -> None:
-    """Prints the value to the standard output."""
+    """Print the value to the standard output."""
     sys.stdout.write(value)
     sys.stdout.flush()
 
@@ -141,7 +141,7 @@ class Bar:
     ) -> bool | None:
         """Add the value to the current progress state.
 
-        Return True if the progress bar was actually updated, else False.
+        Return `True` if the progress bar was actually updated, else `False`.
 
         :param value: Value to update the progress bar with.
         :param incremental: Add the value to the current state, else set it
@@ -225,7 +225,7 @@ class Bar:
     def finalize(self, msg: str | float | None = None) -> None:
         """Finalise the progress bar if necessary.
 
-        :param msg: Final message added to the progress bar; None uses the
+        :param msg: Final message added to the progress bar; `None` uses the
             'end' string of the class. It is only output if the bar wasn't
             finalised already.
         """
@@ -249,9 +249,8 @@ class GuiBar(Bar):
     ) -> None:
         """Print the progress to a GUI progress bar.
 
-        For the other arguments see the class Bar.
-
-        :param wxgauge: wx.Gauge bar to set and initialise at once.
+        ``wxgauge`` is set and initialised at once. For the other arguments see
+        :class:`Bar`.
         """
         super().__init__(
             maxval, curval, scope, 0, end=maxval, printer=lambda x: str(x)
@@ -292,11 +291,9 @@ class GuiBar(Bar):
         self.rangesetter = rangesetter
 
     def set_wxgauge(self, guibar: Gauge) -> None:
-        """Set and initialise a wx.Gauge bar at once.
+        """Set and initialise the gauge ``guibar`` at once.
 
         The wx module has to be loaded in one of the parent modules!
-
-        :param guibar: wx.Gauge window.
         """
         wxyield = sys.modules["wx"].GetApp().Yield
 
@@ -304,7 +301,7 @@ class GuiBar(Bar):
             guibar.SetValue(int(x))
             try:
                 wxyield(onlyIfNeeded=False)
-            except Exception as err:
+            except Exception as err:  # noqa: BLE001 - yield is optional
                 logger.debug(err)
 
         self.set_guibar(guibar, gui_printer, guibar.SetRange)

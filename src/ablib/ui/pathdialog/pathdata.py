@@ -150,7 +150,7 @@ class DataBuffer:
 
 class PathInfo:
     # Set for dirs; created lazily by get for files
-    iId: int
+    icon_id: int
     typ: str
     size: str
     cut: int  # set by the path dialog
@@ -179,7 +179,7 @@ class PathInfo:
 
         # Dir
         if self.attr_bit & stat.FILE_ATTRIBUTE_DIRECTORY:
-            self.iId = IMG_FOLDER
+            self.icon_id = IMG_FOLDER
             self.typ = _("Folder")
             self.size = ""
             self.size_i = 0
@@ -205,10 +205,10 @@ class PathInfo:
     def get(self, name: str, default: object = None) -> object:
         """Return the attribute value; some values are created lazily."""
         if name not in self.__dict__:
-            if name in ["typ", "iId"]:
+            if name in ["typ", "icon_id"]:
                 typ, index = self.buf.get_icon_and_ftype(self.path)
                 self.__dict__["typ"] = typ
-                self.__dict__["iId"] = index
+                self.__dict__["icon_id"] = index
             elif name == "size":
                 self.__dict__[name] = ospath.kb(self.size_i)
             elif name == "attr":
@@ -230,7 +230,7 @@ class PathInfo:
         return self.buf.get_icon_and_ftype(self.path)[1]
 
     def isdir(self) -> bool:
-        """Return True if it is a dir."""
+        """Return `True` if it is a dir."""
         return self.objType == OBJ_DIR
 
     def rename(self, newbase: str) -> str | None:
@@ -254,7 +254,7 @@ class PathInfo:
         self.path = newpath
         self.base = newbase
         if not self.isdir():  # the type and icon depend on the name
-            self.typ, self.iId = self.buf.get_icon_and_ftype(self.path)
+            self.typ, self.icon_id = self.buf.get_icon_and_ftype(self.path)
         return None
 
 
@@ -273,7 +273,7 @@ class DriveInfo:
         # Windows shows 'C:' rather than its root 'C:\'
         label = self.path.drive or str(self.path)
 
-        self.typ, self.iId = {
+        self.typ, self.icon_id = {
             ospath.DRIVE_FLOPPY: (_("Floppy disk drive"), IMG_FLOPPY),
             ospath.DRIVE_REMOVABLE: (_("Removable disk"), IMG_REMOVABLE),
             ospath.DRIVE_FIXED: (_("Local disk"), IMG_HARDDISK),
@@ -306,10 +306,10 @@ class DriveInfo:
 
     def get_icon(self) -> int:
         """Return the image id."""
-        return self.iId
+        return self.icon_id
 
     def isdir(self) -> bool:
-        """Return True if it is a dir."""
+        """Return `True` if it is a dir."""
         return self.objType == OBJ_DIR
 
 

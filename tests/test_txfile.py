@@ -1,4 +1,4 @@
-"""Tests for ``ablib.txfile``."""
+"""Tests for :mod:`ablib.txfile`."""
 
 import configparser
 import io
@@ -133,7 +133,7 @@ def test_quote_url_id_round_trip() -> None:
         (txfile.TxfLineFormatError, (1, "line")),
         (txfile.ReplaceDataError, (1, "line")),
         (txfile.MissingVersionError, ()),
-        (txfile.DifferentClosePartTypes, (1, "line")),
+        (txfile.DifferentClosePartTypesError, (1, "line")),
         (txfile.UpdateChildError, ("k", int, str)),
         (txfile.RenameChildError, ("typ", "name")),
     ],
@@ -408,7 +408,7 @@ def test_read_invalid_endings(body: str) -> None:
     with pytest.raises(
         (
             txfile.TxfSectionError,
-            txfile.DifferentClosePartTypes,
+            txfile.DifferentClosePartTypesError,
             txfile.TxfLineFormatError,
         )
     ):

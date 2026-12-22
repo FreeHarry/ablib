@@ -1,4 +1,4 @@
-"""Tests for ``ablib.pkginfo``."""
+"""Tests for :mod:`ablib.pkginfo`."""
 
 import datetime
 import re

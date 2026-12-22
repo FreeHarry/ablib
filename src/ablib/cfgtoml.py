@@ -54,10 +54,10 @@ TABLE_OVERWRITE_PREFIX = "!"
 
 
 def expand_path(value: ConfigValue) -> Path | None:
-    """Convert a `ConfigValue` to a `Path`, user and variables expanded.
+    """Convert a config value to a path, user and variables expanded.
 
     A relative path is resolved against the dir of its source file. An empty
-    value results in None.
+    value results in `None`.
     """
     if not value.data:
         return None
@@ -68,10 +68,11 @@ def expand_path(value: ConfigValue) -> Path | None:
 
 
 def create_user_config_template(fname: StrPath, title: str) -> None:
-    """Create the template ``fname`` with a comment header if missing or empty.
+    """Create a config template with a comment header if missing or empty.
 
     Missing parent dirs are created.
 
+    :param fname: Template file.
     :param title: First header line, e.g. 'Myapp Configuration (User)'.
     """
     fname = Path(fname)
@@ -113,10 +114,11 @@ class Config:
     the values by converters. See method :meth:`load` for more info.
 
     The converters are a nested dictionary mirroring the TOML tables. Each
-    converter is called with a `ConfigValue` and returns the customized value.
-    A value missing in all files is converted with ``ConfigValue(None, None)``,
-    so a converter can provide a default. Define them as class attribute
-    ``CONVERTERS`` of a subclass or give them as argument.
+    converter is called with a :data:`ConfigValue` and returns the customized
+    value. A value missing in all files is converted with
+    ``ConfigValue(None, None)``, so a converter can provide a default. Define
+    them as class attribute :attr:`CONVERTERS` of a subclass or give them as
+    argument.
     """
 
     CONVERTERS: ClassVar[Converters] = {}
@@ -149,7 +151,10 @@ class Config:
         self._loaded = False
 
     def _merge_file(self, fname: Path) -> None:
-        """Merge the configuration of file ``fname`` into the existing one."""
+        """Merge the configuration of file ``fname`` into the existing one.
+
+        Raise :exc:`ConfigError` if it is no valid TOML.
+        """
         prefix = self.overwrite_prefix
 
         def sources(value: object) -> Path | Table:
@@ -228,7 +233,7 @@ class Config:
 
     @property
     def source_info(self) -> Table:
-        """Map each config value to its source file, structured as ``org_map``.
+        """Map each value to its source file, structured as :attr:`org_map`.
 
         Without a previous :meth:`load`, the base configuration is loaded.
         """
@@ -253,17 +258,17 @@ class Config:
         precedence over values read earlier. Tables are merged consecutively:
         existing keys are overwritten and new keys supplemented. If a table
         should be overwritten as a unit, discarding the existing keys, prefix
-        its quoted name with ``overwrite_prefix`` (default ``!``), e.g.
-        ``["!paths"]``.
+        its quoted name with :attr:`overwrite_prefix` (default '!'), e.g.
+        '["!paths"]'.
 
         Duplicate files are read only once.
 
         The base files are always loaded before all others, except if
-        ``update`` is True and a configuration was loaded already: then the
+        ``update`` is `True` and a configuration was loaded already: then the
         files are loaded additional to the existing configuration.
 
-        The original values are stored in ``org_map``, the values customized
-        by the converters in ``map``. Returns ``map``.
+        The original values are stored in :attr:`org_map`, the values
+        customized by the converters in the returned :attr:`map`.
         """
         names: list[StrPath | None] = list(filenames)
         if not update or not self._loaded:

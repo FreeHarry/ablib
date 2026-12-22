@@ -1,4 +1,4 @@
-"""Tests for ``ablib.ui.console``."""
+"""Tests for :mod:`ablib.ui.console`."""
 
 import threading
 

@@ -72,13 +72,13 @@ class FakeShellLink:
             return lambda *args: self.values.__setitem__(key, args)
         raise AttributeError(name)
 
-    def QueryInterface(self, iid: str) -> "FakeShellLink":
+    def QueryInterface(self, iid: str) -> "FakeShellLink":  # noqa: N802 - mirrors the win32 API
         return self
 
-    def Load(self, filename: str) -> None:
+    def Load(self, filename: str) -> None:  # noqa: N802 - mirrors the win32 API
         self.values["Loaded"] = filename
 
-    def Save(self, filename: str, remember: bool) -> None:
+    def Save(self, filename: str, remember: bool) -> None:  # noqa: N802 - mirrors the win32 API
         self.values["Saved"] = filename
 
 
@@ -93,27 +93,27 @@ class FakeClipboard(types.ModuleType):
         self.busy = 0
         self.closed = 0
 
-    def RegisterClipboardFormat(self, name: str) -> int:
+    def RegisterClipboardFormat(self, name: str) -> int:  # noqa: N802 - mirrors the win32 API
         return 49000
 
-    def OpenClipboard(self) -> None:
+    def OpenClipboard(self) -> None:  # noqa: N802 - mirrors the win32 API
         if self.busy:
             self.busy -= 1
             raise OSError("busy")
 
-    def EmptyClipboard(self) -> None:
+    def EmptyClipboard(self) -> None:  # noqa: N802 - mirrors the win32 API
         self.data.clear()
 
-    def CloseClipboard(self) -> None:
+    def CloseClipboard(self) -> None:  # noqa: N802 - mirrors the win32 API
         self.closed += 1
 
-    def IsClipboardFormatAvailable(self, fmt: int) -> bool:
+    def IsClipboardFormatAvailable(self, fmt: int) -> bool:  # noqa: N802 - mirrors the win32 API
         return fmt in self.data
 
-    def GetClipboardData(self, fmt: int) -> object:
+    def GetClipboardData(self, fmt: int) -> object:  # noqa: N802 - mirrors the win32 API
         return self.data[fmt]
 
-    def SetClipboardData(self, fmt: int, data: object) -> None:
+    def SetClipboardData(self, fmt: int, data: object) -> None:  # noqa: N802 - mirrors the win32 API
         self.data[fmt] = data
 
 

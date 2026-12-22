@@ -1,4 +1,4 @@
-"""Tests for ``ablib.ui.scrollmsgdialog``."""
+"""Tests for :mod:`ablib.ui.scrollmsgdialog`."""
 
 import os
 import sys
@@ -142,10 +142,10 @@ def test_save(
         ) -> None:
             asked.append(fname)
 
-        def ShowModal(self) -> int:
+        def ShowModal(self) -> int:  # noqa: N802 - mirrors the wx API
             return wx.ID_OK if len(asked) == 1 else wx.ID_CANCEL
 
-        def GetPath(self) -> str:
+        def GetPath(self) -> str:  # noqa: N802 - mirrors the wx API
             return str(tmp_path / "saved")
 
     monkeypatch.setattr(wx, "FileDialog", FakeFileDialog)

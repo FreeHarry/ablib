@@ -18,13 +18,13 @@ from ablib.etc import _  # init gettext translation
 def is_quiet(
     frame: wx.Window | None, is_busy: Callable[[], bool] | None = None
 ) -> bool:
-    """Return True if the application is quiet.
+    """Return `True` if the application is quiet.
 
     Quiet means: the main window is usable, no process is running (yielding),
     no modal dialog or menu is open and no busy cursor is shown.
 
     :param frame: Main window.
-    :param is_busy: Optional function returning True if the application is
+    :param is_busy: Optional function returning `True` if the application is
         busy in another way (e.g. a running thread).
     """
     app = wx.GetApp()
@@ -61,7 +61,7 @@ def call_when_quiet(
 
 
 def ask(parent: wx.Window | None, msg: str) -> bool:
-    """Show the message and return True if the user wants to restart now."""
+    """Show the message and return `True` if the user wants to restart now."""
     dlg = wx.MessageDialog(
         parent, msg, _("Information"), wx.YES_NO | wx.ICON_INFORMATION
     )
@@ -82,8 +82,7 @@ def offer(
     Only one message is pending at a time.
 
     :param frame: Main window.
-    :param msg: Message, e.g. "The new theme is used after restarting the
-        app."
+    :param msg: Message, e.g. 'The new theme is used after a restart'.
     :param restart_func: Function without arguments that closes the main
         window and calls 'request' right before it is destroyed; if the user
         cancels the closing (e.g. a query for saving), there is no restart.

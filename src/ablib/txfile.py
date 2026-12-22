@@ -106,6 +106,7 @@ def update_header(
 ) -> list[str]:
     """Update the date and time in given header lines, if possible.
 
+    :param headerlines: Lines of the txf header.
     :param remove_tool_db_info: Drop the keys that define the tool db shipped
         with the source txf files (Tebis >= 4.0; TXF tool version >= 2.3).
     """
@@ -188,7 +189,7 @@ def get_part_end(
 def unquote_url_id(s: str, encoding: str = ENCODING) -> str:
     """Replace "%xx" escapes by their single-character equivalent.
 
-    :param encoding: Encoding of the quoted string; cp1252 for txf files.
+    ``encoding`` is that of the quoted string ``s``; cp1252 for txf files.
     """
     return urllib.parse.unquote(s, encoding=encoding)
 
@@ -196,7 +197,7 @@ def unquote_url_id(s: str, encoding: str = ENCODING) -> str:
 def quote_url_id(s: str, encoding: str = ENCODING) -> str:
     """Replace special characters in a string using the "%xx" escape.
 
-    :param encoding: Encoding of the quoted string; cp1252 for txf files.
+    ``encoding`` is that of the quoted string; cp1252 for txf files.
     """
     return urllib.parse.quote(s, encoding=encoding)
 
@@ -242,7 +243,7 @@ class ToolDbMissingError(Exception):
     """Raised if the given tool db template of a txf file doesn't exist."""
 
 
-class DifferentClosePartTypes(Exception):
+class DifferentClosePartTypesError(Exception):
     """Raised if txf file has different closing part types."""
 
     def __init__(self, lineno: int, line: str) -> None:
@@ -419,17 +420,17 @@ class BaseData:
         self.sortid = idn
 
     def getsortid(self) -> int:
-        """Returns the sort id of object."""
+        """Return the sort id of object."""
         return self.sortid
 
     # ========== #
 
     def haschildren(self) -> bool:
-        """Returns True if object has children."""
+        """Return `True` if object has children."""
         return bool(self.children)
 
     def existchild(self, name: str) -> bool:
-        """Returns True if name exist as child."""
+        """Return `True` if name exist as child."""
         keyname = name.lower()
         return keyname in self.children
 
@@ -446,6 +447,7 @@ class BaseData:
         :param name: Child name.
         :param child: Child object.
         :param update: Update an existing child.
+        :raises UpdateChildError: If an existing child has another type.
         """
         keyname = name.lower()
         if self.existchild(keyname):
@@ -484,14 +486,14 @@ class BaseData:
             self.children.update(child.children)
 
     def getchildren(self) -> list["BaseData"]:
-        """Returns children of object as list."""
+        """Return children of object as list."""
         items = self.children.values()
         if SORT_ALPHA:
             return sorted(items, key=lambda x: x.name)
         return sorted(items, key=lambda x: x.getsortid() + 1 or x.name)
 
     def getchilditems(self) -> list[tuple[str, "BaseData"]]:
-        """Returns children items (pair of name and child) of object as list."""
+        """Return children items (pair of name and child) of object as list."""
         items = ((c.name, c) for c in self.children.values())
         if SORT_ALPHA:
             return sorted(items, key=lambda x: x[0])
@@ -529,16 +531,16 @@ class Part(BaseData):
         self.subparts: list[SubPart] = []
 
     def addsubpart(self, subpart: SubPart) -> None:
-        """Adds a subpart object to this object."""
+        """Add a subpart object to this object."""
         subpart.setsortid(len(self.subparts))  # set sort id automatically
         self.subparts.append(subpart)
 
     def hassubparts(self) -> bool:
-        """Return True if objects has subparts."""
+        """Return `True` if objects has subparts."""
         return bool(self.subparts)
 
     def getsubparts(self) -> list[SubPart]:
-        """Returns all subparts of this object as a list."""
+        """Return all subparts of this object as a list."""
         return sorted(self.subparts, key=lambda x: x.getsortid())
 
     def appenddata(self, data: DataLine, subpart: int | None = None) -> None:
@@ -592,7 +594,7 @@ class Folder(BaseData):
 
 class Tree(BaseData):
     def __init__(self) -> None:
-        """Represents a tree object, a complete txf structure."""
+        """Represent a tree object, a complete txf structure."""
         super().__init__()
 
     # ========== #
@@ -657,7 +659,7 @@ class Tree(BaseData):
                 try:
                     # If elem and format is digitable
                     value = form.format(float(value))
-                except Exception:
+                except Exception:  # noqa: BLE001 - any defective input
                     # Keep the value if the format is defective or doesn't
                     # match the elem
                     with contextlib.suppress(Exception):
@@ -678,7 +680,7 @@ class Tree(BaseData):
     # ========== #
 
     def set(self, path: TreePath, obj: BaseData, update: bool = True) -> None:
-        """set data to path."""
+        """Set data to path."""
         node: BaseData = self
         if path:
             for dname in path[:-1]:
@@ -687,7 +689,7 @@ class Tree(BaseData):
             node.setchild(path[-1], obj, update)
 
     def get(self, path: Iterable[str]) -> BaseData | None:
-        """get data from path."""
+        """Get data from path."""
         node: BaseData | None = self
         for dname in path:
             try:
@@ -698,14 +700,14 @@ class Tree(BaseData):
         return node
 
     def getcopy(self, path_or_obj: TreePath | BaseData) -> BaseData | None:
-        """get a deep data copy from path."""
+        """Get a deep data copy from path."""
         if isinstance(path_or_obj, tuple):
             return copy.deepcopy(self.get(path_or_obj))
         else:
             return copy.deepcopy(path_or_obj)
 
     def pop(self, path: TreePath) -> BaseData | None:
-        """Deletes a path from data object and return it."""
+        """Delete a path from data object and return it."""
         if path:
             data = self.get(path[:-1])
             # A missing parent raises the AttributeError of None
@@ -713,7 +715,7 @@ class Tree(BaseData):
         return None
 
     def exist(self, path: Iterable[str] = ()) -> bool:
-        """test existence from path."""
+        """Test existence from path."""
         return bool(self.get(path))
 
     def setnewsortid(self, path: Iterable[str]) -> None:
@@ -732,9 +734,10 @@ class Tree(BaseData):
         """Rename the underlying Part names inside a specific path.
 
         :param configp: ConfigParser object; see the structure below.
+        :param path: Path of the parts; empty for all.
         :param log: Print the result.
 
-        The ``name`` of a searcher can be used several times::
+        The 'name' of a searcher can be used several times::
 
             [Searcher]
             name = regular expression
@@ -760,7 +763,7 @@ class Tree(BaseData):
                 # Get the pattern according to the typ
                 try:
                     pattern = configp.get(child.typ, "pattern")
-                except Exception:
+                except Exception:  # noqa: BLE001 - any defective input
                     pattern = ""
 
                 # Form the new name correspond to the pattern
@@ -807,7 +810,7 @@ class TxfFile:
         lineno: int,
         line: str,
     ) -> bool | None:
-        """Return True if key and values represent the start of a new part."""
+        """Return `True` if key and values represent the start of a new part."""
         if not key:
             return
 
@@ -837,7 +840,7 @@ class TxfFile:
         line: str,
         bundle: str | None,
     ) -> bool | None:
-        """Return True if a line finishes a specific part.
+        """Return `True` if a line finishes a specific part.
 
         :param keypath: Current key path.
         :param sep: Separator of the line.
@@ -846,10 +849,11 @@ class TxfFile:
         :param lineno: Line number of the line.
         :param line: Current line.
         :param bundle: Current key that marks a bundled object.
+        :raises DifferentClosePartTypesError: If the file mixes closing types.
         """
         if key.startswith("End '"):
             if self.close_part_type == CLOSE_PART_TYP_T3_5:
-                raise DifferentClosePartTypes(lineno, line)
+                raise DifferentClosePartTypesError(lineno, line)
             self.close_part_type = CLOSE_PART_TYP_T3_4
             return True
 
@@ -862,7 +866,7 @@ class TxfFile:
 
             else:
                 if self.close_part_type == CLOSE_PART_TYP_T3_4:
-                    raise DifferentClosePartTypes(lineno, line)
+                    raise DifferentClosePartTypesError(lineno, line)
                 self.close_part_type = CLOSE_PART_TYP_T3_5
                 return True
 
@@ -877,6 +881,7 @@ class TxfFile:
 
         :param lineno: Line number of the line.
         :param line: Current line.
+        :raises TxfLineFormatError: If the line has no value.
         """
         match = FIND_VALUE.search(line)
         if not match:
@@ -890,6 +895,7 @@ class TxfFile:
 
         :param lineno: Line number of the line.
         :param line: Current line.
+        :raises TxfLineFormatError: If the line has no such values.
         """
         match = FIND_NAME_AND_DESC.search(line)
         if not match:
@@ -928,9 +934,9 @@ class TxfFile:
     ) -> None:
         """Read the txf file object and save all parts in a Tree instance.
 
-        :param progressfunc: Function called as ``progressfunc(buffer length)``.
+        ``progressfunc`` is called with the buffer length. Raise
+        :exc:`TxfSectionError` if a section is closed by a wrong value.
         """
-
         # Set filename new, in case of fobj-name is unequal to initialized fname
         self.fname = fobj.name
 
@@ -1115,7 +1121,7 @@ class TxfFile:
         :param tool_db: Tool db template: TOOL_DB_AUTO (search the local Tebis
             installation) or the path of an empty Tebis tool db.
         :return: Path of the tool db, if it couldn't be written because
-            TOOL_DB_AUTO found no template; otherwise None.
+            TOOL_DB_AUTO found no template; otherwise `None`.
         :raises ToolDbMissingError: Before writing anything, if the template
             path 'tool_db' doesn't exist.
         """
@@ -1192,8 +1198,8 @@ class TxfFile:
     ) -> None:
         """Write this object to the given file object.
 
-        :param progressfunc: Function called as ``progressfunc(increment)``.
-        :param remove_tool_db_info: See :func:`update_header`.
+        ``progressfunc`` is called with the increment. For
+        ``remove_tool_db_info`` see :meth:`update_header`.
         """
         curdir: TreePath = ()
 
@@ -1254,7 +1260,7 @@ class TxfFile:
             curdir = curdir[:-1]
 
     def getheaderstr(self) -> str:
-        """Returns the current header as string."""
+        """Return the current header as string."""
         headerstr = LINEEND.join(self.header)
         if not headerstr.endswith(LINEEND):
             headerstr += LINEEND
@@ -1263,14 +1269,15 @@ class TxfFile:
     def update_header(self, remove_tool_db_info: bool = False) -> None:
         """Update the date and time in the current header.
 
-        :param remove_tool_db_info: See :func:`update_header`.
+        For ``remove_tool_db_info`` see :func:`ablib.txfile.update_header`.
         """
         self.header = update_header(self.header, remove_tool_db_info)
 
     def setheader(self, header: str | list[str]) -> None:
         """Set the current header and detect its type and version.
 
-        Accepts a header string or a list of header lines.
+        Accepts a header string or a list of header lines. Raise
+        :exc:`MissingVersionError` if no version is found.
         """
         if isinstance(header, str):
             header = header.splitlines()
@@ -1297,7 +1304,7 @@ class TxfFile:
         self.header, self.typ, self.version = header, typ, version
 
     def get_db_path(self) -> Path | None:
-        """Returns the extra database path if it was found, otherwise None."""
+        """Return the extra database path if it was found, otherwise `None`."""
         for line in self.header:
             match = FIND_DB.search(line)
             if match:
@@ -1305,7 +1312,7 @@ class TxfFile:
         return None
 
     def update_db_path(self, path: StrPath) -> None:
-        """Updates the extra database path if there is one."""
+        """Update the extra database path if there is one."""
         for lineno, line in enumerate(self.header):
             match = FIND_DB.search(line)
             if match:
@@ -1355,7 +1362,7 @@ def copy_tool_db(src_name: StrPath, dst_name: StrPath) -> None:
 def find_tool_db_template() -> Path | None:
     """Return 'templates/database.cnf' of the newest local Tebis installation.
 
-    It searches the Windows program files; None if there is none.
+    It searches the Windows program files; `None` if there is none.
     """
     found: set[Path] = set()
     for var in ("ProgramW6432", "ProgramFiles", "ProgramFiles(x86)"):
@@ -1378,7 +1385,7 @@ def get_tool_db_source(
     :param source: Tool db of the source txf file, if any.
     :param template: Path of an empty Tebis tool db, or TOOL_DB_AUTO (also an
         empty value) to search it with :func:`find_tool_db_template`.
-    :return: The file, or None if no source and no template is found.
+    :return: The file, or `None` if no source and no template is found.
     :raises ToolDbMissingError: If the given template path doesn't exist.
     """
     if source and Path(source).exists():
@@ -1395,13 +1402,11 @@ def provide_tool_db(
     source: StrPath | None = None,
     template: StrPath = TOOL_DB_AUTO,
 ) -> Path | None:
-    """Write the tool db 'db_fname' as a copy of :func:`get_tool_db_source`.
+    """Write the tool db ``db_fname`` as a copy of :func:`get_tool_db_source`.
 
-    A source equal to 'db_fname' is kept.
-
-    :return: None, or 'db_fname' if it wasn't written because no source and
-        no template is found.
-    :raises ToolDbMissingError: If the given template path doesn't exist.
+    A source equal to ``db_fname`` is kept. Return ``db_fname`` if it wasn't
+    written because no source and no template is found, else `None`. Raise
+    :exc:`ToolDbMissingError` if the given template path doesn't exist.
     """
     db_fname = Path(db_fname)
     src_name = get_tool_db_source(source, template)
@@ -1416,8 +1421,8 @@ def provide_tool_db(
 def missing_tool_db_lines(db_fname: StrPath, hint: str) -> list[str]:
     """Return the warning lines for a tool db not written for lack of template.
 
-    :param hint: How to set the template in the app, e.g. "set it in the
-        options".
+    ``hint`` tells how to set the template in the app, e.g. "set it in the
+    options".
     """
     return [
         "Couldn't write the tool db beside the txf file!",

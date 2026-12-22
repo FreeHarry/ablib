@@ -36,7 +36,7 @@ def _(s: str) -> str:
 
 
 def timeit_decorator[**P, R](func: Callable[P, R]) -> Callable[P, R]:
-    """This decorator provides a simple way to time a function.
+    """Time the calls of the decorated function.
 
     You can use it like ...::
 
@@ -119,7 +119,7 @@ def ffunc[R](
 # ============================================================================ #
 
 
-class ProcessBreak(Exception):
+class ProcessBreakError(Exception):
     """Raise it to break a running process, e.g. on user termination."""
 
 
@@ -135,7 +135,7 @@ def insert_hash(
     :param index: Positive or negative digit, or a character searched from
         right to left.
     :param form: Format definition for the computed hash value.
-    :param inp: Input value for the hash; None hashes the string itself.
+    :param inp: Input value for the hash; `None` hashes the string itself.
     """
     inpvalue = inp.encode() if inp is not None else s.encode()
     hashvalue = hashlib.md5(inpvalue, usedforsecurity=False).hexdigest()
@@ -156,8 +156,8 @@ def bracespan(
     :param s: String.
     :param braces: Start and end brace.
     :param checker: Function called at every brace position with the current
-        index; a brace is ignored if it returns False. By default it always
-        returns True.
+        index; a brace is ignored if it returns `False`. By default it always
+        returns `True`.
     """
     start = -1
     depth = 0
@@ -202,8 +202,8 @@ def splitcsv(
 def save_eval(expr_str: str, is_raw: bool = False) -> object:
     """Safely evaluate a Python literal or container display string.
 
-    If ``is_raw`` is False, the string is cast as a raw string first. It uses
-    `ast.literal_eval` internally.
+    If ``is_raw`` is `False`, the string is cast as a raw string first. It uses
+    :func:`ast.literal_eval` internally.
     """
     if not is_raw:
         expr_str = expr_str.encode("unicode-escape").decode()
@@ -236,6 +236,7 @@ def dec2lat(number: int | str) -> int | str:
     A number is converted to a Roman numeral string, a string to a number.
 
     :param number: Roman numeral or decimal number.
+    :raises ValueError: If ``number`` can't be converted.
     """
     number = str(number)
     if number != "" and number.isalpha() == 1:
@@ -308,7 +309,11 @@ def encode_number(
     length: int | None = None,
     negative_number_sign: str = "-",
 ) -> str:
-    """Encode ``number`` in ``basetable``, padded to ``length``."""
+    """Encode ``number`` in ``basetable``, padded to ``length``.
+
+    Raise :exc:`ValueError` if ``basetable`` contains the negative sign and
+    :exc:`ArithmeticError` if it has less than two characters.
+    """
     if negative_number_sign in basetable:
         raise ValueError("negative number sign may not be in basetable")
     elif len(basetable) < 2:
@@ -327,7 +332,11 @@ def decode_number(
     basetable: str = string.ascii_lowercase,
     negative_number_sign: str = "-",
 ) -> int:
-    """Decode ``codestr`` in ``basetable`` and return its number."""
+    """Decode ``codestr`` in ``basetable`` and return its number.
+
+    Raise :exc:`ValueError` if ``basetable`` contains the negative sign and
+    :exc:`ArithmeticError` if it has less than two characters.
+    """
     if negative_number_sign in basetable:
         raise ValueError("negative number sign may not be in basetable")
     elif len(basetable) < 2:
@@ -345,9 +354,9 @@ def decode_number(
 
 
 def escape_replstr(replstr: str) -> str:
-    """Escape the backslashes in a replacement string, keeping \\g groups.
+    r"""Escape the backslashes in a replacement string, keeping \g groups.
 
-    Group definitions like \\g<number> or \\g<name> are preserved; others
+    Group definitions like \g<number> or \g<name> are preserved; others
     like \1 can't be used and are ignored.
     """
     # Regex for finding a group definition inside a escaped
@@ -380,7 +389,7 @@ def read_text_compat(path: StrPath) -> str:
         return Path(path).read_text(encoding=WIN_ENCODING)
 
 
-# ============================================================================#
+# ============================================================================ #
 
 
 class Comparable:
@@ -463,7 +472,7 @@ class ArgparseHelpFormatter(argparse.RawTextHelpFormatter):
         return self._find_line.sub(optimize_line, helpmsg)
 
 
-# ============================================================================#
+# ============================================================================ #
 
 
 class ConfigValueError(Exception):
@@ -473,15 +482,15 @@ class ConfigValueError(Exception):
 
 
 class Config:
-    """Simplified configuration base on `configparser.ConfigParser`.
+    """Simplified configuration base on :class:`configparser.ConfigParser`.
 
     It loads the configuration into a pure python dictionary, which can be
-    modified with the method `self.convert`. This method takes the arguments
-    ``section, option, value`` and expected to return it in the same way, but
-    maybe converted/adapted.
+    modified with the method :meth:`convert`. This method takes the arguments
+    ``section, option, value`` and is expected to return them in the same way,
+    but maybe converted.
 
     Note: Configuration values are interpreted as Python literals for which
-    `ast.literal_eval` is used under the hood. Defining values in a
+    :func:`ast.literal_eval` is used under the hood. Defining values in a
     configuration files makes it necessary to respect these syntax rules for
     Python literals.
     """
@@ -514,15 +523,15 @@ class Config:
     ) -> list[Exception]:
         """Load the configuration from a list of ``filenames``.
 
-        If ``encoding`` is None, the default platform encoding is used. The
+        If ``encoding`` is `None`, the default platform encoding is used. The
         files are loaded one after the other, e.g. first the default
         configuration, then specific ones with only the divergent options; the
         last value found takes precedence.
 
         The configuration format must be the same as it is needed for the class
-        `configparser.ConfigParser`. Option values are interpreted as Python
-        literals. You may use e.g. strings, numbers, tuples, lists, dicts.
-        Strings are evaluated as `raw` strings.
+        :class:`configparser.ConfigParser`. Option values are interpreted as
+        Python literals. You may use e.g. strings, numbers, tuples, lists,
+        dicts. Strings are evaluated as raw strings.
 
         If ``update`` is `True` the new configurations are loaded additional to
         the maybe already existing ones from a previous loading.
@@ -548,7 +557,7 @@ class Config:
         for fname in paths:
             try:
                 self.parser.read(fname, encoding=encoding)
-            except Exception as err:
+            except Exception as err:  # noqa: BLE001 - collected
                 errors.append(err)
 
         # Perform value type evaluations and do necessary adaptions
@@ -557,10 +566,10 @@ class Config:
                 option, value = pair
                 try:
                     self.__add(section.strip(), option.strip(), value.strip())
-                except Exception as err:
+                except Exception as err:  # noqa: BLE001 - collected
                     msg = f"Invalid value in option {section}.{option} -> {err}"
                     try:
                         raise ConfigValueError(msg)
-                    except Exception as err:
+                    except ConfigValueError as err:
                         errors.append(err)
         return errors

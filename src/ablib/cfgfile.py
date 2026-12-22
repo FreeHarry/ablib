@@ -78,7 +78,7 @@ def getwritabledir(dirs: StrPath | Iterable[StrPath], fname: str = "") -> Path:
     return Path.cwd()
 
 
-def load_legacy(fname: StrPath, sep: str = "=") -> dict:
+def load_legacy(fname: StrPath, sep: str = "=") -> dict[Any, Any]:
     """Load a legacy hhlib option file and return its options as dict.
 
     The format is that of the predecessor library hhlib (module
@@ -88,6 +88,7 @@ def load_legacy(fname: StrPath, sep: str = "=") -> dict:
 
     :param fname: File name of the legacy option file.
     :param sep: Separator between key and value.
+    :raises ValueError: If the first option line is a continuation.
     """
     data = Path(fname).read_bytes()
     try:
@@ -116,7 +117,8 @@ def _split_legacy_option(line: str, sep: str) -> tuple[object, str]:
     """Return the key and the value string of a legacy option line.
 
     The key is a Python literal, so the line is split at the first separator
-    after a valid key (a key like 'a=b' contains the separator).
+    after a valid key (a key like 'a=b' contains the separator). Raise
+    :exc:`ValueError` if there is no valid key.
     """
     pos = line.find(sep)
     while pos >= 0:
@@ -232,7 +234,7 @@ class TransformTable:
         return self._json2py_table[name]
 
     def get_supertype(self, typ: type) -> type | None:
-        """Return the registered superclass of typ, or None."""
+        """Return the registered superclass of typ, or `None`."""
         for supertyp in self._py2json_table:
             if issubclass(typ, supertyp):
                 return supertyp
@@ -245,7 +247,7 @@ class DataTransformer:
 
         The transformation follows the given transform table.
 
-        :param ttable: Transform table; None uses the default table.
+        :param ttable: Transform table; `None` uses the default table.
         """
         self.ttable = ttable or TransformTable()
 
@@ -291,7 +293,10 @@ class DataTransformer:
         return transform_data
 
     def __transform2py(self, dic: dict[str, Any]) -> object:
-        """Json object hook for transform back to the python format."""
+        """Transform a JSON object back to its Python type.
+
+        Raise :exc:`TransformError` if the type is unknown.
+        """
         if len(dic) == 1:
             name, value = next(iter(dic.items()))
             if name == "dict":
@@ -328,7 +333,7 @@ class CfgFile(dict[str, Any]):
         :param fname: File name.
         :param title: Title of the option file header.
         :param save_at_system_exit: Save the file at system exit.
-        :param ttable: Transform table; None uses the default table.
+        :param ttable: Transform table; `None` uses the default table.
         :param grouping: Save the options grouped by the categorator char in
             their names. Groups are always read when loading.
         """
@@ -462,7 +467,7 @@ class CfgFile(dict[str, Any]):
     ) -> Exception | None:
         """Load data from the physical file.
 
-        It returns None or an error object if the operation failed.
+        It returns `None` or an error object if the operation failed.
 
         :param default: Dict of the default options.
         :param tidy: With default, discard all options not in default.
@@ -490,7 +495,7 @@ class CfgFile(dict[str, Any]):
                                     (self.categorator, gm1)
                                 ):
                                     continue  # invalid lines are ignored
-                            except Exception:  # noqa: S112 - invalid line
+                            except ValueError:  # invalid line
                                 continue
 
                             if active_group:
@@ -510,7 +515,7 @@ class CfgFile(dict[str, Any]):
                                     ),
                                 )
 
-        except Exception as err:
+        except Exception as err:  # noqa: BLE001 - kept in error
             error = err
             self.__warning(err, category="loading")
 
@@ -584,7 +589,7 @@ class CfgFile(dict[str, Any]):
             self.__remove_file(self.fname)
             shutil.move(temp_fname, self.fname)
 
-        except Exception as err:
+        except Exception as err:  # noqa: BLE001 - kept in error
             error = err
             self.__warning(err, category="saving")
             self.__remove_file(temp_fname)

@@ -116,7 +116,6 @@ class PwdDialog(wx.Dialog):
         :param size: Size of the dialog.
         :param style: Window style flags.
         """
-
         super().__init__(parent, -1, title, pos, size, style)
         self.SetIcon(top_window().GetIcon())
 
@@ -200,11 +199,11 @@ class PwdDialog(wx.Dialog):
         return self.pwd_field.get_password()
 
     def commit(self, evt: wx.CommandEvent) -> None:
-        """The function to the Ok button."""
+        """Close the dialog with the Ok button."""
         self.close_window(evt)
 
     def close_window(self, evt: wx.Event) -> None:
-        """The function to the close button."""
+        """Close the dialog."""
         if self.parent and self.IsModal():
             self.EndModal(evt.GetId())
         else:

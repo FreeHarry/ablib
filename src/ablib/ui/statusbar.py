@@ -4,6 +4,7 @@ Any controls or sizers can be added to its fields.
 """
 
 from collections.abc import Sequence
+from typing import override
 
 import wx
 
@@ -34,16 +35,18 @@ class StateIndicator(wx.Window):
     def __init__(
         self, parent: wx.Window, colour: wx.Colour | str | None = None
     ) -> None:
-        """colour = the state colour; default is the ready colour."""
+        """Show the state ``colour``; default is the ready colour."""
         super().__init__(parent, style=wx.BORDER_NONE)
         self.colour = wx.Colour(colour or default_state_colour(True))
         self.SetBackgroundStyle(wx.BG_STYLE_PAINT)
         self.Bind(wx.EVT_PAINT, self.paint)
 
+    @override
     def AcceptsFocus(self) -> bool:
         """Never take the focus; the indicator only shows a state."""
         return False
 
+    @override
     def AcceptsFocusFromKeyboard(self) -> bool:
         """Never take the focus; the indicator only shows a state."""
         return False
@@ -131,6 +134,7 @@ class Statusbar(wx.StatusBar):
 
     # ========== #
 
+    @override
     def SetStatusWidths(self, widths: list[int]) -> None:
         """Set the widths of the fields in the status line."""
         self.widths = widths
@@ -189,6 +193,7 @@ class Statusbar(wx.StatusBar):
 
         :param field: Status bar field.
         :param child: Any control or sizer; its parent must be the status bar.
+        :raises StatusbarError: If the field is invalid or has a child.
         """
         fields = self.GetFieldsCount() - (1 if self.state_panel else 0)
         if field in self.children:
@@ -200,14 +205,14 @@ class Statusbar(wx.StatusBar):
         return child
 
     def get_child(self, field: int) -> Child:
-        """Get the child from the given field."""
+        """Return the child of the field or raise :exc:`StatusbarError`."""
         child = self.children.get(field)
         if not child:
             raise StatusbarError(f"field '{field}' hasn't a child")
         return child
 
     def get_child_to_point(self, point: wx.Point) -> Child | None:
-        """Return the child at the point in the status bar, or None."""
+        """Return the child at the point in the status bar, or `None`."""
         return self.children.get(self.get_field_to_point(point))
 
     def get_field_to_point(self, point: wx.Point) -> int | None:
@@ -219,7 +224,7 @@ class Statusbar(wx.StatusBar):
         return None
 
     def show_children(self, *fields: int, state: bool = True) -> None:
-        """Shows or hides all children from the given fields."""
+        """Show or hides all children from the given fields."""
         for field in fields:
             child = self.get_child(field)
             if isinstance(child, wx.Sizer):
@@ -255,7 +260,7 @@ class Statusbar(wx.StatusBar):
         wx.CallAfter(self.reposition)
 
     def get_state_panel(self) -> StateIndicator:
-        """Return the state panel."""
+        """Return the state panel or raise :exc:`StatusbarError` if not set."""
         if not self.state_panel:
             raise StatusbarError("state panel wasn't set")
         return self.state_panel
@@ -267,7 +272,7 @@ class Statusbar(wx.StatusBar):
 
         If not ready, the parent window shows the busy cursor.
 
-        :param ready: True if ready, False if working.
+        :param ready: `True` if ready, `False` if working.
         :param colour: Optional colour; default is green (ready) or red
             (working), see default_state_colour.
         """

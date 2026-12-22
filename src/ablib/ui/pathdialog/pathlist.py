@@ -6,11 +6,10 @@ Integrated from the predecessor library hhlib (package hhPathDialog).
 """
 
 import stat
-from collections.abc import Callable, Iterable, Sequence
-from typing import Any, Self, cast
+from collections.abc import Iterable, Sequence
+from typing import Any, cast, override
 
 import wx
-import wx.lib.mixins.listctrl as listmix
 
 from ablib import ospath
 from ablib.etc import _  # init gettext translation
@@ -26,9 +25,9 @@ LABEL_MODE_PATH = 1
 # view changes
 VIEW_MASK = wx.LC_ICON | wx.LC_SMALL_ICON | wx.LC_LIST | wx.LC_REPORT
 
-# Columns and sort states (column, ascending) of the label modes
+# Columns and sort states (column, reverse) of the label modes
 _columns: "dict[int, list[_Column]]" = {}
-_sortcols = {LABEL_MODE_DRIVE: (0, 1), LABEL_MODE_PATH: (0, 1)}
+_sort_states = {LABEL_MODE_DRIVE: (0, False), LABEL_MODE_PATH: (0, False)}
 
 # Sort key of an object: dirs first, then the column value
 type SortKey = tuple[bool, tuple[int, Any]]
@@ -37,7 +36,7 @@ type SortKey = tuple[bool, tuple[int, Any]]
 def _sort_value(value: object) -> tuple[int, Any]:
     """Return the sort key of a column value.
 
-    None sorts before numbers, numbers before other values; text is compared
+    `None` sorts before numbers, numbers before other values; text is compared
     case-insensitively.
     """
     if value is None:
@@ -75,7 +74,7 @@ class _Column:
     def __init__(
         self, attr: str, label: str, width: int, align: int, sort_attr: str
     ) -> None:
-        """A column of the list control.
+        """Describe a column of the list control.
 
         :param attr: Attribute of the shown value (see PathInfo.get).
         :param label: Column label.
@@ -119,11 +118,11 @@ def _drive_columns() -> list[_Column]:
 # ============================================================================ #
 
 
-class PathListCtrl(wx.ListCtrl, listmix.ColumnSorterMixin):
+class PathListCtrl(wx.ListCtrl):
     def __init__(
         self, parent: wx.Window, buf: pathdata.DataBuffer, style: int = 0
     ) -> None:
-        """A virtual list control to show drives, or dirs and files.
+        """Create a virtual list control to show drives, or dirs and files.
 
         :param parent: Parent window.
         :param buf: The pathdata.DataBuffer.
@@ -140,87 +139,30 @@ class PathListCtrl(wx.ListCtrl, listmix.ColumnSorterMixin):
         self.attr_compressed = wx.ItemAttr()
         self.attr_compressed.SetTextColour(theme.get_stc_color(wx.BLUE))
 
-        # The objects by key and the keys in the shown order; the names are
-        # given by the ColumnSorterMixin
-        self.itemDataMap: dict[int, ObjInfo] = {}
-        self.itemIndexMap: list[int] = []
+        # The objects by key and the keys in the shown order
+        self.data_map: dict[int, ObjInfo] = {}
+        self.index_map: list[int] = []
         self.cur_label_id: int | None = None
         self.columns: list[_Column] = []
         # Columns and sort states are kept for all instances of the session
         if not _columns:
             _columns[LABEL_MODE_DRIVE] = _drive_columns()
             _columns[LABEL_MODE_PATH] = _path_columns()
-        self.sortcols = _sortcols
+        self.sort_states = _sort_states
+        self.sort_col = 0
+        # Last reverse mode of the columns sorted since the labels were set
+        self.sort_flags: dict[int, bool] = {}
 
         # Image list
         self.set_view_style(style & VIEW_MASK)
 
-        # Connect sort function
-        listmix.ColumnSorterMixin.__init__(self, 1)
+        self.Bind(wx.EVT_LIST_COL_CLICK, self.__click_column)
 
     # ========== #
 
-    def GetListCtrl(self) -> Self:
-        """Overwrites the method of wx.ColumnSorterMixin."""
-        return self
-
-    def GetSortImages(self) -> tuple[int, int]:
-        """Overwrites the method of wx.ColumnSorterMixin."""
-        return (pathdata.IMG_SORT_DOWN, pathdata.IMG_SORT_UP)
-
-    def GetColumnSorter(self) -> Callable[[int], SortKey]:
-        """Override wx.ColumnSorterMixin to return a sort key function.
-
-        It returns a key function, not a compare function.
-        """
-        return self.get_sort_key
-
-    # Sorts by a key function and returns None, unlike wx's compare and bool
-    def SortItems(  # ty: ignore[incompatible-method-override]
-        self, fnSortCallBack: Callable[[int], SortKey] | None = None
-    ) -> None:
-        """Override the wx method to sort the virtual items.
-
-        The key function 'fnSortCallBack' (default: get_sort_key) of the
-        current sort state is used. The selected and the focused objects are
-        kept.
-        """
-        if self.cur_label_id is not None:
-            self.sortcols[self.cur_label_id] = self.GetSortState()
-
-        # Remember the selection by the object keys
-        sel_ids = [i for i in find_item_ids(self) if i < len(self.itemIndexMap)]
-        selected = {self.itemIndexMap[i] for i in sel_ids}
-        focused_id = self.GetFocusedItem()
-        focused = (
-            self.itemIndexMap[focused_id]
-            if 0 <= focused_id < len(self.itemIndexMap)
-            else None
-        )
-        for item_id in sel_ids:
-            self.SetItemState(item_id, 0, wx.LIST_STATE_SELECTED)
-
-        keys = list(self.itemDataMap.keys())
-        ascending = self._colSortFlag[self._col]
-        keys.sort(
-            key=fnSortCallBack or self.get_sort_key, reverse=not ascending
-        )
-        self.itemIndexMap = keys
-
-        # Restore the selection
-        for item_id, key in enumerate(keys):
-            if key in selected:
-                self.SetItemState(
-                    item_id, wx.LIST_STATE_SELECTED, wx.LIST_STATE_SELECTED
-                )
-            if key == focused:
-                self.SetItemState(
-                    item_id, wx.LIST_STATE_FOCUSED, wx.LIST_STATE_FOCUSED
-                )
-        self.Refresh()
-
+    @override
     def OnGetItemText(self, item: int, column: int) -> str:
-        """Overwrites original wx-method."""
+        """Overwrite original wx-method."""
         column = max(column, 0)
         obj = self.get_data_from_index(item)
         # The shown attributes hold strings
@@ -229,12 +171,14 @@ class PathListCtrl(wx.ListCtrl, listmix.ColumnSorterMixin):
             text = ospath.strip_link_ext(text)
         return text
 
+    @override
     def OnGetItemImage(self, item: int) -> int:
-        """Overwrites original wx-method."""
+        """Overwrite original wx-method."""
         return self.get_data_from_index(item).get_icon()
 
+    @override
     def OnGetItemAttr(self, item: int) -> wx.ItemAttr | None:
-        """Overwrites original wx-method."""
+        """Overwrite original wx-method."""
         obj = self.get_data_from_index(item)
         attr_bit = cast("int", obj.get("attr_bit", 0))
         # The cut state shows hidden files and files cut to the clipboard
@@ -246,7 +190,7 @@ class PathListCtrl(wx.ListCtrl, listmix.ColumnSorterMixin):
                 self.SetItemState(item, wx.LIST_STATE_CUT, wx.LIST_STATE_CUT)
             else:
                 self.SetItemState(item, 0, wx.LIST_STATE_CUT)
-        except Exception as err:
+        except Exception as err:  # noqa: BLE001 - while dragging
             print(err)  # can happen while drag and drop
 
         if attr_bit & stat.FILE_ATTRIBUTE_READONLY:
@@ -262,24 +206,74 @@ class PathListCtrl(wx.ListCtrl, listmix.ColumnSorterMixin):
         for col, column in enumerate(self.columns):
             self.SetColumnWidth(col, self.FromDIP(column.width))
 
+    def __click_column(self, evt: wx.ListEvent) -> None:
+        """Sort by the clicked column, or toggle its last direction."""
+        col = evt.GetColumn()
+        # An unsorted column starts ascending
+        self.sort_list_items(col, not self.sort_flags.get(col, True))
+        evt.Skip()
+
     # ========== #
+
+    def sort_list_items(self, col: int, reverse: bool = False) -> None:
+        """Sort the items by the column; selection and focus are kept."""
+        prev_col = self.sort_col
+        self.sort_col = col
+        self.sort_flags[col] = reverse
+        if self.cur_label_id is not None:
+            self.sort_states[self.cur_label_id] = (col, reverse)
+
+        # Remember the selection by the object keys
+        sel_ids = [i for i in find_item_ids(self) if i < len(self.index_map)]
+        selected = {self.index_map[i] for i in sel_ids}
+        focused_id = self.GetFocusedItem()
+        focused = (
+            self.index_map[focused_id]
+            if 0 <= focused_id < len(self.index_map)
+            else None
+        )
+        for item_id in sel_ids:
+            self.SetItemState(item_id, 0, wx.LIST_STATE_SELECTED)
+
+        self.index_map = sorted(
+            self.data_map, key=self.get_sort_key, reverse=reverse
+        )
+
+        # Restore the selection
+        for item_id, key in enumerate(self.index_map):
+            if key in selected:
+                self.SetItemState(
+                    item_id, wx.LIST_STATE_SELECTED, wx.LIST_STATE_SELECTED
+                )
+            if key == focused:
+                self.SetItemState(
+                    item_id, wx.LIST_STATE_FOCUSED, wx.LIST_STATE_FOCUSED
+                )
+        self.Refresh()
+
+        # The generic list control has no columns outside the report view
+        if self.InReportView():
+            self.ClearColumnImage(prev_col)
+            self.SetColumnImage(
+                col, pathdata.IMG_SORT_DOWN if reverse else pathdata.IMG_SORT_UP
+            )
 
     def get_sort_key(self, key: int) -> SortKey:
         """Return the sort key of the object for the current sort column.
 
         Dirs come before files (in ascending order).
         """
-        info = self.itemDataMap[key]
-        sort_attr = self.columns[self._col].sort_attr
+        info = self.data_map[key]
+        sort_attr = self.columns[self.sort_col].sort_attr
         return (bool(info.objType), _sort_value(info.get(sort_attr)))
 
     def get_data_from_index(self, item_id: int) -> ObjInfo:
         """Return the object of the item."""
-        return self.itemDataMap[self.itemIndexMap[item_id]]
+        return self.data_map[self.index_map[item_id]]
 
     def get_all_data(self) -> list[ObjInfo]:
         """Return all objects in the shown order."""
-        return [self.itemDataMap[key] for key in self.itemIndexMap]
+        return [self.data_map[key] for key in self.index_map]
 
     def find_data(self, state: int = wx.LIST_STATE_SELECTED) -> list[ObjInfo]:
         """Return the objects of the items with the given state."""
@@ -287,17 +281,17 @@ class PathListCtrl(wx.ListCtrl, listmix.ColumnSorterMixin):
 
     def append_data(self, info: ObjInfo) -> int:
         """Append the object as last item; returns the item id."""
-        key = max(self.itemDataMap, default=-1) + 1
-        self.itemIndexMap.append(key)
-        self.itemDataMap[key] = info
-        self.SetItemCount(len(self.itemIndexMap))
-        return len(self.itemIndexMap) - 1
+        key = max(self.data_map, default=-1) + 1
+        self.index_map.append(key)
+        self.data_map[key] = info
+        self.SetItemCount(len(self.index_map))
+        return len(self.index_map) - 1
 
     def delete_items(self, item_ids: Iterable[int]) -> None:
         """Remove the items and their objects."""
         for item_id in sorted(item_ids, reverse=True):
-            del self.itemDataMap[self.itemIndexMap.pop(item_id)]
-        self.SetItemCount(len(self.itemIndexMap))
+            del self.data_map[self.index_map.pop(item_id)]
+        self.SetItemCount(len(self.index_map))
 
     def update_list(self, objects: Sequence[ObjInfo], label_id: int) -> None:
         """Update the list with the given objects.
@@ -306,22 +300,14 @@ class PathListCtrl(wx.ListCtrl, listmix.ColumnSorterMixin):
         :param label_id: LABEL_MODE_DRIVE or LABEL_MODE_PATH.
         """
         # Create maps
-        self.itemDataMap = dict(enumerate(objects))
-        self.itemIndexMap = list(range(len(objects)))
+        self.data_map = dict(enumerate(objects))
+        self.index_map = list(range(len(objects)))
 
         # Create the columns and sort in right order; set_labels removes the
         # items, so that no old selection is kept while sorting
         self.set_labels(label_id)
         self.SetItemCount(len(objects))
-        col, ascending = self.sortcols[label_id]
-        if self.InReportView():
-            self.SortListItems(col, ascending)
-        else:
-            # No column headers outside the report view (generic list
-            # control): the mixin would fail to update the column images
-            self._col = col
-            self._colSortFlag[col] = ascending
-            self.SortItems()
+        self.sort_list_items(*self.sort_states[label_id])
 
         # Set best size, if list style is set
         if self.HasFlag(wx.LC_LIST):
@@ -339,9 +325,9 @@ class PathListCtrl(wx.ListCtrl, listmix.ColumnSorterMixin):
         # Clear all and create columns new
         self.columns = _columns[label_id]
         self.ClearAll()
-        self.SetColumnCount(len(self.columns))  # method from listmix
+        self.sort_col = 0
+        self.sort_flags.clear()
 
-        self._col = 0
         # The generic list control (Linux, macOS) only allows columns in the
         # report view; the other views show the name only
         if self.InReportView():
@@ -372,7 +358,7 @@ class PathListCtrl(wx.ListCtrl, listmix.ColumnSorterMixin):
         if self.columns and self.GetColumnCount() != columns:
             # Set together with the columns
             self.set_labels(cast("int", self.cur_label_id), force=True)
-        self.SetItemCount(len(self.itemIndexMap))
+        self.SetItemCount(len(self.index_map))
 
         if style & wx.LC_REPORT:
             self.__apply_column_widths()  # reset the column widths
@@ -408,7 +394,7 @@ class PathListCtrl(wx.ListCtrl, listmix.ColumnSorterMixin):
                 self.GetTextExtent(
                     cast("str", info.get(column.attr)) or ""
                 ).width
-                for info in self.itemDataMap.values()
+                for info in self.data_map.values()
             ]
             if sizes:
                 width = min(max(sizes) + self.FromDIP(20), self.FromDIP(500))

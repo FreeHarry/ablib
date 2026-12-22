@@ -18,7 +18,7 @@ from ablib.ui import scaling
 
 
 def is_absolute(origin: StrPath) -> bool:
-    """Return True if the link origin is an absolute path when expanded."""
+    """Return `True` if the link origin is an absolute path when expanded."""
     return ospath.expand(origin).is_absolute()
 
 

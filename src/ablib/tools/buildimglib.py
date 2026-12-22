@@ -4,8 +4,8 @@ This script collects the images inside a project and builds an image library
 stored in a python file.
 
 It needs a config file as first argument, which contains the controlling
-options. See `ablib.img.embed.build_image_db_from_cfg` about the specification
-of this config file.
+options. See :func:`ablib.img.embed.build_image_db_from_cfg` about the
+specification of this config file.
 """
 
 import sys

@@ -6,7 +6,7 @@ It is expecting the following files in the project directory:
 
 - ``pyproject.toml``
 - ``setup_nt.py`` (for creating the ms-windows executable)
-- ``docs/make.py`` (the ``builddoc`` config file)
+- ``docs/make.py`` (the :code:`builddoc` config file)
 
 Based on these files the package building process is performed.
 
@@ -18,7 +18,7 @@ The distribution packages are moved to the given output path, which is by
 default ``dist-pkg``. They are bundled within a versioned subdir that represent
 the distribution collection.
 
-Is the module variable ``clean_zipped_dirs`` set to `True`, the original
+If the module variable :data:`clean_zipped_dirs` is `True`, the original
 generated dirs (winnt and docs) of the zipped packages will be cleaned
 afterwards, in case zipping was performed.
 """
@@ -65,11 +65,11 @@ clean_zipped_dirs = False
 
 
 @functools.cache
-def read_pyproject_toml(project_path: Path) -> dict:
+def read_pyproject_toml(project_path: Path) -> dict[str, t.Any]:
     """Return the content of 'pyproject.toml' as a dict.
 
-    It is read as is via `tomllib.load`, without resolving dynamic fields or
-    any other transformation.
+    It is read as is via :func:`tomllib.load`, without resolving dynamic fields
+    or any other transformation.
     """
     tomlfile = Path(project_path, PYPROJECT_TOML)
     with tomlfile.open("rb") as f:
@@ -137,8 +137,8 @@ def remove_path(*paths: Path) -> None:
 def zip_dir(zip_fname: Path, root_dir: StrPath) -> None:
     """Zip ``root_dir`` into a zip file.
 
-    If the module variable ``clean_zipped_dirs`` is True, the directory is
-    removed after archiving.
+    If the module variable :data:`clean_zipped_dirs` is `True`, the directory
+    is removed after archiving.
     """
     shutil.make_archive(
         str(zip_fname.with_suffix("")), "zip", root_dir=root_dir
@@ -148,7 +148,7 @@ def zip_dir(zip_fname: Path, root_dir: StrPath) -> None:
 
 
 @contextmanager
-def perform_dist(project_path: Path) -> t.Generator:
+def perform_dist(project_path: Path) -> t.Generator[None]:
     """Run the build operations in the project path and clean up afterwards."""
     # We will store the current 'cwd', set the new 'cwd' to the project path,
     # and after building the distribution, we reset 'cwd' back to the original
@@ -221,7 +221,7 @@ def create_iss_duplicate(project_path: Path, iss_file_org: Path) -> Path:
 
 
 def build_source_pkg(project_path: Path, output_path: Path) -> None:
-    """Build the source (``sdist``) and built (``wheel``) distributions."""
+    """Build the source (sdist) and built (wheel) distributions."""
     print("Build sdist and wheel packages...")
     tomlfile = Path(project_path, PYPROJECT_TOML)
     if not tomlfile.exists():
@@ -245,7 +245,7 @@ def build_winnt_pkg(
 ) -> None:
     """Build the Windows executable package and the installer.
 
-    If ``zip`` is True, the resulting 'winnt' folder is zipped too.
+    If ``zip`` is `True`, the resulting 'winnt' folder is zipped too.
     """
     if not IS_WINNT:
         return
@@ -296,7 +296,7 @@ def build_winnt_pkg(
 def build_doc(project_path: Path, fresh: bool = False) -> None:
     """Build the project documentation in auto mode.
 
-    If ``fresh`` is True, the build path is cleaned first.
+    If ``fresh`` is `True`, the build path is cleaned first.
     """
     print("Build documentation...")
     make_py = Path(project_path, DOCS_MAKE_PY)
@@ -328,7 +328,8 @@ def copy_doc(
 ) -> None:
     """Copy the documentation matching the type pattern.
 
-    If ``zip`` is True, the resulting 'docs' folder is zipped too.
+    If ``zip`` is `True`, the resulting 'docs' folder is zipped too. Raise
+    :exc:`FileNotFoundError` if nothing matches ``doc_type_pattern``.
     """
     print(f"Copy documentation based on type pattern '{doc_type_pattern}'...")
     make_py = Path(project_path, DOCS_MAKE_PY)
@@ -373,7 +374,8 @@ def build(
 ) -> None:
     """Build the distribution collection of the project at ``project_path``.
 
-    It goes into a versioned subdir of ``output_path``.
+    It goes into a versioned subdir of ``output_path``. Raise
+    :exc:`FileNotFoundError` if the project is missing.
     """
     project_path = Path(project_path).resolve()
     output_path = Path(project_path, output_path).resolve()

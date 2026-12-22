@@ -28,37 +28,37 @@ OPTIONS: dict[str, Any] = {
 # ============================================================================ #
 # Specific events
 
-myEVT_FIND = wx.NewEventType()
-EVT_FIND = wx.PyEventBinder(myEVT_FIND, 1)
-myEVT_FIND_NEXT = wx.NewEventType()
-EVT_FIND_NEXT = wx.PyEventBinder(myEVT_FIND_NEXT, 1)
-myEVT_COUNT = wx.NewEventType()
-EVT_COUNT = wx.PyEventBinder(myEVT_COUNT, 1)
-myEVT_FIND_REPLACE = wx.NewEventType()
-EVT_FIND_REPLACE = wx.PyEventBinder(myEVT_FIND_REPLACE, 1)
-myEVT_FIND_REPLACE_ALL = wx.NewEventType()
-EVT_FIND_REPLACE_ALL = wx.PyEventBinder(myEVT_FIND_REPLACE_ALL, 1)
-myEVT_FIND_REPLACE_IN_ALL_OPEN_FILES = wx.NewEventType()
+EVT_TYPE_FIND = wx.NewEventType()
+EVT_FIND = wx.PyEventBinder(EVT_TYPE_FIND, 1)
+EVT_TYPE_FIND_NEXT = wx.NewEventType()
+EVT_FIND_NEXT = wx.PyEventBinder(EVT_TYPE_FIND_NEXT, 1)
+EVT_TYPE_COUNT = wx.NewEventType()
+EVT_COUNT = wx.PyEventBinder(EVT_TYPE_COUNT, 1)
+EVT_TYPE_FIND_REPLACE = wx.NewEventType()
+EVT_FIND_REPLACE = wx.PyEventBinder(EVT_TYPE_FIND_REPLACE, 1)
+EVT_TYPE_FIND_REPLACE_ALL = wx.NewEventType()
+EVT_FIND_REPLACE_ALL = wx.PyEventBinder(EVT_TYPE_FIND_REPLACE_ALL, 1)
+EVT_TYPE_FIND_REPLACE_IN_ALL_OPEN_FILES = wx.NewEventType()
 EVT_FIND_REPLACE_IN_ALL_OPEN_FILES = wx.PyEventBinder(
-    myEVT_FIND_REPLACE_IN_ALL_OPEN_FILES, 1
+    EVT_TYPE_FIND_REPLACE_IN_ALL_OPEN_FILES, 1
 )
-myEVT_FIND_CLOSE = wx.NewEventType()
-EVT_FIND_CLOSE = wx.PyEventBinder(myEVT_FIND_CLOSE, 1)
+EVT_TYPE_FIND_CLOSE = wx.NewEventType()
+EVT_FIND_CLOSE = wx.PyEventBinder(EVT_TYPE_FIND_CLOSE, 1)
 
 
 class FindEvent(wx.PyCommandEvent):
     """Event for the find and replace buttons in FindReplacePanel."""
 
-    def __init__(self, evtType: int, finddata: "FindData") -> None:
-        super().__init__(evtType)
+    def __init__(self, evt_type: int, finddata: "FindData") -> None:
+        super().__init__(evt_type)
         self.set_find_data(finddata)
 
     def set_find_data(self, finddata: "FindData") -> None:
-        """Sets a copy of the given finddata."""
+        """Set a copy of the given finddata."""
         self.finddata = copy.copy(finddata)
 
     def get_find_data(self) -> "FindData":
-        """Returns the current finddata."""
+        """Return the current finddata."""
         return self.finddata
 
 
@@ -69,11 +69,11 @@ class PseudoFindEvent:
         self.set_find_data(finddata)
 
     def set_find_data(self, finddata: "FindData") -> None:
-        """Sets a copy of the given finddata."""
+        """Set a copy of the given finddata."""
         self.finddata = copy.copy(finddata)
 
     def get_find_data(self) -> "FindData":
-        """Returns the current finddata."""
+        """Return the current finddata."""
         return self.finddata
 
 
@@ -122,7 +122,7 @@ class FindService:
 
             return regex
 
-        except Exception as err:
+        except Exception as err:  # noqa: BLE001 - shown to the user
             finddata.show_reg_ex_err(err)
             return None
 
@@ -251,7 +251,7 @@ class FindObj:
         :param sel: Current selection span.
         :param regex: Regular expression.
         :param finddata: The finddata.
-        :param eof: True if the top or end of the text was passed.
+        :param eof: `True` if the top or end of the text was passed.
         """
         self.match = match
         self.sel = sel
@@ -275,7 +275,7 @@ class FindObj:
                 return match.expand(template.encode(encoding)).decode(encoding)
             else:
                 return match.expand(template)
-        except Exception as err:
+        except Exception as err:  # noqa: BLE001 - shown to the user
             finddata.show_reg_ex_err(err, show_repl_str=True)
             return None
 
@@ -326,23 +326,23 @@ class FindData:
         dlg.ShowModal()
 
     def get_data(self) -> dict[str, Any]:
-        """Returns the whole finddata as dictionary."""
+        """Return the whole finddata as dictionary."""
         return self.__dict__
 
     def get_find_string(self, default: str = "") -> str:
-        """Returns the first string from the find history or default."""
+        """Return the first string from the find history or default."""
         return (self.find_strings[0] if self.find_strings else "") or default
 
     def get_find_strings(self) -> list[str]:
-        """Returns the complete find string history."""
+        """Return the complete find string history."""
         return self.find_strings
 
     def get_replace_string(self, default: str = "") -> str:
-        """Returns the first string from the replace history or default."""
+        """Return the first string from the replace history or default."""
         return (self.repl_strings[0] if self.repl_strings else "") or default
 
     def get_replace_strings(self) -> list[str]:
-        """Returns the complete replace string history."""
+        """Return the complete replace string history."""
         return self.repl_strings
 
     #
@@ -759,24 +759,24 @@ class FindReplacePanel(wx.Panel):
             self.find_btn_prev.GetId(),
             self.find_btn_next.GetId(),
         ]:
-            evt = FindEvent(myEVT_FIND, self.get_find_data())
+            evt = FindEvent(EVT_TYPE_FIND, self.get_find_data())
         elif idn in [self.find_btn_prev.GetId(), self.find_btn_next.GetId()]:
-            evt = FindEvent(myEVT_FIND_NEXT, self.get_find_data())
+            evt = FindEvent(EVT_TYPE_FIND_NEXT, self.get_find_data())
         elif idn == self.count_btn.GetId():
-            evt = FindEvent(myEVT_COUNT, self.get_find_data())
+            evt = FindEvent(EVT_TYPE_COUNT, self.get_find_data())
         elif self.replace and idn in [
             self.repl_btn_prev.GetId(),
             self.repl_btn_next.GetId(),
         ]:
-            evt = FindEvent(myEVT_FIND_REPLACE, self.get_find_data())
+            evt = FindEvent(EVT_TYPE_FIND_REPLACE, self.get_find_data())
         elif self.replace and idn == self.repl_all_btn.GetId():
-            evt = FindEvent(myEVT_FIND_REPLACE_ALL, self.get_find_data())
+            evt = FindEvent(EVT_TYPE_FIND_REPLACE_ALL, self.get_find_data())
         elif self.replace and idn == self.repl_in_all_files_btn.GetId():
             evt = FindEvent(
-                myEVT_FIND_REPLACE_IN_ALL_OPEN_FILES, self.get_find_data()
+                EVT_TYPE_FIND_REPLACE_IN_ALL_OPEN_FILES, self.get_find_data()
             )
         else:
-            evt = FindEvent(myEVT_FIND_CLOSE, self.get_find_data())
+            evt = FindEvent(EVT_TYPE_FIND_CLOSE, self.get_find_data())
 
         # Post the event
         self.find_next = True

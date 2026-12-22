@@ -1,11 +1,11 @@
 """Set up an application's user interface language.
 
-Apps call it once at start: :class:`Translation` reads the chosen language
-from a language file, installs the gettext translation (``_`` and friends) and
-sets the matching Python locale; GUI apps then create the ``wx.Locale``.
+Apps call it once at start: :class:`Translation` reads the chosen language from
+a language file, installs the gettext translation (:code:`_` and friends) and
+sets the matching Python locale; GUI apps then create the :class:`wx.Locale`.
 
 wx is imported only by the functions that need it, so CLI tools can use the
-translation helpers without the ``gui`` extra.
+translation helpers without the :code:`gui` extra.
 """
 
 import contextlib
@@ -42,7 +42,7 @@ for name in [
 
 
 def init_locale(lang: int | str = "", category: int = locale.LC_ALL) -> bool:
-    """Set the Python locale for a language; return True on success.
+    """Set the Python locale for a language; return `True` on success.
 
     Used to format numbers and dates in the UI language. wx's language
     database maps the language to locale names; if the exact name cannot be
@@ -89,10 +89,10 @@ def init_translation(
     languages: str | Sequence[str] | None = None,
     fallback: bool = True,
 ) -> bool:
-    """Install the gettext translation; return True if the language is found.
+    """Install the gettext translation; return `True` if the language is found.
 
-    Used to translate the app's texts: installs ``_()``, ``ngettext()``,
-    ``pgettext()`` and ``npgettext()`` into the builtin namespace. Needs no
+    Used to translate the app's texts: installs :code:`_`, :code:`ngettext`,
+    :code:`pgettext` and :code:`npgettext` into the builtin namespace. Needs no
     wx.
     """
     if isinstance(languages, str):
@@ -133,7 +133,7 @@ def set_languages_to_file(
 def get_wx_language_info(lang: int | str) -> "wx.LanguageInfo":
     """Return wx's language info for a language id or name; needs wx.
 
-    Used for the locale names and the English language name; ``None`` for an
+    Used for the locale names and the English language name; `None` for an
     unknown language.
     """
     import wx  # noqa: PLC0415 - wx only for the functions that need it
@@ -182,9 +182,9 @@ class Translation:
         self._language = language
 
     def init_wx_locale(self) -> "wx.Locale":
-        """Create the ``wx.Locale`` for wx's own texts; needs wx.
+        """Create the :class:`wx.Locale` for wx's own texts; needs wx.
 
-        GUI apps call it after creating the ``wx.App`` and keep the object.
+        GUI apps call it after creating the :class:`wx.App` and keep the object.
         """
         import wx  # noqa: PLC0415 - wx only for the functions that need it
 
@@ -212,7 +212,10 @@ class Translation:
 
     @property
     def language(self) -> str:
-        """Return the user interface language."""
+        """Return the user interface language.
+
+        Raise :exc:`ValueError` if it isn't initialised yet.
+        """
         if self._language is None:
             raise ValueError("Not yet initialized language found.")
         return self._language

@@ -1,4 +1,4 @@
-"""Tests for ``ablib.ui.msgdialog``."""
+"""Tests for :mod:`ablib.ui.msgdialog`."""
 
 import pytest
 import wx

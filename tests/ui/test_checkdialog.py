@@ -1,4 +1,4 @@
-"""Tests for ``ablib.ui.checkdialog`` and ``ablib.ui.checklist``."""
+"""Tests for :mod:`ablib.ui.checkdialog` and :mod:`ablib.ui.checklist`."""
 
 import wx
 
@@ -60,13 +60,13 @@ def test_modal_results(frame: wx.Frame) -> None:
 
 def test_check_list(frame: wx.Frame) -> None:
     lst = checklist.CheckList(frame, choices=["a", "b", 3])
-    assert lst.GetCount() == 3
-    assert lst.GetString(2) == "3"
-    lst.SetCheckedItems([0, 2])
-    assert lst.GetCheckedItems() == [0, 2]
-    assert lst.GetCheckedStrings() == ["a", "3"]
-    lst.Check(0, False)
-    assert not lst.IsChecked(0)
+    assert lst.get_count() == 3
+    assert lst.get_string(2) == "3"
+    lst.set_checked_items([0, 2])
+    assert lst.get_checked_items() == [0, 2]
+    assert lst.get_checked_strings() == ["a", "3"]
+    lst.check(0, False)
+    assert not lst.is_checked(0)
     assert lst.get_item_window() is not None
     lst.SetSize(200, 100)
     lst.ProcessEvent(wx.SizeEvent(wx.Size(200, 100)))
@@ -84,5 +84,5 @@ def test_check_list_events(frame: wx.Frame) -> None:
         evt = FakeEvent(GetKeyCode=key, GetIndex=index)
         lst.key_down(as_event(wx.ListEvent, evt))
         events.append(evt.skipped)
-    assert lst.IsChecked(0)
+    assert lst.is_checked(0)
     assert events == [False, True, True]

@@ -12,6 +12,16 @@ this file.
 - `ListCtrl.ensure_selection_visible`: keyword `ontop` renamed to `at_top`.
 - `img.embed`: generated image modules pass ruff and ty without suppressions.
 - `SourceNameScanner`: parameter `exclude` moved last, after `obj_arg_name`.
+- `PathDialog`, `PathEvent`, `CheckList`: methods renamed to snake_case.
+- `PathDialog`: arguments renamed to `default_dir` and `default_file`.
+- `ProcessBreak`, `TaskInterruption`: renamed with an `Error` suffix.
+- `txfile.DifferentClosePartTypes`: renamed with an `Error` suffix.
+- Event types `myEVT_*` renamed to `EVT_TYPE_*`; the binders keep their names.
+- `Stc.expand_fold`: argument `doExpand` renamed to `do_expand`.
+- `FindEvent`: argument `evtType` renamed to `evt_type`.
+- `RotatingFileHandlerWithHeader`: arguments `max_bytes` and `backup_count`.
+- `PathInfo.iId` renamed to `icon_id`.
+- `PathListCtrl`: own sorting (`sort_list_items`) without `ColumnSorterMixin`.
 
 ### Fixed
 - `SourceNameScanner`: nested calls no longer cut short; strings in source order.

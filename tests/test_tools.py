@@ -1,4 +1,4 @@
-"""Tests for the CLI tools in ``ablib.tools``; external commands are faked."""
+"""Tests for the CLI tools in :mod:`ablib.tools`; fakes external commands."""
 
 import os
 import subprocess
@@ -15,7 +15,7 @@ from ablib.tools import builddoc, buildimglib, buildpkg
 
 
 class Runs(list[list[str]]):
-    """Fake ``subprocess.run``: record the commands, return fixed results."""
+    """Fake :func:`subprocess.run`: record commands, return fixed results."""
 
     def __init__(self) -> None:
         super().__init__()
@@ -205,7 +205,7 @@ ISS = """\
 
 @pytest.fixture
 def project(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Path]:
-    """A fictional project; the documentation builds are recorded."""
+    """Create a fictional project; record the documentation builds."""
     root = tmp_path / "demo"
     write(root / "pyproject.toml", PYPROJECT)
     write(root / "docs" / "make.py", 'builddir = "out"\n')

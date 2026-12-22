@@ -99,12 +99,12 @@ class ScrolledMessageDialog(wx.Dialog):
         :param title: Dialog title.
         :param message: Text shown in the text box.
         :param msgmode: Message view mode (TEXT, STC, HTML, WEBVIEW).
-        :param readonly: Make the text read-only; default is True.
+        :param readonly: Make the text read-only; default is `True`.
         :param pos: Position of the dialog.
-        :param size: Size of the dialog; None uses a default size.
+        :param size: Size of the dialog; `None` uses a default size.
         :param style: Window style flags.
+        :raises Exception: If ``msgmode`` isn't supported.
         """
-
         super().__init__(parent, -1, title, pos, style=style)
         self.SetSize(size or scaling.dlu(self, (250, 125)))
         self.SetIcon(top_window().GetIcon())
@@ -203,7 +203,7 @@ class ScrolledMessageDialog(wx.Dialog):
     # ========== #
 
     def get_view_ctrl(self) -> wx.Window:
-        """Returns the view control."""
+        """Return the view control."""
         return self.textview
 
     def get_best_width_to_text(
@@ -396,7 +396,7 @@ class ScrolledMessageDialog(wx.Dialog):
         self.Update()
 
     def append_message(self, append_message: str = "") -> None:
-        """Adds a message at the end of the current message."""
+        """Add a message at the end of the current message."""
         self.message += append_message
         if self.msgmode == "TEXT":
             self.textview.AppendText(append_message)
@@ -425,7 +425,7 @@ class ScrolledMessageDialog(wx.Dialog):
         return self.message
 
     def extra(self, evt: wx.CommandEvent) -> None:
-        """The function to the extra button."""
+        """Handle the extra button."""
         self.close_window(evt)
 
     def save(self, evt: wx.CommandEvent) -> None:
@@ -452,11 +452,11 @@ class ScrolledMessageDialog(wx.Dialog):
             )
 
     def commit(self, evt: wx.CommandEvent) -> None:
-        """The function to the ok button."""
+        """Close the dialog with the Ok button."""
         self.close_window(evt)
 
     def close_window(self, evt: wx.Event) -> None:
-        """The function to the close button."""
+        """Close the dialog."""
         if self.parent and self.IsModal():
             self.EndModal(evt.GetId())
         else:

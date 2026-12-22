@@ -2,9 +2,8 @@
 
 Perspectives come from aui.AuiManager and wx.SplitterWindow.
 
-Notes:
-- aui widgets needs the methods LoadPerspective and SavePerspective!
-- wx.SplitterWindow have to be initialized before loading dimension!
+AUI widgets need the methods LoadPerspective and SavePerspective. A
+wx.SplitterWindow has to be initialised before loading its dimension.
 """
 
 import hashlib
@@ -40,8 +39,8 @@ class Dimension(dict[str, Any]):
         wx.SplitterWindow.
 
         :param data: Dict like {id: dimension_info} or another Dimension.
-        :param cleaning_perspective_attr: aui.AuiManager perspective string
-            attributes to clean when saving.
+        :param cleaning_perspective_attr: Attributes to clean from AUI
+            perspective strings when saving.
         """
         super().__init__()
         if data is not None:
@@ -185,7 +184,7 @@ class Dimension(dict[str, Any]):
     def __win_close_event(self, evt: wx.CloseEvent, idn: str) -> None:
         """Save the dimensions to the id on a close event.
 
-        :param idn: See :meth:`get_id2win`.
+        For ``idn`` see :meth:`get_id2win`.
         """
         self.__save_dimension_directly(idn)
         evt.Skip()
@@ -205,11 +204,12 @@ class Dimension(dict[str, Any]):
     def __is_rect_visible_on_display(
         self, rect: wx.Rect, area: wx.Rect, ratio: float = 1
     ) -> bool:
-        """Return True if rect is visible on the physical screen.
+        """Return `True` if rect is visible on the physical screen.
 
         :param rect: Outer rectangle of the window to check.
         :param area: Outer rectangle of the monitor.
         :param ratio: Outside ratio of the rectangle in percent, 0 to 100.
+        :raises ValueError: If the ratio is invalid.
         """
         if 0 > ratio > 99:
             raise ValueError("invalid ratio. Allowed is only 0-99")
@@ -224,10 +224,7 @@ class Dimension(dict[str, Any]):
         )
 
     def __clean_perspective(self, data: str, *attr: str) -> str:
-        """Clean the attributes from a wxAuiManager perspective string.
-
-        :param attr: Attributes to clean from the perspective string.
-        """
+        """Clean the attributes ``*attr`` from an AUI perspective string."""
         if attr:
             data = data.replace("\\;", "\b")
             data = re.sub(r"[;|](({})=[^;]*)".format("|".join(attr)), "", data)
@@ -246,6 +243,7 @@ class Dimension(dict[str, Any]):
         :param idn: See :meth:`get_id2win`.
         :param auto_save_with_close_event: Save the dimensions automatically
             on a close event.
+        :raises TypeError: If the window type isn't supported.
         """
         if idn not in self.__id2win or self.__id2win[idn] != win:
             if isinstance(win, (wx.Frame, wx.Dialog)):
@@ -292,7 +290,7 @@ class Dimension(dict[str, Any]):
         return _id_cache.setdefault(win_id, m.hexdigest())
 
     def has_dim(self, win: DimWindow) -> bool:
-        """Returns True if a dimension exist for the given window."""
+        """Return `True` if a dimension exist for the given window."""
         idn = self.get_id2win(win)
         return idn in self
 

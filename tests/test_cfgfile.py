@@ -1,4 +1,4 @@
-"""Tests for ``ablib.cfgfile``."""
+"""Tests for :mod:`ablib.cfgfile`."""
 
 import atexit
 import json
@@ -122,7 +122,7 @@ def test_transform_table_registration() -> None:
         table.register_transform_type("set", frozenset, list, frozenset)
 
 
-class Ordered(OrderedDict):
+class Ordered(OrderedDict[str, int]):
     pass
 
 

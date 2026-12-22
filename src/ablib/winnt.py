@@ -37,13 +37,13 @@ logger = logging.getLogger(__name__)
 
 
 class Window(Protocol):
-    """A parent window, e.g. a ``wx.Window``."""
+    """A parent window, e.g. a :class:`wx.Window`."""
 
-    def GetHandle(self) -> int: ...
+    def GetHandle(self) -> int: ...  # noqa: N802 - mirrors wx.Window
 
 
 class RecycleOptions(TypedDict, total=False):
-    """Options of `del2recycler`."""
+    """Options of :func:`del2recycler`."""
 
     allowundo: bool
     silent: bool
@@ -51,7 +51,7 @@ class RecycleOptions(TypedDict, total=False):
 
 
 class InsertOptions(TypedDict, total=False):
-    """Options of `insert2dir`."""
+    """Options of :func:`insert2dir`."""
 
     dir: Required[StrPath]
     do_move: bool
@@ -73,7 +73,7 @@ def get_drive_unc_map(swap: bool = False) -> dict[str, str]:
         drive_letter = drive[:2]  # e.g. 'Z:'
         try:
             unc_share = win32wnet.WNetGetConnection(drive_letter)
-        except Exception:  # noqa: S112 - local drive or no UNC mapping
+        except Exception:  # noqa: BLE001, S112 - local drive or no UNC mapping
             continue
         if swap:
             if drive_letter not in mapping:
@@ -89,7 +89,7 @@ def unc_to_drive(path: StrPath, surrogate: StrPath | None = None) -> Path:
     """Return the path with its UNC share point replaced by a drive letter.
 
     :param path: Path specified via a UNC share point.
-    :param surrogate: Path returned in case of errors; with None, the path is
+    :param surrogate: Path returned in case of errors; with `None`, the path is
         returned unchanged.
     """
     path = Path(path)
@@ -108,9 +108,9 @@ def unc_to_drive(path: StrPath, surrogate: StrPath | None = None) -> Path:
 
 
 def get_drives() -> list[tuple[Path, str]]:
-    """Return a list of (path, kind) tuples of all drives; see ospath.
+    r"""Return a list of (path, kind) tuples of all drives; see ospath.
 
-    The paths are the drive roots, e.g. ``C:\\``.
+    The paths are the drive roots, e.g. 'C:\'.
     """
     drives = []
     for drive in os.listdrives():
@@ -136,7 +136,7 @@ def get_volume_name(path: StrPath) -> str:
     """Return the volume name of the path's drive or an empty string."""
     try:
         return win32api.GetVolumeInformation(Path(path).drive + "\\")[0]
-    except Exception:
+    except Exception:  # noqa: BLE001 - pywin32 raises its own errors
         return ""
 
 
@@ -167,21 +167,21 @@ def get_special_folders() -> list[tuple[str, Path]]:
                 path = shell.SHGetSpecialFolderPath(-1, key, 0)
             else:
                 path = os.environ[key]
-        except Exception:  # noqa: S112 - folder not available on this system
+        except Exception:  # noqa: BLE001, S112 - folder not available on this system
             continue
         folders.append((name, Path(path)))
     return folders
 
 
 def get_link_target(path: StrPath) -> Path | None:
-    """Return the target of a windows link (*.lnk) or the path itself.
+    """Return the target of a windows link (``*.lnk``) or the path itself.
 
-    None if the link can't be read or has no file system target.
+    `None` if the link can't be read or has no file system target.
     """
     if ospath.is_link(path):
         try:
             target = Link(path).get_path()[0]
-        except Exception:
+        except Exception:  # noqa: BLE001 - pywin32 raises its own errors
             return None
         # Path("") would be the working directory
         return Path(target) if target else None
@@ -193,7 +193,7 @@ def get_link_target(path: StrPath) -> Path | None:
 
 
 def __open_clibbrd(flush: bool = False) -> bool:
-    """Open the clipboard; return True on success, else False.
+    """Open the clipboard; return `True` on success, else `False`.
 
     :param flush: Empty the clipboard after opening it.
     """
@@ -203,7 +203,7 @@ def __open_clibbrd(flush: bool = False) -> bool:
             if flush:
                 win32clipboard.EmptyClipboard()
             return True
-        except Exception:
+        except Exception:  # noqa: BLE001 - pywin32 raises its own errors
             print("Fail to open clipboard!")
             pass
     return False
@@ -226,7 +226,7 @@ def get_paths_from_clipbrd() -> list[Path]:
 def set_paths_to_clipbrd(paths: Iterable[StrPath], flush: bool = True) -> None:
     """Set the given paths to the clipboard.
 
-    :param flush: Empty the clipboard before setting the paths.
+    ``flush`` empties the clipboard before setting the paths.
     """
     path_str = "\0".join(os.fspath(p) for p in paths) + "\0\0"
     path_bytes = path_str.encode("utf_16_le")
@@ -243,7 +243,7 @@ def set_paths_to_clipbrd(paths: Iterable[StrPath], flush: bool = True) -> None:
 def get_dropeffect_from_clipbrd() -> int | None:
     """Return the current drag effect; only works on the win32 platform.
 
-    :return: None if not found, 1 or 5 for copy, 2 for move.
+    It is `None` if not found, 1 or 5 for copy, 2 for move.
     """
     dropeffect = None
     if __open_clibbrd():
@@ -276,10 +276,8 @@ def del2recycler(
 ) -> tuple[int, bool] | None:
     """Delete files/dirs with the win32 recycle method.
 
-    :param paths: Path names.
-    :param allowundo: Allow undo; the paths are moved to the recycle bin.
-    :param silent: Delete without user query.
-    :param window: Current window or None.
+    The option 'allowundo' moves the paths to the recycle bin, 'silent' deletes
+    without user query, and 'window' is the current window or `None`.
     """
     if not paths:
         return
@@ -301,7 +299,7 @@ def del2recycler(
             win = None
 
     # Delete paths over windows delete dialog
-    SHFILEOPSTRUCT = (
+    file_op = (
         (win and win.GetHandle()) or None,
         shellcon.FO_DELETE,
         "\0".join(os.fspath(p) for p in paths),  # a null-separated path string
@@ -310,7 +308,7 @@ def del2recycler(
         None,
         None,
     )
-    return shell.SHFileOperation(SHFILEOPSTRUCT)
+    return shell.SHFileOperation(file_op)
 
 
 def insert2dir(
@@ -318,10 +316,8 @@ def insert2dir(
 ) -> tuple[int, bool] | None:
     """Insert files/dirs into a directory with the win32 copy method.
 
-    :param paths: Path names.
-    :param dir: Destination directory.
-    :param do_move: Move the paths, else copy them.
-    :param window: Current window.
+    The option 'dir' is the destination directory, 'do_move' moves the paths
+    instead of copying them, and 'window' is the current window.
     """
     if not paths:
         return
@@ -340,7 +336,7 @@ def insert2dir(
         flag = shellcon.FOF_RENAMEONCOLLISION
 
     # Copy or move paths over windows copy dialog
-    SHFILEOPSTRUCT = (
+    file_op = (
         (win and win.GetHandle()) or None,
         ((do_move and shellcon.FO_MOVE) or shellcon.FO_COPY),
         "\0".join(os.fspath(p) for p in paths),  # a null-separated path string
@@ -349,7 +345,7 @@ def insert2dir(
         None,
         None,
     )
-    return shell.SHFileOperation(SHFILEOPSTRUCT)
+    return shell.SHFileOperation(file_op)
 
 
 # ============================================================================ #
@@ -438,7 +434,7 @@ class Process:
                 handle = win32api.OpenProcess(1, False, pid)
                 win32api.TerminateProcess(handle, exitcode)
                 win32api.CloseHandle(handle)
-        except Exception as err:
+        except Exception as err:  # noqa: BLE001 - pywin32 raises its own errors
             return err
 
 
@@ -467,7 +463,7 @@ class Link:
     def save(self, filename: StrPath | None = None) -> None:
         """Save the link to the filename, or to the loaded one.
 
-        :raises ValueError: If there is neither a filename nor a loaded one.
+        Raise :exc:`ValueError` if there is neither a filename nor a loaded one.
         """
         filename = filename or self.filename
         if filename is None:
@@ -477,53 +473,53 @@ class Link:
         )
 
     def get_arguments(self) -> str:
-        """Retrieves the cmd-line args associated with a link."""
+        """Retrieve the cmd-line args associated with a link."""
         return self.link.GetArguments()
 
     def set_arguments(self, argstring: str) -> None:
-        """Sets the cmd-line args associated with a link."""
+        """Set the cmd-line args associated with a link."""
         return self.link.SetArguments(argstring)
 
     def get_description(self) -> str:
-        """Retrieves the description string for a link."""
+        """Retrieve the description string for a link."""
         return self.link.GetDescription()
 
     def set_description(self, desc: str) -> None:
-        """Sets the description string for a link."""
+        """Set the description string for a link."""
         return self.link.SetDescription(desc)
 
     def get_icon_location(self) -> tuple[str, int]:
-        """Retrieves the location (path and index) of the icon for a link."""
+        """Retrieve the location (path and index) of the icon for a link."""
         return self.link.GetIconLocation()
 
     def set_icon_location(self, path: StrPath, index: int) -> None:
-        """Sets the location (path and index) of the icon for a link."""
+        """Set the location (path and index) of the icon for a link."""
         return self.link.SetIconLocation(os.fspath(path), index)
 
     def get_path(self, flags: int = shell.SLGP_UNCPRIORITY) -> tuple[str, Any]:
-        """Retrieves the location (path and win32_find_data) for a link."""
+        """Retrieve the location (path and win32_find_data) for a link."""
         return self.link.GetPath(flags)
 
     def set_path(self, path: StrPath) -> None:
-        """Sets the path of a link."""
+        """Set the path of a link."""
         return self.link.SetPath(os.fspath(path))
 
     def set_relative_path(self, path: StrPath) -> None:
-        """Sets the relative path for a link."""
+        """Set the relative path for a link."""
         return self.link.SetRelativePath(os.fspath(path))
 
     def get_working_dir(self) -> str:
-        """Retrieves the working directory for a link."""
+        """Retrieve the working directory for a link."""
         return self.link.GetWorkingDirectory()
 
     def set_working_dir(self, path: StrPath) -> None:
-        """Sets the working directory for a link."""
+        """Set the working directory for a link."""
         return self.link.SetWorkingDirectory(os.fspath(path))
 
     def get_show_command(self) -> int:
-        """Retrieves the show (SW_) command for a link."""
+        """Retrieve the show command (:code:`SW_`) for a link."""
         return self.link.GetShowCmd()
 
     def set_show_command(self, constant: int) -> None:
-        """Sets the show (SW_) command for a link."""
+        """Set the show command (:code:`SW_`) for a link."""
         return self.link.SetShowCmd(constant)

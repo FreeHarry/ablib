@@ -1,4 +1,4 @@
-"""Tests for ``ablib.ui.regexinfo``."""
+"""Tests for :mod:`ablib.ui.regexinfo`."""
 
 import pytest
 import wx

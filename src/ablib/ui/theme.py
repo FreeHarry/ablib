@@ -62,12 +62,12 @@ def add_colors(colors: Mapping[str, tuple[ColorSpec, ColorSpec]]) -> None:
 
 
 def is_dark() -> bool:
-    """Returns True if the system uses currently a dark theme."""
+    """Return `True` if the system uses currently a dark theme."""
     return wx.SystemSettings.GetAppearance().IsDark()
 
 
 def get_color(name: str) -> wx.Colour:
-    """Returns the color to the given name according the current theme."""
+    """Return the color to the given name according the current theme."""
     value = COLORS[name][is_dark()]
     if isinstance(value, tuple):
         return wx.Colour(*value)
@@ -75,7 +75,7 @@ def get_color(name: str) -> wx.Colour:
 
 
 def get_contrast_color(bgcolor: wx.Colour | str) -> wx.Colour:
-    """Returns black or white, whichever is better readable on the color."""
+    """Return black or white, whichever is better readable on the color."""
     if wx.Colour(bgcolor).GetLuminance() > 0.5:
         return wx.Colour(0, 0, 0)
     return wx.Colour(255, 255, 255)
@@ -108,13 +108,13 @@ def get_state() -> tuple[bool, int, int]:
 def set_fg(win: wx.Window, name: str | None) -> None:
     """Set the foreground colour of the window.
 
-    :param name: A name in COLORS, or None to reset to the default colour.
+    ``name`` is a name in COLORS, or `None` to reset to the default colour.
     """
     win.SetForegroundColour(get_color(name) if name else wx.NullColour)
 
 
 def set_bg(win: wx.Window, name: str | None) -> None:
-    """Same as 'set_fg' for the background color."""
+    """Set the background colour of the window; see :func:`set_fg`."""
     win.SetBackgroundColour(get_color(name) if name else wx.NullColour)
 
 
@@ -128,8 +128,8 @@ def set_stc_colors(
     font change). The selection uses the system highlight colors, the caret
     the attribute 'caret_color' of the control or the text color.
 
-    :param styles: A dict like {style number: style spec}, defined for a light
-        theme.
+    ``styles`` is a dict like {style number: style spec}, defined for a light
+    theme.
     """
     # Own attribute on the control
     ctrl.theme_stc = styles or {}  # ty: ignore[missing-attribute]
@@ -176,7 +176,7 @@ def set_stc_colors(
 
 
 def adapt_html(html: str) -> str:
-    """Returns the html code with colors suitable to the current theme."""
+    """Return the html code with colors suitable to the current theme."""
     if is_dark():
         for light, dark in HTML_COLORS_DARK.items():
             html = re.sub(re.escape(light), dark, html, flags=re.I)

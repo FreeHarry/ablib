@@ -10,7 +10,7 @@ from collections.abc import Callable, Iterator
 from pathlib import Path
 from typing import IO, Any, Literal, Self, cast
 
-from ablib.etc import ProcessBreak, StrPath
+from ablib.etc import ProcessBreakError, StrPath
 
 # Specific filename forming. We import it for offering it inside this module.
 from ablib.ospath import fnform  # noqa: F401
@@ -27,8 +27,8 @@ type Callback = Callable[[int], object]
 class IOAgent:
     """IO agent that acts as a file object with a callback.
 
-    The arguments after the callback are those of `Path.open`, the first one
-    being the path.
+    The arguments after the callback are those of :meth:`pathlib.Path.open`, the
+    first one being the path.
     """
 
     def __init__(
@@ -103,6 +103,7 @@ class ZipFile(zipfile.ZipFile):
         """Set the level for zip compression.
 
         :param level: Compression level 0-9; 0 is low, 9 is high.
+        :raises ValueError: If ``level`` is out of range.
         """
         # zipfile reads this constant when it compresses; it isn't Final
         zlib.Z_DEFAULT_COMPRESSION = level  # ty: ignore[invalid-assignment]
@@ -144,7 +145,7 @@ class ZipFile(zipfile.ZipFile):
         :param filename: File or dir name.
         :param arcmember: Name or zinfo object.
         :param callback: Function with one argument, called as
-            callback(value=bufsize); default is None.
+            callback(value=bufsize); default is `None`.
         :param store_winnt_file_attrs: Store the Windows file attributes as
             external_attr in the archive; ignored on POSIX platforms.
         """
@@ -183,7 +184,7 @@ class ZipFile(zipfile.ZipFile):
                     if not buf:
                         break
                     zwf.write(buf)
-        except ProcessBreak:
+        except ProcessBreakError:
             return
         return True
 
@@ -201,7 +202,7 @@ class ZipFile(zipfile.ZipFile):
         :param filename: Resulting file name, or dir name if arcmember is a
             directory.
         :param callback: Function with one argument, called as
-            callback(value=bufsize); default is None.
+            callback(value=bufsize); default is `None`.
         :param pwd: Password for encrypted files.
         :param restore_mdate: Restore the member's file date.
         """
@@ -234,7 +235,7 @@ class ZipFile(zipfile.ZipFile):
                     if not buf:
                         break
                     f.write(buf)
-        except ProcessBreak:
+        except ProcessBreakError:
             with contextlib.suppress(Exception):
                 path.unlink()
             return

@@ -21,7 +21,7 @@ _echoingscheduler: "EchoingScheduler | None" = None
 
 
 class PrintKwargs(TypedDict, total=False):
-    """Keyword arguments of `print`."""
+    """Keyword arguments of :func:`print`."""
 
     sep: str | None
     end: str
@@ -30,11 +30,11 @@ class PrintKwargs(TypedDict, total=False):
 
 
 class EchoingScheduler(threading.Thread):
-    """Control the output of messages as a time-controlled echoing scheduler.
+    r"""Control the output of messages as a time-controlled echoing scheduler.
 
     It works during a queue and outputs only what is
     necessary within a time interval (messages printed with argument end='\r'
-    will collected and reduced before printing). That minimizes the output
+    are collected and reduced before printing). That minimizes the output
     and process time.
     """
 
@@ -73,7 +73,7 @@ class EchoingScheduler(threading.Thread):
                     iecho(*buf[0], **buf[1])
                 remain_interval = max(tstamp - _timer(), 0.0)
 
-            except Exception as err:
+            except Exception as err:  # noqa: BLE001 - thread must go on
                 logger.debug(err)
 
     def terminate(self) -> None:

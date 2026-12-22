@@ -1,4 +1,4 @@
-"""Tests for ``ablib.g11n``."""
+"""Tests for :mod:`ablib.g11n`."""
 
 import builtins
 import locale
@@ -21,14 +21,14 @@ EMPTY_MO = struct.pack("<7I", 0x950412DE, 0, 0, 28, 28, 0, 28)
 
 @pytest.fixture(autouse=True)
 def keep_builtins(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Restore the gettext functions that ``init_translation`` installs."""
+    """Restore the installed gettext functions."""
     for name in ["_", "ngettext", "pgettext", "npgettext", "gettext"]:
         value = getattr(builtins, name, None)
         monkeypatch.setattr(builtins, name, value, raising=False)
 
 
 class FakeSetlocale:
-    """Record the locale calls; accept only codes in ``valid``."""
+    """Record the locale calls; accept only codes in :attr:`valid`."""
 
     def __init__(self) -> None:
         self.calls = []

@@ -49,6 +49,7 @@ def trimname(
     :param maxlen: Maximum length.
     :param side: Trimming side (R=right, C=centre, L=left).
     :param ellipsis: Replacement chars for the trimmed part of the name.
+    :raises ValueError: If ``side`` is invalid.
     """
     if len(name) <= maxlen:
         return name
@@ -91,7 +92,7 @@ def trimpath(path: StrPath, maxlen: int = 50, sep: str = os.sep) -> str:
 def validpath(name: StrPath, *dirs: StrPath) -> Path | None:
     """Return the name, or its first existing join with one of the dirs.
 
-    An existing name is returned unchanged; None if all combinations fail.
+    An existing name is returned unchanged; `None` if all combinations fail.
     """
     path = Path(name)
     if path.exists():
@@ -110,9 +111,9 @@ def splitdir(
     """Split ``path`` at ``dirpattern``; return a tuple of head and tail.
 
     Searching from the right, the path is split before the first matching
-    directory; the tail starts with it. If ``tolerant`` is True, the pattern
+    directory; the tail starts with it. If ``tolerant`` is `True`, the pattern
     may match only a part of the directory name. Without a match, the tail is
-    None.
+    `None`.
     """
     path = Path(path)
     parts = path.parts
@@ -200,6 +201,7 @@ def fnform(
 def startfile(path: StrPath, open_with_fallback: bool = False) -> None:
     """Start a file with its associated application, on any system.
 
+    :param path: File to start.
     :param open_with_fallback: On Windows, show the 'Open with' dialog instead
         of raising an OSError if no application is associated.
     """
@@ -244,7 +246,7 @@ def open_in_file_manager(path: StrPath) -> None:
 
 
 def can_trash() -> bool:
-    """Return True if trash() moves the paths to the trash (posix: 'gio')."""
+    """Return `True` if trash() moves the paths to the trash (posix: 'gio')."""
     return IS_WIN32 or bool(shutil.which("gio"))
 
 
@@ -252,7 +254,7 @@ def trash(paths: Iterable[StrPath], allowundo: bool = True) -> list[str]:
     """Delete the paths without asking; return a list of error messages.
 
     The paths go to the recycle bin/trash if allowundo and can_trash() are
-    True; otherwise they are deleted permanently.
+    `True`; otherwise they are deleted permanently.
 
     :param paths: Paths.
     :param allowundo: Move the paths to the recycle bin/trash.
@@ -302,7 +304,7 @@ LINK_EXT = ".lnk"
 
 
 def is_link(path: StrPath) -> bool:
-    """Return True if the path is a windows link (*.lnk)."""
+    """Return `True` if the path is a windows link (``*.lnk``)."""
     return IS_WIN32 and os.fspath(path).lower().endswith(LINK_EXT)
 
 
@@ -347,7 +349,7 @@ def restart_app(args: list[str] | None = None) -> NoReturn:
     restarted application runs as child process, which is waited for (the old
     process stays without windows until then).
 
-    :param args: Command line; None restarts the current program without
+    :param args: Command line; `None` restarts the current program without
         arguments.
     """
     if args is None:
@@ -400,7 +402,7 @@ def user_config_dir(
 ) -> Path:
     """Return the user configuration directory for the appname and brand.
 
-    If move is True and appname and brand are given it will try to move
+    If move is `True` and appname and brand are given it will try to move
     a possible existing application folder into its brand folder.
     """
     if sys.platform.startswith("linux"):
@@ -556,7 +558,7 @@ def __getfilesize(path_or_int: float | StrPath) -> float:
                 return path.stat().st_size
             else:
                 return Info(path).size
-        except Exception:
+        except Exception:  # noqa: BLE001 - size is unknown
             return 0
     else:
         return path_or_int
@@ -571,6 +573,7 @@ def _format_size(
     precision.
 
     :param path_or_int: File or file size.
+    :param unit: Unit of the result.
     :param precision: Number of digits to display.
     """
     size = __getfilesize(path_or_int) / SIZE_UNITS[unit]
@@ -652,11 +655,9 @@ def _escape_brackets(pattern: str) -> str:
 def get_filter2pattern(pattern: str) -> "Filter":
     """Return a Filter object from a filter pattern string.
 
-    :param pattern: Filter pattern string; an empty string matches all.
+    An empty ``pattern`` matches all. File filter pattern conditions:
 
-    File filter pattern conditions:
-
-    - A filter accepts wildcards (*, ?).
+    - A filter accepts wildcards (``*, ?``).
     - A filter is matched against the whole path.
     - A bang (!) before a filter makes it an excluding filter.
     - Multiple filters can be separated with a vertical bar (|).
@@ -682,10 +683,9 @@ def get_filter2pattern(pattern: str) -> "Filter":
 def get_dirs2pattern(pattern: StrPath, normalize: bool = False) -> list[Path]:
     """Return all directory paths matching a glob-style path pattern.
 
-    :param pattern: Shell-style path pattern; wildcards (*, ?) are accepted,
-        brackets match literally (e.g. a directory named '[old]'). An empty
-        pattern matches nothing.
-    :param normalize: Normalise the directory names.
+    ``pattern`` accepts wildcards (``*, ?``); brackets match literally (e.g. a
+    directory named '[old]'). An empty pattern matches nothing. ``normalize``
+    normalises the directory names.
 
     Examples: ``c:/mydir/*``, ``c:/*/*/mydir``, ``c:/*/*dir2*/mydir``.
     """
@@ -706,38 +706,36 @@ def get_dirs2pattern(pattern: StrPath, normalize: bool = False) -> list[Path]:
 def get_info2pattern(
     pattern: str, normalize: bool = False
 ) -> tuple["Info", bool]:
-    """Return a tuple of (Info object, is_excluded) for a path pattern.
+    r"""Return a tuple of (Info object, is_excluded) for a path pattern.
 
     The Info object searches all paths of the pattern's roots recursively.
-
-    :param pattern: Path pattern string.
-    :param normalize: Normalise the path names.
+    ``normalize`` normalises the path names.
 
     Path pattern conditions:
 
     - A pattern with a leading '#' or ';' is ignored.
     - A pattern starting with a bang (!) is excluded.
     - A pattern can be a directory pattern or a full file path.
-    - A pattern ending with '/**' or '\\**' also searches the subdirs.
+    - A pattern ending with ``/**`` or ``\**`` also searches the subdirs.
     - A pattern can contain environment variables ($name, ${name} or %name%
       [windows]).
-    - A pattern can have wildcards (*, ?); brackets match literally.
+    - A pattern can have wildcards (``*, ?``); brackets match literally.
     - Excluding patterns always operate after including patterns.
     - One or more file filter patterns can follow the path pattern (see
       :func:`get_filter2pattern`).
 
     Examples::
 
-        c:\\mypath
-        c:\\mypath|*.html
-        c:\\mypath\\*
-        c:\\mypath\\**
-        c:\\mypath\\*|*.py|*.exe
-        c:\\mypath\\**|*.py|*.exe
-        !c:\\mypath\\*|*.py|*.exe
-        c:\\mypath\\*|!*.pyc
-        c:\\mypath\\*|*.py|!*config*|*.txt
-        !c:\\mypath\\*|*.py|!*.pyc|*.txt
+        c:\mypath
+        c:\mypath|*.html
+        c:\mypath\*
+        c:\mypath\**
+        c:\mypath\*|*.py|*.exe
+        c:\mypath\**|*.py|*.exe
+        !c:\mypath\*|*.py|*.exe
+        c:\mypath\*|!*.pyc
+        c:\mypath\*|*.py|!*config*|*.txt
+        !c:\mypath\*|*.py|!*.pyc|*.txt
     """
     sections = [*pattern.split("|", 1), ""]
     pattern = sections[0]
@@ -770,7 +768,7 @@ class Filter:
     ) -> None:
         """Represent a path filter.
 
-        :param include: None, a boolean, a shell pattern string, a list of
+        :param include: `None`, a boolean, a shell pattern string, a list of
             shell pattern strings, a regular expression object or a list of
             regular expression objects.
         :param exclude: Same as include, but for excluding; it always
@@ -786,7 +784,7 @@ class Filter:
     def __compile_pattern(
         self, pattern: FilterPattern
     ) -> bool | re.Pattern[str]:
-        """Compile a pattern."""
+        """Compile a pattern or raise :exc:`ValueError` if its type is wrong."""
         if not pattern:
             return False
         elif isinstance(pattern, (re.Pattern, bool)):
@@ -842,8 +840,8 @@ class Entry:
 
         :param path: Path.
         :param typ: Path type: 0 file, 1 dir, 2 empty dir.
-        :param st: os.stat_result object; None reads it.
-        :param name: Base name; None takes the path's name.
+        :param st: Stat result of the path; `None` reads it.
+        :param name: Base name; `None` takes the path's name.
         """
         self.path = Path(path)
         self.typ = typ
@@ -876,8 +874,8 @@ class Info:
 
         :param roots: Top roots; environment variables are allowed, empty
             roots are skipped.
-        :param fp: File pattern filter; an empty value means None. Accepts
-            the types of :class:`Filter` ``include``, or a Filter object.
+        :param fp: File pattern filter; an empty value means `None`. Accepts
+            the types of the :class:`Filter` patterns, or a Filter object.
         :param dp: Same as fp, but for directories.
         :param subdir: Search through all found subdirectories.
         :param match_whole_path: Match the whole paths against the filter;
@@ -1062,7 +1060,7 @@ class FileCache:
         directory. You can also check if a file is modified and has to be
         reloaded.
 
-        :param cachedir: Cache directory on a local root; None or an empty
+        :param cachedir: Cache directory on a local root; `None` or an empty
             path keeps only the file states.
         :param auto_create: Create the cache dir if it doesn't exist.
         """
@@ -1073,7 +1071,7 @@ class FileCache:
         self.file_stats: dict[Path, tuple[float, int]] = {}
 
     def __file_stat(self, path: StrPath | None) -> tuple[float, int] | None:
-        """Return a tuple of mtime and size of the path, or None if invalid."""
+        """Return a tuple of mtime and size of a path, or `None` if invalid."""
         if not path:
             return None
         try:
@@ -1091,9 +1089,9 @@ class FileCache:
     # ========== #
 
     def modified(self, *paths: StrPath) -> bool:
-        """Return True if one of the configfile ``paths`` is new or modified.
+        """Return `True` if one of the configfile ``paths`` is new or modified.
 
-        Non-existing files are treated as False.
+        Non-existing files are treated as `False`.
         """
         for path in paths:
             curstat = self.__file_stat(path)

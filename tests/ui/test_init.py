@@ -1,4 +1,4 @@
-"""Tests for the ``ablib.ui`` package functions."""
+"""Tests for the :mod:`ablib.ui` package functions."""
 
 from typing import cast
 

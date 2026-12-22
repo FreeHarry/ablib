@@ -56,6 +56,7 @@ docs = [
   "sphinx>=9.2.0",
 ]
 lint = [
+  "docinspector>=0.1.0",
   "ruff>=0.17.7",
   "ty>=1.4.0",
 ]
@@ -78,9 +79,10 @@ show-fixes = true
 
 [tool.ruff.lint]
 select = [
-    "A004", "A005", "ANN", "B", "C4", "D200", "D205", "D212", "D400", "E",
-    "F", "G", "I", "LOG", "PGH", "PLC0415", "PT", "PTH", "RUF", "S", "SIM",
-    "UP", "W",
+    "A004", "A005", "ANN", "B", "BLE", "C4", "D200", "D202", "D205", "D209",
+    "D212", "D300", "D301", "D400", "D401", "D402", "D403", "D404", "D419",
+    "E", "F", "G", "I", "LOG", "N", "PGH", "PLC0415", "PT", "PTH", "RUF",
+    "S", "SIM", "UP", "W",
 ]
 
 [tool.ruff.lint.per-file-ignores]
@@ -105,6 +107,9 @@ skip_covered = true
 [tool.ty.environment]
 python = ".venv"
 python-platform = "all"
+
+[tool.ty.rules]
+missing-type-argument = "error"
 
 [tool.uv]
 required-version = ">=0.13"

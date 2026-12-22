@@ -1,4 +1,4 @@
-"""Tests for ``ablib.cadenv`` with a fictional Tebis installation."""
+"""Tests for :mod:`ablib.cadenv` with a fictional Tebis installation."""
 
 import codecs
 import os
@@ -55,7 +55,7 @@ def write(path: Path, text: str, encoding: str = "utf-8") -> Path:
 
 @pytest.fixture
 def tebis(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
-    """A fictional Tebis installation and configuration below tmp_path."""
+    """Create a fictional Tebis installation and configuration in tmp_path."""
     monkeypatch.setenv("ABLIB_PUBLIC", "/public")
     monkeypatch.setenv("HOME", str(tmp_path / "home"))
     write(tmp_path / "app" / "version.ini", VERSION_INI)
@@ -121,7 +121,7 @@ def test_read_tebis_version_ini(tmp_path: Path) -> None:
 
 
 class WinPath(PureWindowsPath):
-    """Windows path whose drive Z: is the share point \\\\srv\\share."""
+    r"""Windows path whose drive Z: is the share point \\srv\share."""
 
     def samefile(self, other: object) -> bool:
         if (str(self), str(other)) != ("Z:\\", "\\\\srv\\share"):

@@ -1,4 +1,4 @@
-"""Tests for ``ablib.vcard``."""
+"""Tests for :mod:`ablib.vcard`."""
 
 from pathlib import Path
 

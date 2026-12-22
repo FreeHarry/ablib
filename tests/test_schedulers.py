@@ -1,4 +1,4 @@
-"""Tests for the schedulers ``lrtscheduler``, ``echo`` and ``progressbar``."""
+"""Tests for the lrtscheduler, echo and progressbar modules."""
 
 import atexit
 import io
@@ -41,7 +41,7 @@ def test_scheduler_runs_all_tasks_in_order(
     done, calls = threading.Event(), []
 
     def interrupted() -> Never:
-        raise lrtscheduler.TaskInterruption
+        raise lrtscheduler.TaskInterruptionError
 
     def failing() -> Never:
         raise RuntimeError("task failed")
@@ -97,7 +97,7 @@ def test_scheduler_wx_tasks(
     calls = []
 
     def interrupted() -> Never:
-        raise lrtscheduler.TaskInterruption
+        raise lrtscheduler.TaskInterruptionError
 
     def failing() -> Never:
         raise RuntimeError("wx task failed")
@@ -127,17 +127,17 @@ def test_scheduler_interrupt(
 ) -> None:
     sched = scheduler_factory(skip_preceding=False)
     sched.interrupt()
-    with pytest.raises(lrtscheduler.TaskInterruption):
+    with pytest.raises(lrtscheduler.TaskInterruptionError):
         sched.interrupt(always=True)
     sched.taskqueue.put(["queued"])
     assert not sched.empty()
-    with pytest.raises(lrtscheduler.TaskInterruption):
+    with pytest.raises(lrtscheduler.TaskInterruptionError):
         sched.interrupt()
     monkeypatch.setattr(lrtscheduler.wx, "GetApp", lambda: None)
     sched.is_terminated = False
     with (
         caplog.at_level("DEBUG", logger="ablib.lrtscheduler"),
-        pytest.raises(lrtscheduler.TaskInterruption),
+        pytest.raises(lrtscheduler.TaskInterruptionError),
     ):
         sched.interrupt(always=True, wx_yield=True)
     assert "Yield" in caplog.text
@@ -312,10 +312,10 @@ class FakeGauge:
     def __init__(self) -> None:
         self.values, self.ranges = [], []
 
-    def SetValue(self, value: int) -> None:
+    def SetValue(self, value: int) -> None:  # noqa: N802 - mirrors the wx API
         self.values.append(value)
 
-    def SetRange(self, value: int) -> None:
+    def SetRange(self, value: int) -> None:  # noqa: N802 - mirrors the wx API
         self.ranges.append(value)
 
 
@@ -345,7 +345,7 @@ def test_gui_bar_yield_errors_are_logged(
     monkeypatch: pytest.MonkeyPatch,
     caplog: pytest.LogCaptureFixture,
 ) -> None:
-    def failing_yield(onlyIfNeeded: bool) -> Never:
+    def failing_yield(onlyIfNeeded: bool) -> Never:  # noqa: N803 - mirrors the wx API
         raise RuntimeError("yield failed")
 
     monkeypatch.setattr(wx_app, "Yield", failing_yield, raising=False)

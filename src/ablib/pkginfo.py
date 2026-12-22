@@ -82,8 +82,8 @@ def find_pkg_data_files2(
     Given ``data_map`` is a dictionary like {root: [pattern]}. The root can also
     be a tuple of (path, subdir). If subdir is empty or isn't given, no sub
     directory is used. If you give a value to the ``subdir`` function argument
-    it is used as default. As with `glob.glob`, wildcards don't match hidden
-    names (starting with a dot); the source paths are absolute.
+    it is used as default. As with :func:`glob.glob`, wildcards don't match
+    hidden names (starting with a dot); the source paths are absolute.
     """
     files = []
     for root, patternlist in data_map.items():
@@ -104,7 +104,7 @@ def find_pkg_data_files2(
 
 class Date(datetime.date):
     def __new__(cls, datestr: str) -> Self:
-        """Stores the package date info.
+        """Store the package date info.
 
         It takes a date string in form of 'YYYY-MM-DD'.
         """

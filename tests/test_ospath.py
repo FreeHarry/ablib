@@ -1,4 +1,4 @@
-"""Tests for ``ablib.ospath``."""
+"""Tests for :mod:`ablib.ospath`."""
 
 import atexit
 import io

@@ -1,4 +1,4 @@
-"""Tests for ``ablib.ui.aboutdlg``."""
+"""Tests for :mod:`ablib.ui.aboutdlg`."""
 
 import time
 

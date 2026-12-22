@@ -1,4 +1,4 @@
-"""Tests for ``ablib.ui.pwddialog``."""
+"""Tests for :mod:`ablib.ui.pwddialog`."""
 
 import wx
 

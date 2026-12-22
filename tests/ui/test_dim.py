@@ -1,4 +1,4 @@
-"""Tests for ``ablib.ui.dim``."""
+"""Tests for :mod:`ablib.ui.dim`."""
 
 from collections.abc import Iterator
 

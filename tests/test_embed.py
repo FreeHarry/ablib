@@ -1,4 +1,4 @@
-"""Tests for ``ablib.img.embed``."""
+"""Tests for :mod:`ablib.img.embed`."""
 
 import base64
 import re

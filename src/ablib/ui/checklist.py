@@ -34,36 +34,36 @@ class CheckList(wx.ListCtrl):
 
     # ========== #
 
-    def GetCount(self) -> int:
+    def get_count(self) -> int:
         """Like wx.CheckListBox."""
         return self.GetItemCount()
 
-    def GetString(self, index: int) -> str:
+    def get_string(self, index: int) -> str:
         """Like wx.CheckListBox."""
         return self.GetItemText(index)
 
-    def Check(self, index: int, check: bool = True) -> None:
+    def check(self, index: int, check: bool = True) -> None:
         """Like wx.CheckListBox; doesn't send an event."""
         self.SetEvtHandlerEnabled(False)
         self.CheckItem(index, bool(check))
         self.SetEvtHandlerEnabled(True)
 
-    def IsChecked(self, index: int) -> bool:
+    def is_checked(self, index: int) -> bool:
         """Like wx.CheckListBox."""
         return self.IsItemChecked(index)
 
-    def GetCheckedItems(self) -> list[int]:
+    def get_checked_items(self) -> list[int]:
         """Like wx.CheckListBox."""
-        return [i for i in range(self.GetCount()) if self.IsChecked(i)]
+        return [i for i in range(self.get_count()) if self.is_checked(i)]
 
-    def GetCheckedStrings(self) -> list[str]:
+    def get_checked_strings(self) -> list[str]:
         """Like wx.CheckListBox."""
-        return [self.GetString(i) for i in self.GetCheckedItems()]
+        return [self.get_string(i) for i in self.get_checked_items()]
 
-    def SetCheckedItems(self, indexes: Container[int]) -> None:
+    def set_checked_items(self, indexes: Container[int]) -> None:
         """Like wx.CheckListBox."""
-        for i in range(self.GetCount()):
-            self.Check(i, i in indexes)
+        for i in range(self.get_count()):
+            self.check(i, i in indexes)
 
     # ========== #
 
@@ -80,7 +80,7 @@ class CheckList(wx.ListCtrl):
     def key_down(self, evt: wx.ListEvent) -> None:
         index = evt.GetIndex()
         if evt.GetKeyCode() == wx.WXK_SPACE and index >= 0:
-            self.CheckItem(index, not self.IsChecked(index))
+            self.CheckItem(index, not self.is_checked(index))
         else:
             evt.Skip()
 

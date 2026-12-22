@@ -34,7 +34,7 @@ def pump(
 
 
 def gone(win: wx.Window | None) -> bool:
-    """Return True if the top window ``win`` is destroyed or about to be."""
+    """Return `True` if the top window ``win`` is destroyed or about to be."""
     return not win or win not in wx.GetTopLevelWindows() or win.IsBeingDeleted()
 
 
@@ -54,7 +54,7 @@ def modal(dlg: wx.Dialog, *actions: Callable[[], object]) -> int:
         try:
             for action in actions:
                 action()
-        except Exception as err:
+        except Exception as err:  # noqa: BLE001 - raised later
             errors.append(err)
             abort()
 
@@ -70,7 +70,7 @@ def modal(dlg: wx.Dialog, *actions: Callable[[], object]) -> int:
 
 
 def private(obj: object, name: str) -> Callable[..., object]:
-    """Return the private attribute ``__name`` of ``obj``'s own class."""
+    """Return the private attribute ``name`` of ``obj``'s own class."""
     return getattr(obj, f"_{type(obj).__name__}__{name}")
 
 
@@ -86,7 +86,7 @@ class FakeEvent:
             return lambda *args: self.values[name]
         raise AttributeError(name)
 
-    def Skip(self, skip: bool = True) -> None:
+    def Skip(self, skip: bool = True) -> None:  # noqa: N802 - mirrors the wx API
         self.skipped = skip
 
 

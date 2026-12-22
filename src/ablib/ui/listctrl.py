@@ -5,7 +5,7 @@ updating the listctrl.
 """
 
 from collections.abc import Callable, Iterable, Iterator, Sequence
-from typing import Any, cast
+from typing import Any, cast, override
 
 import wx
 import wx.lib.newevent
@@ -70,9 +70,9 @@ class Column[T]:
     ) -> None:
         """Contain column data and the item getter and sorter functions.
 
-        :param width: Initial width in dialog units (see 'scaling.dlu'), so it
-            follows the system font; negative values are wx flags (e.g.
-            wx.LIST_AUTOSIZE_USEHEADER).
+        ``width`` is the initial width in dialog units (see 'scaling.dlu'), so
+        it follows the system font; negative values are wx flags (e.g.
+        wx.LIST_AUTOSIZE_USEHEADER).
         """
         self.label = label
         self.width = width
@@ -174,6 +174,7 @@ class VListCtrl[T](wx.ListCtrl):
 
     # ========== #
 
+    @override
     def SetSmallImages(
         self, images: list[wx.BitmapBundle | wx.Bitmap | wx.Icon | wx.Image]
     ) -> None:
@@ -186,15 +187,18 @@ class VListCtrl[T](wx.ListCtrl):
         # Documented as bundles; get_image_width needs them
         self.__bundle_images = cast("list[wx.BitmapBundle]", list(images))
 
+    @override
     def OnGetItemText(self, item: int, column: int) -> str:
         """Return the item text on demand; overrides the wx method."""
         data = self.get_data_from_index(item)
         return self.get_item_text_from_data(data, column)
 
+    @override
     def OnGetItemAttr(self, item: int) -> wx.ItemAttr | None:
         """Return the item attribute on demand; overrides the wx method."""
         return self.get_item_attr(item)
 
+    @override
     def OnGetItemImage(self, item: int) -> int:
         """Return the item image on demand; overrides the wx method."""
         if self.data_agent_state_images:
@@ -205,7 +209,7 @@ class VListCtrl[T](wx.ListCtrl):
     # ========== #
 
     def __key_down(self, evt: wx.KeyEvent) -> None:
-        """Handles the default keyboard shortcuts."""
+        """Handle the default keyboard shortcuts."""
         key = evt.GetKeyCode()
         if (
             evt.ControlDown()
@@ -219,14 +223,14 @@ class VListCtrl[T](wx.ListCtrl):
         evt.Skip()
 
     def __mouse_wheel(self, evt: wx.MouseEvent) -> None:
-        """Handles the horizontal scrolling of the list."""
+        """Handle the horizontal scrolling of the list."""
         if evt.ControlDown():
             step = evt.GetWheelRotation()
             self.ScrollList(-step, -1)
         evt.Skip()
 
     def __left_down(self, evt: wx.MouseEvent) -> None:
-        """Handles the check state switching (via state images)."""
+        """Handle the check state switching (via state images)."""
         item_id, flags = self.HitTest(evt.GetPosition())
         if flags == wx.LIST_HITTEST_ONITEMICON and self.data_agent_state_images:
             dataagent = self.data_agents[item_id]
@@ -245,26 +249,26 @@ class VListCtrl[T](wx.ListCtrl):
             evt.Skip()
 
     def __size_change(self, evt: wx.SizeEvent) -> None:
-        """Handles the column-width automatic."""
+        """Handle the column-width automatic."""
         if self.auto_resize_cols and not self.column_is_dragging:
             wx.CallAfter(self.do_auto_resize)
         evt.Skip()
 
     def __column_begin_drag(self, evt: wx.ListEvent) -> None:
-        """Handles the column-width automatic."""
+        """Handle the column-width automatic."""
         if self.auto_resize_cols:
             self.column_is_dragging = True
         evt.Skip()
 
     def __column_end_drag(self, evt: wx.ListEvent) -> None:
-        """Handles the column-width automatic."""
+        """Handle the column-width automatic."""
         if self.auto_resize_cols:
             self.column_is_dragging = False
             wx.CallAfter(self.do_auto_resize)
         evt.Skip()
 
     def __column_click(self, evt: wx.ListEvent) -> None:
-        """Handles the item sorting per column."""
+        """Handle the item sorting per column."""
         if self.sort_col is not None:
             col = evt.GetColumn()
             reverse = self.sort_flags.setdefault(col, self.sort_col == col)
@@ -357,7 +361,7 @@ class VListCtrl[T](wx.ListCtrl):
     ) -> None:
         """Set the sort state of the column and the reverse mode.
 
-        A column of None disables sorting. A reverse mode of None sorts the
+        A column of `None` disables sorting. A reverse mode of `None` sorts the
         column in the natural order of the referenced data objects.
         """
         if col is None:
@@ -613,7 +617,7 @@ class VListCtrl[T](wx.ListCtrl):
         """Select items by the given function.
 
         The function takes the data object as first argument and selects the
-        corresponding item if the function returns True.
+        corresponding item if the function returns `True`.
         """
         state = int(mode and LIST_STATE_SELFOC)
         for item_id, data in self.iter_data():
@@ -657,9 +661,9 @@ class VListCtrl[T](wx.ListCtrl):
     ) -> list[int] | None:
         """Select the item on the given window point.
 
-        If on_item_label is True the item is only selected if the point is over
-        the label. It returns all currently selected item_ids after performing
-        this operation or None if there is no item on this point.
+        If on_item_label is `True` the item is only selected if the point is
+        over the label. It returns all currently selected item_ids after
+        performing this operation or `None` if there is no item on this point.
         """
         item_id, flags = self.HitTest(point)
         if flags & wx.LIST_HITTEST_NOWHERE:
@@ -696,7 +700,8 @@ class VListCtrl[T](wx.ListCtrl):
     def ensure_selection_visible(self, at_top: bool = True) -> None:
         """Ensure the current selection is visible.
 
-        If at_top is True, the selection is justified at the top of the control.
+        If at_top is `True`, the selection is justified at the top of the
+        control.
         """
         item_id = self.GetFirstSelected()
         if item_id != -1:
@@ -806,7 +811,7 @@ class VListCtrl[T](wx.ListCtrl):
     # ========== #
 
     def has_image_list(self) -> bool | wx.ImageList:
-        """Returns True if there is an imagelist associated."""
+        """Return `True` if there is an imagelist associated."""
         return (
             self.has_bundle_images
             or self.GetImageList(wx.IMAGE_LIST_NORMAL)
@@ -814,7 +819,7 @@ class VListCtrl[T](wx.ListCtrl):
         )
 
     def get_image_width(self) -> int:
-        """Returns the width of the item images or 16 if there are none."""
+        """Return the width of the item images or 16 if there are none."""
         if self.has_bundle_images:
             return (
                 self.__bundle_images[0].GetPreferredLogicalSizeFor(self).width
@@ -825,7 +830,7 @@ class VListCtrl[T](wx.ListCtrl):
         return self.FromDIP(scaling.icon_size()).width
 
     def enable_grid_style(self, state: bool = True) -> None:
-        """Show a grid styled list if state is True."""
+        """Show a grid styled list if state is `True`."""
         style = self.GetWindowStyleFlag()
         gridstyle = wx.LC_HRULES | wx.LC_VRULES
         if state:
@@ -855,7 +860,7 @@ class VListCtrl[T](wx.ListCtrl):
         color1: ColourSpec | None = None,
         color2: ColourSpec | None = None,
     ) -> None:
-        """Show a zebra styled list if state is True.
+        """Show a zebra styled list if state is `True`.
 
         Without colours, the default alternating colours are used.
         """
@@ -896,7 +901,7 @@ class VListCtrl[T](wx.ListCtrl):
     # ========== #
 
     def append_virtual_item(self, dataobj: T, select: bool = True) -> int:
-        """Append an item for the data object; select it if select is True."""
+        """Append an item for the data object; select it if select is `True`."""
         data_id = 0
         if self.data_agents:
             data_id = max(d.id for d in self.data_agents) + 1
@@ -914,7 +919,7 @@ class VListCtrl[T](wx.ListCtrl):
     ) -> int:
         """Insert an item for the data object at the item index.
 
-        The item is selected if select is True.
+        The item is selected if select is `True`.
         """
         data_id = 0
         if self.data_agents:

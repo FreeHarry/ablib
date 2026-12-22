@@ -1,4 +1,4 @@
-"""Tests for ``ablib.logkit``."""
+"""Tests for :mod:`ablib.logkit`."""
 
 import io
 import logging

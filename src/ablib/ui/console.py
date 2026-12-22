@@ -12,7 +12,7 @@ logger = logging.getLogger(__name__)
 
 
 def get_default_font(size: int = 0, face_name: str = "Consolas") -> wx.Font:
-    """Returns the default font to text control."""
+    """Return the default font to text control."""
     if size:
         return wx.Font(wx.FontInfo(size).FaceName(face_name))
     return wx.Font(wx.FontInfo().FaceName(face_name))
@@ -31,6 +31,7 @@ class Console(wx.TextCtrl):
         :param parent: Parent window.
         :param text: Default text of the text control.
         :param font: Default font of the text control.
+        :param size: Initial size.
         """
         super().__init__(
             parent,
@@ -62,19 +63,19 @@ class Console(wx.TextCtrl):
         self.__accept_mouse_input = state
 
     def get_correct_width(self, charsnum: int = 79) -> int:
-        """Returns the correct with of window from max char width."""
+        """Return the correct with of window from max char width."""
         x, _y = self.GetTextExtent(charsnum * "=")
         return x
 
     def get_cur_line(self) -> tuple[str, int]:
-        """Returns the current line."""
+        """Return the current line."""
         caretpos = self.GetInsertionPoint()
         _isok, col, row = self.PositionToXY(caretpos)
         linetext = self.GetLineText(row)
         return linetext, col
 
     def get_cur_line_end_pos(self) -> int:
-        """Returns the zero based index of the last position of current line."""
+        """Return the zero based index of the last position of current line."""
         cur = self.GetInsertionPoint()
         _isok, col, row = self.PositionToXY(cur)
         return cur - col + self.GetLineLength(row)
@@ -86,7 +87,7 @@ class Console(wx.TextCtrl):
         return cur - col
 
     def show_last_line(self) -> None:
-        """Shows the last line in control."""
+        """Show the last line in control."""
         self.ShowPosition(self.GetLastPosition())
         self.ScrollLines(1)
         self.SetInsertionPointEnd()
@@ -120,7 +121,7 @@ class RedirectTextOut:
             self.textctrl.LineDown()
             try:
                 wx.GetApp().Yield(onlyIfNeeded=False)
-            except Exception as err:
+            except Exception as err:  # noqa: BLE001 - yield is optional
                 logger.debug(err)
 
         if evt is not None:

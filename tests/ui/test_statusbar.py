@@ -1,4 +1,4 @@
-"""Tests for ``ablib.ui.statusbar``."""
+"""Tests for :mod:`ablib.ui.statusbar`."""
 
 import pytest
 import wx

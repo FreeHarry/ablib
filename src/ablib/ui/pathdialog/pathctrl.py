@@ -20,8 +20,8 @@ from ablib.ui import clipboard, theme
 SCROLL_MODE_MOTION = 0
 SCROLL_MODE_LEFTRIGHT_DOWN = 1
 
-myEVT_BUTTON_PATH = wx.NewEventType()
-EVT_BUTTON_PATH = wx.PyEventBinder(myEVT_BUTTON_PATH, 1)
+EVT_TYPE_BUTTON_PATH = wx.NewEventType()
+EVT_BUTTON_PATH = wx.PyEventBinder(EVT_TYPE_BUTTON_PATH, 1)
 
 # ============================================================================ #
 
@@ -34,11 +34,11 @@ class PathEvent(wx.PyCommandEvent):
 
     # ========== #
 
-    def SetPath(self, path: Path | None) -> None:
+    def set_path(self, path: Path | None) -> None:
         """Set the path of the event."""
         self.path = path
 
-    def GetPath(self) -> Path | None:
+    def get_path(self) -> Path | None:
         """Get the path of the event."""
         return self.path
 
@@ -119,7 +119,7 @@ class PathPanel(wx.ScrolledWindow):
         style: int = wx.TAB_TRAVERSAL,
         name: str = "scrolledpanel",
     ) -> None:
-        """A horizontally scrolled panel for the path buttons.
+        """Create a horizontally scrolled panel for the path buttons.
 
         Modified from 'wx.lib.scrolledpanel.ScrolledPanel'.
         """
@@ -189,14 +189,16 @@ class PathCtrl(wx.Panel):
         scrollmode: int = SCROLL_MODE_MOTION,
         num_of_paths: int = 50,
     ) -> None:
-        """A control to choose a path with the buttons of the path panel.
+        """Create a control to choose a path with the buttons of the path panel.
 
         It saves the chosen paths in a path list.
 
         :param parent: Parent window.
         :param id: Window id.
-        :param path: Start path; None shows the drives.
+        :param path: Start path; `None` shows the drives.
         :param pathlist: List of the last visited paths.
+        :param pos: Position of the control.
+        :param size: Size of the control.
         :param highlight_colour: Colour of the current path button; default is
             the system highlight colour. The text colour contrasts with it.
         :param scrollmode: SCROLL_MODE_MOTION or SCROLL_MODE_LEFTRIGHT_DOWN.
@@ -370,7 +372,7 @@ class PathCtrl(wx.Panel):
     def __pressed_path_button(
         self, evt: wx.Event, index: int | None = None
     ) -> None:
-        """Called if a path button was clicked."""
+        """Handle a click on a path button."""
         if self.scrolled_by_drag:
             self.scrolled_by_drag = False
             evt.Skip()
@@ -471,8 +473,8 @@ class PathCtrl(wx.Panel):
         self.Update()
         self.update_pathlist(path)
         # Construct event
-        evt = PathEvent(myEVT_BUTTON_PATH, self.GetId())
-        evt.SetPath(path)
+        evt = PathEvent(EVT_TYPE_BUTTON_PATH, self.GetId())
+        evt.set_path(path)
         self.GetEventHandler().ProcessEvent(evt)
 
     def update_pathlist(self, path: StrPath | None) -> None:
@@ -509,7 +511,7 @@ class PathCtrl(wx.Panel):
     ) -> None:
         """Set a new path.
 
-        :param path: New path; None shows the drives.
+        :param path: New path; `None` shows the drives.
         :param reset_last_index: Reset the index of the last path; needed to
             go back in the path list.
         """
@@ -525,5 +527,5 @@ class PathCtrl(wx.Panel):
                 self.lastpath_index = 1
 
     def get_path(self) -> Path | None:
-        """Get the current path; None if the drives are shown."""
+        """Get the current path; `None` if the drives are shown."""
         return self.path

@@ -27,7 +27,7 @@ _cut_paths: list[Path] = []
 
 
 def _retry(func: Callable[[], bool]) -> bool:
-    """Call func until it returns True. Returns False if it never did."""
+    """Call func until it returns `True`. Returns `False` if it never did."""
     nolog = wx.LogNull()  # noqa: F841 - suppress wx error messages meanwhile
     for _i in range(RETRIES):
         if func():
@@ -37,9 +37,9 @@ def _retry(func: Callable[[], bool]) -> bool:
 
 
 def set_data(data: wx.DataObject, flush: bool = True) -> bool:
-    """Set a wx.DataObject to the clipboard; return True on success.
+    """Set a wx.DataObject to the clipboard; return `True` on success.
 
-    :param flush: Keep the data in the clipboard after the application exits.
+    ``flush`` keeps the data in the clipboard after the application exits.
     """
     clipboard = wx.TheClipboard
     if not _retry(clipboard.Open):
@@ -54,7 +54,7 @@ def set_data(data: wx.DataObject, flush: bool = True) -> bool:
 
 
 def get_data(data: wx.DataObject) -> bool:
-    """Fill the wx.DataObject with the clipboard data; True on success."""
+    """Fill the wx.DataObject with the clipboard data; `True` on success."""
     clipboard = wx.TheClipboard
     if not _retry(clipboard.Open):
         return False
@@ -65,15 +65,15 @@ def get_data(data: wx.DataObject) -> bool:
 
 
 def set_text(text: str, flush: bool = True) -> bool:
-    """Set the text to the clipboard; return True on success.
+    """Set the text to the clipboard; return `True` on success.
 
-    :param flush: Keep the text in the clipboard after the application exits.
+    ``flush`` keeps the text in the clipboard after the application exits.
     """
     return set_data(wx.TextDataObject(text), flush)
 
 
 def get_text() -> str:
-    """Returns the text of the clipboard or an empty string."""
+    """Return the text of the clipboard or an empty string."""
     data = wx.TextDataObject()
     if get_data(data):
         return data.GetText()
@@ -129,7 +129,7 @@ def set_paths(paths: Iterable[StrPath], cut: bool = False) -> None:
 
 
 def is_cut(paths: Iterable[StrPath]) -> bool:
-    """Return True if the given clipboard paths were cut."""
+    """Return `True` if the given clipboard paths were cut."""
     if ospath.IS_WIN32:
         return winnt.get_dropeffect_from_clipbrd() == 2
     return bool(_cut_paths) and [Path(p) for p in paths] == _cut_paths

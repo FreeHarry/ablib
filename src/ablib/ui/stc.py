@@ -705,7 +705,7 @@ class Stc(stc.StyledTextCtrl):
     def expand_fold(
         self,
         line: int,
-        doExpand: bool,
+        do_expand: bool,
         force: bool = False,
         vis_levels: int = 0,
         level: int = -1,
@@ -721,7 +721,7 @@ class Stc(stc.StyledTextCtrl):
                 else:
                     self.HideLines(line, line)
             else:
-                if doExpand:
+                if do_expand:
                     self.ShowLines(line, line)
 
             if level == -1:
@@ -734,11 +734,11 @@ class Stc(stc.StyledTextCtrl):
                     else:
                         self.SetFoldExpanded(line, False)
                     line = self.expand_fold(
-                        line, doExpand, force, vis_levels - 1
+                        line, do_expand, force, vis_levels - 1
                     )
 
                 else:
-                    if doExpand and self.GetFoldExpanded(line):
+                    if do_expand and self.GetFoldExpanded(line):
                         line = self.expand_fold(
                             line, True, force, vis_levels - 1
                         )
@@ -781,7 +781,7 @@ class Stc(stc.StyledTextCtrl):
             self.BraceHighlight(brace_at_caret, brace_opposite)
 
     def modify_digits(self) -> None:
-        """Shows an dialog to modify digits in [selected] text."""
+        """Show an dialog to modify digits in [selected] text."""
         # Open dialog
         dlg = CalcDlg(self, _("Modify digits..."))
         if dlg.ShowModal() != wx.ID_OK:
@@ -829,7 +829,7 @@ class Stc(stc.StyledTextCtrl):
                             fmt = b"%%.%if" % (len(bytstr) - dpos - 1)
                     # Arithmetic of the user's own input
                     return fmt % float(eval(bytstr + op))  # noqa: S307
-            except Exception:
+            except Exception:  # noqa: BLE001 - any input may fail
                 # Do nothing if any error occurred
                 return bytstr
 

@@ -39,7 +39,7 @@ class BusyWindow(wx.Dialog):
             focus.
         :param border: Border size around the text.
         :param pos: Position of the window.
-        :param transparency: None or an alpha value 0..255.
+        :param transparency: `None` or an alpha value 0..255.
         """
         super().__init__(parent, -1, "", style=0)
 
@@ -101,7 +101,7 @@ class BusyWindow(wx.Dialog):
             # wx accepts None as window; the stubs don't
             app = cast("wx.App", wx.GetApp())
             app.SafeYield(None, onlyIfNeeded=True)  # ty: ignore[invalid-argument-type]
-        except Exception as err:
+        except Exception as err:  # noqa: BLE001 - yield is optional
             logger.debug(err)
 
     def __close_window(self) -> None:

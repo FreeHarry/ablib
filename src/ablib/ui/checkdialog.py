@@ -137,7 +137,7 @@ class CheckDialog(wx.Dialog):
     # ========== #
 
     def check_list_box(self, evt: wx.CommandEvent | None = None) -> None:
-        sel = self.lcb1.GetCheckedItems()
+        sel = self.lcb1.get_checked_items()
         if not sel:
             self.cb1.Set3StateValue(wx.CHK_UNCHECKED)
         elif len(sel) == self.choices_len:
@@ -150,7 +150,7 @@ class CheckDialog(wx.Dialog):
     def check_box(self, evt: wx.CommandEvent) -> None:
         evt.Skip()
         for i in range(self.choices_len):
-            self.lcb1.Check(i, evt.IsChecked())
+            self.lcb1.check(i, evt.IsChecked())
         wx.CallAfter(self.set_check_box_text)
 
     def select_hits(self, evt: wx.CommandEvent) -> None:
@@ -165,7 +165,7 @@ class CheckDialog(wx.Dialog):
 
     def set_check_box_text(self) -> None:
         all_items = self.choices_len
-        sel_items = len(self.lcb1.GetCheckedStrings())
+        sel_items = len(self.lcb1.get_checked_strings())
         self.cb1.SetLabel(f"{sel_items}|{all_items}")
         self.Layout()
 
@@ -176,32 +176,32 @@ class CheckDialog(wx.Dialog):
         if pattern:
             for index, s in enumerate(self.choices):
                 if fnmatch.fnmatch(str(s), pattern):
-                    self.lcb1.Check(index, state)
+                    self.lcb1.check(index, state)
             self.check_list_box()
 
     def set_selection(self, items: Container[int]) -> None:
         """Set a list of check ids."""
-        self.lcb1.SetCheckedItems(items)
+        self.lcb1.set_checked_items(items)
         self.check_list_box()
 
     def get_selection(self) -> list[int]:
-        """Returns a list of check ids."""
-        return self.lcb1.GetCheckedItems()
+        """Return a list of check ids."""
+        return self.lcb1.get_checked_items()
 
     def get_selection_objects(self) -> list[object]:
-        """Returns a list of checked objects."""
-        sels = self.lcb1.GetCheckedItems()
+        """Return a list of checked objects."""
+        sels = self.lcb1.get_checked_items()
         selstrings = []
         for sel in sels:
             selstrings.append(self.choices[sel])
         return selstrings
 
     def commit(self, evt: wx.CommandEvent) -> None:
-        """The function to the Ok button."""
+        """Close the dialog with the Ok button."""
         self.close_window(evt, wx.ID_OK)
 
     def close_window(self, evt: wx.Event, return_id: int | None = None) -> None:
-        """The function to the close button."""
+        """Close the dialog."""
         if self.parent and self.IsModal():
             if return_id is None:
                 self.EndModal(evt.GetId())

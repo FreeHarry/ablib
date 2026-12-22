@@ -39,10 +39,10 @@ class MsgDlg(wx.Dialog):
         :param caption: Dialog caption.
         :param checks: List of (checkbox text, state) tuples.
         :param mutually_exclusive: Treat the checkboxes as mutually exclusive.
-        :param extra_buttons: List of (wx.ID, button text) tuples; None is a
+        :param extra_buttons: List of (wx.ID, button text) tuples; `None` is a
             separator.
         :param style: Like the wx.MessageDialog styles.
-        :param bmp: A bitmap or a wx.ART_ id; takes priority if given.
+        :param bmp: A bitmap or a wx art id; takes priority if given.
         """
         dlgstyle = wx.DEFAULT_DIALOG_STYLE | wx.RESIZE_BORDER
         if style & wx.STAY_ON_TOP:

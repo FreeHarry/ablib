@@ -1,4 +1,4 @@
-"""Tests for ``ablib.ui.pathdialog``."""
+"""Tests for :mod:`ablib.ui.pathdialog`."""
 
 import os
 from pathlib import Path
@@ -29,7 +29,7 @@ def test_pathdialog(frame: wx.Frame, tmp_path: Path) -> None:
     )
     wx.Yield()
     assert names(dlg) == ["file.txt", "subdir"]
-    dlg.SetFilterIndex(1)
+    dlg.set_filter_index(1)
     wx.Yield()
     assert names(dlg) == ["file.csv", "file.txt", "subdir"]
 
@@ -103,7 +103,7 @@ def test_create_and_open_links(
     (tmp_path / "file.txt").write_text("test", encoding="utf-8")
     dlg = pathdialog.PathDialog(
         frame,
-        defaultDir=str(tmp_path),
+        default_dir=str(tmp_path),
         config={"link_mru": [[f"link{i}", "/"] for i in range(12)]},
     )
     # The link dialog is replaced by its result
@@ -140,10 +140,10 @@ def test_create_and_open_links(
 
     # Open: the kind is evaluated from the origin
     dlg.open_link(12)
-    assert dlg.GetDirectory() == tmp_path / "sub"
+    assert dlg.get_directory() == tmp_path / "sub"
     dlg.set_current_dir(str(tmp_path))
     dlg.open_link(13)  # relative to the current dir
-    assert dlg.GetDirectory() == tmp_path / "sub"
+    assert dlg.get_directory() == tmp_path / "sub"
 
     # Add an item of the file list
     dlg.set_current_dir(str(tmp_path))
@@ -165,22 +165,22 @@ def test_file_dialog_interface(frame: wx.Frame, tmp_path: Path) -> None:
     (tmp_path / "file.txt").write_text("test", encoding="utf-8")
     (tmp_path / "file.csv").write_text("test", encoding="utf-8")
     dlg = pathdialog.PathDialog(
-        frame, defaultDir=str(tmp_path), style=pathdialog.SAVE, config={}
+        frame, default_dir=str(tmp_path), style=pathdialog.SAVE, config={}
     )
-    dlg.SetPath(str(tmp_path / "out.txt"))
-    assert dlg.GetPath() == tmp_path / "out.txt"
-    assert dlg.GetPaths() == [tmp_path / "out.txt"]
+    dlg.set_path(str(tmp_path / "out.txt"))
+    assert dlg.get_path() == tmp_path / "out.txt"
+    assert dlg.get_paths() == [tmp_path / "out.txt"]
 
-    dlg.SetWildcard("Text|*.txt|All|*")
-    assert dlg.GetWildcard() == "Text|*.txt|All|*"
+    dlg.set_wildcard("Text|*.txt|All|*")
+    assert dlg.get_wildcard() == "Text|*.txt|All|*"
     assert dlg.cb2.GetCount() == 2
-    assert dlg.GetFilename() == "out.txt"
+    assert dlg.get_filename() == "out.txt"
     assert names(dlg) == ["file.txt"]
 
     # A typed name is kept, if the filter changes
     dlg.cb1.SetValue("typed.csv")
-    dlg.SetFilterIndex(1)
-    assert dlg.GetFilename() == "typed.csv"
+    dlg.set_filter_index(1)
+    assert dlg.get_filename() == "typed.csv"
     dlg.close_dialog()
 
 
@@ -189,7 +189,7 @@ def test_view_styles(frame: wx.Frame, tmp_path: Path) -> None:
     for style in (wx.LC_ICON, wx.LC_LIST, wx.LC_REPORT):
         config = {"view_style": style}
         dlg = pathdialog.PathDialog(
-            frame, defaultDir=str(tmp_path), config=config
+            frame, default_dir=str(tmp_path), config=config
         )
         for other in (wx.LC_ICON, wx.LC_LIST, wx.LC_REPORT):
             dlg.main_list.set_view_style(other)
@@ -199,7 +199,7 @@ def test_view_styles(frame: wx.Frame, tmp_path: Path) -> None:
         dlg.close_dialog()
 
     # The link list shows small icons in every view of the file list
-    dlg = pathdialog.PathDialog(frame, defaultDir=str(tmp_path), config={})
+    dlg = pathdialog.PathDialog(frame, default_dir=str(tmp_path), config={})
     dlg.main_list.set_view_style(wx.LC_ICON)
     path = str(tmp_path / "file.txt")
     index = dlg.get_link_icon(path)
@@ -211,12 +211,38 @@ def test_view_styles(frame: wx.Frame, tmp_path: Path) -> None:
     dlg.close_dialog()
 
 
+def test_column_click_sorts(frame: wx.Frame, tmp_path: Path) -> None:
+    for name, size in (("a.txt", 2), ("b.txt", 3), ("c.txt", 1)):
+        (tmp_path / name).write_text("x" * size, encoding="utf-8")
+    dlg = pathdialog.PathDialog(frame, default_dir=str(tmp_path), config={})
+    lst = dlg.main_list
+
+    def click(col: int) -> str:
+        evt = wx.ListEvent(wx.wxEVT_LIST_COL_CLICK, lst.GetId())
+        evt.SetColumn(col)
+        lst.ProcessEvent(evt)
+        return "".join(info.base[0] for info in lst.get_all_data())
+
+    lst.sort_list_items(0)
+    assert click(2) == "cab"
+    assert click(2) == "bac"
+    # Another column keeps its last direction and toggles it
+    assert click(0) == "cba"
+    assert click(2) == "cab"
+
+    # The sort state survives a reload
+    dlg.reload_current_dir()
+    assert click(2) == "bac"
+    lst.sort_list_items(0)
+    dlg.close_dialog()
+
+
 def test_file_list(frame: wx.Frame, tmp_path: Path) -> None:
     for name in ("a.txt", "b.txt", "c.txt"):
         (tmp_path / name).write_text(name, encoding="utf-8")
     dlg = pathdialog.PathDialog(
         frame,
-        defaultDir=str(tmp_path),
+        default_dir=str(tmp_path),
         style=pathdialog.OPEN | pathdialog.MULTIPLE,
         config={},
     )
@@ -231,7 +257,7 @@ def test_file_list(frame: wx.Frame, tmp_path: Path) -> None:
     # The selection and the focus are kept, if the sort order changes
     dlg.set_selection_by_name(lst, ["a.txt", "b.txt"])
     lst.SetItemState(0, wx.LIST_STATE_FOCUSED, wx.LIST_STATE_FOCUSED)
-    lst.SortListItems(0, 0)  # descending
+    lst.sort_list_items(0, reverse=True)
     assert [info.base for info in lst.get_all_data()] == [
         "c.txt",
         "b.txt",
@@ -240,7 +266,7 @@ def test_file_list(frame: wx.Frame, tmp_path: Path) -> None:
     assert dlg.get_selection_ids(lst) == [1, 2]
     assert sorted(info.base for info in lst.find_data()) == ["a.txt", "b.txt"]
     assert lst.GetFocusedItem() == 2
-    lst.SortListItems(0, 1)
+    lst.sort_list_items(0)
 
     # Append and remove items
     info = pathdata.PathInfo.from_path(str(tmp_path / "a.txt"), dlg.buf)

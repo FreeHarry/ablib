@@ -1,10 +1,11 @@
-"""Tests for ``ablib.ui.filetype`` with a fake registry."""
+"""Tests for :mod:`ablib.ui.filetype` with a fake registry."""
 
 import importlib
 import sys
 import types
 from collections.abc import Iterator
 from pathlib import Path
+from typing import override
 
 import pytest
 import wx
@@ -38,7 +39,7 @@ REAL_ICON = wx.Icon
 
 
 def query_value(root: str, key: str) -> str:
-    return REGISTRY[key]
+    return REGISTRY[open_key(root, key)]
 
 
 def open_key(root: str, path: str) -> str:
@@ -69,8 +70,9 @@ def extract_icon(hinst: int, name: str, index: int) -> int:
 
 
 class LenientDC(wx.MemoryDC):
-    """Skip ``Clear`` on a deselected DC, which asserts on GTK only."""
+    """Skip :meth:`Clear` on a deselected DC, which asserts on GTK only."""
 
+    @override
     def Clear(self) -> None:
         if self.IsOk():
             super().Clear()

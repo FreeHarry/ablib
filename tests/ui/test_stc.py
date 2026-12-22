@@ -1,4 +1,4 @@
-"""Tests for ``ablib.ui.stc``."""
+"""Tests for :mod:`ablib.ui.stc`."""
 
 import pytest
 import wx
@@ -285,7 +285,7 @@ class FakeCalcDlg:
     def __init__(self, parent: wx.Window, title: str) -> None:
         pass
 
-    def ShowModal(self) -> int:
+    def ShowModal(self) -> int:  # noqa: N802 - mirrors the wx API
         return self.result
 
     def get_operation(self) -> str:
@@ -294,7 +294,7 @@ class FakeCalcDlg:
     def is_minus_ignore(self) -> bool:
         return self.ignore_minus
 
-    def Destroy(self) -> None:
+    def Destroy(self) -> None:  # noqa: N802 - mirrors the wx API
         pass
 
 

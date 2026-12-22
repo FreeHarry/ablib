@@ -34,7 +34,7 @@ DEFAULT_ICON_SYSTEMFOLDER = f"{SHELL_PATH};{205}"
 
 
 def correct_invalid_icon(index: str, size: SizeSpec = (-1, -1)) -> wx.Icon:
-    """Returns a correct version of an invalid icon."""
+    """Return a correct version of an invalid icon."""
     w, h = size
     for scale in (1.25, 1.5, 1.75, 2):
         # Try to get the valid icon to windows font scaling (dpi scale)
@@ -63,19 +63,19 @@ def get_shell_icon(index: int | str, size: SizeSpec = (-1, -1)) -> wx.Icon:
 
 
 def get_shell_bmp(index: int | str, size: SizeSpec = (-1, -1)) -> wx.Bitmap:
-    """Returns a shell icon as bitmap. See function get_shell_icon()."""
+    """Return a shell icon as bitmap. See function get_shell_icon()."""
     bitmap = wx.Bitmap(*size)
     bitmap.CopyFromIcon(get_shell_icon(index, size))
     return bitmap
 
 
 def get_folder_icon(size: SizeSpec = (-1, -1)) -> wx.Icon:
-    """Returns folder icon in specific size."""
+    """Return folder icon in specific size."""
     return get_shell_icon(DEFAULT_ICON_FOLDER, size)
 
 
 def get_folder_bmp(size: SizeSpec = (-1, -1)) -> wx.Bitmap:
-    """Returns folder icon as bitmap in specific size."""
+    """Return folder icon as bitmap in specific size."""
     return get_shell_bmp(DEFAULT_ICON_FOLDER, size)
 
 
@@ -119,7 +119,7 @@ class FileTyp:
         """Return the mimetype for the file extension (privat method)."""
         try:
             return winreg.QueryValue(winreg.HKEY_CLASSES_ROOT, self.ext)
-        except Exception:
+        except OSError:
             return None
 
     def __get_icon(self, path: str, w: int, h: int) -> wx.Icon:
@@ -128,6 +128,7 @@ class FileTyp:
         :param path: Path to the icon; may also be 'path;iconnumber'.
         :param w: Width.
         :param h: Height.
+        :raises Exception: If an absolute path doesn't exist.
         """
         testpath = Path(os.path.expandvars(path.split(";")[0]))
         if testpath.is_absolute() and not testpath.exists():
@@ -202,7 +203,7 @@ class FileTyp:
             if not desc:
                 return (self.isdir and _("Directory")) or _("File")
             return desc
-        except Exception:
+        except OSError:
             return (self.isdir and _("Directory")) or _("File")
 
     def get_open_command(self) -> str | None:
@@ -214,7 +215,7 @@ class FileTyp:
             )
             _key_name, key_data, _key_type = winreg.EnumValue(key, 0)
             return key_data
-        except Exception:
+        except OSError:
             return
 
     def get_print_command(self) -> str | None:
@@ -226,7 +227,7 @@ class FileTyp:
             )
             _key_name, key_data, _key_type = winreg.EnumValue(key, 0)
             return key_data
-        except Exception:
+        except OSError:
             return
 
     def get_icon_command(self) -> str | None:
@@ -278,7 +279,7 @@ class FileTyp:
                         icon_path = f"{self.name};0"
                     else:
                         raise Exception
-                except Exception:
+                except Exception:  # noqa: BLE001 - fall back to default icon
                     icon_path = DEFAULT_ICON_EXE
             elif self.ext == ".ico" and from_iconfile:
                 icon_path = self.name
@@ -342,7 +343,7 @@ class FileTyp:
             else:
                 raise IconPathError("invalid path, no icon found")
 
-        except Exception:
+        except Exception:  # noqa: BLE001 - fall back to default icon
             # Create default file icon
             icon = get_shell_icon(DEFAULT_ICON_FILE, size)
             if not icon.IsOk():

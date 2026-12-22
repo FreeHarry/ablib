@@ -152,7 +152,10 @@ class TebisConfig(Mapping[str, dict[str, Any]]):
                 self.set(section.strip(), option.strip(), value.strip())
 
     def set(self, section: str, option: str, value: str) -> None:
-        """Set the value to the section and option."""
+        """Set the value to the section and option.
+
+        Raise :exc:`ConfigError` if a CCT section contains multiple colons.
+        """
         item: object = value
         if section == "General":
             if option not in self.default["General"]:
@@ -288,13 +291,15 @@ class TebisEnv:
 
         :param cadfile: CAD file path; any file type Tebis can open. If the
             file doesn't exist, Tebis normally tries to create it.
-        :param cctfile: cct file path, relative to the cct dir; empty for
-            none.
+        :param cctfile: Path of the cct file, relative to the cct dir.
         :param cctgroup: Group the cct file belongs to.
         :param workdir: Working dir; by default the dir of the CAD file.
         :param wait: Wait for the child process to terminate.
         :param suppress_msg: Suppress stdout and stderr messages of the child
             process.
+        :raises OSError: If the cct file is missing.
+        :raises FileNotFoundError: If the Tebis user configuration dir is
+            missing and can't be created.
         """
         # Without cfgfile the last loaded configuration is returned.
         # On this place it is always done previously.

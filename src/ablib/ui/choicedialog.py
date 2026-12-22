@@ -94,11 +94,11 @@ class ChoiceDialog(wx.Dialog):
             self.lb1.Select(i)
 
     def get_selection(self) -> list[int]:
-        """Returns a list of selection ids."""
+        """Return a list of selection ids."""
         return self.lb1.GetSelections()
 
     def get_selection_objects(self) -> list[object]:
-        """Returns a list of selected objects."""
+        """Return a list of selected objects."""
         sels = self.lb1.GetSelections()
         selstrings = []
         for sel in sels:
@@ -106,11 +106,11 @@ class ChoiceDialog(wx.Dialog):
         return selstrings
 
     def commit(self, evt: wx.CommandEvent) -> None:
-        """The function to the Ok button."""
+        """Close the dialog with the Ok button."""
         self.close_window(evt, wx.ID_OK)
 
     def close_window(self, evt: wx.Event, return_id: int | None = None) -> None:
-        """The function to the close button."""
+        """Close the dialog."""
         if self.parent and self.IsModal():
             if return_id is None:
                 self.EndModal(evt.GetId())

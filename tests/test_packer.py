@@ -1,4 +1,4 @@
-"""Tests for ``ablib.packer``."""
+"""Tests for :mod:`ablib.packer`."""
 
 import errno
 import os
@@ -12,7 +12,7 @@ from hypothesis import HealthCheck, given, settings
 from hypothesis import strategies as st
 
 from ablib import packer
-from ablib.etc import ProcessBreak
+from ablib.etc import ProcessBreakError
 
 
 @pytest.fixture
@@ -90,7 +90,7 @@ def test_unzip_replaces_file_and_restores_date(
 
 
 def breaking_callback(size: int) -> Never:
-    raise ProcessBreak
+    raise ProcessBreakError
 
 
 def test_zip_break(tmp_path: Path, source: Path) -> None:

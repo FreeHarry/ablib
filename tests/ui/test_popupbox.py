@@ -1,4 +1,4 @@
-"""Tests for ``ablib.ui.popupbox``."""
+"""Tests for :mod:`ablib.ui.popupbox`."""
 
 import pytest
 import wx
@@ -96,13 +96,13 @@ def test_idle_captures_clicks_outside(
     box.Show()
 
     class MouseState:
-        def LeftIsDown(self) -> bool:
+        def LeftIsDown(self) -> bool:  # noqa: N802 - mirrors the wx API
             return True
 
-        def GetX(self) -> int:
+        def GetX(self) -> int:  # noqa: N802 - mirrors the wx API
             return 0
 
-        def GetY(self) -> int:
+        def GetY(self) -> int:  # noqa: N802 - mirrors the wx API
             return 0
 
     monkeypatch.setattr(wx, "GetMouseState", MouseState)

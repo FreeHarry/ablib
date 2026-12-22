@@ -12,7 +12,7 @@ import wx
 logger = logging.getLogger(__name__)
 
 
-class TaskInterruption(Exception):
+class TaskInterruptionError(Exception):
     """Use it to interrupts the current schedule task."""
 
     pass
@@ -33,7 +33,7 @@ class LrtScheduler(threading.Thread):
         :param skip_preceding: Skip all preceding tasks queued within one loop
             interval and run only the last; otherwise run all in order.
         :param interval: Schedule interval in seconds or fractions of it;
-            ignored if 'skip_preceding' is False.
+            ignored if 'skip_preceding' is `False`.
         """
         super().__init__()
 
@@ -54,9 +54,9 @@ class LrtScheduler(threading.Thread):
     ) -> None:
         try:
             func(*args, **kwargs)
-        except TaskInterruption:
+        except TaskInterruptionError:
             pass  # catch a task interruption and continue
-        except Exception as err:
+        except Exception as err:  # noqa: BLE001 - any task may fail
             logger.debug(err)
         finally:
             self.stop.set()
@@ -92,10 +92,10 @@ class LrtScheduler(threading.Thread):
                     self.stop.clear()
                 else:
                     # An interrupted task just ends; the loop continues
-                    with contextlib.suppress(TaskInterruption):
+                    with contextlib.suppress(TaskInterruptionError):
                         func(*args, **kwargs)
 
-            except Exception as err:
+            except Exception as err:  # noqa: BLE001 - any task may fail
                 logger.debug(err)
 
         self.is_terminated = True
@@ -128,7 +128,7 @@ class LrtScheduler(threading.Thread):
         self.taskqueue.put(task)
 
     def empty(self) -> bool:
-        """Returns True if the task queue is currently empty."""
+        """Return `True` if the task queue is currently empty."""
         return self.taskqueue.empty()
 
     def interrupt(self, always: bool = False, wx_yield: bool = False) -> None:
@@ -141,15 +141,16 @@ class LrtScheduler(threading.Thread):
 
         :param always: Always trigger an interruption.
         :param wx_yield: Call the equivalent wxPython function.
+        :raises TaskInterruptionError: To break the running task.
         """
         if not self.is_terminated:
             if wx_yield:
                 try:
                     wx.GetApp().Yield(onlyIfNeeded=False)
-                except Exception as err:
+                except Exception as err:  # noqa: BLE001 - any task may fail
                     logger.debug(err)
             if always or not self.empty():
-                raise TaskInterruption
+                raise TaskInterruptionError
 
     def terminate(self, timeout: float = 0) -> None:
         """Terminate the task scheduler.
