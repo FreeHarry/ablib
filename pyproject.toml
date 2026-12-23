@@ -37,6 +37,12 @@ builddoc = "ablib.tools.builddoc:launch"
 buildimglib = "ablib.tools.buildimglib:launch"
 buildpkg = "ablib.tools.buildpkg:launch"
 
+[project.urls]
+Repository = "https://github.com/FreeHarry/ablib"
+Documentation = "https://freeharry.github.io/ablib/"
+Changelog = "https://github.com/FreeHarry/ablib/blob/main/CHANGELOG.md"
+Issues = "https://github.com/FreeHarry/ablib/issues"
+
 [dependency-groups]
 dev = [
   "build>=1.6.1",

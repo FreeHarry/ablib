@@ -50,3 +50,6 @@ skill. Max 80 lines, one line per entry.
 - SVG icons are embedded via `imglib`.
 - Paths are `pathlib.Path` (ruff `PTH`); `str` only for display and settings.
 - Fully typed (ruff `ANN`, `ty`); ships `py.typed`.
+- Not on PyPI: tags create GitHub releases; own apps use an editable `../ablib`.
+- API docs come from the docstrings (`docs/`); tags deploy them to GitHub Pages.
+- CI runs the gate with the `gui` extra on Linux, Windows and macOS.

@@ -15,14 +15,22 @@ controls.
 
 ## Installation
 
-ablib is not published on PyPI. Install it from the repository:
+ablib is not published on PyPI. Install a
+[release](https://github.com/FreeHarry/ablib/releases) by its tag:
 
 ```bash
-uv add "ablib @ git+https://github.com/FreeHarry/ablib"
-uv add "ablib[gui] @ git+https://github.com/FreeHarry/ablib"  # with wxPython
+uv add "ablib @ git+https://github.com/FreeHarry/ablib@<tag>"
+uv add "ablib[gui] @ git+https://github.com/FreeHarry/ablib@<tag>"  # with wxPython
 ```
 
 Or install a built wheel with `uv add path/to/ablib-<version>-py3-none-any.whl`.
+
+To build a project that refers to `../ablib`, clone ablib next to it.
+
+## Documentation
+
+The [documentation](https://freeharry.github.io/ablib/) contains the API
+reference.
 
 ## Modules
 
@@ -125,6 +133,7 @@ git config core.hooksPath dev/githooks   # run the gate before each commit
 | Quality gate (format, lint, docstrings, types, tests) | `uv run dev/check.py` |
 | Apply format and lint fixes | `uv run dev/check.py --fix` |
 | Single test | `uv run pytest tests/test_x.py::test_y` |
+| Build the documentation in `docs/build/html` | `uv run --extra gui docs/make.py` |
 | Bump version | `uv version --bump patch\|minor\|major` |
 | Build sdist and wheel | `uv build` |
 

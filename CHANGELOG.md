@@ -10,6 +10,7 @@ this file.
 - `ui.return_code`: dialog return code for a button or close event.
 - Own translations: de, es, fr, hu, it, nl, pl, pt_PT, ru, tr; app texts win.
 - `PathDialog`: resizable sidebar; its width is kept in `config`.
+- Documentation with API reference: https://freeharry.github.io/ablib/.
 
 ### Changed
 - `cfgfile` and `lrtscheduler` import wx lazily; they work without `gui` extra.

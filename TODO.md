@@ -1,6 +1,7 @@
 # Todo
 
-If you have any suggestions or comments, feel free to contact me per mail.
+Suggestions and comments are welcome as
+[GitHub issues](https://github.com/FreeHarry/ablib/issues).
 
 ## Roadmap
 

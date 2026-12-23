@@ -1,0 +1,9 @@
+/* Overrides of the theme 'furo' (https://pradyunsg.me/furo). */
+
+table.docutils {
+  margin-left: 0;
+}
+
+th, td {
+  text-align: left;
+}
