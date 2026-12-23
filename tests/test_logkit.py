@@ -2,6 +2,7 @@
 
 import io
 import logging
+import os
 import re
 import sys
 from collections.abc import Iterator
@@ -160,6 +161,11 @@ def test_header_rewritten_after_clearing(logfile: Path) -> None:
     logfile.write_text("", encoding="utf-8")
     LOGGER.info("after clearing")
     assert read(logfile).startswith("━\nT\n━\n")
+
+
+@pytest.mark.skipif(os.name == "nt", reason="open files can't be deleted")
+def test_header_rewritten_after_deleting(logfile: Path) -> None:
+    logkit.init_logging(None, logfile, title="T")
     logfile.unlink()
     LOGGER.info("after deleting")
     text = read(logfile)
@@ -304,7 +310,10 @@ def test_redirect_stderr_file_handler(
     assert lines[:3] == ["HEAD", "", lines[2]]
     assert lines[2].startswith("- ")
     assert lines[3:] == ["  first", "  second", "  glued"]
-    errorlog.unlink()
+    if os.name == "nt":  # open files can't be deleted
+        errorlog.write_text("", encoding="utf-8")
+    else:
+        errorlog.unlink()
     handler.write("again")
     handler.close()
     assert read(errorlog).startswith("HEAD\n\n- ")

@@ -308,7 +308,8 @@ def test_delete_old_file_errors(frame: wx.Frame, tmp_path: Path) -> None:
     folder = tmp_path / "folder"
     folder.mkdir()
     assert delete(str(folder), True) is None
-    with pytest.raises(IsADirectoryError, match="folder"):
+    # Windows denies the access
+    with pytest.raises((IsADirectoryError, PermissionError), match="folder"):
         delete(str(folder))
 
 

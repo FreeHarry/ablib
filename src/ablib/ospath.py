@@ -482,7 +482,7 @@ def get_drives() -> list[tuple[Path, str]]:
         volumes = Path("/Volumes")  # macOS
         if volumes.is_dir():
             for path in sorted(volumes.iterdir()):
-                mounts.append([str(path), ""])
+                mounts.append([path.as_posix(), ""])
 
     for mountpoint, fstype in mounts:
         # Blanks and backslashes are octal escapes there, e.g. "\040"

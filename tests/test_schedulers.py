@@ -182,7 +182,7 @@ def test_iecho_without_stdout(monkeypatch: pytest.MonkeyPatch) -> None:
 
 def test_iecho_flush() -> None:
     raw = io.BytesIO()
-    stream = io.TextIOWrapper(raw, encoding="utf-8")
+    stream = io.TextIOWrapper(raw, encoding="utf-8", newline="")
     echo.iecho("a", file=stream, flush=True)
     assert raw.getvalue() == b"a\n"
 

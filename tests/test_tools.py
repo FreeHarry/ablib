@@ -89,6 +89,7 @@ def test_load_config_rejects_other_files(tmp_path: Path) -> None:
 
 
 def test_default_sphinx_env(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(builddoc, "IS_WINNT", False)
     path = builddoc.get_default_sphinx_env()["PATH"]
     assert path.startswith(str(Path(sys.exec_prefix, "bin")) + os.pathsep)
     monkeypatch.setattr(builddoc, "IS_WINNT", True)
@@ -117,7 +118,7 @@ def test_build_make_mode(make_py: Path, runs: Runs) -> None:
         ["sphinx-build", "-M", "help", "source", "build", "-q"],
         ["sphinx-build", "-q", "-a"],
         ["sphinx-build", "-M", "gettext", "source", "build", "-q", "-E"],
-        ["sphinx-intl", "update", "-p", "build/gettext", "-l", "de"],
+        ["sphinx-intl", "update", "-p", str(Path("build/gettext")), "-l", "de"],
     ]
     assert Path.cwd() == cwd
 
@@ -137,18 +138,18 @@ def test_build_auto(
     assert [cmd[:3] for cmd in runs] == [
         ["sphinx-build", "-b", "html"],
         ["sphinx-build", "-b", "htmlhelp"],
-        ["hhc.exe", "build/htmlhelp/a.hhp"],
+        ["hhc.exe", str(Path("build/htmlhelp/a.hhp"))],
         ["sphinx-build", "-b", "html"],
         ["sphinx-build", "-b", "htmlhelp"],
-        ["hhc.exe", "build/htmlhelp-de/a.hhp"],
+        ["hhc.exe", str(Path("build/htmlhelp-de/a.hhp"))],
     ]
-    assert runs[3][-3:] == ["-q", "source", "build/html-de"]
+    assert runs[3][-3:] == ["-q", "source", str(Path("build/html-de"))]
     output = capsys.readouterr().out
     assert "Error: out" in output
     assert "build succeeded." in output
     calls = (docs / "calls.txt").read_text(encoding="utf-8").splitlines()
-    assert calls[0] == "pre en html build/html"
-    assert calls[-1] == "post de htmlhelp build/htmlhelp-de"
+    assert calls[0] == f"pre en html {Path('build/html')}"
+    assert calls[-1] == f"post de htmlhelp {Path('build/htmlhelp-de')}"
     assert len(calls) == 8
 
 
@@ -301,7 +302,8 @@ def test_print_cp_op(
 ) -> None:
     buildpkg.print_cp_op(tmp_path / "a", tmp_path / "b", tmp_path)
     buildpkg.print_cp_op(Path("/x"), Path("/y"), tmp_path)
-    assert capsys.readouterr().out == "a => b\n/x => /y\n"
+    outside = f"{Path('/x')} => {Path('/y')}"
+    assert capsys.readouterr().out == f"a => b\n{outside}\n"
 
 
 def test_copy_move_and_remove_paths(tmp_path: Path) -> None:
@@ -378,8 +380,10 @@ def test_build_winnt_pkg_only_on_windows(
     project: Path,
     runs: Runs,
     tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
+    monkeypatch.setattr(buildpkg, "IS_WINNT", False)
     buildpkg.build_winnt_pkg(project, tmp_path / "out")
     assert runs == []
     assert capsys.readouterr().out == ""
@@ -439,7 +443,8 @@ def test_build_and_clean_doc(
     buildpkg.build_doc(tmp_path)
     buildpkg.clean_doc(tmp_path)
     buildpkg.copy_doc(tmp_path, tmp_path / "x")
-    assert capsys.readouterr().out.count("No 'docs/make.py' found!") == 3
+    message = f"No '{buildpkg.DOCS_MAKE_PY}' found!"
+    assert capsys.readouterr().out.count(message) == 3
 
 
 def test_copy_doc(project: Path, tmp_path: Path) -> None:

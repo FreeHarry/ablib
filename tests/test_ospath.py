@@ -46,6 +46,16 @@ def popen(monkeypatch: pytest.MonkeyPatch) -> Recorder:
 
 
 @pytest.fixture
+def posix(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Run the POSIX branches on any system.
+
+    Not for :data:`os.name`: :mod:`pathlib` fails with a wrong one.
+    """
+    monkeypatch.setattr(ospath, "IS_WIN32", False)
+    monkeypatch.setattr(sys, "platform", "linux")
+
+
+@pytest.fixture
 def fake_winnt(monkeypatch: pytest.MonkeyPatch) -> types.SimpleNamespace:
     """Use a stub winnt module, as on Windows."""
     winnt = types.SimpleNamespace(
@@ -107,9 +117,9 @@ def test_trimname_never_exceeds_maxlen(
 
 def test_trimpath() -> None:
     path = "/" + "x" * 60
-    assert ospath.trimpath(path, 20) == "/..." + "x" * 16
+    assert ospath.trimpath(path, 20, "/") == "/..." + "x" * 16
     assert ospath.trimpath("/short") == "/short"
-    assert ospath.trimpath(Path("/short")) == "/short"
+    assert ospath.trimpath(Path("short")) == "short"
 
 
 def test_validpath(tmp_path: Path) -> None:
@@ -164,6 +174,7 @@ def test_copyfile_copies_only_changed_files(tmp_path: Path) -> None:
 
 def test_expand(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("HOME", "/home/fictional")
+    monkeypatch.setenv("USERPROFILE", "/home/fictional")
     monkeypatch.setenv("ABLIB_TEST_DIR", "sub")
     assert ospath.expand("~/$ABLIB_TEST_DIR") == Path("/home/fictional/sub")
     assert ospath.expand(Path("$ABLIB_TEST_DIR")) == Path("sub")
@@ -222,8 +233,9 @@ def test_fnform_invalid_mode() -> None:
 
 
 def test_startfile_posix(
-    popen: Recorder, monkeypatch: pytest.MonkeyPatch
+    popen: Recorder, posix: None, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    monkeypatch.setattr(os, "name", "posix")
     ospath.startfile("/x")
     monkeypatch.setattr(sys, "platform", "darwin")
     ospath.startfile("/y")
@@ -249,7 +261,7 @@ def test_startfile_windows(
 
 
 def test_open_in_file_manager_posix(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    tmp_path: Path, posix: None, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     started = Recorder()
     monkeypatch.setattr(ospath, "startfile", started)
@@ -260,9 +272,13 @@ def test_open_in_file_manager_posix(
     assert [c[0][0] for c in started.calls] == [tmp_path] * 2
 
 
-def test_startfile_takes_path(popen: Recorder) -> None:
-    ospath.startfile(Path("/x"))
-    assert popen.calls[0][0][0] == ["xdg-open", "/x"]
+def test_startfile_takes_path(
+    popen: Recorder, posix: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    path = Path("/x")
+    monkeypatch.setattr(os, "name", "posix")
+    ospath.startfile(path)
+    assert popen.calls[0][0][0] == ["xdg-open", str(path)]
 
 
 def test_open_in_file_manager_windows(
@@ -282,6 +298,7 @@ def test_open_in_file_manager_windows(
 def test_open_default_webbrowser(monkeypatch: pytest.MonkeyPatch) -> None:
     opened = Recorder()
     monkeypatch.setattr(webbrowser, "open_new_tab", opened)
+    monkeypatch.setattr(os, "name", "posix")
     ospath.open_default_webbrowser("https://example.org")
     monkeypatch.setattr(os, "name", "nt")
     monkeypatch.setattr(os, "startfile", Recorder(), raising=False)
@@ -339,7 +356,7 @@ def test_restart_app_windows_waits_for_child(
 # Trash and links
 
 
-def test_can_trash(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_can_trash(posix: None, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(shutil, "which", lambda name: None)
     assert not ospath.can_trash()
     monkeypatch.setattr(shutil, "which", lambda name: "/usr/bin/gio")
@@ -350,7 +367,7 @@ def test_trash_without_paths() -> None:
     assert ospath.trash([]) == []
 
 
-def test_trash_with_gio(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_trash_with_gio(posix: None, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(ospath, "can_trash", lambda: True)
     run = Recorder(subprocess.CompletedProcess([], 0, stderr=""))
     monkeypatch.setattr(subprocess, "run", run)
@@ -361,7 +378,7 @@ def test_trash_with_gio(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 def test_trash_deletes_permanently(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    tmp_path: Path, posix: None, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setattr(ospath, "can_trash", lambda: False)
     make_tree(tmp_path, ["dir/file", "file"])
@@ -383,7 +400,9 @@ def test_trash_on_windows(fake_winnt: types.SimpleNamespace) -> None:
     assert "5" in error
 
 
-def test_links_only_on_windows(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_links_only_on_windows(
+    posix: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
     assert not ospath.is_link("a.lnk")
     assert ospath.strip_link_ext("a.lnk") == "a.lnk"
     monkeypatch.setattr(ospath, "IS_WIN32", True)
@@ -400,6 +419,7 @@ def test_links_only_on_windows(monkeypatch: pytest.MonkeyPatch) -> None:
 @pytest.fixture
 def home(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     monkeypatch.setenv("HOME", str(tmp_path))
+    monkeypatch.setenv("USERPROFILE", str(tmp_path))
     monkeypatch.delenv("XDG_CONFIG_HOME", raising=False)
     return tmp_path
 
@@ -438,7 +458,7 @@ def test_user_config_dir_per_platform(
 
 
 def test_user_config_dir_moves_into_brand(
-    home: Path, caplog: pytest.LogCaptureFixture
+    home: Path, posix: None, caplog: pytest.LogCaptureFixture
 ) -> None:
     old = home / ".config" / "app"
     old.mkdir(parents=True)
@@ -450,7 +470,9 @@ def test_user_config_dir_moves_into_brand(
     assert "moved" in caplog.text
 
 
-def test_user_config_dir_never_moves_into_itself(home: Path) -> None:
+def test_user_config_dir_never_moves_into_itself(
+    home: Path, posix: None
+) -> None:
     old = home / ".config" / "app"
     old.mkdir(parents=True)
     assert ospath.user_config_dir("app", "app", move=True) == old / "app"
@@ -494,7 +516,7 @@ def fake_open(text: str | None = None) -> Callable[..., IO[str]]:
 
 
 def test_get_drives_from_proc_mounts(
-    home: Path, monkeypatch: pytest.MonkeyPatch
+    home: Path, posix: None, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setattr(Path, "open", fake_open(MOUNTS))
     assert ospath.get_drives() == [
@@ -508,7 +530,7 @@ def test_get_drives_from_proc_mounts(
 
 
 def test_get_drives_from_macos_volumes(
-    home: Path, monkeypatch: pytest.MonkeyPatch
+    home: Path, posix: None, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setattr(Path, "open", fake_open())
     is_dir = Path.is_dir
@@ -522,20 +544,20 @@ def test_get_drives_from_macos_volumes(
 
 
 def test_get_drives_without_mounts(
-    home: Path, monkeypatch: pytest.MonkeyPatch
+    home: Path, posix: None, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setattr(Path, "open", fake_open())
     monkeypatch.setattr(Path, "is_dir", lambda p: False)
     assert len(ospath.get_drives()) == 2
 
 
-def test_get_volume_name() -> None:
+def test_get_volume_name(posix: None) -> None:
     assert ospath.get_volume_name("/media/stick/") == "stick"
     assert ospath.get_volume_name(Path("/")) == os.sep
 
 
 def test_get_special_folders(
-    home: Path, monkeypatch: pytest.MonkeyPatch
+    home: Path, posix: None, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     make_tree(home, ["Desktop/", ".config/", "tmp/"])
     monkeypatch.setenv("TMPDIR", str(home / "tmp"))
@@ -665,6 +687,7 @@ def test_dirs2pattern_relative_and_normalized(
     assert relative(found, dirs) == ["abc", "axc"]
 
 
+@pytest.mark.skipif(os.name == "nt", reason="chmod can't lock a dir")
 def test_dirs2pattern_unreadable_parent(dirs: Path) -> None:
     (dirs / "abc").chmod(0)
     try:

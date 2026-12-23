@@ -52,6 +52,7 @@ this file.
 - `ui.finddialog`: searching backwards missed or cut matches; Cancel's result.
 - Dialogs without parent end modally; closing them returns `wx.ID_CANCEL`.
 - `ui.scrollmsgdialog`: read-only STC shows new messages; save errors shown.
+- `ui.scrollmsgdialog`: scrolling a web view froze the dialog on Windows.
 - `ui.aboutdlg`: braces in the description; huge build times.
 - `ui.busywin`: no errors if the window is destroyed before its timeout.
 - `ui.filetype`: cached icons depend on their size; bitmaps in default size.
@@ -68,6 +69,7 @@ this file.
 - `txfile`: updated children keep their place; renaming to an own old name.
 - `vcard`: binary properties, BOMs, whole groups; files without line end.
 - `imgembed`: images of subdirs from zip files land in the same subdirs.
+- `imgembed`: images may be on another drive than the root.
 - `builddoc`: `sphinxopts` as string; order of options without a builder.
 - `buildpkg`: finds versioned `ablib` dependencies; works without any.
 - `cadenv`: trailing blanks in Tebis library and template paths.

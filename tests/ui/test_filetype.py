@@ -1,6 +1,7 @@
 """Tests for :mod:`ablib.ui.filetype` with a fake registry."""
 
 import importlib
+import os
 import sys
 import types
 from collections.abc import Iterator
@@ -35,6 +36,13 @@ REGISTRY = {
     r"sclfile\DefaultIcon": "C:\\scaled.dll,1",
 }
 REAL_ICON = wx.Icon
+
+
+def normalized(icon_path: str) -> str:
+    """Return the icon path as Windows or POSIX normalises it."""
+    if icon_path.startswith("%SystemRoot%\\icons"):
+        return os.path.expandvars(icon_path)
+    return os.path.normcase(icon_path)
 
 
 def query_value(root: str, key: str) -> str:
@@ -149,7 +157,8 @@ def test_commands(filetype: types.ModuleType) -> None:
 def test_icon_path(
     filetype: types.ModuleType, name: str, expected: str | None
 ) -> None:
-    assert filetype.FileTyp(name).get_icon_path(True) == expected
+    icon_path = filetype.FileTyp(name).get_icon_path(True)
+    assert icon_path == (expected and normalized(expected))
 
 
 @pytest.mark.parametrize("result", [0, None])
@@ -157,9 +166,8 @@ def test_icon_path_of_exe_without_icon(
     filetype: types.ModuleType, result: int | None
 ) -> None:
     EXTRACTED["result"] = result
-    assert (
-        filetype.FileTyp("a.exe").get_icon_path() == filetype.DEFAULT_ICON_EXE
-    )
+    icon_path = filetype.FileTyp("a.exe").get_icon_path()
+    assert icon_path == normalized(filetype.DEFAULT_ICON_EXE)
 
 
 def test_icon_path_of_ico_without_iconfile(filetype: types.ModuleType) -> None:
@@ -172,7 +180,7 @@ def test_icon_path_of_ico_without_iconfile(filetype: types.ModuleType) -> None:
         (("C:\\a.dll", 4), None, "C:\\a.dll;4"),
         (("C:\\a.ico", 0), None, "C:\\a.ico"),
         (("", 0), ("C:\\dir", (16,)), "folder"),
-        (("", 0), ("C:\\f.txt", (0,)), "C:\\edit.exe;0"),
+        (("", 0), ("C:\\f.txt", (0,)), normalized("C:\\edit.exe;0")),
     ],
 )
 def test_link_icon_command(

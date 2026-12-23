@@ -296,7 +296,8 @@ def test_load_unreadable_file(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     opt = cfgfile.CfgFile(str(tmp_path), save_at_system_exit=False)
-    assert isinstance(opt.load(), IsADirectoryError)
+    # Windows denies the access
+    assert isinstance(opt.load(), (IsADirectoryError, PermissionError))
     assert (
         "Warning in module ablib.cfgfile at loading" in capsys.readouterr().err
     )

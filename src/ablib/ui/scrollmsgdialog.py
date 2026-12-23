@@ -188,6 +188,15 @@ class ScrolledMessageDialog(wx.Dialog):
         # The html view draws a focus frame, so the focus starts at the button
         self.okbut.SetFocus()
 
+    def __run_script(self, script: str) -> None:
+        """Run the JavaScript in the web view."""
+        if sys.platform == "win32":
+            # RunScript waits in its own event loop, which blocks the modal one
+            self.textview.RunScriptAsync(script)
+        else:
+            # RunScriptAsync crashes on GTK if the view is destroyed meanwhile
+            self.textview.RunScript(script)
+
     # ========== #
 
     def init_dialog(self, evt: wx.InitDialogEvent) -> None:
@@ -294,7 +303,7 @@ class ScrolledMessageDialog(wx.Dialog):
             self.textview.ScrollPages(-sys.maxsize)
             self.textview.Thaw()
         elif self.msgmode == "WEBVIEW":
-            self.textview.RunScript("scrollTo(0, 0)")
+            self.__run_script("scrollTo(0, 0)")
         self.view_pos = 0
         if self.msgmode != "HTML":
             self.textview.SetFocus()
@@ -310,7 +319,7 @@ class ScrolledMessageDialog(wx.Dialog):
             self.textview.ScrollPages(sys.maxsize)
             self.textview.Thaw()
         elif self.msgmode == "WEBVIEW":
-            self.textview.RunScript(
+            self.__run_script(
                 "scrollTo(0, document.body.scrollHeight||"
                 "document.documentElement.scrollHeight)"
             )

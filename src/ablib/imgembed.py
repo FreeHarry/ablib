@@ -400,7 +400,10 @@ def build_image_db(
 
     def relative(path: StrPath) -> Path:
         # Like os.path.relpath: '..' if path is outside of root
-        return normalized(path).relative_to(root, walk_up=True)
+        path = normalized(path)
+        if Path(path.anchor) != Path(root.anchor):
+            return path  # on another drive
+        return path.relative_to(root, walk_up=True)
 
     print("* Search images ... *")
     scr_paths = {}

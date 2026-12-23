@@ -97,6 +97,8 @@ select = [
 
 [tool.pytest.ini_options]
 addopts = "-q --strict-markers"
+faulthandler_exit_on_timeout = true
+faulthandler_timeout = 60
 testpaths = ["tests"]
 
 [tool.coverage.run]

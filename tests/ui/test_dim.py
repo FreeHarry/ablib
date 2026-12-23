@@ -41,7 +41,9 @@ def test_save_and_load_frame(frame: wx.Frame, area: wx.Rect) -> None:
     assert frame.GetSize() == wx.Size(300, 200)
 
 
-def test_load_limits_and_centres(frame: wx.Frame, area: wx.Rect) -> None:
+def test_load_limits_and_centres(
+    frame: wx.Frame, area: wx.Rect, monkeypatch: pytest.MonkeyPatch
+) -> None:
     dims = dim.Dimension()
     idn = dims.get_id2win(frame)
     # Old format without monitor, larger than the display and off screen
@@ -51,8 +53,12 @@ def test_load_limits_and_centres(frame: wx.Frame, area: wx.Rect) -> None:
     # Unknown monitor: the primary one is used; too small: the minimum
     frame.SetMinSize((120, 110))
     dims[idn] = [9, [area.x + 1, area.y + 1, 50, 50], True]
+    # On Windows, maximising a hidden window changes its size at once
+    maximized = []
+    monkeypatch.setattr(frame, "Maximize", lambda *a: maximized.append(a))
     dims.load_dim(frame)
     assert frame.GetSize() == wx.Size(120, 110)
+    assert len(maximized) == 1
 
 
 def test_fit_if_not_exist(frame: wx.Frame) -> None:

@@ -224,6 +224,13 @@ def test_build_image_db_names_outside_root(
     assert module_names(out) == ["a", "../images/a", "images/a"]
 
 
+def test_build_image_db_names_on_other_drive(tmp_path: Path) -> None:
+    write(tmp_path / "a.svg", "<svg/>")
+    out = tmp_path / "imglib.py"
+    imgembed.build_image_db([tmp_path / "a.svg"], "//server/share", out)
+    assert module_names(out) == [(tmp_path / "a").as_posix()]
+
+
 def test_build_image_db_from_cfg(tmp_path: Path) -> None:
     write(tmp_path / "images" / "a.svg", "<svg/>")
     write(tmp_path / "images" / "b.png", b"png")

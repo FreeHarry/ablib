@@ -196,6 +196,7 @@ def test_move_lines(editor: stc.Stc) -> None:
 
 
 def test_move_last_line_down_adds_newline(editor: stc.Stc) -> None:
+    editor.SetEOLMode(wxstc.STC_EOL_LF)
     editor.SetText("1\n2\n3")
     editor.SetSelection(2, 2)
     editor.move_lines_down()

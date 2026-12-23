@@ -125,6 +125,7 @@ def test_get_link_target(
     pywin32: types.SimpleNamespace,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    monkeypatch.setattr(ospath, "IS_WIN32", False)
     assert winnt.get_link_target("C:\\a.lnk") == WinPath("C:\\a.lnk")
     monkeypatch.setattr(ospath, "IS_WIN32", True)
     assert winnt.get_link_target("C:\\a.lnk") == WinPath("C:\\target")

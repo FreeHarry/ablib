@@ -1,6 +1,7 @@
 """Tests for :mod:`ablib.ui.pathdialog`."""
 
 import os
+import subprocess
 from pathlib import Path
 
 import pytest
@@ -19,6 +20,9 @@ def test_pathdialog(frame: wx.Frame, tmp_path: Path) -> None:
     (tmp_path / "subdir").mkdir()
     for name in ("file.txt", "file.csv", ".hidden"):
         (tmp_path / name).write_text("test", encoding="utf-8")
+    if os.name == "nt":  # a leading dot hides files only on POSIX
+        cmd = ["attrib", "+h", str(tmp_path / ".hidden")]
+        subprocess.run(cmd, check=True)
     config = {}
     dlg = pathdialog.PathDialog(
         frame,
@@ -123,11 +127,12 @@ def test_link_dialog(frame: wx.Frame) -> None:
     assert dlg.get_link() == ["my docs", "../docs"]
     dlg.Destroy()
 
-    assert linkdialog.is_absolute(os.sep + "x")
+    root = Path.cwd().anchor
+    assert linkdialog.is_absolute(root + "x")
     assert linkdialog.is_absolute("~/x")
     assert not linkdialog.is_absolute("x/*/y")
     assert linkdialog.describe("") == ""
-    assert linkdialog.describe("x") != linkdialog.describe(os.sep)
+    assert linkdialog.describe("x") != linkdialog.describe(root)
 
 
 def test_create_and_open_links(
@@ -400,7 +405,9 @@ def test_path_buttons_relative(
 def test_drive_info(tmp_path: Path) -> None:
     info = pathdata.DriveInfo(tmp_path, "fictional")
     assert info.path == tmp_path
-    assert info.base.startswith(f"{tmp_path} (")
+    label = tmp_path.drive or tmp_path
+    assert info.base.startswith(f"{label} (")
     assert info.tsize_i > 0
     missing = pathdata.DriveInfo(str(tmp_path / "missing"), "fictional")
-    assert missing.base == f"{tmp_path / 'missing'} ()"
+    label = tmp_path.drive or tmp_path / "missing"
+    assert missing.base == f"{label} ()"

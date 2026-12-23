@@ -248,7 +248,9 @@ def test_popen_cad(
     assert kwargs["startupinfo"].dwFlags == 1
     assert (wait1, wait2) == ("wait", "wait")
     assert app == [str(tmp_path / "app" / "tebis.exe"), "part.tbs"]
-    workdir = str(Path.home() / "Documents" / "groupwork")
+    # Only paths on a drive are kept
+    parent = "project" if tmp_path.drive else Path.home() / "Documents"
+    workdir = str(tmp_path / parent / "groupwork")
     assert app_kwargs["env"]["tebis_src_workdir"] == workdir
     assert usercfg.read_text(encoding="cp1252") == f"home={workdir}\nother=1\n"
 
