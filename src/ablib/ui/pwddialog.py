@@ -3,7 +3,7 @@
 import wx
 
 from ablib.etc import _  # init gettext translation
-from ablib.ui import imglib, scaling, top_window
+from ablib.ui import imglib, return_code, scaling, top_window
 
 
 class PwdField(wx.Panel):
@@ -14,16 +14,11 @@ class PwdField(wx.Panel):
         show_pwd: bool = False,
         size: wx.Size | tuple[int, int] = wx.DefaultSize,
     ) -> None:
-        """Password field with a checkbox to show the password.
+        """Password field with a toggle button to show the password.
 
         ``show_pwd`` shows it initially.
         """
-        super().__init__(
-            parent,
-            -1,
-            size=size,
-            style=wx.DEFAULT_DIALOG_STYLE | wx.RESIZE_BORDER,
-        )
+        super().__init__(parent, -1, size=size)
 
         # The first control hide the pwd, the second shows it
         self.pwd_view1 = wx.TextCtrl(
@@ -194,8 +189,8 @@ class PwdDialog(wx.Dialog):
 
     def close_window(self, evt: wx.Event) -> None:
         """Close the dialog."""
-        if self.parent and self.IsModal():
-            self.EndModal(evt.GetId())
+        if self.IsModal():
+            self.EndModal(return_code(evt))
         else:
-            self.SetReturnCode(evt.GetId())
+            self.SetReturnCode(return_code(evt))
             self.Destroy()

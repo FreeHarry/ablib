@@ -67,7 +67,7 @@ def test_copy_tree(
     ]
     assert names(src) == names(dst)
     assert dlg.text2.GetLabel() == "file.txt"
-    assert "%" in dlg.text4.GetLabel()
+    assert dlg.text4.GetLabel() == "0.01 MB from 0.01 MB (100%)"
     assert not dlg.cancel_btn.IsEnabled()
 
 
@@ -148,6 +148,79 @@ def test_existing_files(
     assert (dst / "file.txt").read_text(encoding="utf-8") == content
     asked = answers["asked"].count("replace?")
     assert asked == (2 if replies[0] in (wx.ID_YES, wx.ID_NO) else 1)
+
+
+def test_no_to_all_copies_missing_files(
+    frame: wx.Frame, tree: Path, answers: dict[str, Any]
+) -> None:
+    dlg = copydialog.CopyDialog(frame, "Copy")
+    src, dst = tree / "src", tree / "dst"
+    (dst / "file.txt").write_text("old", encoding="utf-8")
+    answers["replace"] = [wx.ID_NOTOALL]
+    dlg.copy([src / "file.txt", src / "folder"], dst)
+    assert (dst / "file.txt").read_text(encoding="utf-8") == "old"
+    assert (dst / "folder" / "a.txt").exists()
+
+
+def test_every_dialog_shows_the_folders(
+    frame: wx.Frame, tree: Path, answers: dict[str, Any]
+) -> None:
+    src, dst = tree / "src", tree / "dst"
+    for _i in range(2):
+        dlg = copydialog.CopyDialog(frame, "Copy")
+        answers["replace"] = [wx.ID_YES]
+        dlg.copy([src / "file.txt"], dst)
+        assert dlg.text3.GetLabel() == 'From "src" to "dst"'
+
+
+def test_failed_move_removes_partial_copy(
+    frame: wx.Frame,
+    tree: Path,
+    answers: dict[str, Any],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def failing(*args: object) -> Never:
+        raise OSError("disk full")
+
+    monkeypatch.setattr(Path, "rename", failing)
+    monkeypatch.setattr(copydialog.shutil, "copystat", failing)
+    src, dst = tree / "src", tree / "dst"
+    copydialog.CopyDialog(frame, "Move").move([src / "file.txt"], dst)
+    assert (src / "file.txt").exists()
+    assert not (dst / "file.txt").exists()
+
+
+@pytest.mark.parametrize("move", [False, True])
+def test_linked_folder_keeps_source(
+    frame: wx.Frame, tree: Path, answers: dict[str, Any], move: bool
+) -> None:
+    src, dst = tree / "src", tree / "dst"
+    try:
+        (dst / "folder").symlink_to(src / "folder", target_is_directory=True)
+    except OSError:
+        pytest.skip("no symlinks here")
+    answers["replace"] = [wx.ID_YESTOALL]
+    copydialog.CopyDialog(frame, "Copy").copy([src / "folder"], dst, move)
+    assert (src / "folder" / "a.txt").read_text(encoding="utf-8") == "a" * 100
+    assert "Source and destination are identical!" in answers["asked"]
+
+
+def test_replaced_link_keeps_target(
+    frame: wx.Frame, tree: Path, answers: dict[str, Any]
+) -> None:
+    src, dst, target = tree / "src", tree / "dst", tree / "target.txt"
+    target.write_text("target", encoding="utf-8")
+    try:
+        (dst / "file.txt").symlink_to(target)
+    except OSError:
+        pytest.skip("no symlinks here")
+    mode = target.stat().st_mode
+    answers["replace"] = [wx.ID_YES]
+    copydialog.CopyDialog(frame, "Copy").copy([src / "file.txt"], dst)
+    assert (dst / "file.txt").read_text(encoding="utf-8") == "file"
+    assert not (dst / "file.txt").is_symlink()
+    assert target.read_text(encoding="utf-8") == "target"
+    assert target.stat().st_mode == mode
 
 
 def test_copy_error(

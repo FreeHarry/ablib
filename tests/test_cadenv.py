@@ -61,7 +61,9 @@ def tebis(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     write(tmp_path / "app" / "version.ini", VERSION_INI)
     write(
         tmp_path / "cct" / "group.cct",
-        f"PATH/LIBRARIES : {tmp_path}/libs\n PATH/TEMPLATES : {tmp_path}/tpl\n",
+        # The path ends before the trailing blanks
+        f"PATH/LIBRARIES : {tmp_path}/libs  \n"
+        f" PATH/TEMPLATES : {tmp_path}/tpl\n",
     )
     write(tmp_path / "cct" / "standard.cct", "")
     write(

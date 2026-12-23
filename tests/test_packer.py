@@ -4,6 +4,7 @@ import errno
 import os
 import time
 import zipfile
+import zlib
 from pathlib import Path
 from typing import Never
 
@@ -63,6 +64,21 @@ def test_round_trip_of_any_data(
 def test_invalid_compression_level(tmp_path: Path, level: int) -> None:
     with pytest.raises(ValueError, match="between 0-9"):
         packer.ZipFile(tmp_path / "a.zip", "w", level)
+
+
+def test_compression_level_applies_to_its_archive_only(tmp_path: Path) -> None:
+    source = tmp_path / "source.txt"
+    source.write_text(" ".join(map(str, range(20000))), encoding="utf-8")
+    default = zlib.Z_DEFAULT_COMPRESSION
+    with (
+        packer.ZipFile(tmp_path / "fast.zip", "w", 1) as fast,
+        packer.ZipFile(tmp_path / "best.zip", "w", 9) as best,
+    ):
+        fast.zip(source, "m")
+        best.zip(source, "m")
+        sizes = [f.getinfo("m").compress_size for f in (best, fast)]
+    assert sizes[0] != sizes[1]
+    assert default == zlib.Z_DEFAULT_COMPRESSION
 
 
 def test_zip_with_zipinfo_and_stored(tmp_path: Path, source: Path) -> None:

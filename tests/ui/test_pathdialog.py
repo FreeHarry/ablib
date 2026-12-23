@@ -184,6 +184,58 @@ def test_file_dialog_interface(frame: wx.Frame, tmp_path: Path) -> None:
     dlg.close_dialog()
 
 
+def test_filter_patterns_with_spaces(frame: wx.Frame, tmp_path: Path) -> None:
+    for name in ("a.txt", "b.csv", "c.py"):
+        (tmp_path / name).write_text("test", encoding="utf-8")
+    dlg = pathdialog.PathDialog(frame, default_dir=str(tmp_path), config={})
+    dlg.set_filter("*.txt; *.csv")
+    assert names(dlg) == ["a.txt", "b.csv"]
+    dlg.close_dialog()
+
+
+def test_filename_of_same_index_in_other_dir(
+    frame: wx.Frame, tmp_path: Path
+) -> None:
+    for name in ("a", "b"):
+        (tmp_path / name).mkdir()
+        (tmp_path / name / f"{name}.txt").write_text("test", encoding="utf-8")
+    dlg = pathdialog.PathDialog(frame, default_dir=str(tmp_path), config={})
+    for name in ("a", "b"):
+        dlg.set_current_dir(tmp_path / name)
+        dlg.set_selection_by_name(dlg.main_list, [f"{name}.txt"])
+        wx.Yield()
+        assert dlg.get_filename() == f"{name}.txt"
+    dlg.close_dialog()
+
+
+def test_insert_paths_into_missing_dir(
+    frame: wx.Frame, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    (tmp_path / "gone").mkdir()
+    dlg = pathdialog.PathDialog(
+        frame, default_dir=str(tmp_path / "gone"), config={}
+    )
+    errors = []
+    monkeypatch.setattr(dlg, "show_error", errors.append)
+    (tmp_path / "gone").rmdir()
+    dlg.insert_paths(None, [tmp_path / "file.txt"])
+    assert len(errors) == 1
+    dlg.close_dialog()
+
+
+def test_copy_path_ignores_drives(
+    frame: wx.Frame, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    texts = []
+    monkeypatch.setattr(pathctrl.clipboard, "set_text", texts.append)
+    ctrl = pathctrl.PathCtrl(frame, path=str(tmp_path))
+    ctrl.copy_path_to_clipboard()
+    ctrl.set_path(None)
+    ctrl.copy_path_to_clipboard()
+    assert texts == [str(tmp_path)]
+    ctrl.Destroy()
+
+
 def test_view_styles(frame: wx.Frame, tmp_path: Path) -> None:
     (tmp_path / "file.txt").write_text("test", encoding="utf-8")
     for style in (wx.LC_ICON, wx.LC_LIST, wx.LC_REPORT):

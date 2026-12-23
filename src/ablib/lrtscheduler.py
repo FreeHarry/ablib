@@ -7,8 +7,6 @@ import threading
 from collections.abc import Callable
 from typing import Any
 
-import wx
-
 logger = logging.getLogger(__name__)
 
 
@@ -88,6 +86,8 @@ class LrtScheduler(threading.Thread):
                 # Call the function and wait for finishing
                 func, is_wx, args, kwargs = task
                 if is_wx:
+                    import wx  # noqa: PLC0415 - wx only for the wx tasks
+
                     wx.CallAfter(self.__call, func, *args, **kwargs)
                     self.stop.wait()  # implement waiting for wx.CallAfter
                     self.stop.clear()
@@ -132,6 +132,8 @@ class LrtScheduler(threading.Thread):
         if not self.is_terminated:
             if wx_yield:
                 try:
+                    import wx  # noqa: PLC0415 - wx only for the wx tasks
+
                     wx.GetApp().Yield(onlyIfNeeded=False)
                 except Exception as err:
                     logger.debug(err, exc_info=True)

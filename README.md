@@ -46,7 +46,7 @@ Or install a built wheel with `uv add path/to/ablib-<version>-py3-none-any.whl`.
 | `cadenv` | CAD environment helpers |
 | `txfile` | Read and write Tebis txf files |
 | `vcard` | vCard reader |
-| `img.embed` | Embed images as Python source |
+| `imgembed` | Embed images as Python source |
 
 </details>
 
@@ -55,8 +55,7 @@ Or install a built wheel with `uv add path/to/ablib-<version>-py3-none-any.whl`.
 
 | Module | Purpose |
 |---|---|
-| `img.wxbmp` | Bitmap conversion, bitmaps of path lists, `BitmapPanel` |
-| `ui` | `top_window`: the application's top window |
+| `ui` | `top_window`, `return_code`: helpers for windows and dialogs |
 | `ui.aboutdlg` | Native about dialog |
 | `ui.busywin` | Busy window |
 | `ui.checkdialog` | Dialog to check items of a list |
@@ -82,6 +81,7 @@ Or install a built wheel with `uv add path/to/ablib-<version>-py3-none-any.whl`.
 | `ui.statusbar` | Status bar with an optional state button |
 | `ui.stc` | Text editor based on `wx.stc` |
 | `ui.theme` | Light and dark system theme and its colours |
+| `ui.wxbmp` | Bitmap conversion, bitmaps of path lists, `BitmapPanel` |
 
 </details>
 
@@ -111,7 +111,7 @@ git config core.hooksPath dev/githooks   # run the gate before each commit
 
 | Task | Command |
 |---|---|
-| Quality gate (format, lint, types, tests) | `uv run dev/check.py` |
+| Quality gate (format, lint, docstrings, types, tests) | `uv run dev/check.py` |
 | Apply format and lint fixes | `uv run dev/check.py --fix` |
 | Single test | `uv run pytest tests/test_x.py::test_y` |
 | Bump version | `uv version --bump patch\|minor\|major` |

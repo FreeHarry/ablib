@@ -60,6 +60,16 @@ def test_no_overwrite_prefix() -> None:
     assert cfg.map["!colors"] == {"fg": "green"}
 
 
+def test_overwrite_nested_tables(tmp_path: Path) -> None:
+    base = tmp_path / "base.toml"
+    base.write_text("[a]\nx = 1\n[a.b]\ny = 1\n", encoding="utf-8")
+    user = tmp_path / "user.toml"
+    user.write_text('["!a"]\nz = 2\n["!a"."!b"]\ny = 2\n', encoding="utf-8")
+    cfg = cfgtoml.Config([base, user])
+    assert cfg.map == {"a": {"z": 2, "b": {"y": 2}}}
+    assert cfg.source_info == {"a": {"z": user, "b": {"y": user}}}
+
+
 def test_source_info() -> None:
     cfg = AppConfig(base_files=[BASE])
     cfg.load([USER])

@@ -5,8 +5,8 @@ from collections.abc import Sequence
 import wx
 
 from ablib.etc import _  # init gettext translation
-from ablib.img.wxbmp import BitmapPanel
 from ablib.ui import top_window
+from ablib.ui.wxbmp import BitmapPanel
 
 # Message id's to art id's
 ICON_STYLES: dict[int, str | None] = {
@@ -203,7 +203,7 @@ class MsgDlg(wx.Dialog):
     def close_window(self, evt: wx.Event) -> None:
         """Close the dialog; the id of the button is the return code."""
         idn = evt.GetId()
-        if self.parent and self.IsModal():
+        if self.IsModal():
             self.EndModal(idn)
         else:
             self.SetReturnCode(idn)

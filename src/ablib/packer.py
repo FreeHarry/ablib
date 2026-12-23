@@ -1,11 +1,10 @@
 """Zip files with progress callbacks and a settable compression level."""
 
-# Modules
 import contextlib
+import errno
 import os
 import time
 import zipfile
-import zlib
 from collections.abc import Callable, Iterator
 from pathlib import Path
 from typing import IO, Any, Literal, Self, cast
@@ -89,26 +88,13 @@ class ZipFile(zipfile.ZipFile):
         """Open the zip file.
 
         ``compr_level`` ranges from 0 (stored uncompressed) over 1 (fast) to 9
-        (best) and applies to the whole process; another value raises a
-        :exc:`ValueError`. The other arguments are those of
-        :class:`zipfile.ZipFile`.
+        (best); another value raises a :exc:`ValueError`. The other arguments
+        are those of :class:`zipfile.ZipFile`.
         """
-        compr_method = self.__set_compression_level(compr_level)
-        super().__init__(file, mode, compr_method, allow_zip64)
-
-    def __set_compression_level(self, level: int) -> int:
-        """Set the compression level process-wide; return the zip method.
-
-        Raise :exc:`ValueError` if ``level`` isn't in the range 0-9.
-        """
-        # zipfile reads this constant when it compresses; it isn't Final
-        zlib.Z_DEFAULT_COMPRESSION = level  # ty: ignore[invalid-assignment]
-        if level > 0 and level < 10:
-            return zipfile.ZIP_DEFLATED
-        elif level == 0:
-            return zipfile.ZIP_STORED
-        else:
+        if not 0 <= compr_level <= 9:
             raise ValueError("compression level must be between 0-9")
+        method = zipfile.ZIP_DEFLATED if compr_level else zipfile.ZIP_STORED
+        super().__init__(file, mode, method, allow_zip64, compr_level)
 
     # ========== #
 
@@ -148,10 +134,14 @@ class ZipFile(zipfile.ZipFile):
                 zinfo = zipfile.ZipInfo.from_file(filename, arcmember)
                 zinfo.compress_type = self.compression
             except OSError as err:
-                if err.errno == 22:
-                    err.strerror = f"{err.strerror} (probably file time)"
+                if err.errno == errno.EINVAL:
+                    reason = err.strerror or os.strerror(errno.EINVAL)
+                    err.strerror = f"{reason} (probably file time)"
                     err.filename = filename
                 raise
+        # open() doesn't apply the level of the archive to a zinfo object
+        if zinfo.compress_level is None:
+            zinfo.compress_level = self.compresslevel
 
         # Store special file attributes for windows nt
         if store_winnt_file_attrs and IS_WINNT:

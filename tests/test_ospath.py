@@ -450,6 +450,13 @@ def test_user_config_dir_moves_into_brand(
     assert "moved" in caplog.text
 
 
+def test_user_config_dir_never_moves_into_itself(home: Path) -> None:
+    old = home / ".config" / "app"
+    old.mkdir(parents=True)
+    assert ospath.user_config_dir("app", "app", move=True) == old / "app"
+    assert list(old.iterdir()) == []
+
+
 def test_site_config_dir_per_platform(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(sys, "platform", "linux")
     assert ospath.site_config_dir("app", "brand") == Path("/etc/xdg/brand/app")
@@ -471,7 +478,7 @@ MOUNTS = """\
 /dev/sdb1 /media/user/USB\\040Stick vfat rw 0 0
 server:/share /mnt/share nfs rw 0 0
 /dev/sr0 /run/media/user/DVD iso9660 ro 0 0
-//server/x /srv/x cifs rw 0 0
+//server/x /srv/x\\134y cifs rw 0 0
 tmpfs /tmp tmpfs rw 0 0
 
 """
@@ -496,7 +503,7 @@ def test_get_drives_from_proc_mounts(
         (Path("/media/user/USB Stick"), ospath.DRIVE_REMOVABLE),
         (Path("/mnt/share"), ospath.DRIVE_REMOTE),
         (Path("/run/media/user/DVD"), ospath.DRIVE_CDROM),
-        (Path("/srv/x"), ospath.DRIVE_REMOTE),
+        (Path("/srv/x\\y"), ospath.DRIVE_REMOTE),
     ]
 
 
@@ -603,6 +610,9 @@ def test_filter2pattern() -> None:
     assert not pfilter.match("a.c")
     assert ospath.get_filter2pattern("").match("anything")
     assert ospath.get_filter2pattern("!*.pyc").match("a.py")
+    pfilter = ospath.get_filter2pattern("*[old]*")
+    assert pfilter.match("a [old].txt")
+    assert not pfilter.match("old.txt")
 
 
 def test_filter_kinds() -> None:

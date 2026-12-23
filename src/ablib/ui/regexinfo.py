@@ -177,7 +177,7 @@ RE_INFO = r"""
             'm', or 'k'. </td>
         </tr>
         <tr>
-          <td><font color="$mark">[0-6] or [A-Za-z]</td>
+          <td><font color="$mark">[0-6] or [A-Za-z]</font></td>
           <td>Ranges of characters can be indicated by giving two characters and
             separating them by a '-', for example [a-z] will match any lowercase
             ASCII letter, [0-5][0-9] will match all the two-digits numbers from
@@ -191,7 +191,7 @@ RE_INFO = r"""
             it with a backslash, or place it at the beginning of the set.</td>
         </tr>
         <tr>
-          <td><font color="$mark">[^0-6] or [^A-Za-z]</td>
+          <td><font color="$mark">[^0-6] or [^A-Za-z]</font></td>
           <td>Characters that are not within a range can be matched by
             complementing the set. If the first character of the set is '^', all
             the characters that are not in the set will be matched. For example,

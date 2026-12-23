@@ -94,6 +94,10 @@ def test_bracespan_without_braces() -> None:
     assert etc.bracespan("abc") == (0, 0)
 
 
+def test_bracespan_ignores_leading_end_brace() -> None:
+    assert etc.bracespan(")(a)") == (2, 3)
+
+
 def test_bracespan_checker_and_own_braces() -> None:
     assert etc.bracespan("(a)(b)", checker=lambda pos: pos > 2) == (4, 5)
     assert etc.bracespan("[x]", braces="[]") == (1, 2)
@@ -102,6 +106,11 @@ def test_bracespan_checker_and_own_braces() -> None:
 def test_splitcsv_with_quotes_and_fill_chars() -> None:
     assert etc.splitcsv('a; "b;c" ; d') == ["a", "b;c", "d"]
     assert etc.splitcsv("1,2", delmiter=",") == ["1", "2"]
+
+
+def test_splitcsv_takes_special_characters_literally() -> None:
+    assert etc.splitcsv('"a"*b";c', fillchars="") == ['a"*b', "c"]
+    assert etc.splitcsv('"a^b"^c', delmiter="^") == ["a^b", "c"]
 
 
 def test_save_eval_keeps_backslashes() -> None:
@@ -183,11 +192,12 @@ def test_decode_number_rejects_invalid_tables() -> None:
 
 
 def test_escape_replstr_keeps_named_and_numbered_groups() -> None:
-    repl = etc.escape_replstr(r"a\b\g<1>\g<name>\1")
-    assert re.sub(r"(?P<name>x)", repl, "x") == r"a\bxx\1"
+    repl = etc.escape_replstr(r"a\b\g<1>\g<name2>\1")
+    assert re.sub(r"(?P<name2>x)", repl, "x") == r"a\bxx\1"
 
 
-@given(st.text(alphabet=string.ascii_letters + "\\<>"))
+# Without the "g" of a group
+@given(st.text(alphabet=string.ascii_letters.replace("g", "") + "\\<>"))
 def test_escape_replstr_is_literal_without_groups(text: str) -> None:
     assert re.sub("x", etc.escape_replstr(text), "x") == text
 

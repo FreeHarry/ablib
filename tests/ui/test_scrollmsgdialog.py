@@ -3,6 +3,7 @@
 import os
 import sys
 from pathlib import Path
+from typing import Self
 
 import pytest
 import wx
@@ -34,9 +35,14 @@ def test_messages(frame: wx.Frame, mode: str) -> None:
     assert dlg.get_message() == MESSAGE + "Appended"
     dlg.set_message("New")
     assert dlg.get_message() == "New"
-    # The read-only STC view ignores changes after its creation
-    expected = MESSAGE if mode == "STC" else "New"
-    assert dlg.get_modified_message() == expected
+    assert dlg.get_modified_message() == "New"
+
+
+def test_stc_stays_readonly(frame: wx.Frame) -> None:
+    dlg = make(frame, "STC")
+    dlg.append_message("Appended")
+    assert dlg.get_modified_message() == MESSAGE + "Appended"
+    assert dlg.textview.GetReadOnly()
 
 
 def test_editable_stc(frame: wx.Frame) -> None:
@@ -142,6 +148,12 @@ def test_save(
         ) -> None:
             asked.append(fname)
 
+        def __enter__(self) -> Self:
+            return self
+
+        def __exit__(self, *args: object) -> None:
+            pass
+
         def ShowModal(self) -> int:  # noqa: N802 - mirrors the wx API
             return wx.ID_OK if len(asked) == 1 else wx.ID_CANCEL
 
@@ -153,6 +165,15 @@ def test_save(
     click(dlg.savebut)
     assert asked == [name, name]
     assert (tmp_path / "saved").read_text(encoding="utf-8") == MESSAGE
+
+    # A failure is shown
+    (tmp_path / "saved").unlink()
+    (tmp_path / "saved").mkdir()
+    errors = []
+    monkeypatch.setattr(wx, "MessageBox", lambda msg, *a: errors.append(msg))
+    asked.clear()
+    click(dlg.savebut)
+    assert "saved" in errors[0]
 
 
 def test_html_window(frame: wx.Frame, monkeypatch: pytest.MonkeyPatch) -> None:

@@ -224,6 +224,17 @@ def test_collector_handles_bad_records(monkeypatch: pytest.MonkeyPatch) -> None:
     assert "INFO" not in logkit.log_collector
 
 
+def test_logfile_reports_bad_records(
+    logfile: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    logkit.init_logging(None, logfile)
+    errors = []
+    for handler in logging.getLogger().handlers:
+        monkeypatch.setattr(handler, "handleError", errors.append)
+    LOGGER.info("%d", "not a number")
+    assert len(errors) == 2
+
+
 def test_reset_keeps_object() -> None:
     collector = logkit.log_collector
     logkit.init_logging(None)
@@ -292,12 +303,30 @@ def test_redirect_stderr_file_handler(
     lines = read(errorlog).splitlines()
     assert lines[:3] == ["HEAD", "", lines[2]]
     assert lines[2].startswith("- ")
-    assert lines[3:] == ["  first", "  second  ", "  glued"]
+    assert lines[3:] == ["  first", "  second", "  glued"]
     errorlog.unlink()
     handler.write("again")
     handler.close()
     assert read(errorlog).startswith("HEAD\n\n- ")
     assert stderr.getvalue() == "first\nsecond\ngluedagain"
+
+
+def test_redirect_stderr_keeps_the_lines_of_several_writes(
+    errorlog: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    times = iter([100.0, 100.1, 100.2, 200.0])
+    monkeypatch.setattr(logkit.time, "time", lambda: next(times))
+    handler = logkit.RedirectStderrFileHandler("HEAD", "- caption", indent=2)
+    for text in ("one ", "line\n", "unfinished", "later\n"):
+        handler.write(text)
+    handler.close()
+    assert read(errorlog).splitlines()[2:] == [
+        "- caption",
+        "  one line",
+        "  unfinished",
+        "- caption",
+        "  later",
+    ]
 
 
 def test_redirect_stderr_never_raises(

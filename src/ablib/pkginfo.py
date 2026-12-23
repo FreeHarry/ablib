@@ -98,6 +98,12 @@ def find_pkg_data_files2(
 
 
 class Date(datetime.date):
-    def __new__(cls, datestr: str) -> Self:
-        """Create the date from a string like "YYYY-MM-DD"."""
-        return super().__new__(cls, *map(int, datestr.split("-")))
+    def __new__(cls, datestr: str | int, *args: int) -> Self:
+        """Create the date from a string like "YYYY-MM-DD".
+
+        The arguments of :class:`datetime.date` are accepted, too.
+        """
+        if isinstance(datestr, str):
+            return super().__new__(cls, *map(int, datestr.split("-")))
+        # Used by date itself, e.g. for arithmetic, today() and unpickling
+        return super().__new__(cls, datestr, *args)

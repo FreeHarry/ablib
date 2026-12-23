@@ -68,6 +68,9 @@ def test_rect_selection_cols(editor: stc.Stc) -> None:
     editor.SetRectangularSelectionAnchor(8)
     editor.SetRectangularSelectionCaret(1)
     assert editor.get_rect_selection_cols() == (1, 3)
+    editor.SetRectangularSelectionAnchor(3)
+    editor.SetRectangularSelectionCaret(6)
+    assert editor.get_rect_selection_cols() == (1, 3)
 
 
 def test_smart_highlighting(editor: stc.Stc) -> None:
@@ -199,6 +202,14 @@ def test_move_last_line_down_adds_newline(editor: stc.Stc) -> None:
     assert editor.GetText() == "1\n3\n2\n"
 
 
+def test_move_last_line_up_keeps_line_ends(editor: stc.Stc) -> None:
+    editor.SetText("a\nb")
+    editor.SetSelection(2, 2)
+    editor.move_lines_up()
+    assert editor.GetText() == "b\na"
+    assert editor.GetSelectedText() == "b"
+
+
 def test_mark_next_and_previous(editor: stc.Stc) -> None:
     editor.SetText("foo bar foo bar")
     editor.GotoPos(1)
@@ -303,6 +314,7 @@ class FakeCalcDlg:
     [
         ("+1", False, "a1 b-2.50 c", "a2 b-1.50 c"),
         ("*2", True, "a1 b-2.5", "a2 b-5.0"),
+        ("**2", False, "a-3", "a9"),
         ("/2.00", False, "x4", "x2.00"),
         ("=5;2", False, "a1 b1 c1", "a5 b7 c9"),
         ("=5; -2", False, "a1 b1 c1", "a5 b3 c1"),
@@ -343,8 +355,9 @@ def test_modify_digits_in_selection(
     ("anchor", "caret", "expected"),
     [
         (2, 9, "1 2 1\n2 3 2\n3 3 3"),
-        # Selected upwards, the line below the rectangle changes too
-        (9, 2, "1 2 1\n2 3 2\n3 4 3"),
+        (9, 2, "1 2 1\n2 3 2\n3 3 3"),
+        # From the top right to the bottom left
+        (3, 8, "1 2 1\n2 3 2\n3 3 3"),
     ],
 )
 def test_modify_digits_in_rectangle(
@@ -360,6 +373,17 @@ def test_modify_digits_in_rectangle(
     editor.SetRectangularSelectionCaret(caret)
     editor.modify_digits()
     assert editor.GetText() == expected
+
+
+def test_modify_digits_in_rectangle_after_umlauts(
+    editor: stc.Stc, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(stc, "CalcDlg", FakeCalcDlg)
+    editor.SetText("ää1 1\naa1 1")
+    editor.SetRectangularSelectionAnchor(editor.FindColumn(0, 2))
+    editor.SetRectangularSelectionCaret(editor.FindColumn(1, 3))
+    editor.modify_digits()
+    assert editor.GetText() == "ää2 1\naa2 1"
 
 
 def test_modify_digits_cancelled(

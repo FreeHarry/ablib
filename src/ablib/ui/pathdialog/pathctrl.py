@@ -385,7 +385,8 @@ class PathCtrl(wx.Panel):
     ) -> None:
         """Copy the current path to the clipboard."""
         path = self.get_path()
-        clipboard.set_text(str(path))
+        if path is not None:
+            clipboard.set_text(str(path))
 
     def set_path_from_clipboard(
         self, evt: wx.CommandEvent | None = None

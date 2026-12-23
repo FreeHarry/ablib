@@ -23,7 +23,8 @@ NOTE;QUOTED-PRINTABLE:Line one=0D=0A=
 line two
 item1.EMAIL:jane2@example.com
 item1.X-ABLABEL:Private
-item1.EMAIL:skipped@example.com
+item1.TEL:888
+PHOTO;ENCODING=BASE64:/9j/4A==
 END:VCARD
 begin:vcard
 version:3.0
@@ -66,6 +67,7 @@ def test_read_typed_properties(cards: list[vcard.Vcard]) -> None:
     assert jane.get_phone() == {
         ("HOME", "VOICE"): ["0(0) 123"],
         ("CELL",): ["+1 555"],
+        ("Private",): ["888"],
     }
     assert jane.get_email() == {
         ("INTERNET",): ["very.long@example.com"],
@@ -73,6 +75,17 @@ def test_read_typed_properties(cards: list[vcard.Vcard]) -> None:
     }
     assert rick.get_phone_section(("VOICE", "WORK")) == ["089 1"]
     assert rick.get_phone_section(()) == ["777"]
+
+
+def test_read_ignores_bom_and_lines_outside_of_cards(tmp_path: Path) -> None:
+    card = "BEGIN:VCARD\nVERSION:3.0\nN:Doe;Jane\nEND:VCARD\n"
+    path = write(
+        tmp_path / "a.vcf", f"\ufeff{card}X:1\nEND:VCARD\n\ufeff{card}"
+    )
+    reader = vcard.LimitedVcardReader()
+    reader.read_vcard_files([path])
+    names = [c.get_stdname_str() for c in reader.get_vcards()]
+    assert names == ["Doe Jane", "Doe Jane"]
 
 
 def test_read_unsupported_versions(tmp_path: Path) -> None:
@@ -169,3 +182,10 @@ def test_join_vcard_files(tmp_path: Path) -> None:
     assert target.read_text(encoding="utf-8") == "A\nB\nA\n"
     assert not (tmp_path / "a").exists()
     assert second.exists()
+
+
+def test_join_vcard_files_without_line_end(tmp_path: Path) -> None:
+    first = write(tmp_path / "1.vcf", "A")
+    target = write(tmp_path / "all.vcf", "T")
+    vcard.join_vcard_files([target, first, target], target, delete_sources=True)
+    assert target.read_bytes() == b"T\r\nA\r\n"

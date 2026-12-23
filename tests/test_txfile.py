@@ -204,10 +204,18 @@ def test_setchild_update_keeps_children_of_folders() -> None:
     assert tree.setchild("F", txfile.Folder(), update=False) is new
 
 
+def test_setchild_update_keeps_the_place() -> None:
+    tree = txfile.Tree()
+    for name in ("B", "A", "B"):
+        tree.setchild(name, txfile.Folder())
+    assert [c.name for c in tree.getchildren()] == ["B", "A"]
+
+
 def test_setchild_update_with_other_class_fails() -> None:
     tree = txfile.Tree()
     tree.setchild("x", txfile.Folder())
-    with pytest.raises(txfile.UpdateChildError):
+    message = "key 'x'. Object type 'Part' unequal 'Folder'"
+    with pytest.raises(txfile.UpdateChildError, match=message):
         tree.setchild("x", txfile.Part())
 
 
@@ -331,6 +339,15 @@ def test_tree_rename_parts_adds_index_to_doubled_names() -> None:
         "same (1)",
         "same (2)",
     ]
+
+
+def test_tree_rename_parts_changes_the_case() -> None:
+    configp = configparser.ConfigParser(interpolation=None)
+    configp.read_string("[Searcher]\n[Tool]\npattern = NAME\n")
+    tree = txfile.Tree()
+    tree.set(("name",), txfile.Part("Tool", "name"))
+    tree.rename_parts(configp)
+    assert [c.name for c in tree.getchildren()] == ["NAME"]
 
 
 # ============================================================================ #

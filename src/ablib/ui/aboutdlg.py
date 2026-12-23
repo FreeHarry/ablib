@@ -23,7 +23,7 @@ def conv_sec_to_time(
         return default
     try:
         return time.strftime(fmt, time.localtime(int(sec)))
-    except (OSError, ValueError):
+    except (OSError, OverflowError, ValueError):
         return default
 
 
@@ -36,11 +36,11 @@ def get_dlg(
     """
     safe_pkg_info = _SafeDict(pkg_info)
     safe_pkg_info["buildtimestr"] = conv_sec_to_time(safe_pkg_info["build"])
-    description = textwrap.fill(safe_pkg_info["description"])
+    safe_pkg_info["description"] = textwrap.fill(safe_pkg_info["description"])
     lines = [
         "{title}",
         "",
-        description,
+        "{description}",
         "",
         "Version: {version}",
         "Build: {buildtimestr}",
@@ -60,5 +60,5 @@ def show(
     parent: wx.Window | None, caption: str, pkg_info: Mapping[str, Any]
 ) -> None:
     """Show the about dialog; the arguments are those of :func:`get_dlg`."""
-    dlg = get_dlg(parent, caption, pkg_info)
-    dlg.ShowModal()
+    with get_dlg(parent, caption, pkg_info) as dlg:
+        dlg.ShowModal()

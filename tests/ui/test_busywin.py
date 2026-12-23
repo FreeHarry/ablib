@@ -39,6 +39,15 @@ def test_blocking_busy_window(frame: wx.Frame) -> None:
     assert pump(lambda: not exists(win))
 
 
+def test_destroyed_before_timeout(
+    frame: wx.Frame, capsys: pytest.CaptureFixture[str]
+) -> None:
+    win = busywin.BusyWindow(frame, "Destroyed", timeout=0.5)
+    win.Destroy()
+    pump(timeout=1.2)
+    assert "RuntimeError" not in capsys.readouterr().err
+
+
 def test_yield_errors_are_logged(
     frame: wx.Frame,
     monkeypatch: pytest.MonkeyPatch,

@@ -827,12 +827,9 @@ class VListCtrl[T](wx.ListCtrl):
         """Show or hide the grid lines."""
         style = self.GetWindowStyleFlag()
         gridstyle = wx.LC_HRULES | wx.LC_VRULES
-        if state:
-            if not self.HasFlag(gridstyle):
-                style = style | gridstyle
-                self.SetWindowStyleFlag(style)
-        elif self.HasFlag(gridstyle):
-            self.ToggleWindowStyle(gridstyle)
+        newstyle = style | gridstyle if state else style & ~gridstyle
+        if newstyle != style:
+            self.SetWindowStyleFlag(newstyle)
 
     def get_default_zebra_color(self) -> tuple[int, int, int]:
         """Return the default alternating colour for the system theme.

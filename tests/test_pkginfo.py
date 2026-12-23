@@ -1,5 +1,6 @@
 """Tests for :mod:`ablib.pkginfo`."""
 
+import copy
 import datetime
 import re
 from pathlib import Path
@@ -57,6 +58,14 @@ def test_date(date: datetime.date) -> None:
     result = pkginfo.Date(date.isoformat())
     assert isinstance(result, datetime.date)
     assert result == date
+
+
+def test_date_supports_the_methods_of_its_base() -> None:
+    date = pkginfo.Date("2026-01-31")
+    assert date + datetime.timedelta(days=1) == pkginfo.Date("2026-02-01")
+    assert date.replace(day=1) == pkginfo.Date(2026, 1, 1)
+    assert isinstance(pkginfo.Date.today(), pkginfo.Date)
+    assert copy.copy(date) == date
 
 
 @pytest.mark.parametrize(

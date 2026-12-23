@@ -237,6 +237,7 @@ class RedirectStderrFileHandler:
         self.indent = indent
         self._file: TextIO | None = None
         self._last_time_stamp = 0.0
+        self._at_line_start = True
 
     def write(self, s: str) -> None:
         """Write the text; errors of the logfile are ignored."""
@@ -244,7 +245,6 @@ class RedirectStderrFileHandler:
             # Write also to default/system stderr stream.
             _stderr_org.write(s)
 
-        lines = []
         # Writing to stderr must never raise
         with contextlib.suppress(Exception):
             filename = Path(os.getenv("ERRORLOGFILE", APPNAME + ".log"))
@@ -254,24 +254,35 @@ class RedirectStderrFileHandler:
             if self._file is None:
                 # Kept open for later writes; closed by 'close'
                 self._file = filename.open("a", encoding="utf-8")
+            text = ""
             # Also if the content was cleared by another program in between
             if not filename.stat().st_size:
-                lines.append(self.header)
-                lines.append("")
+                text = f"{self.header}\n\n"
+                self._at_line_start = True
 
             curtime = time.time()
             if curtime > self._last_time_stamp + self._granularity:
-                lines.append(self.caption.format(time.strftime(dt_format_str)))
+                if not self._at_line_start:
+                    text += "\n"
+                caption = self.caption.format(time.strftime(dt_format_str))
+                text += f"{caption}\n"
+                self._at_line_start = True
             self._last_time_stamp = curtime
 
-            indent = self.indent * " "
-            lines.append(indent + s.replace("\n", "\n" + indent))
+            # A write may continue the line of the previous one
+            for line in s.splitlines(keepends=True):
+                if self._at_line_start and line.strip("\r\n"):
+                    text += self.indent * " "
+                text += line
+                self._at_line_start = line.endswith("\n")
 
-            self._file.write("\n".join(lines).rstrip(" "))
+            self._file.write(text)
             self._file.flush()
 
     def flush(self) -> None:
-        """Flush the logfile."""
+        """Flush stderr and the logfile."""
+        if _stderr_org:
+            _stderr_org.flush()
         if self._file:
             self._file.flush()
 
@@ -447,6 +458,10 @@ class _LogfileFormatterFilter(logging.Filter):
         See :func:`flatten_message`. Records with an empty message are skipped,
         unless they carry an exception or stack info.
         """
-        message = flatten_message(record.getMessage())
+        try:
+            message = flatten_message(record.getMessage())
+        except (KeyError, TypeError, ValueError):
+            # Arguments not fitting the message; the handler reports it
+            message = flatten_message(str(record.msg))
         record.flat_message = message
         return bool(message or record.exc_info or record.stack_info)

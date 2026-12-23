@@ -2,14 +2,11 @@
 
 import atexit
 import logging
-import os
 import queue
 import sys
 import threading
 import time
-from typing import Any, TextIO, TypedDict, Unpack
-
-_timer = time.perf_counter if os.name == "nt" else time.time
+from typing import TextIO, TypedDict, Unpack
 
 logger = logging.getLogger(__name__)
 
@@ -29,6 +26,10 @@ class PrintKwargs(TypedDict, total=False):
     flush: bool
 
 
+# The arguments of a print call
+type Message = tuple[tuple[object, ...], PrintKwargs]
+
+
 class EchoingScheduler(threading.Thread):
     r"""Print queued messages at timed intervals.
 
@@ -41,38 +42,46 @@ class EchoingScheduler(threading.Thread):
 
         # Set controlling objects
         self.stop = threading.Event()
-        self.echo_queue: queue.Queue[tuple[tuple[object, ...], PrintKwargs]] = (
-            queue.Queue()
-        )
+        self.echo_queue: queue.Queue[Message] = queue.Queue()
 
         # Set the start parameter
         self.daemon = True
         self.start()
 
+    # ========== #
+
+    def __echo(self, message: Message) -> None:
+        """Print the message; an error is only logged."""
+        try:
+            iecho(*message[0], **message[1])
+        except Exception as err:  # the thread must go on
+            logger.debug(err, exc_info=True)
+
+    # ========== #
+
     def run(self) -> None:
         """Run the scheduler loop."""
         remain_interval = 0.0
         while not self.stop.wait(remain_interval):
-            try:
-                buf: list[Any] = []
-                tstamp = _timer() + ECHO_INTERVAL
-                while not self.echo_queue.empty() and _timer() < tstamp:
-                    objects, kwargs = self.echo_queue.get()
-                    self.echo_queue.task_done()
-                    if kwargs.get("end", "").endswith("\r"):
-                        buf = [objects, kwargs]
-                    else:
-                        if buf:
-                            iecho(*buf[0], **buf[1])
-                            buf = []
-                        iecho(*objects, **kwargs)
-
-                if buf:
-                    iecho(*buf[0], **buf[1])
-                remain_interval = max(tstamp - _timer(), 0.0)
-
-            except Exception as err:  # the thread must go on
-                logger.debug(err, exc_info=True)
+            pending: Message | None = None
+            count = 0
+            tstamp = time.perf_counter() + ECHO_INTERVAL
+            while not self.echo_queue.empty() and time.perf_counter() < tstamp:
+                message = self.echo_queue.get()
+                count += 1
+                if (message[1].get("end") or "").endswith("\r"):
+                    pending = message
+                else:
+                    if pending:
+                        self.__echo(pending)
+                        pending = None
+                    self.__echo(message)
+            if pending:
+                self.__echo(pending)
+            # Not earlier, as join() waits for the output
+            for _i in range(count):
+                self.echo_queue.task_done()
+            remain_interval = max(tstamp - time.perf_counter(), 0.0)
 
     def terminate(self) -> None:
         """Print the remaining messages and stop the scheduler."""
@@ -111,7 +120,12 @@ def iecho(*objects: object, **kwargs: Unpack[PrintKwargs]) -> None:
     The arguments are those of :func:`print`. Characters the encoding of the
     output lacks are escaped.
     """
-    wrapper = FileWrapper(kwargs.get("file", sys.stdout))
+    file = kwargs.get("file")
+    if file is None:
+        file = sys.stdout
+        if file is None:
+            return  # like print, e.g. a windowed application
+    wrapper = FileWrapper(file)
     # Forwards print's own options as given; ty can't pick an overload
     print(  # ty: ignore[no-matching-overload]
         *objects, **{**kwargs, "file": wrapper}
@@ -132,7 +146,5 @@ def qecho(*objects: object, **kwargs: Unpack[PrintKwargs]) -> None:
 
 def join() -> None:
     """Block until the echoing scheduler has processed all messages."""
-    if _echoingscheduler is None:
-        return
-    if not _echoingscheduler.echo_queue.empty():
+    if _echoingscheduler is not None:
         _echoingscheduler.echo_queue.join()

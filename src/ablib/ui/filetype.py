@@ -16,7 +16,7 @@ from ablib.etc import StrPath, _  # init gettext translation
 from ablib.ui.scaling import SizeSpec, size_tuple
 
 # A cache for faster reloading already touched icons
-_icon_buf: dict[tuple[int | str, int, int] | str, wx.Icon] = {}
+_icon_buf: dict[tuple[int | str, int, int], wx.Icon] = {}
 
 # Module variables
 SPECIAL_FILE_EXT = (".exe", ".scr", ".ico", ospath.LINK_EXT, ".dll")
@@ -86,7 +86,7 @@ def get_shell_icon(index: int | str, size: SizeSpec = (-1, -1)) -> wx.Icon:
 
 def get_shell_bmp(index: int | str, size: SizeSpec = (-1, -1)) -> wx.Bitmap:
     """Return a shell icon as bitmap; see :func:`get_shell_icon`."""
-    bitmap = wx.Bitmap(*size)
+    bitmap = wx.Bitmap()
     bitmap.CopyFromIcon(get_shell_icon(index, size))
     return bitmap
 
@@ -152,9 +152,10 @@ class FileTyp:
             if not icon.IsOk():
                 icon = correct_invalid_icon(path, (w, h))
         else:
-            key = testpath.suffix.lower()
-            if key in SPECIAL_FILE_EXT:
-                key = path
+            name = testpath.suffix.lower()
+            if name in SPECIAL_FILE_EXT:
+                name = path
+            key = (name, w, h)
             if key not in _icon_buf:
                 icon = wx.Icon(path, wx.BITMAP_TYPE_ICO, w, h)
                 if not icon.IsOk():
@@ -164,12 +165,10 @@ class FileTyp:
 
         return icon
 
-    def __add_icon_to_icon(
-        self, icon1: wx.Icon, icon2: wx.Icon, w: int, h: int
-    ) -> wx.Icon:
-        """Return both icons combined in the given width and height."""
+    def __add_icon_to_icon(self, icon1: wx.Icon, icon2: wx.Icon) -> wx.Icon:
+        """Return ``icon2`` drawn over ``icon1``, in the size of ``icon1``."""
         # Convert icon1 to bitmap 1
-        main_bmp = wx.Bitmap(w, h)
+        main_bmp = wx.Bitmap()
         main_bmp.CopyFromIcon(icon1)
         img1 = main_bmp.ConvertToImage()
         if not img1.HasAlpha():
@@ -177,7 +176,7 @@ class FileTyp:
         main_bmp = wx.Bitmap(img1)
 
         # Convert icon2 to bitmap 2
-        linksymbol_bmp = wx.Bitmap(w, h)
+        linksymbol_bmp = wx.Bitmap()
         linksymbol_bmp.CopyFromIcon(icon2)
         img2 = linksymbol_bmp.ConvertToImage()
         if not img2.HasAlpha():
@@ -193,7 +192,6 @@ class FileTyp:
         # Convert back to icon
         icon = wx.Icon()
         icon.CopyFromBitmap(main_bmp)
-        dc.Clear()
         return icon
 
     # ========== #
@@ -314,7 +312,7 @@ class FileTyp:
         :meth:`get_icon_from_extension`.
         """
         icon = self.get_icon_from_extension(size, from_iconfile)
-        bitmap = wx.Bitmap(size[0], size[1])
+        bitmap = wx.Bitmap()
         bitmap.CopyFromIcon(icon)
         return bitmap
 
@@ -354,6 +352,6 @@ class FileTyp:
             licon = get_shell_icon(DEFAULT_ICON_LINK, size)
             if not licon.IsOk():
                 licon = get_shell_icon(DEFAULT_ICON_LINK, (-1, -1))
-            icon = self.__add_icon_to_icon(icon, licon, w, h)
+            icon = self.__add_icon_to_icon(icon, licon)
 
         return icon

@@ -7,10 +7,19 @@ this file.
 
 ### Added
 - `SourceNameScanner(obj_arg_name=...)` finds image names by keyword argument.
+- `ui.return_code`: dialog return code for a button or close event.
 
 ### Changed
+- `cfgfile` and `lrtscheduler` import wx lazily; they work without `gui` extra.
+- `cfgfile`: saving option names that can't be loaded raises `OptionError`.
+- `packer.ZipFile`: `compr_level` applies to the archive, not the process.
+- `buildpkg`, `builddoc`, `buildimglib`: usage errors on stderr, exit code 2.
+- `ui.checkdialog.CheckDialog`: `size` is in dialog units.
 - `ListCtrl.ensure_selection_visible`: keyword `ontop` renamed to `at_top`.
-- `img.embed`: generated image modules pass ruff and ty without suppressions.
+- `img.embed` moved to `imgembed`, `img.wxbmp` to `ui.wxbmp`; `img` is gone.
+- `imgembed`: generated image modules pass ruff and ty without suppressions.
+- `ui.finddialog.FindData`: every instance has its own history.
+- `builddoc`: stops with an error if sphinx-build or sphinx-intl fails.
 - `SourceNameScanner`: parameter `exclude` moved last, after `obj_arg_name`.
 - `PathDialog`, `PathEvent`, `CheckList`: methods renamed to snake_case.
 - `PathDialog`: arguments renamed to `default_dir` and `default_file`.
@@ -25,14 +34,43 @@ this file.
 - `PathListCtrl`: own sorting (`sort_list_items`) without `ColumnSorterMixin`.
 
 ### Fixed
-- `SourceNameScanner`: nested calls no longer cut short; strings in source order.
+- `SourceNameScanner`: nested calls not cut short; strings in source order.
 - `ospath.site_config_dir`: no stray apostrophe in the macOS path.
 - `winnt.get_drive_unc_map(swap=True)`: the first drive of a share wins.
 - `etc.decode_number`: respects `negative_number_sign`.
 - `txfile.Tree.rename_parts`: works with a `path`; `KeyError` if it's missing.
 - `Dimension`: close event bound once; windows close after `remove_dim`, too.
-- `GuiBar`: the gauge value stays in its range at the end.
-- `Stc.modify_digits`: counting (`=5;2`) works beyond the first number.
+- `GuiBar`: the gauge value stays in its range at the end and on `reset`.
+- `Bar.reset`: the current value is no longer added twice.
+- `Stc.modify_digits`: counting (`=5;2`), rectangles and `**` of negatives.
+- `Stc.move_lines_up`: the last line gets its line end.
+- `ui.copydialog`: never deletes a source that is linked as destination.
+- `ui.copydialog`: "No to all" copies missing files; right progress text.
+- `ui.finddialog`: searching backwards missed or cut matches; Cancel's result.
+- Dialogs without parent end modally; closing them returns `wx.ID_CANCEL`.
+- `ui.scrollmsgdialog`: read-only STC shows new messages; save errors shown.
+- `ui.aboutdlg`: braces in the description; huge build times.
+- `ui.busywin`: no errors if the window is destroyed before its timeout.
+- `ui.filetype`: cached icons depend on their size; bitmaps in default size.
+- `ui.pathdialog`: blanks in filters; file name after a change of the dir.
+- `VListCtrl.enable_grid_style`: works if only one kind of line is set.
+- `etc`: `bracespan` with stray closing braces, `splitcsv` with regex chars.
+- `pkginfo.Date`: arithmetic, `today()` and pickling work.
+- `echo`: `join` waits for the output; no error without stdout.
+- `cfgfile`: one invalid value no longer stops loading; atomic saving.
+- `cfgtoml`: tables with overwrite prefix nested in each other.
+- `logkit`: lines written to stderr in parts stay one line; flushes stderr.
+- `ospath`: drives with escaped characters; no config dir moved into itself.
+- `winnt`: endless `get_child_pids`; missing special folders are left out.
+- `txfile`: updated children keep their place; renaming to an own old name.
+- `vcard`: binary properties, BOMs, whole groups; files without line end.
+- `imgembed`: images of subdirs from zip files land in the same subdirs.
+- `builddoc`: `sphinxopts` as string; order of options without a builder.
+- `buildpkg`: finds versioned `ablib` dependencies; works without any.
+- `cadenv`: trailing blanks in Tebis library and template paths.
+
+### Removed
+- `buildpkg.HERE`; it was unused.
 
 ## [1.2.0] - 2026-12-19
 

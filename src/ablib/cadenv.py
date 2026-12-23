@@ -331,7 +331,7 @@ class TebisEnv:
         # doesn't found this paths before opening.
         cctfile_buf = cctfile.read_text(encoding=detect_encoding(cctfile))
         local_dirs = re.findall(
-            "^ *PATH/(LIBRARIES|TEMPLATES) *: *(.+) *$", cctfile_buf, re.M
+            "^ *PATH/(LIBRARIES|TEMPLATES) *: *(.+?) *$", cctfile_buf, re.M
         )
         for _name, path in local_dirs:
             with contextlib.suppress(OSError):

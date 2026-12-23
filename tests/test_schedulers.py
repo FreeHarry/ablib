@@ -2,6 +2,7 @@
 
 import atexit
 import io
+import sys
 import threading
 from collections.abc import Callable, Iterator
 from typing import TYPE_CHECKING, Never
@@ -133,7 +134,8 @@ def test_scheduler_interrupt(
     assert not sched.empty()
     with pytest.raises(lrtscheduler.TaskInterruptionError):
         sched.interrupt()
-    monkeypatch.setattr(lrtscheduler.wx, "GetApp", lambda: None)
+    wx = pytest.importorskip("wx")
+    monkeypatch.setattr(wx, "GetApp", lambda: None)
     sched.is_terminated = False
     with (
         caplog.at_level("DEBUG", logger="ablib.lrtscheduler"),
@@ -171,6 +173,11 @@ def test_iecho(capsys: pytest.CaptureFixture[str]) -> None:
     echo.iecho("b")
     assert out.getvalue() == "a-1\n"
     assert capsys.readouterr().out == "b\n"
+
+
+def test_iecho_without_stdout(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(sys, "stdout", None)
+    echo.iecho("a")
 
 
 def test_iecho_flush() -> None:
@@ -212,6 +219,23 @@ def test_echoing_scheduler_reduces_carriage_return_messages(
         sched.echo_queue.put((objects, kwargs))
     sched.run()
     assert printed == ["b", "c", "d"]
+
+
+def test_echoing_scheduler_marks_messages_done_after_printing(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    unfinished = []
+    sched = ManualScheduler()
+
+    def record(*objects: object, **kwargs: object) -> None:
+        unfinished.append(sched.echo_queue.unfinished_tasks)
+        sched.stop.set()
+
+    monkeypatch.setattr(echo, "iecho", record)
+    sched.echo_queue.put((("a",), {}))
+    sched.run()
+    assert unfinished == [1]
+    assert sched.echo_queue.unfinished_tasks == 0
 
 
 def test_qecho_join_and_terminate(
@@ -289,9 +313,9 @@ def test_bar_without_maximum_and_gui_values() -> None:
 def test_bar_reset_and_finalize() -> None:
     printed = []
     bar = progressbar.Bar(10, width=2, end="done", printer=printed.append)
-    # The reset adds the current value once more
     bar.reset(20, 5, suffix="!")
-    assert printed == ["\r|▒-|  50% |!"]
+    assert printed == ["\r|▒-|  25% |!"]
+    assert bar.get() == 5
     bar.finalize("aborted")
     bar.finalize("again")
     assert printed[-1] == "aborted"
@@ -301,6 +325,14 @@ def test_bar_reset_and_finalize() -> None:
     bar.reset(1, 0, end="")
     bar.finalize()
     assert printed[-1] == "\r|--|   0% |!"
+
+
+def test_bar_reset_applies_new_scope_to_the_first_step() -> None:
+    printed = []
+    bar = progressbar.Bar(100, scope=100, printer=printed.append)
+    bar.reset(100, scope=2)
+    assert bar.set(10) is None
+    assert bar.set(40)
 
 
 def test_std_printer(capsys: pytest.CaptureFixture[str]) -> None:

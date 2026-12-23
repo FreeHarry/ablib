@@ -170,7 +170,11 @@ def get_special_folders() -> list[tuple[str, Path]]:
                 path = os.environ[key]
         except (*WIN32_ERRORS, KeyError):  # not available on this system
             continue
-        folders.append((name, Path(path)))
+        if key == "HOMEDRIVE":
+            path += "\\"  # "C:" alone would be the working directory there
+        folder = Path(path)
+        if folder.is_dir():
+            folders.append((name, folder))
     return folders
 
 
@@ -414,10 +418,14 @@ class Process:
             for p in self.get_pids()
         ]
 
+        # Windows reuses pids, so the parents can form a cycle
+        seen = {pid}
+
         def _collect(parent: object) -> list[int]:
             children = []
             for p, pp in total:
-                if p != pp == parent:
+                if pp == parent and p not in seen:
+                    seen.add(p)
                     children.append(p)
                     children.extend(_collect(p))
             return children

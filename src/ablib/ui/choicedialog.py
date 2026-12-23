@@ -8,7 +8,7 @@ from collections.abc import Iterable, Sequence
 import wx
 
 from ablib.etc import _  # init gettext translation
-from ablib.ui import scaling, top_window
+from ablib.ui import return_code, scaling, top_window
 
 
 class ChoiceDialog(wx.Dialog):
@@ -106,10 +106,10 @@ class ChoiceDialog(wx.Dialog):
 
     def close_window(self, evt: wx.Event, return_id: int | None = None) -> None:
         """Close the dialog."""
-        if self.parent and self.IsModal():
-            if return_id is None:
-                self.EndModal(evt.GetId())
-            else:
-                self.EndModal(return_id)
+        if return_id is None:
+            return_id = return_code(evt)
+        if self.IsModal():
+            self.EndModal(return_id)
         else:
+            self.SetReturnCode(return_id)
             self.Destroy()

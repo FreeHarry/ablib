@@ -14,3 +14,11 @@ def top_window() -> wx.TopLevelWindow:
     """
     app = cast("wx.App", wx.GetApp())
     return cast("wx.TopLevelWindow", app.GetTopWindow())
+
+
+def return_code(evt: wx.Event) -> int:
+    """Return the dialog return code for a button or close event.
+
+    It is the id of the button, or :data:`wx.ID_CANCEL` for a close event.
+    """
+    return wx.ID_CANCEL if isinstance(evt, wx.CloseEvent) else evt.GetId()

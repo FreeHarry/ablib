@@ -1221,7 +1221,11 @@ class PathDialog(wx.Dialog):
             return
 
         curdir = self.cur_dir
-        oldbasenames = {path.name for path in curdir.iterdir()}
+        try:
+            oldbasenames = {path.name for path in curdir.iterdir()}
+        except OSError as err:
+            self.show_error(str(err))
+            return
         if move is None:
             move = clipboard.is_cut(objects)
 
@@ -1413,7 +1417,11 @@ class PathDialog(wx.Dialog):
 
         To change the path control, use :meth:`set_current_dir` instead.
         """
+        last_dir = self.cur_dir
         self.cur_dir = self.normalize_dir(path)
+        if self.cur_dir != last_dir:
+            # The same indices are other paths now
+            self.last_cache_selection = None
         with wx.BusyCursor():
             self.main_list.Hide()
             if path is None:
@@ -1456,7 +1464,7 @@ class PathDialog(wx.Dialog):
 
     def set_filter(self, filterstr: str) -> None:
         """Set the file filter, like ``*.txt;*.csv``."""
-        self.filter_str = filterstr.split(";")
+        self.filter_str = [part.strip() for part in filterstr.split(";")]
 
         # Reset the combobox choices, depending on the selected filter
         files = []

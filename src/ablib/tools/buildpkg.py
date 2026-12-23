@@ -32,11 +32,12 @@ import typing as t
 from contextlib import contextmanager
 from pathlib import Path
 
+from packaging.requirements import Requirement
+
 import ablib
 from ablib.etc import StrPath
 from ablib.tools import builddoc
 
-HERE = Path(__file__).resolve().parent
 OUTPUT_PATH = Path("dist-pkg")
 IS_WINNT = os.name == "nt"
 
@@ -139,7 +140,7 @@ def zip_dir(zip_fname: Path, root_dir: StrPath) -> None:
         str(zip_fname.with_suffix("")), "zip", root_dir=root_dir
     )
     if clean_zipped_dirs:
-        remove_path(root_dir)
+        remove_path(Path(root_dir))
 
 
 @contextmanager
@@ -182,7 +183,7 @@ def create_iss_duplicate(project_path: Path, iss_file_org: Path) -> Path:
     # Read info from pyproject.toml.
     pinfo = read_pyproject_toml(project_path)
     regex = re.compile(
-        r'^#define +(?P<key>[a-zA-Z_]\w*) +"(?P<value>[^"]+)"', flags=re.M
+        r'^#define +(?P<key>[a-zA-Z_]\w*) +"(?P<value>[^"]*)"', flags=re.M
     )
     repl_map = {
         "MyAppVersion": pinfo["project"]["version"],
@@ -349,7 +350,7 @@ def copy_doc(
     # Copy documentation to output dir.
     for src in html_doc_dirs:
         # The content of a single doc-dir is copied directly into the
-        # destination, whereas multiple doc-dirs keep there separation by dirs.
+        # destination, whereas multiple doc-dirs keep their separation by dirs.
         subdir = src.name if doc_dir_num > 1 else ""
         dst = Path(doc_output_path, subdir)
         print_cp_op(src, dst, project_path)
@@ -392,7 +393,7 @@ def build(
     pinfo = read_pyproject_toml(project_path)
     pname = pinfo["project"]["name"]
     version = pinfo["project"]["version"]
-    dependencies = pinfo["project"]["dependencies"]
+    dependencies = pinfo["project"].get("dependencies", [])
     version_dir = f"{pname}-{version}"
     versioned_output_path = Path(output_path, version_dir)
 
@@ -408,7 +409,7 @@ def build(
     # Build source and built distribution.
     print()
     build_source_pkg(project_path, versioned_output_path)
-    if "ablib" in dependencies:
+    if any(Requirement(dep).name == "ablib" for dep in dependencies):
         # Include 'ablib' distribution if required.
         print()
         build_source_pkg(ablib.PROJDIR, versioned_output_path)
@@ -428,10 +429,13 @@ def build(
 def launch() -> None:
     """Run as command line tool."""
     argv = sys.argv[1:]
-    if not argv:
-        print("Give me a project directory and an optional output path.")
-    else:
-        build(*argv)
+    if len(argv) not in (1, 2):
+        print(
+            "Give me a project directory and an optional output path.",
+            file=sys.stderr,
+        )
+        sys.exit(2)
+    build(*argv)
 
 
 # ============================================================================ #

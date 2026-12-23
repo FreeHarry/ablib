@@ -283,7 +283,7 @@ class SourceNameScanner:
 
 def find_imgnames(
     dir_or_files: Iterable[StrPath],
-    filtfuncs: Iterable[Callable[[Path], list[str]]],
+    filtfuncs: Iterable[Callable[[Path], Iterable[str | bytes]]],
     add_fext: str = "",
     ign_runscript: bool = True,
 ) -> list[str]:
@@ -309,11 +309,14 @@ def find_imgnames(
     # Try to find image names and collect this
     runscript = str(Path(sys.argv[0]).absolute()).lower()
     imgnames = []
+    filtfuncs = list(filtfuncs)
     for pyfile in pyfiles:
         if ign_runscript and str(pyfile.absolute()).lower() == runscript:
             continue
         for filter_func in filtfuncs:
             for imgname in filter_func(pyfile):
+                if isinstance(imgname, bytes):
+                    imgname = imgname.decode("utf-8", "replace")
                 img = imgname + add_fext
                 if img not in imgnames:
                     imgnames.append(img)
@@ -337,16 +340,16 @@ def extract_images_from_zipfile(
     with zipfile.ZipFile(ospath.expand(zipsource)) as fzip:
         for path in names:
             # Archive member names always use slashes
-            archivroot = PurePosixPath(
-                initialroot.replace("\\", "/"), path.replace("\\", "/")
-            ).as_posix()
+            relpath = path.replace("\\", "/")
+            member = PurePosixPath(initialroot.replace("\\", "/"), relpath)
             try:
-                imgdir = Path(outputdir, path).parent
-                imgdir.mkdir(parents=True, exist_ok=True)
-                fzip.extract(archivroot, imgdir)
+                data = fzip.read(member.as_posix())
             except KeyError:
                 print(f"Error finding '{path}' in source.")
-                pass
+                continue
+            dst = Path(outputdir, relpath)
+            dst.parent.mkdir(parents=True, exist_ok=True)
+            dst.write_bytes(data)
 
 
 def extract_images_from_path(
@@ -469,7 +472,7 @@ def build_image_db_from_cfg(fname: StrPath) -> None:
     patterns, separated by semicolons; default is ``*.png``.
 
     Raise :exc:`Exception` if ``fname`` doesn't exist or one of the paths is
-    empty.
+    missing or empty.
     """
     fname = Path(fname)
     base_dir = fname.absolute().parent
@@ -480,17 +483,16 @@ def build_image_db_from_cfg(fname: StrPath) -> None:
     }
 
     if not fname.exists():
-        raise Exception(f"The config file '{fname}' doesn't exists!")
+        raise Exception(f"The config file '{fname}' doesn't exist!")
 
     def add(section: str, option: str, value: str) -> None:
         if section == "Base":
             converted: object = value
             if option in ("imagedir", "outputfile"):
-                if not value:
-                    raise Exception(f"Option '{option}' is empty!")
-                converted = Path(os.path.normpath(base_dir / value))
+                if value:
+                    converted = Path(os.path.normpath(base_dir / value))
             elif option == "imagepattern":
-                converted = value.split(";")
+                converted = [p.strip() for p in value.split(";") if p.strip()]
             base_options[option] = converted
 
     # Read the config file.
@@ -502,6 +504,10 @@ def build_image_db_from_cfg(fname: StrPath) -> None:
         for pair in cfgfile.items(section):
             option, value = pair
             add(section.strip(), option.strip(), value.strip())
+
+    for option in ("imagedir", "outputfile"):
+        if not base_options[option]:
+            raise Exception(f"Option '{option}' is missing or empty!")
 
     # Collect images from subroot and create image db
     imagedir = base_options["imagedir"]

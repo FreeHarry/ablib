@@ -5,8 +5,8 @@ from collections.abc import Sequence
 import wx
 
 from ablib.etc import _  # init gettext translation
-from ablib.img.wxbmp import BitmapPanel
 from ablib.ui import top_window
+from ablib.ui.wxbmp import BitmapPanel
 
 
 class ReplDialog(wx.Dialog):
@@ -114,7 +114,7 @@ class ReplDialog(wx.Dialog):
 
     def close_window(self, state: int) -> None:
         """Close the dialog with the return code."""
-        if self.parent and self.IsModal():
+        if self.IsModal():
             self.EndModal(state)
         else:
             self.SetReturnCode(state)

@@ -263,8 +263,8 @@ class UpdateChildError(Exception):
 
     def __init__(self, key: str, objtyp1: type, objtyp2: type) -> None:
         super().__init__(
-            f"Can not update key '{objtyp1}'. "
-            f"Objecttyp '{objtyp2}' unequal '{key}'."
+            f"Can not update key '{key}'. "
+            f"Object type '{objtyp1.__name__}' unequal '{objtyp2.__name__}'."
         )
 
 
@@ -460,6 +460,9 @@ class BaseData:
                 if child.__class__ == existchild.__class__:
                     child.updatechildren(existchild)
                     child.name = name  # update name inside too
+                    if child.getsortid() == -1:
+                        # Keep the place, if default
+                        child.setsortid(existchild.getsortid())
                     self.children[keyname] = child
                 else:
                     raise UpdateChildError(
@@ -777,11 +780,12 @@ class Tree(BaseData):
                     continue
 
                 # Rename old path to new path name
+                # The part must not block its own new name, so remove it first
+                self.pop(subpath)
                 newpath = self.__get_new_name(dname, newname)
-                # Not None: subpath is an existing child
-                self.set(newpath, cast("BaseData", self.pop(subpath)))
+                self.set(newpath, child)
                 if log:
-                    print(f"{child.typ}: '{name}' => '{newname}'")
+                    print(f"{child.typ}: '{name}' => '{newpath[-1]}'")
 
 
 # ============================================================================ #

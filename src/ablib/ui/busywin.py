@@ -55,7 +55,7 @@ class BusyWindow(wx.Dialog):
         sizer = wx.BoxSizer(wx.VERTICAL)
         sizer.Add(self.st1, 1, wx.EXPAND | wx.ALL, self.border)
 
-        if transparency:
+        if transparency is not None:
             self.SetTransparent(transparency)
         self.SetAutoLayout(True)
         self.SetSizerAndFit(sizer)
@@ -103,15 +103,24 @@ class BusyWindow(wx.Dialog):
         except Exception as err:
             logger.debug(err, exc_info=True)  # yield is optional
 
+    def __keep_focus(self) -> None:
+        """Keep the focus, unless the caller has destroyed the window."""
+        if self:
+            self.SetFocus()
+            self.__yield()
+
+    def __finish(self) -> None:
+        """Destroy the window, unless the caller has done it."""
+        if self:
+            if self.IsModal():
+                self.EndModal(0)
+            self.Destroy()
+
     def __close_window(self) -> None:
         """Close the window at timeout, unless it closes on losing focus."""
         remain, interval = (self.timeout or float("inf")), 0.5
-        while not self.__close and remain > 0:
-            wx.CallAfter(self.SetFocus)
-            wx.CallAfter(self.__yield)
+        while self and not self.__close and remain > 0:
+            wx.CallAfter(self.__keep_focus)
             time.sleep(interval)
             remain -= interval
-
-        if self.blocking:
-            wx.CallAfter(self.EndModal, 0)
-        wx.CallAfter(self.Destroy)
+        wx.CallAfter(self.__finish)

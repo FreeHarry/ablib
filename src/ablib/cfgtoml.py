@@ -152,24 +152,17 @@ class Config:
         """
         prefix = self.overwrite_prefix
 
-        def sources(value: object) -> Path | Table:
-            if isinstance(value, dict):
-                return {k: sources(v) for k, v in value.items()}
-            return fname
-
         def merge(source: Table, target: Table, source_info: Table) -> None:
             for key, value in source.items():
-                if isinstance(value, dict):
-                    if prefix and key.startswith(prefix):
-                        # Overwrite the table as a unit
-                        key = key[len(prefix) :]
-                    else:
-                        if not isinstance(target.get(key), dict):
-                            target[key], source_info[key] = {}, {}
-                        merge(value, target[key], source_info[key])
-                        continue
-                target[key] = value
-                source_info[key] = sources(value)
+                if not isinstance(value, dict):
+                    target[key], source_info[key] = value, fname
+                    continue
+                overwrite = bool(prefix) and key.startswith(prefix)
+                if overwrite:
+                    key = key[len(prefix) :]
+                if overwrite or not isinstance(target.get(key), dict):
+                    target[key], source_info[key] = {}, {}
+                merge(value, target[key], source_info[key])
 
         # The toml-file has to be loaded in binary mode.
         with Path(fname).open("rb") as fobj:

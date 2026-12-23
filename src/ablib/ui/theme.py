@@ -16,11 +16,11 @@ from wx import stc as stc
 from ablib.etc import _  # init gettext translation
 from ablib.ui import restart, scaling
 
-# The color definitions like {name: (light theme, dark theme)}, filled by the
-# applications. Instead of a rgb value a system color id can be given.
 # A colour: an rgb(a) tuple or a system colour id (wx.SYS_COLOUR_*)
 type ColorSpec = tuple[int, ...] | int
 
+# The colour definitions like {name: (light theme, dark theme)}, filled by the
+# applications
 COLORS: dict[str, tuple[ColorSpec, ColorSpec]] = {}
 
 # The selectable themes like {option value: wx appearance}

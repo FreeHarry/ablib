@@ -27,9 +27,8 @@ skill. Max 80 lines, one line per entry.
 | `cadenv` | CAD environment helpers |
 | `txfile` | Read and write Tebis txf files |
 | `vcard` | vCard reader |
-| `img.embed` | Embed images as Python source |
-| `img.wxbmp` | wx bitmap helpers, `BitmapPanel` |
-| `ui.*` | wx dialogs and controls; base: `ui` (`top_window`), `scaling`, `theme`, `imglib`, `clipboard` |
+| `imgembed` | Embed images as Python source |
+| `ui.*` | wx dialogs and controls; base: `ui` (`top_window`, `return_code`), `scaling`, `theme`, `imglib`, `clipboard`, `wxbmp` (bitmap helpers) |
 | `ui.pathdialog` | File dialog: `pathdialog`, `pathctrl`, `pathlist`, `pathdata`, `linkdialog` |
 | `tools.builddoc` | CLI `builddoc`: Sphinx documentation build |
 | `tools.buildimglib` | CLI `buildimglib`: image library from `dev/buildimglib.cfg` |
@@ -38,8 +37,8 @@ skill. Max 80 lines, one line per entry.
 ## Data flow
 
 - Apps import modules directly; `ablib.etc._` provides translation everywhere.
-- `ui.*` builds on `ospath`, `winnt`, `img.wxbmp`, `ui.scaling` and `ui.theme`.
-- `buildimglib` → `img.embed` → generated image module read by `ui.imglib`.
+- `ui.*` builds on `ospath`, `winnt`, `ui.scaling`, `ui.theme` and `ui.wxbmp`.
+- `buildimglib` → `imgembed` → generated image module read by `ui.imglib`.
 - `buildpkg` → `builddoc` → `dist-pkg/<name>-<version>/` artefacts.
 - `builddoc` also runs alone to build only the documentation.
 

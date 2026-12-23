@@ -12,7 +12,7 @@ from wx import stc as stc
 
 from ablib import ospath
 from ablib.etc import StrPath, _  # init gettext translation
-from ablib.ui import clipboard, imglib, scaling, theme, top_window
+from ablib.ui import clipboard, imglib, return_code, scaling, theme, top_window
 
 
 def set_clipbrd_text(text: str) -> None:
@@ -384,7 +384,11 @@ class ScrolledMessageDialog(wx.Dialog):
         if self.msgmode == "TEXT":
             self.textview.SetValue(message)
         elif self.msgmode == "STC":
+            # A read-only control ignores changes by the program, too
+            readonly = self.textview.GetReadOnly()
+            self.textview.SetReadOnly(False)
             self.textview.SetText(message)
+            self.textview.SetReadOnly(readonly)
         elif self.msgmode == "HTML":
             self.textview.SetPage(message)
         elif self.msgmode == "WEBVIEW":
@@ -398,7 +402,10 @@ class ScrolledMessageDialog(wx.Dialog):
             self.textview.AppendText(append_message)
             self.textview.ShowPosition(self.textview.GetLastPosition())
         elif self.msgmode == "STC":
+            readonly = self.textview.GetReadOnly()
+            self.textview.SetReadOnly(False)
             self.textview.AppendText(append_message)
+            self.textview.SetReadOnly(readonly)
             self.textview.DocumentEnd()
             self.textview.EnsureCaretVisible()
         elif self.msgmode == "HTML":
@@ -434,18 +441,21 @@ class ScrolledMessageDialog(wx.Dialog):
         else:
             dname, name = str(Path.home()), "message" + ext
 
-        fdlg = wx.FileDialog(
+        with wx.FileDialog(
             self,
             _("Save text"),
             dname,
             name,
             wildcard=_("All files") + "|*",
             style=wx.FD_SAVE | wx.FD_OVERWRITE_PROMPT,
-        )
-        if fdlg.ShowModal() == wx.ID_OK:
-            Path(fdlg.GetPath()).write_text(
-                self.get_modified_message(), encoding="utf-8"
-            )
+        ) as fdlg:
+            if fdlg.ShowModal() != wx.ID_OK:
+                return
+            path = Path(fdlg.GetPath())
+        try:
+            path.write_text(self.get_modified_message(), encoding="utf-8")
+        except OSError as err:
+            wx.MessageBox(str(err), _("Error"), wx.OK | wx.ICON_ERROR, self)
 
     def commit(self, evt: wx.CommandEvent) -> None:
         """Close the dialog with the Ok button."""
@@ -453,8 +463,8 @@ class ScrolledMessageDialog(wx.Dialog):
 
     def close_window(self, evt: wx.Event) -> None:
         """Close the dialog."""
-        if self.parent and self.IsModal():
-            self.EndModal(evt.GetId())
+        if self.IsModal():
+            self.EndModal(return_code(evt))
         else:
-            self.SetReturnCode(evt.GetId())
+            self.SetReturnCode(return_code(evt))
             self.Destroy()

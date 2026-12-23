@@ -10,7 +10,6 @@ import contextlib
 import json
 import logging
 import os
-import shutil
 import sys
 import tempfile
 import time
@@ -18,8 +17,6 @@ from collections import OrderedDict, UserDict, namedtuple
 from collections.abc import Callable, Collection, Iterable, Mapping
 from pathlib import Path
 from typing import Any, cast
-
-import wx
 
 from ablib.ospath import StrPath
 
@@ -175,7 +172,10 @@ class TransformTable:
             self.register_transform_type(*args)
 
     def _defaults(self) -> list[tuple[str, type, Converter, Converter]]:
-        """Return the arguments of the types registered by default."""
+        """Return the arguments of the types registered by default.
+
+        The wx types are missing if wxPython isn't installed.
+        """
         defaults: list[tuple[str, type, Converter, Converter]] = [
             # Name, type, py2json, json2py
             ("bytes", bytes, lambda b: b.decode(), lambda s: s.encode()),
@@ -184,6 +184,13 @@ class TransformTable:
             ("UserDict", UserDict, dict, UserDict),
             ("set", set, list, set),
             ("tuple", tuple, list, tuple),
+        ]
+        try:
+            import wx  # noqa: PLC0415 - optional, only for the wx types
+        except ImportError:
+            return defaults
+        return [
+            *defaults,
             (
                 "wx.Colour",
                 wx.Colour,
@@ -195,7 +202,6 @@ class TransformTable:
             # The stubs miss the constructor from a sequence
             ("wx.Size", wx.Size, list, cast("Converter", wx.Size)),
         ]
-        return defaults
 
     def register_transform_type(
         self, name: str, typ: type, py2json: Converter, json2py: Converter
@@ -215,9 +221,9 @@ class TransformTable:
         values = _TransformTableValues(name, typ, py2json, json2py)
         if typ in self._py2json_table:
             raise TransformTableError(f"Type '{typ!s}' already registered")
-        self._py2json_table[typ] = values
         if name in self._json2py_table:
             raise TransformTableError(f"Name '{name}' already registered")
+        self._py2json_table[typ] = values
         self._json2py_table[name] = values
 
     def has_type(self, typ: type) -> bool:
@@ -382,7 +388,7 @@ class CfgFile(dict[str, Any]):
         fname_wo_ext = fname.with_suffix("")
         if (
             fname != fname_wo_ext
-            and fname_wo_ext.exists()
+            and fname_wo_ext.is_file()
             and not fname.exists()
         ):
             with contextlib.suppress(OSError):
@@ -444,12 +450,9 @@ class CfgFile(dict[str, Any]):
         ``default`` holds option names, e.g. the dict of the default options.
         Raise :exc:`KeyError` if one of them doesn't exist.
         """
-        sorted_dict = {}
-        for opt in default:
-            sorted_dict[opt] = self.pop(opt)
-        if self:
-            sorted_dict.update(self)
-            self.clear()
+        sorted_dict = {opt: self[opt] for opt in default}
+        sorted_dict.update(self)
+        self.clear()
         self.update(sorted_dict)
 
     def reset(self, default: Mapping[str, Any], *names: str) -> None:
@@ -478,7 +481,7 @@ class CfgFile(dict[str, Any]):
                 with self.fname.open(encoding="utf-8-sig") as fobj:
                     active_group = None
                     gm1, gm2 = self.groupmarker[0], self.groupmarker[-1]
-                    for lineno, line in enumerate(fobj):
+                    for lineno, line in enumerate(fobj, 1):
                         line = line.strip()
                         if not line or line.startswith(self.annotator):
                             continue
@@ -488,20 +491,20 @@ class CfgFile(dict[str, Any]):
                         else:
                             try:
                                 opt, value = line.split(self.separator, 1)
-                                if not opt or opt.startswith(
-                                    (self.categorator, gm1)
-                                ):
-                                    continue  # invalid lines are ignored
                             except ValueError:  # invalid line
                                 continue
-
+                            if not opt or opt.startswith(gm1):
+                                continue  # invalid lines are ignored
                             if active_group:
                                 opt = f"{active_group}{self.categorator}{opt}"
+                            elif opt.startswith(self.categorator):
+                                continue
                             opt = opt.strip()
                             try:
                                 py_value = self.transformer.to_py(value.strip())
                                 self[opt] = py_value
-                            except json.JSONDecodeError as err:
+                            except Exception as err:  # of any converter
+                                logger.debug(err, exc_info=True)
                                 error = err
                                 self.__warning(
                                     err,
@@ -553,7 +556,8 @@ class CfgFile(dict[str, Any]):
                 # This sorter is very important for a correct
                 # saving/loading process!
                 def opt_sorter(key: str) -> bool:
-                    return self.grouping and self.categorator in key
+                    # The names are checked below
+                    return self.grouping and self.categorator in str(key)
 
                 fobj.write(self.__get_file_header())
                 for opt in sorted(self, key=opt_sorter):
@@ -563,6 +567,8 @@ class CfgFile(dict[str, Any]):
                         raise OptionError("option enclosed in white spaces")
                     elif self.separator in opt:
                         raise OptionError("separator in option")
+                    elif "\n" in opt or "\r" in opt:
+                        raise OptionError("line break in option")
                     elif opt.startswith(self.annotator):
                         raise OptionError("option starts with annotator")
                     elif opt.startswith(self.categorator):
@@ -572,20 +578,26 @@ class CfgFile(dict[str, Any]):
                     if self.grouping and self.categorator in opt:
                         # Option grouping ...
                         group, opt = opt.split(self.categorator, 1)
+                        if group != group.strip() or opt != opt.strip():
+                            raise OptionError("white spaces around categorator")
                         if group != active_group:
                             fobj.write("\n")
                             fobj.write(f"{gm1}{group}{gm2}\n")
                             active_group = group
 
-                    if opt.startswith(gm1):
-                        raise OptionError("option starts with group marker")
+                    # Otherwise the line is ignored when loading
+                    if not opt:
+                        raise OptionError("option without a name")
+                    elif opt.startswith((gm1, self.annotator)):
+                        raise OptionError(
+                            "option starts with group marker or annotator"
+                        )
 
                     json_value = self.transformer.to_json(value)
                     fobj.write(f"{opt}{self.separator}{json_value}\n")
 
             # Make tempfile a real file
-            self.__remove_file(self.fname)
-            shutil.move(temp_fname, self.fname)
+            Path(temp_fname).replace(self.fname)
 
         except Exception as err:
             logger.debug(err, exc_info=True)

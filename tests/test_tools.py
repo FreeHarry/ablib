@@ -131,16 +131,16 @@ def test_build_auto(
     monkeypatch.setattr(builddoc, "IS_WINNT", True)
     runs.returncodes = [0, 0, 0, 0, 0, 1]
     docs = make_py.parent
-    write(docs / "build" / "htmlhelp" / "htmlhelp" / "a.hhp")
-    write(docs / "build" / "htmlhelp-de" / "htmlhelp" / "a.hhp")
+    write(docs / "build" / "htmlhelp" / "a.hhp")
+    write(docs / "build" / "htmlhelp-de" / "a.hhp")
     builddoc.build(make_py, "auto")
     assert [cmd[:3] for cmd in runs] == [
         ["sphinx-build", "-b", "html"],
         ["sphinx-build", "-b", "htmlhelp"],
-        ["hhc.exe", "build/htmlhelp/htmlhelp/a.hhp"],
+        ["hhc.exe", "build/htmlhelp/a.hhp"],
         ["sphinx-build", "-b", "html"],
         ["sphinx-build", "-b", "htmlhelp"],
-        ["hhc.exe", "build/htmlhelp-de/htmlhelp/a.hhp"],
+        ["hhc.exe", "build/htmlhelp-de/a.hhp"],
     ]
     assert runs[3][-3:] == ["-q", "source", "build/html-de"]
     output = capsys.readouterr().out
@@ -152,14 +152,73 @@ def test_build_auto(
     assert len(calls) == 8
 
 
+def test_build_auto_without_hhp(
+    make_py: Path,
+    runs: Runs,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    monkeypatch.setattr(builddoc, "IS_WINNT", True)
+    builddoc.build(make_py, "auto")
+    assert {cmd[0] for cmd in runs} == {"sphinx-build"}
+    assert "No hhp-file found" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize(
+    ("text", "options"),
+    [("", []), ('sphinxopts = "-q -j 2"', ["-q", "-j", "2"])],
+)
+def test_build_with_options_as_text(
+    make_py: Path, runs: Runs, text: str, options: list[str]
+) -> None:
+    write(make_py, text)
+    builddoc.build(make_py, "html")
+    assert runs[0][5:] == options
+
+
+def test_build_keeps_the_order_of_options(make_py: Path, runs: Runs) -> None:
+    builddoc.build(make_py, "-b", "html", "source", "out")
+    assert runs == [["sphinx-build", "-q", "-b", "html", "source", "out"]]
+
+
+@pytest.mark.parametrize(
+    ("builder", "returncodes"),
+    [("html", [2]), ("gettext", [2]), ("gettext", [0, 2]), ("auto", [0, 2])],
+)
+def test_failed_build_stops(
+    make_py: Path, runs: Runs, builder: str, returncodes: list[int]
+) -> None:
+    cwd = Path.cwd()
+    count = len(returncodes)
+    runs.returncodes = returncodes
+    with pytest.raises(subprocess.CalledProcessError):
+        builddoc.build(make_py, builder)
+    assert len(runs) == count
+    assert Path.cwd() == cwd
+
+
+def test_builddoc_launch_reports_failed_build(
+    make_py: Path,
+    runs: Runs,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    runs.returncodes = [2]
+    monkeypatch.setattr(sys, "argv", ["builddoc", str(make_py), "html"])
+    with pytest.raises(SystemExit, match="1"):
+        builddoc.launch()
+    assert capsys.readouterr().err == "Error: sphinx-build failed (2).\n"
+
+
 def test_builddoc_launch(
     monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
     built = []
     monkeypatch.setattr(builddoc, "build", lambda *args: built.append(args))
     monkeypatch.setattr(sys, "argv", ["builddoc"])
-    builddoc.launch()
-    assert "Give me a make.py" in capsys.readouterr().out
+    with pytest.raises(SystemExit, match="2"):
+        builddoc.launch()
+    assert "Give me a make.py" in capsys.readouterr().err
     monkeypatch.setattr(sys, "argv", ["builddoc", "make.py", "html"])
     builddoc.launch()
     assert built == [("make.py", "html")]
@@ -174,11 +233,12 @@ def test_buildimglib(
 ) -> None:
     built = []
     monkeypatch.setattr(
-        buildimglib.embed, "build_image_db_from_cfg", built.append
+        buildimglib.imgembed, "build_image_db_from_cfg", built.append
     )
     monkeypatch.setattr(sys, "argv", ["buildimglib"])
-    buildimglib.launch()
-    assert "Give me a single config file" in capsys.readouterr().out
+    with pytest.raises(SystemExit, match="2"):
+        buildimglib.launch()
+    assert "Give me a single config file" in capsys.readouterr().err
     monkeypatch.setattr(sys, "argv", ["buildimglib", "images.cfg"])
     buildimglib.launch()
     assert built == ["images.cfg"]
@@ -199,7 +259,7 @@ ISS = """\
 #define MyAppName "Demo"
 #define MyAppVersion "0.0"
 #define MyAppSourceDir "x"
-#define MyAppInstallerMarker "y"
+#define MyAppInstallerMarker ""
 """
 
 
@@ -409,6 +469,27 @@ def test_build(project: Path, doc_builds: list[str], runs: Runs) -> None:
     assert [cmd[-1] for cmd in runs] == [str(versioned)] * 2
 
 
+@pytest.mark.parametrize(
+    ("dependencies", "count"),
+    [
+        ('dependencies = ["ablib[gui]>=1.2"]', 2),
+        ('dependencies = ["ablib-extra"]', 1),
+        ("", 1),
+    ],
+)
+def test_build_adds_ablib_only_if_required(
+    project: Path,
+    doc_builds: list[str],
+    runs: Runs,
+    dependencies: str,
+    count: int,
+) -> None:
+    text = PYPROJECT.replace('dependencies = ["ablib"]', dependencies)
+    write(project / "pyproject.toml", text)
+    buildpkg.build(project)
+    assert len(runs) == count
+
+
 def test_build_without_project(tmp_path: Path) -> None:
     with pytest.raises(FileNotFoundError, match="doesn't exist"):
         buildpkg.build(tmp_path / "missing")
@@ -419,9 +500,11 @@ def test_buildpkg_launch(
 ) -> None:
     built = []
     monkeypatch.setattr(buildpkg, "build", lambda *args: built.append(args))
-    monkeypatch.setattr(sys, "argv", ["buildpkg"])
-    buildpkg.launch()
-    assert "Give me a project directory" in capsys.readouterr().out
+    for args in ([], ["proj", "out", "more"]):
+        monkeypatch.setattr(sys, "argv", ["buildpkg", *args])
+        with pytest.raises(SystemExit, match="2"):
+            buildpkg.launch()
+        assert "Give me a project directory" in capsys.readouterr().err
     monkeypatch.setattr(sys, "argv", ["buildpkg", "proj", "out"])
     buildpkg.launch()
     assert built == [("proj", "out")]

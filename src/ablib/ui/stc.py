@@ -7,7 +7,7 @@ import wx
 from wx import stc as stc
 
 from ablib.etc import _, ffunc  # init gettext translation
-from ablib.ui import scaling, theme, top_window
+from ablib.ui import return_code, scaling, theme, top_window
 from ablib.ui.theme import INDIC_SMART_HIGHLIGHT
 
 # Some default settings
@@ -475,17 +475,11 @@ class Stc(stc.StyledTextCtrl):
         It is `None` if the selection isn't rectangular.
         """
         if self.SelectionIsRectangle():
-            start = self.GetRectangularSelectionAnchor()
-            end = self.GetRectangularSelectionCaret()
-            anchorspace = self.GetRectangularSelectionAnchorVirtualSpace()
-            caretspace = self.GetRectangularSelectionCaretVirtualSpace()
-            if start > end:
-                start_col = self.GetColumn(end) + caretspace
-                end_col = self.GetColumn(start) + anchorspace
-            else:
-                start_col = self.GetColumn(start) + anchorspace
-                end_col = self.GetColumn(end) + caretspace
-            return start_col, end_col
+            anchor = self.GetColumn(self.GetRectangularSelectionAnchor())
+            anchor += self.GetRectangularSelectionAnchorVirtualSpace()
+            caret = self.GetColumn(self.GetRectangularSelectionCaret())
+            caret += self.GetRectangularSelectionCaretVirtualSpace()
+            return min(anchor, caret), max(anchor, caret)
         return None
 
     def get_select_lines(self, extend_selection: bool = False) -> list[int]:
@@ -713,8 +707,13 @@ class Stc(stc.StyledTextCtrl):
         self.GotoPos(self.PositionFromLine(prev_lineno))
         self.LineDelete()
 
-        # Transponse lines up
-        self.InsertText(self.PositionFromLine(lines[-1]), prev_line)
+        # Transpose lines up
+        if lines[-1] < self.GetLineCount():
+            self.InsertText(self.PositionFromLine(lines[-1]), prev_line)
+        else:
+            # The last line has no line end; it takes over the one of prev_line
+            text = prev_line.rstrip("\r\n")
+            self.AppendText(prev_line[len(text) :] + text)
 
         # Refresh selection
         self.SetSelection(
@@ -741,7 +740,7 @@ class Stc(stc.StyledTextCtrl):
         self.GotoPos(self.PositionFromLine(next_lineno))
         self.LineDelete()
 
-        # Transponse lines down; allow vertical space extending
+        # Transpose lines down; allow vertical space extending
         if not next_line or next_line[-1] not in "\r\n":
             self.GotoPos(self.PositionFromLine(lines[0]))
             self.NewLine()
@@ -880,6 +879,7 @@ class Stc(stc.StyledTextCtrl):
         # Open dialog
         dlg = CalcDlg(self, _("Modify digits..."))
         if dlg.ShowModal() != wx.ID_OK:
+            dlg.Destroy()
             return
 
         # We have to work with the raw data to get a correct selection
@@ -918,8 +918,10 @@ class Stc(stc.StyledTextCtrl):
                             fmt = b"%%.%if" % (len(op) - dpos - 1)
                         else:
                             fmt = b"%%.%if" % (len(bytstr) - dpos - 1)
-                    # Arithmetic of the user's own input
-                    return fmt % float(eval(bytstr + op))  # noqa: S307
+                    # Arithmetic of the user's own input; the brackets keep the
+                    # minus with the number for "**"
+                    expr = b"(%s)%s" % (bytstr, op)
+                    return fmt % float(eval(expr))  # noqa: S307
             except EVAL_ERRORS:  # keep the number
                 return bytstr
 
@@ -936,14 +938,17 @@ class Stc(stc.StyledTextCtrl):
         rectcols = self.get_rect_selection_cols()
         startpos, endpos = self.GetSelection()
         if rectcols:
-            anchorpos = self.GetRectangularSelectionAnchor()
-            if anchorpos > endpos:
-                endpos = anchorpos
-            else:
-                startpos = anchorpos
+            startpos, endpos = sorted(
+                (
+                    self.GetRectangularSelectionAnchor(),
+                    self.GetRectangularSelectionCaret(),
+                )
+            )
 
         sel_origin = startpos
+        blockstart = 0
         if startpos == endpos:
+            rectcols = None
             startpos, endpos = 0, self.GetTextLength()
             sel_origin = startpos
             text = self.GetTextRaw()
@@ -956,6 +961,9 @@ class Stc(stc.StyledTextCtrl):
             startpos -= blockstart
             endpos -= blockstart
             text = self.GetSelectedTextRaw()
+            if rectcols:
+                # Its columns can begin before and end after both positions
+                startpos, endpos = 0, len(text)
 
         # Search first occurrence
         match = regex.search(text, startpos, endpos)
@@ -971,15 +979,15 @@ class Stc(stc.StyledTextCtrl):
 
             # If rectangle selection
             if rectcols:
-                linestartpos = text.rfind(b"\n", 0, fpos1) + 1
                 lineendpos = text.find(b"\n", fpos1)
                 if lineendpos < 0:
                     lineendpos = len(text)
 
-                rselpos1 = linestartpos + rectcols[0]
-                rselpos2 = lineendpos
-                if rselpos2 > linestartpos + rectcols[1]:
-                    rselpos2 = linestartpos + rectcols[1]
+                # Columns aren't bytes, e.g. with tabs or umlauts
+                line = self.LineFromPosition(blockstart + fpos1)
+                rselpos1, rselpos2 = (
+                    self.FindColumn(line, col) - blockstart for col in rectcols
+                )
 
                 newline = b""
                 prevline = fpos1
@@ -1115,7 +1123,7 @@ class CalcDlg(wx.Dialog):
         _lastvalues[1] = self.is_minus_ignore()
         _lastpos[0] = self.GetPosition()
         _lastpos[1] = self.GetSize()
-        if self.parent and self.IsModal():
-            self.EndModal(evt.GetId())
+        if self.IsModal():
+            self.EndModal(return_code(evt))
         else:
             self.Destroy()

@@ -10,7 +10,7 @@ import wx
 
 from ablib.etc import _  # init gettext translation
 from ablib.ospath import get_optimize_filterstr
-from ablib.ui import scaling, top_window
+from ablib.ui import return_code, scaling, top_window
 from ablib.ui.checklist import CheckList
 
 
@@ -27,16 +27,17 @@ class CheckDialog(wx.Dialog):
     ) -> None:
         """Show the choices with checkboxes, below ``text``.
 
-        ``choices`` are strings, or objects shown as strings.
+        ``choices`` are strings, or objects shown as strings. ``size`` is in
+        dialog units.
         """
         super().__init__(
             parent,
             -1,
             title,
             pos,
-            size,
             style=wx.DEFAULT_DIALOG_STYLE | wx.RESIZE_BORDER | style,
         )
+        self.SetSize(scaling.dlu(self, size))
         self.SetIcon(top_window().GetIcon())
 
         self.parent = parent
@@ -201,10 +202,10 @@ class CheckDialog(wx.Dialog):
 
     def close_window(self, evt: wx.Event, return_id: int | None = None) -> None:
         """Close the dialog."""
-        if self.parent and self.IsModal():
-            if return_id is None:
-                self.EndModal(evt.GetId())
-            else:
-                self.EndModal(return_id)
+        if return_id is None:
+            return_id = return_code(evt)
+        if self.IsModal():
+            self.EndModal(return_id)
         else:
+            self.SetReturnCode(return_id)
             self.Destroy()

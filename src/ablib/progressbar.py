@@ -3,7 +3,7 @@
 import logging
 import sys
 from collections.abc import Callable
-from typing import Any, Protocol, Self
+from typing import Any, Protocol, Self, cast
 
 from ablib.ospath import SIZE_UNITS
 
@@ -117,13 +117,13 @@ class Bar:
         self, maxval: float = 0, curval: float = 0, **kwargs: object
     ) -> None:
         """Reset the progress values; the arguments are those of the class."""
+        self.__dict__.update(kwargs)  # first, as the step depends on the scope
         self.finalized = False
         self.cval = float(curval)  # current progress value
         self.mval = float(maxval)  # maximal progress value
         self.pval = self.__calc_pval(self.cval, self.mval)  # progress in %
         self.step = self.mval / self.scope  # progress step
         self.nlev = min(self.cval + self.step, self.mval)  # next progress level
-        self.__dict__.update(kwargs)  # update/reset remaining attributes
 
     def __calc_pval(self, cval: float, mval: float) -> float:
         """Return the percentage of the current to the maximal value."""
@@ -215,7 +215,8 @@ class Bar:
         The arguments are those of the class.
         """
         self.__reset_values(*args, **kwargs)
-        self.set(self.cval, enforce=True)  # initialize the printer, too
+        # Initialise the printer, too
+        self.set(self.cval, incremental=False, enforce=True)
 
     def get(self) -> float:
         """Return the current value."""
@@ -266,13 +267,15 @@ class GuiBar(Bar):
         may have a limited integer size.
         """
         # The end is the full range, also if the scope changes
-        kwargs.setdefault("end", kwargs.get("scope", self.scope))
-        super().reset(*args, **kwargs)
+        scope = cast("int", kwargs.get("scope", self.scope))
+        kwargs.setdefault("end", scope)
+        # Before the value, which must be in the range
         try:
             if self.rangesetter:
-                self.rangesetter(self.scope)  # set scope as range
+                self.rangesetter(scope)
         except AttributeError:
             self.rangesetter = None
+        super().reset(*args, **kwargs)
 
     def set_guibar(
         self,

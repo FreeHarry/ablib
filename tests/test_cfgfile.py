@@ -2,9 +2,11 @@
 
 import atexit
 import json
+import sys
 from collections import OrderedDict, UserDict
 from collections.abc import Callable
 from pathlib import Path
+from typing import Never
 
 import pytest
 import wx
@@ -34,6 +36,7 @@ def sample_options() -> dict[str, object]:
         "group_1/01": None,
         "group_1/02": "x",
         "group_2/further/parts": "y",
+        "group_2//double": "z",
     }
 
 
@@ -120,6 +123,14 @@ def test_transform_table_registration() -> None:
         table.register_transform_type("other", set, list, set)
     with pytest.raises(cfgfile.TransformTableError, match="Name"):
         table.register_transform_type("set", frozenset, list, frozenset)
+    assert not table.has_type(frozenset)
+
+
+def test_transform_table_without_wx(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setitem(sys.modules, "wx", None)
+    table = cfgfile.TransformTable()
+    assert table.has_name("Path")
+    assert not table.has_name("wx.Colour")
 
 
 class Ordered(OrderedDict[str, int]):
@@ -228,6 +239,36 @@ def test_file_without_extension_is_renamed(tmp_path: Path) -> None:
     assert opt == {"a": 1}
 
 
+def test_directory_without_extension_is_kept(tmp_path: Path) -> None:
+    (tmp_path / "options").mkdir()
+    cfgfile.CfgFile(tmp_path / "options.cfg", save_at_system_exit=False)
+    assert (tmp_path / "options").is_dir()
+
+
+def test_failed_save_keeps_existing_file(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    path = tmp_path / "options.cfg"
+    path.write_text("old=1\n", encoding="utf-8")
+    opt = cfgfile.CfgFile(path, save_at_system_exit=False)
+
+    def failing(self: Path, target: Path) -> Never:
+        raise PermissionError(target)
+
+    monkeypatch.setattr(Path, "replace", failing)
+    assert isinstance(opt.save(), PermissionError)
+    assert path.read_text(encoding="utf-8") == "old=1\n"
+    assert [p.name for p in tmp_path.iterdir()] == ["options.cfg"]
+
+
+def test_sort_with_missing_option_keeps_all(tmp_path: Path) -> None:
+    opt = cfgfile.CfgFile(tmp_path / "o.cfg", save_at_system_exit=False)
+    opt.update(a=1, b=2)
+    with pytest.raises(KeyError):
+        opt.sort(["b", "missing"])
+    assert opt == {"a": 1, "b": 2}
+
+
 def test_load_ignores_invalid_lines(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
@@ -240,7 +281,15 @@ def test_load_ignores_invalid_lines(
     error = opt.load()
     assert isinstance(error, json.JSONDecodeError)
     assert opt == {"g/opt": 2}
-    assert "Problem in line 7 at option 'g/bad'" in capsys.readouterr().err
+    assert "Problem in line 8 at option 'g/bad'" in capsys.readouterr().err
+
+
+def test_load_goes_on_after_untransformable_values(tmp_path: Path) -> None:
+    path = tmp_path / "options.cfg"
+    path.write_text('a={"unknown": 1}\nb={"Path": 1}\nc=3\n', encoding="utf-8")
+    opt = cfgfile.CfgFile(path, save_at_system_exit=False)
+    assert isinstance(opt.load({"a": 0}), TypeError)
+    assert opt == {"a": 0, "c": 3}
 
 
 def test_load_unreadable_file(
@@ -286,10 +335,16 @@ def test_save_rejects_non_string_options(tmp_path: Path) -> None:
     opt[1] = 1  # ty: ignore[invalid-assignment]
     assert isinstance(opt.save(), cfgfile.OptionError)
     opt.grouping = True
-    assert isinstance(opt.save(), TypeError)
+    assert isinstance(opt.save(), cfgfile.OptionError)
 
 
-@pytest.mark.parametrize("option", [" a", "a=b", "#a", "/a", "[a", "g/[a"])
+@pytest.mark.parametrize(
+    "option",
+    [
+        *["", " a", "a=b", "a\nb", "a\rb", "#a", "/a", "[a"],
+        *["g/", "g/[a", "g/#a", "g/ a", "g /a"],
+    ],
+)
 def test_save_rejects_invalid_options(
     tmp_path: Path, option: str, capsys: pytest.CaptureFixture[str]
 ) -> None:

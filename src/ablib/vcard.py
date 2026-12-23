@@ -13,6 +13,9 @@ from ablib.etc import StrPath
 # Property types, e.g. ("HOME", "VOICE"); stored sorted
 type TypeKey = tuple[str, ...]
 
+# Properties that are read
+PROPERTIES = ("N", "FN", "NICKNAME", "ADR", "TEL", "EMAIL", "NOTE")
+
 
 # Helper functions for vcard files
 def join_vcard_files(
@@ -31,14 +34,15 @@ def join_vcard_files(
     paths = [Path(f).resolve() for f in files]
     target = Path(newname).resolve()
 
-    # Join files to one
-    if target in paths:
-        paths.remove(target)
-    else:
-        target.unlink(missing_ok=True)
-    with target.open("ab+") as cfile_obj:
-        for vcard_file in paths:
-            cfile_obj.write(vcard_file.read_bytes())
+    # Join files to one; the content of a given target comes first
+    keep_target = target in paths and target.exists()
+    paths = [p for p in paths if p != target]
+    content = b""
+    for vcard_file in [target, *paths] if keep_target else paths:
+        content += vcard_file.read_bytes()
+        if content and not content.endswith(b"\n"):
+            content += b"\r\n"
+    target.write_bytes(content)
 
     if delete_sources:
         # Delete files
@@ -317,45 +321,51 @@ class LimitedVcardReader:
         Raise :exc:`Exception` if a vCard version isn't supported.
         """
         vcards = []
+        # Items are: [name, parameter, value]
+        properties: list[list[Any]] = []
+        version: float | None = None
+        quopri_multiline = False
+        in_card = False
         for line in fobj:
+            line = line.removeprefix("\ufeff")  # byte order mark
             line_uppercase = line.upper()
             if line_uppercase.startswith("BEGIN:VCARD"):
-                # Items are: [name, parameter, value]
-                properties: list[list[Any]] = []
-                version: float | None = None
+                properties = []
+                version = None
                 quopri_multiline = False
+                in_card = True
+
+            elif not in_card:
+                continue
 
             elif line_uppercase.startswith("END:VCARD"):
+                in_card = False
                 if not version or version > 3:
                     raise Exception(f"version '{version}' not supported")
 
-                # First search groups
-                visitgroups = []
-                groups = self.__get_groups(properties, version, fobj.encoding)
+                # First search the labels of the groups
+                labels = self.__get_labels(properties, version, fobj.encoding)
 
                 # Fill vcard objects
                 vcard = Vcard()
                 for pname, pparam, pvalue in properties:
-                    pvalue = self.__decode(
-                        pparam, pvalue, version, fobj.encoding
-                    )
                     typ_pparam = self.__get_type_param(pparam, version)
 
                     # Check property group
                     if "." in pname:
                         # Split the group from property name
                         pgroup, pname = pname.split(".", 1)
-
-                        if pgroup in visitgroups:
-                            continue
-                        visitgroups.append(pgroup)
-
                         # Add x-ablabel to typ parameter; ignore other
                         # property additions at the moment
-                        item = groups.get(pgroup, {})
-                        label = item.get("X-ABLABEL")
-                        if label:
-                            typ_pparam.append(label[1])
+                        if labels.get(pgroup):
+                            typ_pparam.append(labels[pgroup])
+
+                    # Others can be binary data, e.g. PHOTO
+                    if pname not in PROPERTIES:
+                        continue
+                    pvalue = self.__decode(
+                        pparam, pvalue, version, fobj.encoding
+                    )
 
                     # Fill vcard
                     if pname == "N":
@@ -514,25 +524,23 @@ class LimitedVcardReader:
             values = (values + sections * [""])[:sections]
         return values
 
-    def __get_groups(
+    def __get_labels(
         self, properties: list[list[Any]], version: float, encoding: str
-    ) -> dict[str, dict[str, tuple[list[str], str]]]:
-        """Return the groups in properties as a nested dict.
-
-        The dict is like ``{group: {pname: (types, pvalue), ...}, ...}``.
+    ) -> dict[str, str]:
+        """Return the labels of the property groups by group name.
 
         :param properties: List like ``[(pname, pparam, pvalue), ...]``.
         :param version: Version of the vCard.
         :param encoding: Encoding of the file.
         """
-        groups: dict[str, dict[str, tuple[list[str], str]]] = {}
+        labels = {}
         for pname, pparam, pvalue in properties:
-            if "." in pname:
-                pvalue = self.__decode(pparam, pvalue, version, encoding)
-                typ_pparam = self.__get_type_param(pparam, version)
-                pgroup, pname = pname.split(".", 1)
-                groups.setdefault(pgroup, {})[pname] = (typ_pparam, pvalue)
-        return groups
+            pgroup, _sep, pname = pname.rpartition(".")
+            if pgroup and pname == "X-ABLABEL":
+                labels[pgroup] = self.__decode(
+                    pparam, pvalue, version, encoding
+                )
+        return labels
 
     # ========== #
 

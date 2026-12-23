@@ -3,7 +3,6 @@
 import contextlib
 import os
 import shutil
-import stat
 import time
 from collections.abc import Iterable
 from pathlib import Path
@@ -12,8 +11,8 @@ import wx
 
 from ablib import ospath, progressbar
 from ablib.etc import ProcessBreakError, StrPath, _  # init gettext translation
-from ablib.img.wxbmp import BitmapPanel
 from ablib.ui import repldialog, scaling, top_window
+from ablib.ui.wxbmp import BitmapPanel
 
 if os.name == "nt":
     # pywin32 has no stubs
@@ -31,9 +30,6 @@ else:
 
 
 class CopyDialog(wx.Dialog):
-    # Shared by all dialogs, like the former mutable default argument
-    _last_copy_info: tuple[Path, Path] | None = None
-
     def __init__(
         self, parent: wx.Window | None, title: str, message: str = ""
     ) -> None:
@@ -112,6 +108,13 @@ class CopyDialog(wx.Dialog):
 
     # ========== #
 
+    def __show_error(self, msg: str) -> None:
+        """Show an error message."""
+        with wx.MessageDialog(
+            self, msg, _("Error"), wx.OK | wx.ICON_ERROR
+        ) as dlg:
+            dlg.ShowModal()
+
     def __search_paths(
         self, objects: Iterable[StrPath], dst: Path, move: bool
     ) -> tuple[list[Path], list[tuple[Path, Path]], int]:
@@ -134,10 +137,7 @@ class CopyDialog(wx.Dialog):
                 if move:
                     # Test move objects
                     msg = _("Source and destination are identical!")
-                    dlg = wx.MessageDialog(
-                        self, msg, _("Error"), wx.OK | wx.ICON_ERROR
-                    )
-                    dlg.ShowModal()
+                    self.__show_error(msg)
                     return [], [], 0
 
                 newobj = self.__build_new_name(obj)
@@ -210,11 +210,10 @@ class CopyDialog(wx.Dialog):
         """
         try:
             path = Path(name)
-            if path.exists():
+            # Not the target of a link
+            if path.exists(follow_symlinks=False):
                 if IS_WINNT:
                     win32file.SetFileAttributesW(str(path), 0)
-                else:
-                    path.chmod(stat.S_IWRITE)
                 path.unlink()
         except Exception:
             if not ignore_error:
@@ -224,14 +223,11 @@ class CopyDialog(wx.Dialog):
 
     def __set_copy_info(self, src: Path, dst: Path) -> None:
         """Show the source and the destination file."""
-        srcdir, dstdir, base = src.parent, dst.parent, dst.name
-        self.text2.SetLabel(base)
-        if CopyDialog._last_copy_info != (srcdir, dstdir):
-            folder1 = srcdir.name or str(srcdir)
-            folder2 = dstdir.name or str(dstdir)
-            msg = _('From "{src}" to "{dst}"').format(src=folder1, dst=folder2)
-            self.text3.SetLabel(msg)
-            CopyDialog._last_copy_info = (srcdir, dstdir)
+        folder1 = src.parent.name or str(src.parent)
+        folder2 = dst.parent.name or str(dst.parent)
+        self.text2.SetLabel(dst.name)
+        msg = _('From "{src}" to "{dst}"').format(src=folder1, dst=folder2)
+        self.text3.SetLabel(msg)
 
     def __set_progress(
         self, curval: float = 0, maxval: float = 0, reset: bool = False
@@ -251,22 +247,22 @@ class CopyDialog(wx.Dialog):
             self.cancel_btn.Enable(False)
         else:
             if self.stop:
-                dlg = wx.MessageDialog(
+                with wx.MessageDialog(
                     self,
                     _("Really break process?"),
                     _("Break process"),
                     wx.YES_NO | wx.ICON_INFORMATION,
-                )
-                if dlg.ShowModal() == wx.ID_YES:
+                ) as dlg:
+                    answer = dlg.ShowModal()
+                if answer == wx.ID_YES:
                     raise ProcessBreakError("user termination!")
-                else:
-                    self.stop = False
+                self.stop = False
 
             if self.progressbar.set(curval):
                 # Show current size to totalsize if progress was updated
                 totalsize = ospath.mb(self.progressbar.mval, 2)
-                cursize = ospath.mb(curval, 2)
-                percent = self.progressbar.pval
+                cursize = ospath.mb(self.progressbar.cval, 2)
+                percent = round(self.progressbar.pval)
                 msg = _("{size} from {tsize} ({percent}%)").format(
                     size=cursize, tsize=totalsize, percent=percent
                 )
@@ -274,14 +270,12 @@ class CopyDialog(wx.Dialog):
 
     def __check_overwrite(self, src: Path, dst: Path) -> bool | None:
         """Ask whether to overwrite the destination file, if it exists."""
-        # Test, to show replace dialog
-        if self.replstate == wx.ID_YESTOALL:
-            return True
-        elif self.replstate == wx.ID_NOTOALL:
-            self.__set_progress(src.stat().st_size)  # progress
-            return
-        # Test existence of path
-        if dst.exists():
+        # Test existence of path and whether to show the replace dialog
+        if dst.exists() and self.replstate != wx.ID_YESTOALL:
+            if self.replstate == wx.ID_NOTOALL:
+                self.__set_progress(src.stat().st_size)  # progress
+                return
+
             # Message
             src_date = time.strftime(
                 "%d.%m.%Y %H:%M", time.localtime(src.stat().st_mtime)
@@ -319,6 +313,11 @@ class CopyDialog(wx.Dialog):
         self, src: Path, dst: Path, move: bool = False
     ) -> bool | None:
         """Copy the file, or move it."""
+        # The same file by a link; deleting the old one would lose the source
+        if dst.exists() and src.samefile(dst):
+            self.__show_error(_("Source and destination are identical!"))
+            return None
+
         # Copy file
         try:
             # Reset dst file attribute
@@ -352,15 +351,12 @@ class CopyDialog(wx.Dialog):
             return True
 
         except ProcessBreakError:
-            if not move:
+            if src.exists():  # else it is already moved
                 self.__del_old_file(dst, True)  # delete defect file, if exist
 
         except COPY_ERRORS as err:
-            dlg = wx.MessageDialog(
-                self, str(err), _("Error"), wx.OK | wx.ICON_ERROR
-            )
-            dlg.ShowModal()
-            if not move:
+            self.__show_error(str(err))
+            if src.exists():
                 self.__del_old_file(dst, True)  # delete defect file, if exist
 
     # ========== #
@@ -409,11 +405,10 @@ class CopyDialog(wx.Dialog):
                     if not self.__copy_file(src, dst, move):
                         break
 
+        except ProcessBreakError:
+            pass  # stopped while skipping a file
         except COPY_ERRORS as err:
-            dlg = wx.MessageDialog(
-                self, str(err), _("Error"), wx.OK | wx.ICON_ERROR
-            )
-            dlg.ShowModal()
+            self.__show_error(str(err))
 
         # Remove empty directories
         if move and dirs:

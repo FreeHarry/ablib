@@ -103,9 +103,15 @@ def test_get_special_folders(
         monkeypatch.delenv(var, raising=False)
     monkeypatch.setenv("ALLUSERSPROFILE", "C:\\ProgramData")
     monkeypatch.setenv("TEMP", "C:\\Temp")
+    monkeypatch.setenv("HOMEDRIVE", "C:")
+    monkeypatch.setenv("APPDATA", "C:\\missing")
+    monkeypatch.setattr(
+        WinPath, "is_dir", lambda p: p.name != "missing", raising=False
+    )
     assert winnt.get_special_folders() == [
         ("All users profile", WinPath("C:\\ProgramData")),
         ("All users desktop", WinPath("C:\\csidl1")),
+        ("Home drive", WinPath("C:\\")),
         ("Favorites", WinPath("C:\\csidl3")),
         ("Start menu", WinPath("C:\\csidl5")),
         ("History", WinPath("C:\\csidl7")),
@@ -268,6 +274,11 @@ def test_process_queries(processes: "ablib.winnt.Process") -> None:
     assert processes.get_property_value(3, "Missing") is None
     assert processes.get_property_value(9, "Name") is None
     assert processes.get_child_pids(1) == [2, 3, 4]
+
+
+def test_child_pids_with_a_cycle(processes: "ablib.winnt.Process") -> None:
+    processes.proc2pid = {2: process(2, "a", 3), 3: process(3, "b", 2)}
+    assert processes.get_child_pids(2) == [3]
 
 
 def test_process_terminate(

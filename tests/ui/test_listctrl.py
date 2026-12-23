@@ -251,6 +251,10 @@ def test_grid_style(lst: listctrl.VListCtrl[tuple[str, int]]) -> None:
     lst.enable_grid_style(False)
     assert not lst.HasFlag(wx.LC_HRULES)
     lst.enable_grid_style(False)
+    # One of both lines only
+    lst.SetWindowStyleFlag(lst.GetWindowStyleFlag() | wx.LC_HRULES)
+    lst.enable_grid_style(False)
+    assert not lst.GetWindowStyleFlag() & gridstyle
 
 
 def test_images(lst: listctrl.VListCtrl[tuple[str, int]]) -> None:

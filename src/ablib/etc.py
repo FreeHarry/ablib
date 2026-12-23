@@ -161,7 +161,7 @@ def bracespan(
                 if start < 0:
                     start = pos
                 depth += 1
-        elif char == braces[1] and checker(pos):
+        elif char == braces[1] and depth and checker(pos):
             depth -= 1
             if not depth:
                 return start + 1, pos
@@ -179,7 +179,8 @@ def splitcsv(
         characters.
     :param fillchars: Leading and trailing characters to remove.
     """
-    pattern = f"[{quotechar}][{fillchars}]*[{delmiter}]"
+    fill = f"[{re.escape(fillchars)}]*" if fillchars else ""
+    pattern = re.escape(quotechar) + fill + re.escape(delmiter)
     values = []
     s += delmiter
     while s:
@@ -348,7 +349,7 @@ def escape_replstr(replstr: str) -> str:
     """
     # Regex for finding a group definition inside a escaped
     # replacement string
-    find_group = re.compile("\\\\g<(\\d+|[a-zA-Z_]+)>")
+    find_group = re.compile(r"\\g<(\d+|[^\W\d]\w*)>")
 
     escaped_replstr = replstr.replace("\\", r"\\")  # escape all backslashes
     group_tolerant_replstr, pos = "", 0

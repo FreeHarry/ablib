@@ -17,7 +17,7 @@ import wx
 
 from ablib import ospath
 from ablib.etc import StrPath, _  # init gettext translation
-from ablib.img import wxbmp
+from ablib.ui import wxbmp
 from ablib.ui.scaling import size_tuple
 
 if ospath.IS_WIN32:
@@ -29,7 +29,7 @@ OBJ_FILE = 1
 OBJ_LINK = 2
 OBJ_RELATIVE = 3
 
-# Image ids of the base images (see ablib.img.wxbmp.get_base_bitmaps)
+# Image ids of the base images (see ablib.ui.wxbmp.get_base_bitmaps)
 IMG_FOLDER = 0
 IMG_FLOPPY = 1
 IMG_HARDDISK = 2

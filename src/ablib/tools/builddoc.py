@@ -52,6 +52,7 @@ Default configuration (which can be changed in ``make.py``):
 
 import importlib.util
 import os
+import shlex
 import subprocess
 import sys
 import types
@@ -151,13 +152,13 @@ def cli_build(builder: str, languages: str = "") -> None:
         command += ["-M", builder, SOURCEDIR, BUILDDIR, *SPHINXOPTS]
     else:
         command += SPHINXOPTS
-    run_process(command)
+    run_process(command).check_returncode()
 
     # Just add translations
     if builder == "gettext" and languages:
         target = get_full_builddir(builder)
         command = [SPHINXINTL, "update", "-p", target, "-l", languages]
-        run_process(command)
+        run_process(command).check_returncode()
 
 
 def auto_build(config: types.ModuleType) -> None:
@@ -185,21 +186,23 @@ def auto_build(config: types.ModuleType) -> None:
                 SOURCEDIR,
                 builddir,
             ]
-            run_process(command)
+            run_process(command).check_returncode()
 
             # Compile htmlhelp
             if builder == "htmlhelp" and config.hhc and IS_WINNT:
                 print("Running HTML Help Workshop")
-                hhps = list(Path(builddir, builder).glob("*.hhp"))
-                hhp = hhps[0]
-                command = [config.hhc, hhp]
-                p = run_process(command, capture_output=True, text=True)
-                if not p.returncode:
-                    # For the HTML Help Workshop, returncode=0 is an error
-                    # and returncode=1 is ok!
-                    print(f"Error: {p.stdout}")
+                hhps = list(builddir.glob("*.hhp"))
+                if not hhps:
+                    print(f"Error: No hhp-file found in {builddir}")
                 else:
-                    print("build succeeded.")
+                    command = [config.hhc, hhps[0]]
+                    p = run_process(command, capture_output=True, text=True)
+                    if not p.returncode:
+                        # For the HTML Help Workshop, returncode=0 is an error
+                        # and returncode=1 is ok!
+                        print(f"Error: {p.stdout}")
+                    else:
+                        print("build succeeded.")
             print()
 
             # Run the post process
@@ -220,7 +223,8 @@ def build(make_py: StrPath, *args: str) -> None:
     use the ``-M`` mode (make-mode). For the differences, see
     https://www.sphinx-doc.org/en/master/man/sphinx-build.html.
 
-    Raise :exc:`ValueError` if ``make_py`` is no existing ``make.py``.
+    Raise :exc:`ValueError` if ``make_py`` is no existing ``make.py``, and
+    :exc:`subprocess.CalledProcessError` if sphinx-build or sphinx-intl fails.
     """
     cfgpath = Path(make_py).resolve()
     if not (cfgpath.name.lower() == "make.py" and cfgpath.exists()):
@@ -231,20 +235,22 @@ def build(make_py: StrPath, *args: str) -> None:
     ENVIRONMENT = get_default_sphinx_env()
     SOURCEDIR = Path(config.sourcedir)
     BUILDDIR = Path(config.builddir)
-    SPHINXOPTS = config.sphinxopts + list(args[1:])
+    options = config.sphinxopts
+    if isinstance(options, str):
+        options = shlex.split(options)
+    builder = args[0] if args else "help"
+    if builder.startswith("-"):
+        builder = ""
+    SPHINXOPTS = [*options, *(args[1:] if builder else args)]
 
     cwd = Path.cwd()
     try:
         # We change the working directory to the directory of the make_py,
         # because this is the base root for relative paths defined therein.
         os.chdir(cfgpath.parent)
-        if args and args[0] == "auto":
+        if builder == "auto":
             auto_build(config)
         else:
-            builder = args[0] if args else "help"
-            if builder.startswith("-"):
-                SPHINXOPTS.append(builder)
-                builder = ""
             languages = ",".join(config.translations)
             cli_build(builder, languages)
     finally:
@@ -256,9 +262,14 @@ def launch() -> None:
     """Run as command line tool."""
     argv = sys.argv[1:]
     if not argv:
-        print("Give me a make.py and valid options.")
-    else:
+        print("Give me a make.py and valid options.", file=sys.stderr)
+        sys.exit(2)
+    try:
         build(*argv)
+    except subprocess.CalledProcessError as err:
+        name = Path(err.cmd[0]).name
+        print(f"Error: {name} failed ({err.returncode}).", file=sys.stderr)
+        sys.exit(1)
 
 
 # ============================================================================ #

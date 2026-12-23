@@ -21,6 +21,14 @@ def test_conv_sec_to_time() -> None:
     assert aboutdlg.conv_sec_to_time(86400, "%Y") == expected
     assert aboutdlg.conv_sec_to_time("") == "Unknown"
     assert aboutdlg.conv_sec_to_time("x", default="-") == "-"
+    assert aboutdlg.conv_sec_to_time(10**20, default="-") == "-"
+
+
+def test_braces_in_description(frame: wx.Frame) -> None:
+    info = dict(PKG_INFO, description="Shows {title} and {0} and {")
+    dlg = aboutdlg.get_dlg(frame, "About", info)
+    assert "Shows {title} and {0} and {" in dlg.GetMessage()
+    dlg.Destroy()
 
 
 def test_get_dlg(frame: wx.Frame) -> None:

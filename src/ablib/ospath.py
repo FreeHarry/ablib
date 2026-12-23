@@ -415,7 +415,9 @@ def user_config_dir(
         path /= appname
         if brand and move:
             without_brand = root / appname
-            if without_brand.exists() and not path.exists():
+            # A brand folder of the same name can't be moved into itself
+            can_move = path.parent != without_brand and not path.exists()
+            if can_move and without_brand.exists():
                 shutil.move(without_brand, path)
                 logger.info(
                     "User-config-dir moved from '%s' to '%s'",
@@ -483,7 +485,10 @@ def get_drives() -> list[tuple[Path, str]]:
                 mounts.append([str(path), ""])
 
     for mountpoint, fstype in mounts:
-        mountpoint = mountpoint.replace("\\040", " ")
+        # Blanks and backslashes are octal escapes there, e.g. "\040"
+        mountpoint = re.sub(
+            r"\\([0-7]{3})", lambda m: chr(int(m[1], 8)), mountpoint
+        )
         if mountpoint.startswith(
             ("/media/", "/run/media/", "/mnt/", "/Volumes/")
         ):
@@ -649,7 +654,7 @@ def get_filter2pattern(pattern: str) -> "Filter":
 
     An empty ``pattern`` matches all. File filter pattern conditions:
 
-    - A filter accepts wildcards (``*, ?``).
+    - A filter accepts wildcards (``*, ?``); brackets match literally.
     - A filter is matched against the whole path.
     - A bang (!) before a filter makes it an excluding filter.
     - Multiple filters can be separated with a vertical bar (|).
@@ -658,7 +663,7 @@ def get_filter2pattern(pattern: str) -> "Filter":
 
     Examples: ``*.py|*.txt``, ``*.py|*.txt|!*config*``, ``!*.pyc``.
     """
-    pattern = _expand_text(pattern)
+    pattern = _escape_brackets(_expand_text(pattern))
 
     # Separate include and exclude path filters
     include, exclude = [], []

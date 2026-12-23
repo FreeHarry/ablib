@@ -16,10 +16,6 @@ def options(monkeypatch: pytest.MonkeyPatch) -> dict[str, object]:
     """Keep the module options and the regex cache per test."""
     monkeypatch.setattr(finddialog, "OPTIONS", dict(finddialog.OPTIONS))
     monkeypatch.setattr(finddialog, "_re_cache", {})
-    default = dict(
-        finddialog.FindData._default, find_strings=[], repl_strings=[]
-    )
-    monkeypatch.setattr(finddialog.FindData, "_default", default)
     return finddialog.OPTIONS
 
 
@@ -59,10 +55,13 @@ def test_find_data_history() -> None:
     assert fd.get_data()["match_case"]
 
 
-def test_find_data_shares_default_history() -> None:
+def test_find_data_has_own_history() -> None:
     first = finddialog.FindData()
     first.set_find_string("a")
-    assert finddialog.FindData().get_find_strings() == ["a"]
+    first.set_replace_string("b")
+    second = finddialog.FindData()
+    assert second.get_find_strings() == []
+    assert second.get_replace_strings() == []
 
 
 def test_regex_errors(messages: list[str]) -> None:
@@ -137,6 +136,29 @@ def test_do_find_backwards_in_parts() -> None:
     fd = data("a", match_down=False)
     service = finddialog.FindService(backward_buf_len=3)
     assert service.do_find("a.......b", fd, 9).sel == (0, 1)
+    fd = data("a+", match_down=False, match_regular_expr=True)
+    assert service.do_find(".aaaaa..", fd, 8).sel == (1, 6)
+
+
+def test_do_find_backwards_without_text_to_match() -> None:
+    fd = data("x*", match_down=False, match_regular_expr=True)
+    found = finddialog.FindService().do_find("ab", fd, 2, show_msg=False)
+    assert found.sel is None
+
+
+@given(
+    st.text("ab ", max_size=20),
+    st.sampled_from(["a", "ab", "b a"]),
+    st.integers(1, 5),
+)
+def test_do_find_backwards_matches_str_rfind(
+    text: str, word: str, size: int
+) -> None:
+    fd = data(word, match_case=True, match_wrap=False, match_down=False)
+    service = finddialog.FindService(backward_buf_len=size)
+    found = service.do_find(text, fd, len(text), show_msg=False)
+    index = text.rfind(word)
+    assert found.sel == (None if index < 0 else (index, index + len(word)))
 
 
 @pytest.mark.parametrize(
@@ -274,6 +296,13 @@ def test_replace_panel_buttons(
     assert not received[0][1].match_down
 
 
+def test_replace_page_keeps_the_find_data(frame: wx.Frame) -> None:
+    fd = data("x", match_case=True, match_wrap=False)
+    dlg = finddialog.FindReplaceDialog(frame, fd, replace=True)
+    assert dlg.win2.match_case_ctrl.GetValue()
+    assert not dlg.win2.wrap_ctrl.GetValue()
+
+
 def test_page_change_transfers_data(
     frame: wx.Frame, options: dict[str, object]
 ) -> None:
@@ -298,8 +327,7 @@ def test_cancel_closes(
 ) -> None:
     dlg = finddialog.FindReplaceDialog(frame, data("x"), replace=replace)
     panel = dlg.win2 if replace else dlg.win1
-    # The dialog ends with the id of the posted find event
-    assert modal(dlg, lambda: click(panel.cancel_btn)) == 0
+    assert modal(dlg, lambda: click(panel.cancel_btn)) == wx.ID_CANCEL
     assert options["position"] == dlg.GetPosition()
     assert pump(lambda: received)
     assert event_names(received) == ["EVT_TYPE_FIND_CLOSE"]
@@ -321,6 +349,7 @@ def test_multiline_editing(
 ) -> None:
     dlg = finddialog.FindReplaceDialog(frame, data("one"), replace=True)
     panel = dlg.win2
+    panel.find_ctrl.SetValue("")
 
     def edit(text_dlg: finddialog.TextEditDialog) -> int:
         text_dlg.textview.SetText(text_dlg.get_text() + "\ntwo")
@@ -330,7 +359,8 @@ def test_multiline_editing(
     panel.edit_multiline_text(
         fake_event(wx.CommandEvent, GetEventObject=panel.find_btn_multiline)
     )
-    assert panel.find_ctrl.GetValue() == "one\ntwo"
+    assert panel.find_ctrl.GetValue() == "\ntwo"
+    assert panel.count_btn.IsEnabled()
     panel.edit_multiline_text(
         fake_event(wx.CommandEvent, GetEventObject=panel.repl_btn_multiline)
     )

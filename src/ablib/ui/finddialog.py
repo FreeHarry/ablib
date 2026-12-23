@@ -9,7 +9,7 @@ import wx
 from wx import stc as stc
 
 from ablib.etc import _  # init gettext translation
-from ablib.ui import imglib, regexinfo, scaling, theme, top_window
+from ablib.ui import imglib, regexinfo, return_code, scaling, theme, top_window
 
 # Space used for widgets sizing
 SPACE = 3
@@ -84,10 +84,36 @@ class FindService:
     def __init__(self, backward_buf_len: int = 1000) -> None:
         """Find text as set in the find data.
 
-        ``backward_buf_len`` is the size of the text blocks for searching
-        backwards.
+        ``backward_buf_len`` is the size of the first text block for searching
+        backwards; the next ones grow.
         """
         self.backward_buf_len = backward_buf_len
+
+    # ========== #
+
+    def __find_last(
+        self, regex: re.Pattern[Any], text: str | bytes, end: int
+    ) -> re.Match[Any] | None:
+        """Return the last match before ``end`` that isn't empty."""
+        size = self.backward_buf_len
+        searched = end  # no match starts from here on
+        while searched > 0:
+            start = max(end - size, 0)
+            last = None
+            for match in regex.finditer(text, start, end):
+                if match.start() >= searched:
+                    break
+                if match.group():
+                    last = match
+            # A match at the start of the block may begin before it
+            if last and (last.start() > start or start == 0):
+                return last
+            if not last:
+                searched = start
+            size *= 2
+        return None
+
+    # ========== #
 
     def get_re_object(
         self, finddata: "FindData", encoding: str | None = None
@@ -147,10 +173,10 @@ class FindService:
         msg += "\n \n"
         msg += "{}: '{}'".format(_("Pattern"), finddata.get_find_string())
 
-        dlg = wx.MessageDialog(
+        with wx.MessageDialog(
             None, msg, _("Information"), wx.OK | wx.ICON_EXCLAMATION
-        )
-        dlg.ShowModal()
+        ) as dlg:
+            dlg.ShowModal()
 
     def do_find(
         self,
@@ -202,44 +228,12 @@ class FindService:
                         break
 
         else:
-            bbuflen = self.backward_buf_len
-            start = 0
-            for lpart in (text[:start_loc], text[start_loc:]):
-                while lpart:
-                    # Set previous search buffer
-                    lpart, rpart = lpart[:-bbuflen], lpart[-bbuflen:]
-
-                    lastspan: tuple[int, ...] = ()
-                    match = regex.search(rpart)
-                    while match:
-                        i, j = match.span()
-
-                        if i == j:
-                            if j == len(rpart):
-                                # Return last matching sel
-                                # Without a previous span, ValueError as before
-                                i, j = lastspan  # ty: ignore[invalid-assignment]
-                                plength = start + len(lpart)
-                                sel = (plength + i, plength + j)
-                                return FindObj(match, sel, regex, finddata, eof)
-
-                            # Increment pos, if span is 0
-                            j += 1
-                        else:
-                            lastspan = (i, j)
-
-                        submatch = regex.search(rpart, j)
-                        if not submatch:
-                            # Return last matching sel only if span > 0
-                            plength = start + len(lpart)
-                            sel = (plength + i, plength + j)
-                            return FindObj(match, sel, regex, finddata, eof)
-                        match = submatch
-
+            match = self.__find_last(regex, text, start_loc)
+            if not match and wrap:  # try again from bottom of file
                 eof = True
-                if not wrap:
-                    break
-                start = start_loc  # try again from bottom of file
+                match = self.__find_last(regex, text, len(text))
+            if match:
+                return FindObj(match, match.span(), regex, finddata, eof)
 
         if show_msg:
             self.show_no_ref_message(finddata)
@@ -314,7 +308,8 @@ class FindData:
 
         The arguments are values for existing attributes.
         """
-        self.__dict__.update(self._default)  # first set default
+        # Copied, else all instances would share the history lists
+        self.__dict__.update(copy.deepcopy(self._default))
         self.set_data(kwargs)
 
     def show_reg_ex_err(
@@ -327,10 +322,10 @@ class FindData:
         if show_repl_str:
             msg += "\n{}: '{}'".format(_("Replace"), self.get_replace_string())
 
-        dlg = wx.MessageDialog(
+        with wx.MessageDialog(
             None, msg, _("Regular expression error"), wx.OK | wx.ICON_ERROR
-        )
-        dlg.ShowModal()
+        ) as dlg:
+            dlg.ShowModal()
 
     def get_data(self) -> dict[str, Any]:
         """Return the find data as dict."""
@@ -435,10 +430,11 @@ class FindReplaceDialog(wx.Dialog):
 
         # Fill data
         if not self.replace:
-            self.nb.SetSelection(0)
+            self.nb.ChangeSelection(0)
             self.win1.set_find_data(self.finddata)
         else:
-            self.nb.SetSelection(1)
+            # Without event, as page_changed would reset the find data
+            self.nb.ChangeSelection(1)
             self.win2.set_find_data(self.finddata)
 
         # Set transparency
@@ -479,8 +475,8 @@ class FindReplaceDialog(wx.Dialog):
     def close_dialog(self, evt: wx.Event) -> None:
         """Save the position and close the dialog."""
         OPTIONS["position"] = self.GetPosition()
-        if self.parent and self.IsModal():
-            self.EndModal(evt.GetId())
+        if self.IsModal():
+            self.EndModal(wx.ID_CANCEL)
         else:
             self.Destroy()
 
@@ -742,9 +738,10 @@ class FindReplacePanel(wx.Panel):
         else:
             textctrl = self.repl_ctrl
         text = textctrl.GetValue()
-        dlg = TextEditDialog(self, _("Edit multiline text"), text)
-        if dlg.ShowModal() == wx.ID_OK:
-            textctrl.ChangeValue(dlg.get_text())
+        with TextEditDialog(self, _("Edit multiline text"), text) as dlg:
+            if dlg.ShowModal() == wx.ID_OK:
+                textctrl.ChangeValue(dlg.get_text())
+                self.change_find_ctrl_text()
 
     def execute_event(self, evt: wx.Event) -> None:
         """Send the :class:`FindEvent` of the pressed button to the parent."""
@@ -964,7 +961,7 @@ class TextEditDialog(wx.Dialog):
 
     def close_window(self, evt: wx.Event) -> None:
         """Close the dialog."""
-        if self.parent and self.IsModal():
-            self.EndModal(evt.GetId())
+        if self.IsModal():
+            self.EndModal(return_code(evt))
         else:
             self.Destroy()

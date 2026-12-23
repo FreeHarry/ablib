@@ -5,7 +5,6 @@ import sys
 import types
 from collections.abc import Iterator
 from pathlib import Path
-from typing import override
 
 import pytest
 import wx
@@ -69,15 +68,6 @@ def extract_icon(hinst: int, name: str, index: int) -> int:
     return EXTRACTED["result"]
 
 
-class LenientDC(wx.MemoryDC):
-    """Skip :meth:`Clear` on a deselected DC, which asserts on GTK only."""
-
-    @override
-    def Clear(self) -> None:
-        if self.IsOk():
-            super().Clear()
-
-
 class FakeLink:
     location: tuple[str, int] = ("", 0)
     target: tuple[str, tuple[int, ...]] | None = ("", (0,))
@@ -113,7 +103,6 @@ def filetype(
     monkeypatch.setattr(mod, "_icon_buf", {})
     monkeypatch.setattr(mod.winnt, "Link", FakeLink)
     monkeypatch.setattr(wx, "Icon", fake_icon)
-    monkeypatch.setattr(wx, "MemoryDC", LenientDC)
     yield mod
     # Imported against the stubs; never reuse it
     del sys.modules["ablib.ui.filetype"]
@@ -207,6 +196,13 @@ def test_icons(filetype: types.ModuleType, name: str, buffered: bool) -> None:
     assert ft.get_bitmap_from_extension((16, 16)).IsOk()
 
 
+def test_buffered_icons_depend_on_size(filetype: types.ModuleType) -> None:
+    ft = filetype.FileTyp("a.txt", buffered=True)
+    small = ft.get_icon_from_extension((16, 16))
+    assert ft.get_icon_from_extension((16, 16)) is small
+    assert ft.get_icon_from_extension((32, 32)) is not small
+
+
 def test_icons_of_dirs_and_links(
     filetype: types.ModuleType, tmp_path: Path
 ) -> None:
@@ -252,3 +248,4 @@ def test_shell_icons(filetype: types.ModuleType) -> None:
     assert filetype.get_shell_bmp(3, (16, 16)).IsOk()
     assert filetype.get_folder_icon((16, 16)).IsOk()
     assert filetype.get_folder_bmp((16, 16)).IsOk()
+    assert filetype.get_folder_bmp().IsOk()
