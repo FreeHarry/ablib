@@ -24,7 +24,6 @@ def steps(fix: bool) -> list[list[str]]:
 
 
 def main() -> int:
-    """Run the steps; return the exit code."""
     fix = "--fix" in sys.argv[1:]
     for cmd in steps(fix):
         print(f"$ {' '.join(cmd)}", flush=True)

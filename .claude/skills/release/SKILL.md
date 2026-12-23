@@ -23,3 +23,7 @@ Argument, missing → ask:
 6. Show the diff, wait for OK.
 7. `git commit -am "Release vV"` and `git tag -a vV -m "Release vV"`.
 8. Never push. Say: "Push with `git push --follow-tags`."
+9. Optional, only if `release.yml` creates GitHub releases: add "The tag
+   creates the GitHub release."
+10. Optional, only if `release.yml` publishes to PyPI: add "Then approve the
+    `pypi` deployment on GitHub; the upload to PyPI is final."

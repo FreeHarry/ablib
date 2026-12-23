@@ -5,7 +5,15 @@ description: Align this repo to the reference project (sampleproject) - compare,
 
 # Align
 
-Argument: `<ref>`, path or git URL of the reference. Missing → ask.
+Argument: `<ref>`, path or git URL of the reference. Missing → latest release
+of `https://github.com/FreeHarry/sampleproject`:
+
+- Tag: `gh release view -R FreeHarry/sampleproject --json tagName`; if that
+  fails, `tag_name` from
+  `curl -fsS https://api.github.com/repos/FreeHarry/sampleproject/releases/latest`.
+- `git clone --depth 1 --branch <tag> <url>` into the scratchpad.
+- No tag or clone → ask; never use `main` instead.
+
 URL → clone it into the scratchpad. Never commit; never touch `<ref>`.
 
 0. If `<ref>/.claude/skills/align/SKILL.md` differs from this file, follow
@@ -15,6 +23,8 @@ URL → clone it into the scratchpad. Never commit; never touch `<ref>`.
 
 - Copy: `dev/STYLE.md`, `dev/check.py`, `dev/hooks/`, `dev/githooks/`,
   `.claude/settings.json`, `.claude/skills/{align,handoff,release,spec}/`.
+- Optional, GitHub releases: `.github/workflows/release.yml`,
+  `dev/release_notes.py`.
 - Merge: `CLAUDE.md` (Commands, Rules; keep the target's own sections),
   `pyproject.toml` (`[tool.*]`, groups `lint` and `test`; coverage `source` =
   own package), `.gitignore` entries, `.python-version`, `CHANGELOG.md`
@@ -26,8 +36,8 @@ URL → clone it into the scratchpad. Never commit; never touch `<ref>`.
 
 ## Steps
 
-1. Classify each Copy and Merge item: identical, missing or differs. Skip
-   identical ones silently.
+1. Classify each Copy, Merge and Optional item: identical, missing or
+   differs. Skip identical ones silently.
 2. A difference explained in the target's `CLAUDE.md` is intended: skip it.
 3. Nothing left → report "aligned" and stop.
 4. Files: multi-select `AskUserQuestion`, one option per differing file,
@@ -39,10 +49,13 @@ URL → clone it into the scratchpad. Never commit; never touch `<ref>`.
    or TOML table, with a one-line summary each. None checked = keep the
    file.
 6. Then one round, only if relevant:
+   - GitHub releases: one question for the Optional files, not in steps 4
+     and 5: take or skip. Name what the target would lose, e.g. a PyPI job.
    - Conform: fix now, list as next steps, or skip.
    - Coverage: only if below `fail_under`; baseline it or add tests.
 7. Apply the choices. Coverage baseline = the measured value; only raise it.
 8. Run `uv sync`, `git config core.hooksPath dev/githooks`,
    `uv run dev/check.py --fix`; fix or report what still fails.
 9. `dev/SPEC.md` missing or empty → run the `spec` skill.
-10. Show `git status --short` and a one-line summary per decision.
+10. Show `git status --short`, the reference version used and a one-line
+    summary per decision.

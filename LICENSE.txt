@@ -1,6 +1,6 @@
-﻿MIT License
+MIT License
 
-Author and Copyright © 2004-2026 Harald Hanöfner
+Copyright © 2004-2026 Harald Hanöfner
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal

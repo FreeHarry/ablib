@@ -69,6 +69,7 @@ this file.
 - `builddoc`: `sphinxopts` as string; order of options without a builder.
 - `buildpkg`: finds versioned `ablib` dependencies; works without any.
 - `cadenv`: trailing blanks in Tebis library and template paths.
+- Source package excludes `dev/`, `CLAUDE.md` and `TODO.md`.
 
 ### Removed
 - `buildpkg.HERE`; it was unused.

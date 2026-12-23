@@ -6,11 +6,12 @@ include *.txt *.md *.toml
 include MANIFEST.in
 include extra/*.bat
 include src/*.pyi
+exclude CLAUDE.md TODO.md
 
-graft dev
 graft src/ablib/locale
 graft tests
 
+prune dev
 prune tests/cache
 
 global-exclude *.py[cod]
