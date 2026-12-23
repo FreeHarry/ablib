@@ -8,11 +8,11 @@ from pathlib import Path
 from typing import Any, Protocol, Required, TypedDict, Unpack
 
 # pywin32 ships no stubs; it's only installed on Windows
-import pythoncom  # ty: ignore[import-not-found]
-import pywintypes  # ty: ignore[import-not-found]
+import pythoncom
+import pywintypes
 import win32api  # ty: ignore[import-not-found]
 import win32clipboard  # ty: ignore[import-not-found]
-import win32com.client  # ty: ignore[import-not-found]
+import win32com.client
 import win32file  # ty: ignore[import-not-found]
 import win32wnet  # ty: ignore[import-not-found]
 

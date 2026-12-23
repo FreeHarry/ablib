@@ -52,4 +52,4 @@ skill. Max 80 lines, one line per entry.
 - Fully typed (ruff `ANN`, `ty`); ships `py.typed`.
 - Not on PyPI: tags create GitHub releases; own apps use an editable `../ablib`.
 - API docs come from the docstrings (`docs/`); tags deploy them to GitHub Pages.
-- CI runs the gate with the `gui` extra on Linux, Windows and macOS.
+- CI runs the gate with the `gui` extra on Linux and Windows, not on macOS yet.

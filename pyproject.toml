@@ -111,6 +111,8 @@ show_missing = true
 skip_covered = true
 
 [tool.ty.environment]
+# Stubs for the modules of pywin32 that ty finds only on Windows
+extra-paths = ["dev/typings"]
 python = ".venv"
 python-platform = "all"
 

@@ -16,7 +16,7 @@ from ablib.ui.wxbmp import BitmapPanel
 
 if os.name == "nt":
     # pywin32 has no stubs
-    import pywintypes  # ty: ignore[import-not-found]
+    import pywintypes
     import win32file  # ty: ignore[import-not-found]
 
     IS_WINNT = True
