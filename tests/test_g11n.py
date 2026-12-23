@@ -1,7 +1,11 @@
 """Tests for :mod:`ablib.g11n`."""
 
+import ast
 import builtins
+import gettext
 import locale
+import shutil
+import string
 import struct
 import subprocess
 import sys
@@ -13,10 +17,13 @@ import pytest
 if TYPE_CHECKING:
     import wx
 
-from ablib import g11n
+from ablib import etc, g11n
 
 # An empty but valid gettext catalogue
 EMPTY_MO = struct.pack("<7I", 0x950412DE, 0, 0, 28, 28, 0, 28)
+
+SRCDIR = Path(g11n.__file__).parent
+OWN_LANGUAGES = sorted(path.name for path in (SRCDIR / "locale").iterdir())
 
 
 @pytest.fixture(autouse=True)
@@ -108,6 +115,126 @@ def test_init_translation(localedir: Path) -> None:
     assert not g11n.init_translation("app", localedir, ["fr"])
     with pytest.raises(FileNotFoundError):
         g11n.init_translation("app", localedir, "fr", fallback=False)
+
+
+# ============================================================================ #
+# Translation of the library's own texts
+
+
+def make_mo(msgid: str, msgstr: str) -> bytes:
+    """Return a gettext catalogue with one text."""
+    key, value = msgid.encode(), msgstr.encode()
+    start = 7 * 4 + 2 * 8
+    return (
+        struct.pack("<7I", 0x950412DE, 0, 1, 28, 36, 0, start)
+        + struct.pack("<2I", len(key), start)
+        + struct.pack("<2I", len(value), start + len(key) + 1)
+        + key
+        + b"\0"
+        + value
+        + b"\0"
+    )
+
+
+def source_texts() -> set[str]:
+    """Return all translatable texts of the library."""
+    return {
+        ast.literal_eval(node.args[0])
+        for path in SRCDIR.rglob("*.py")
+        for node in ast.walk(ast.parse(path.read_text(encoding="utf-8")))
+        if isinstance(node, ast.Call)
+        and isinstance(node.func, ast.Name)
+        and node.func.id == "_"
+    }
+
+
+def fields(text: str) -> list[str]:
+    """Return the sorted format fields of a text."""
+    return sorted(
+        name
+        for _, name, _, _ in string.Formatter().parse(text)
+        if name is not None
+    )
+
+
+def test_own_texts_are_translated(localedir: Path) -> None:
+    assert g11n.init_translation("app", localedir, "de")
+    assert etc._("Cancel") == "Abbrechen"
+
+
+def test_app_translation_wins(localedir: Path) -> None:
+    path = localedir / "de" / "LC_MESSAGES" / "app.mo"
+    path.write_bytes(make_mo("Cancel", "Verwerfen"))
+    assert g11n.init_translation("app", localedir, "de")
+    assert etc._("Cancel") == "Verwerfen"
+    assert etc._("Help") == "Hilfe"
+
+
+def test_own_texts_stay_english_without_app_translation(
+    tmp_path: Path,
+) -> None:
+    assert not g11n.init_translation("app", tmp_path, "de")
+    assert etc._("Cancel") == "Cancel"
+
+
+def test_own_translation_from_app_directory(
+    localedir: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Like a frozen app without the package's data files
+    monkeypatch.setattr(g11n.resources, "files", lambda _name: tmp_path / "no")
+    path = localedir / "de" / "LC_MESSAGES" / "ablib.mo"
+    path.write_bytes(make_mo("Cancel", "Stopp"))
+    assert g11n.init_translation("app", localedir, "de")
+    assert etc._("Cancel") == "Stopp"
+
+
+def test_missing_own_translation_is_logged(
+    localedir: Path,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    monkeypatch.setattr(g11n.resources, "files", lambda _name: tmp_path / "no")
+    with caplog.at_level("DEBUG", logger="ablib.g11n"):
+        assert g11n.init_translation("app", localedir, "de")
+    assert "No 'ablib' translation" in caplog.text
+    assert etc._("Cancel") == "Cancel"
+
+
+@pytest.mark.parametrize("with_data", [True, False])
+def test_own_translation_of_zipped_package(
+    localedir: Path, tmp_path: Path, with_data: bool
+) -> None:
+    ignore = shutil.ignore_patterns(
+        "ui", "tools", "__pycache__", *([] if with_data else ["locale"])
+    )
+    shutil.copytree(SRCDIR, tmp_path / "lib" / "ablib", ignore=ignore)
+    archive = shutil.make_archive(
+        str(tmp_path / "library"), "zip", tmp_path / "lib"
+    )
+    code = (
+        f"import sys; sys.path.insert(0, {archive!r});"
+        "from ablib import etc, g11n;"
+        "assert '.zip' in g11n.__file__;"
+        f"g11n.init_translation('app', {str(localedir)!r}, 'de');"
+        "print(etc._('Cancel'))"
+    )
+    result = subprocess.run(
+        [sys.executable, "-c", code], capture_output=True, text=True, check=True
+    )
+    assert result.stdout.strip() == ("Abbrechen" if with_data else "Cancel")
+
+
+@pytest.mark.parametrize("language", OWN_LANGUAGES)
+def test_own_translation_is_complete(language: str) -> None:
+    translation = gettext.translation("ablib", SRCDIR / "locale", [language])
+    # The catalogue's keys, as a text may equal its translation
+    catalogue = vars(translation)["_catalog"]
+    texts = source_texts()
+    assert len(texts) > 100
+    assert texts - set(catalogue) == set()
+    for text in texts:
+        assert fields(catalogue[text]) == fields(text), text
 
 
 def test_languages_file(tmp_path: Path) -> None:

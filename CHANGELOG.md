@@ -8,6 +8,7 @@ this file.
 ### Added
 - `SourceNameScanner(obj_arg_name=...)` finds image names by keyword argument.
 - `ui.return_code`: dialog return code for a button or close event.
+- Own translations: de, es, fr, hu, it, nl, pl, pt_PT, ru, tr; app texts win.
 
 ### Changed
 - `cfgfile` and `lrtscheduler` import wx lazily; they work without `gui` extra.

@@ -8,6 +8,7 @@ include extra/*.bat
 include src/*.pyi
 
 graft dev
+graft src/ablib/locale
 graft tests
 
 prune tests/cache

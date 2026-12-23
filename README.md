@@ -100,6 +100,17 @@ These tools are meant for projects that use ablib.
 
 </details>
 
+## Translation
+
+ablib translates its own texts (`src/ablib/locale/<language>/`) into German,
+Spanish, French, Hungarian, Italian, Dutch, Polish, Portuguese, Russian and
+Turkish.
+
+- Apps need no ablib texts in their catalogues; if they have some, those win.
+- A language is used only if the app has a catalogue for it, too.
+- After changing texts, update every `ablib.po` with Poedit ("Update from
+  code") and save it, which also writes the `.mo` file.
+
 ## Development
 
 ```bash

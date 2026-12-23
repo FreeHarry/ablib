@@ -46,6 +46,7 @@ skill. Max 80 lines, one line per entry.
 
 - wx is optional (`gui` extra); `pywin32` only on Windows.
 - Translation via a gettext `_` builtin; log messages stay untranslated.
+- Own texts are translated in `locale/`; used as fallback of the app's catalogue.
 - SVG icons are embedded via `imglib`.
 - Paths are `pathlib.Path` (ruff `PTH`); `str` only for display and settings.
 - Fully typed (ruff `ANN`, `ty`); ships `py.typed`.

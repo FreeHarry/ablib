@@ -1,0 +1,792 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: ablib\n"
+"POT-Creation-Date: 2026-12-23 14:01+0100\n"
+"PO-Revision-Date: 2026-12-23 14:01+0100\n"
+"Last-Translator: Harald Hanöfner\n"
+"Language-Team: Harald Hanöfner\n"
+"Language: de\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+"X-Poedit-SourceCharset: UTF-8\n"
+"X-Poedit-Basepath: ../../../../..\n"
+"X-Poedit-SearchPath-0: src/ablib\n"
+
+#: src/ablib/ospath.py:270
+#, python-brace-format
+msgid "Deleting failed (error code {code})"
+msgstr "Löschen fehlgeschlagen (Fehlercode {code})"
+
+#: src/ablib/ospath.py:527
+msgid "Home"
+msgstr "Persönlicher Ordner"
+
+#: src/ablib/ospath.py:528
+#: src/ablib/winnt.py:149
+msgid "Desktop"
+msgstr "Desktop"
+
+#: src/ablib/ospath.py:529
+#: src/ablib/winnt.py:151
+msgid "Documents"
+msgstr "Dokumente"
+
+#: src/ablib/ospath.py:530
+msgid "Downloads"
+msgstr "Downloads"
+
+#: src/ablib/ospath.py:531
+msgid "Pictures"
+msgstr "Bilder"
+
+#: src/ablib/ospath.py:532
+#: src/ablib/winnt.py:152
+msgid "Application data"
+msgstr "Anwendungsdaten"
+
+#: src/ablib/ospath.py:534
+#: src/ablib/winnt.py:161
+msgid "Temporary directory"
+msgstr "Temporäres Verzeichnis"
+
+#: src/ablib/ui/checkdialog.py:68
+msgid "Select hits"
+msgstr "Treffer markieren"
+
+#: src/ablib/ui/checkdialog.py:78
+msgid "Unselect hits"
+msgstr "Markierung der Treffer aufheben"
+
+#: src/ablib/ui/checkdialog.py:85
+#: src/ablib/ui/choicedialog.py:53
+#: src/ablib/ui/finddialog.py:893
+#: src/ablib/ui/msgdialog.py:108
+#: src/ablib/ui/pwddialog.py:129
+#: src/ablib/ui/scrollmsgdialog.py:152
+#: src/ablib/ui/stc.py:1065
+msgid "Ok"
+msgstr "Ok"
+
+#: src/ablib/ui/checkdialog.py:86
+#: src/ablib/ui/choicedialog.py:54
+#: src/ablib/ui/copydialog.py:73
+#: src/ablib/ui/finddialog.py:603
+#: src/ablib/ui/finddialog.py:895
+#: src/ablib/ui/msgdialog.py:125
+#: src/ablib/ui/pathdialog/pathdialog.py:445
+#: src/ablib/ui/pwddialog.py:130
+#: src/ablib/ui/scrollmsgdialog.py:157
+#: src/ablib/ui/stc.py:1061
+msgid "Cancel"
+msgstr "Abbrechen"
+
+#: src/ablib/ui/copydialog.py:114
+#: src/ablib/ui/pathdialog/pathdialog.py:1116
+#: src/ablib/ui/scrollmsgdialog.py:458
+msgid "Error"
+msgstr "Fehler"
+
+#: src/ablib/ui/copydialog.py:139
+#: src/ablib/ui/copydialog.py:318
+msgid "Source and destination are identical!"
+msgstr "Quelle und Ziel sind identisch!"
+
+#: src/ablib/ui/copydialog.py:229
+#, python-brace-format
+msgid "From \"{src}\" to \"{dst}\""
+msgstr "Von \"{src}\" nach \"{dst}\""
+
+#: src/ablib/ui/copydialog.py:252
+msgid "Really break process?"
+msgstr "Prozess wirklich abbrechen?"
+
+#: src/ablib/ui/copydialog.py:253
+msgid "Break process"
+msgstr "Prozess abbrechen"
+
+#: src/ablib/ui/copydialog.py:266
+#, python-brace-format
+msgid "{size} from {tsize} ({percent}%)"
+msgstr "{size} von {tsize} ({percent}%)"
+
+#: src/ablib/ui/copydialog.py:287
+#, python-brace-format
+msgid ""
+"Existing file\n"
+"\n"
+"{dst}\n"
+"Size: {dstsize}\n"
+"Date: {dstdate}\n"
+"\n"
+"replace with?\n"
+"\n"
+"{src}\n"
+"Size: {srcsize}\n"
+"Date: {srcdate}\n"
+"\n"
+msgstr ""
+"Vorhandene Datei\n"
+"\n"
+"{dst}\n"
+"Größe: {dstsize}\n"
+"Datum: {dstdate}\n"
+"\n"
+"ersetzen durch?\n"
+"\n"
+"{src}\n"
+"Größe: {srcsize}\n"
+"Datum: {srcdate}\n"
+"\n"
+
+#: src/ablib/ui/copydialog.py:301
+msgid "Replace file?"
+msgstr "Datei ersetzen?"
+
+#: src/ablib/ui/filetype.py:208
+#: src/ablib/ui/filetype.py:211
+msgid "Directory"
+msgstr "Verzeichnis"
+
+#: src/ablib/ui/filetype.py:208
+#: src/ablib/ui/filetype.py:211
+#: src/ablib/ui/wxbmp.py:96
+msgid "File"
+msgstr "Datei"
+
+#: src/ablib/ui/finddialog.py:167
+msgid "Search string not found!"
+msgstr "Suchtext wurde nicht gefunden!"
+
+#: src/ablib/ui/finddialog.py:170
+msgid "Search string not found below the current position!"
+msgstr "Suchtext wurde unterhalb der aktuellen Position nicht gefunden!"
+
+#: src/ablib/ui/finddialog.py:172
+msgid "Search string not found above the current position!"
+msgstr "Suchtext wurde oberhalb der aktuellen Position nicht gefunden!"
+
+#: src/ablib/ui/finddialog.py:174
+#: src/ablib/ui/finddialog.py:321
+msgid "Pattern"
+msgstr "Muster"
+
+#: src/ablib/ui/finddialog.py:177
+#: src/ablib/ui/pathdialog/linkdialog.py:154
+#: src/ablib/ui/pathdialog/pathdialog.py:1022
+#: src/ablib/ui/pathdialog/pathdialog.py:1112
+#: src/ablib/ui/restart.py:66
+#: src/ablib/ui/theme.py:261
+msgid "Information"
+msgstr "Information"
+
+#: src/ablib/ui/finddialog.py:323
+#: src/ablib/ui/finddialog.py:418
+msgid "Replace"
+msgstr "Ersetzen"
+
+#: src/ablib/ui/finddialog.py:326
+msgid "Regular expression error"
+msgstr "Fehler im regulären Ausdruck"
+
+#: src/ablib/ui/finddialog.py:405
+msgid "Find & Replace ..."
+msgstr "Suchen & Ersetzen ..."
+
+#: src/ablib/ui/finddialog.py:415
+msgid "Find"
+msgstr "Suchen"
+
+#: src/ablib/ui/finddialog.py:509
+msgid "Find:"
+msgstr "Suchen:"
+
+#: src/ablib/ui/finddialog.py:513
+#: src/ablib/ui/finddialog.py:542
+#: src/ablib/ui/finddialog.py:741
+msgid "Edit multiline text"
+msgstr "Mehrzeiligen Text bearbeiten"
+
+#: src/ablib/ui/finddialog.py:520
+msgid "Find previous"
+msgstr "Vorheriges suchen"
+
+#: src/ablib/ui/finddialog.py:526
+msgid "Find next"
+msgstr "Nächstes suchen"
+
+#: src/ablib/ui/finddialog.py:535
+msgid "Replace:"
+msgstr "Ersetzen:"
+
+#: src/ablib/ui/finddialog.py:549
+msgid "Replace previous"
+msgstr "Vorheriges ersetzen"
+
+#: src/ablib/ui/finddialog.py:555
+msgid "Replace next"
+msgstr "Nächstes ersetzen"
+
+#: src/ablib/ui/finddialog.py:575
+msgid "In selection"
+msgstr "In Auswahl"
+
+#: src/ablib/ui/finddialog.py:592
+msgid "Count all"
+msgstr "Alle zählen"
+
+#: src/ablib/ui/finddialog.py:595
+msgid "Replace all"
+msgstr "Alle ersetzen"
+
+#: src/ablib/ui/finddialog.py:598
+msgid ""
+"Replace in\n"
+"all files"
+msgstr ""
+"In allen Dateien\n"
+"ersetzen"
+
+#: src/ablib/ui/finddialog.py:607
+msgid "Match whole word"
+msgstr "Nur ganzes Wort suchen"
+
+#: src/ablib/ui/finddialog.py:608
+msgid "Match case"
+msgstr "Groß-/Kleinschreibung beachten"
+
+#: src/ablib/ui/finddialog.py:609
+msgid "Wrap at top or end"
+msgstr "Am Anfang/Ende fortsetzen"
+
+#: src/ablib/ui/finddialog.py:610
+msgid "Regular expression"
+msgstr "Regulärer Ausdruck"
+
+#: src/ablib/ui/finddialog.py:614
+msgid "Transparency:"
+msgstr "Transparenz:"
+
+#: src/ablib/ui/finddialog.py:875
+msgid "Word wrap lines"
+msgstr "Zeilen umbrechen"
+
+#: src/ablib/ui/finddialog.py:882
+msgid "Show all characters"
+msgstr "Alle Zeichen anzeigen"
+
+#: src/ablib/ui/msgdialog.py:103
+msgid "Help"
+msgstr "Hilfe"
+
+#: src/ablib/ui/msgdialog.py:114
+#: src/ablib/ui/repldialog.py:41
+msgid "Yes"
+msgstr "Ja"
+
+#: src/ablib/ui/msgdialog.py:119
+#: src/ablib/ui/repldialog.py:43
+msgid "No"
+msgstr "Nein"
+
+#: src/ablib/ui/pathdialog/linkdialog.py:32
+msgid "Absolute link"
+msgstr "Absoluter Link"
+
+#: src/ablib/ui/pathdialog/linkdialog.py:33
+msgid "Absolute link (the object doesn't exist)"
+msgstr "Absoluter Link (das Objekt existiert nicht)"
+
+#: src/ablib/ui/pathdialog/linkdialog.py:35
+msgid "Relative link: resolved from the current folder; wildcards are allowed"
+msgstr "Relativer Link: wird vom aktuellen Ordner aus aufgelöst; Platzhalter sind erlaubt"
+
+#: src/ablib/ui/pathdialog/linkdialog.py:61
+msgid "Name:"
+msgstr "Name:"
+
+#: src/ablib/ui/pathdialog/linkdialog.py:64
+msgid "Origin:"
+msgstr "Ursprung:"
+
+#: src/ablib/ui/pathdialog/linkdialog.py:66
+msgid "Absolute path or relative path"
+msgstr "Absoluter oder relativer Pfad"
+
+#: src/ablib/ui/pathdialog/linkdialog.py:69
+msgid "An absolute path or a path relative to the current folder (e.g. 'docs' or '../*/docs'); the kind of the link is evaluated automatically"
+msgstr "Ein absoluter Pfad oder ein Pfad relativ zum aktuellen Ordner (z. B. 'docs' oder '../*/docs'); die Art des Links wird automatisch ermittelt"
+
+#: src/ablib/ui/pathdialog/linkdialog.py:76
+msgid "Current folder"
+msgstr "Aktueller Ordner"
+
+#: src/ablib/ui/pathdialog/linkdialog.py:77
+msgid "Take over the current folder"
+msgstr "Den aktuellen Ordner übernehmen"
+
+#: src/ablib/ui/pathdialog/linkdialog.py:81
+msgid "Browse..."
+msgstr "Durchsuchen..."
+
+#: src/ablib/ui/pathdialog/linkdialog.py:82
+#: src/ablib/ui/pathdialog/linkdialog.py:143
+msgid "Choose a folder"
+msgstr "Ordner auswählen"
+
+#: src/ablib/ui/pathdialog/linkdialog.py:153
+msgid "Please enter the origin of the link!"
+msgstr "Bitte den Ursprung des Links eingeben!"
+
+#: src/ablib/ui/pathdialog/pathctrl.py:232
+msgid "Show drives"
+msgstr "Laufwerke anzeigen"
+
+#: src/ablib/ui/pathdialog/pathctrl.py:250
+#: src/ablib/ui/pathdialog/pathctrl.py:292
+msgid "List of last visited paths"
+msgstr "Liste der zuletzt besuchten Pfade"
+
+#: src/ablib/ui/pathdialog/pathctrl.py:296
+msgid "Copy address"
+msgstr "Adresse kopieren"
+
+#: src/ablib/ui/pathdialog/pathctrl.py:299
+msgid "Paste address"
+msgstr "Adresse einfügen"
+
+#: src/ablib/ui/pathdialog/pathctrl.py:303
+msgid "Automatic scrolling"
+msgstr "Automatisches Scrollen"
+
+#: src/ablib/ui/pathdialog/pathctrl.py:312
+msgid "Manual scrolling with pressed mouse button"
+msgstr "Manuelles Scrollen mit gedrückter Maustaste"
+
+#: src/ablib/ui/pathdialog/pathdata.py:168
+msgid "Folder"
+msgstr "Ordner"
+
+#: src/ablib/ui/pathdialog/pathdata.py:232
+#, python-brace-format
+msgid "The object '{}' already exists!"
+msgstr "Das Objekt '{}' existiert bereits!"
+
+#: src/ablib/ui/pathdialog/pathdata.py:259
+msgid "Floppy disk drive"
+msgstr "Diskettenlaufwerk"
+
+#: src/ablib/ui/pathdialog/pathdata.py:260
+msgid "Removable disk"
+msgstr "Wechseldatenträger"
+
+#: src/ablib/ui/pathdialog/pathdata.py:261
+msgid "Local disk"
+msgstr "Lokaler Datenträger"
+
+#: src/ablib/ui/pathdialog/pathdata.py:262
+msgid "Network drive"
+msgstr "Netzlaufwerk"
+
+#: src/ablib/ui/pathdialog/pathdata.py:263
+msgid "CD drive"
+msgstr "CD-Laufwerk"
+
+#: src/ablib/ui/pathdialog/pathdata.py:264
+msgid "Unknown device"
+msgstr "Unbekanntes Gerät"
+
+#: src/ablib/ui/pathdialog/pathdialog.py:212
+msgid "Choose a file"
+msgstr "Datei auswählen"
+
+#: src/ablib/ui/pathdialog/pathdialog.py:359
+msgid "Back"
+msgstr "Zurück"
+
+#: src/ablib/ui/pathdialog/pathdialog.py:362
+msgid "Create new folder"
+msgstr "Neuen Ordner erstellen"
+
+#: src/ablib/ui/pathdialog/pathdialog.py:365
+msgid "Change view"
+msgstr "Ansicht ändern"
+
+#: src/ablib/ui/pathdialog/pathdialog.py:403
+msgid "System folders"
+msgstr "Systemordner"
+
+#: src/ablib/ui/pathdialog/pathdialog.py:408
+msgid "Own links"
+msgstr "Eigene Links"
+
+#: src/ablib/ui/pathdialog/pathdialog.py:424
+msgid "File name:"
+msgstr "Dateiname:"
+
+#: src/ablib/ui/pathdialog/pathdialog.py:433
+msgid "Open"
+msgstr "Öffnen"
+
+#: src/ablib/ui/pathdialog/pathdialog.py:435
+#: src/ablib/ui/scrollmsgdialog.py:151
+msgid "Save"
+msgstr "Speichern"
+
+#: src/ablib/ui/pathdialog/pathdialog.py:439
+msgid "File type:"
+msgstr "Dateityp:"
+
+#: src/ablib/ui/pathdialog/pathdialog.py:449
+msgid "Options"
+msgstr "Optionen"
+
+#: src/ablib/ui/pathdialog/pathdialog.py:456
+msgid "Advanced options"
+msgstr "Erweiterte Optionen"
+
+#: src/ablib/ui/pathdialog/pathdialog.py:459
+msgid "System files"
+msgstr "Systemdateien"
+
+#: src/ablib/ui/pathdialog/pathdialog.py:465
+msgid "Hidden files"
+msgstr "Versteckte Dateien"
+
+#: src/ablib/ui/pathdialog/pathdialog.py:470
+msgid "Only folders"
+msgstr "Nur Ordner"
+
+#: src/ablib/ui/pathdialog/pathdialog.py:475
+msgid "Own copy dialog"
+msgstr "Eigener Kopierdialog"
+
+#: src/ablib/ui/pathdialog/pathdialog.py:554
+#: src/ablib/ui/scrollmsgdialog.py:449
+msgid "All files"
+msgstr "Alle Dateien"
+
+#: src/ablib/ui/pathdialog/pathdialog.py:665
+msgid "Icons"
+msgstr "Symbole"
+
+#: src/ablib/ui/pathdialog/pathdialog.py:666
+msgid "List"
+msgstr "Liste"
+
+#: src/ablib/ui/pathdialog/pathdialog.py:667
+msgid "Details"
+msgstr "Details"
+
+#: src/ablib/ui/pathdialog/pathdialog.py:682
+msgid "Open here"
+msgstr "Hier öffnen"
+
+#: src/ablib/ui/pathdialog/pathdialog.py:686
+#: src/ablib/ui/pathdialog/pathdialog.py:737
+msgid "Open in file manager"
+msgstr "Im Dateimanager öffnen"
+
+#: src/ablib/ui/pathdialog/pathdialog.py:693
+#: src/ablib/ui/stc.py:201
+msgid "Cut"
+msgstr "Ausschneiden"
+
+#: src/ablib/ui/pathdialog/pathdialog.py:696
+#: src/ablib/ui/stc.py:206
+msgid "Copy"
+msgstr "Kopieren"
+
+#: src/ablib/ui/pathdialog/pathdialog.py:700
+#: src/ablib/ui/pathdialog/pathdialog.py:1162
+#: src/ablib/ui/stc.py:216
+msgid "Delete"
+msgstr "Löschen"
+
+#: src/ablib/ui/pathdialog/pathdialog.py:703
+msgid "Rename"
+msgstr "Umbenennen"
+
+#: src/ablib/ui/pathdialog/pathdialog.py:709
+#: src/ablib/ui/pathdialog/pathdialog.py:755
+msgid "Add to 'Own links'..."
+msgstr "Zu 'Eigene Links' hinzufügen..."
+
+#: src/ablib/ui/pathdialog/pathdialog.py:733
+#: src/ablib/ui/pathdialog/pathdialog.py:1577
+msgid "New folder"
+msgstr "Neuer Ordner"
+
+#: src/ablib/ui/pathdialog/pathdialog.py:746
+#: src/ablib/ui/stc.py:211
+msgid "Paste"
+msgstr "Einfügen"
+
+#: src/ablib/ui/pathdialog/pathdialog.py:896
+msgid "Create link..."
+msgstr "Link erstellen..."
+
+#: src/ablib/ui/pathdialog/pathdialog.py:899
+msgid "Edit link..."
+msgstr "Link bearbeiten..."
+
+#: src/ablib/ui/pathdialog/pathdialog.py:903
+msgid "Delete link"
+msgstr "Link löschen"
+
+#: src/ablib/ui/pathdialog/pathdialog.py:1020
+#, python-brace-format
+msgid "Shall the file '{}' be overwritten?"
+msgstr "Soll die Datei '{}' überschrieben werden?"
+
+#: src/ablib/ui/pathdialog/pathdialog.py:1076
+msgid "The object doesn't exist or the access is denied!"
+msgstr "Das Objekt existiert nicht oder der Zugriff wurde verweigert!"
+
+#: src/ablib/ui/pathdialog/pathdialog.py:1102
+msgid "Hide the advanced options"
+msgstr "Erweiterte Optionen ausblenden"
+
+#: src/ablib/ui/pathdialog/pathdialog.py:1104
+msgid "Show the advanced options"
+msgstr "Erweiterte Optionen einblenden"
+
+#: src/ablib/ui/pathdialog/pathdialog.py:1158
+#, python-brace-format
+msgid "Do you really want to move {} object(s) to the trash?"
+msgstr "{} Objekt(e) wirklich in den Papierkorb verschieben?"
+
+#: src/ablib/ui/pathdialog/pathdialog.py:1160
+#, python-brace-format
+msgid "Do you really want to delete {} object(s) permanently?"
+msgstr "{} Objekt(e) wirklich endgültig löschen?"
+
+#: src/ablib/ui/pathdialog/pathdialog.py:1234
+msgid "Files will be moved"
+msgstr "Dateien werden verschoben"
+
+#: src/ablib/ui/pathdialog/pathdialog.py:1238
+msgid "Files will be copied"
+msgstr "Dateien werden kopiert"
+
+#: src/ablib/ui/pathdialog/pathdialog.py:1289
+msgid "Create link"
+msgstr "Link erstellen"
+
+#: src/ablib/ui/pathdialog/pathdialog.py:1298
+msgid "Edit link"
+msgstr "Link bearbeiten"
+
+#: src/ablib/ui/pathdialog/pathdialog.py:1361
+msgid "The relative link doesn't refer to any object!"
+msgstr "Der relative Link verweist auf kein Objekt!"
+
+#: src/ablib/ui/pathdialog/pathdialog.py:1369
+#, python-brace-format
+msgid "More than one object was found in '{}':"
+msgstr "In '{}' wurde mehr als ein Objekt gefunden:"
+
+#: src/ablib/ui/pathdialog/pathdialog.py:1370
+msgid "Choose object"
+msgstr "Objekt auswählen"
+
+#: src/ablib/ui/pathdialog/pathlist.py:97
+#: src/ablib/ui/pathdialog/pathlist.py:112
+msgid "Name"
+msgstr "Name"
+
+#: src/ablib/ui/pathdialog/pathlist.py:98
+#: src/ablib/ui/pathdialog/pathlist.py:113
+msgid "Type"
+msgstr "Typ"
+
+#: src/ablib/ui/pathdialog/pathlist.py:99
+msgid "Size"
+msgstr "Größe"
+
+#: src/ablib/ui/pathdialog/pathlist.py:100
+msgid "Modified"
+msgstr "Geändert"
+
+#: src/ablib/ui/pathdialog/pathlist.py:101
+msgid "Created"
+msgstr "Erstellt"
+
+#: src/ablib/ui/pathdialog/pathlist.py:103
+msgid "Last access"
+msgstr "Letzter Zugriff"
+
+#: src/ablib/ui/pathdialog/pathlist.py:105
+msgid "Attributes"
+msgstr "Attribute"
+
+#: src/ablib/ui/pathdialog/pathlist.py:114
+msgid "Total size"
+msgstr "Gesamtgröße"
+
+#: src/ablib/ui/pathdialog/pathlist.py:115
+msgid "Free space"
+msgstr "Freier Speicher"
+
+#: src/ablib/ui/pathdialog/pathlist.py:116
+msgid "Used space"
+msgstr "Belegter Speicher"
+
+#: src/ablib/ui/pwddialog.py:36
+msgid "Show/hide password"
+msgstr "Passwort ein-/ausblenden"
+
+#: src/ablib/ui/regexinfo.py:18
+msgid "Regular expression info - Quick reference"
+msgstr "Info zu regulären Ausdrücken - Kurzreferenz"
+
+#: src/ablib/ui/repldialog.py:42
+msgid "Yes to All"
+msgstr "Ja, alle"
+
+#: src/ablib/ui/repldialog.py:44
+msgid "No to All"
+msgstr "Nein, keine"
+
+#: src/ablib/ui/restart.py:68
+msgid "Restart now"
+msgstr "Jetzt neu starten"
+
+#: src/ablib/ui/restart.py:68
+msgid "Later"
+msgstr "Später"
+
+#: src/ablib/ui/scrollmsgdialog.py:148
+msgid "Go to page top/bottom"
+msgstr "Zum Seitenanfang/-ende"
+
+#: src/ablib/ui/scrollmsgdialog.py:150
+msgid "Extra"
+msgstr "Extra"
+
+#: src/ablib/ui/scrollmsgdialog.py:446
+msgid "Save text"
+msgstr "Text speichern"
+
+#: src/ablib/ui/statusbar.py:283
+msgid "Ready!"
+msgstr "Bereit!"
+
+#: src/ablib/ui/statusbar.py:287
+msgid "Working..."
+msgstr "In Arbeit..."
+
+#: src/ablib/ui/stc.py:190
+msgid "Undo"
+msgstr "Rückgängig"
+
+#: src/ablib/ui/stc.py:195
+msgid "Redo"
+msgstr "Wiederholen"
+
+#: src/ablib/ui/stc.py:222
+msgid "Select all"
+msgstr "Alles markieren"
+
+#: src/ablib/ui/stc.py:230
+msgid "Smart highlighting only words"
+msgstr "Intelligente Hervorhebung nur für Wörter"
+
+#: src/ablib/ui/stc.py:246
+msgid "Modify digits"
+msgstr "Zahlen ändern"
+
+#: src/ablib/ui/stc.py:880
+msgid "Modify digits..."
+msgstr "Zahlen ändern..."
+
+#: src/ablib/ui/stc.py:1049
+msgid "Operation: "
+msgstr "Operation: "
+
+#: src/ablib/ui/stc.py:1056
+msgid "Ignore minus"
+msgstr "Minus ignorieren"
+
+#: src/ablib/ui/stc.py:1100
+msgid ""
+"Follow operators are possible ...\n"
+"\n"
+"+   addition (+number)\n"
+"-   subtraction (-number)\n"
+"*   multiplication (*number)\n"
+"/   division (/number)\n"
+"**   power (**number)\n"
+"=   increase or decrease (=start number; increment number)"
+msgstr ""
+"Folgende Operatoren sind möglich ...\n"
+"\n"
+"+   Addition (+Zahl)\n"
+"-   Subtraktion (-Zahl)\n"
+"*   Multiplikation (*Zahl)\n"
+"/   Division (/Zahl)\n"
+"**   Potenz (**Zahl)\n"
+"=   auf- oder absteigend (=Startzahl; Schrittweite)"
+
+#: src/ablib/ui/theme.py:251
+#, python-brace-format
+msgid ""
+"The system theme was changed.\n"
+"The new theme is used after restarting the {app}."
+msgstr ""
+"Das Farbschema des Systems wurde geändert.\n"
+"Das neue Farbschema wird nach einem Neustart des {app} verwendet."
+
+#: src/ablib/ui/wxbmp.py:94
+#, python-brace-format
+msgid "{} file"
+msgstr "{}-Datei"
+
+#: src/ablib/winnt.py:147
+msgid "User profile"
+msgstr "Benutzerprofil"
+
+#: src/ablib/winnt.py:148
+msgid "All users profile"
+msgstr "Profil für alle Benutzer"
+
+#: src/ablib/winnt.py:150
+msgid "All users desktop"
+msgstr "Desktop für alle Benutzer"
+
+#: src/ablib/winnt.py:153
+msgid "Home drive"
+msgstr "Basislaufwerk"
+
+#: src/ablib/winnt.py:154
+msgid "Favorites"
+msgstr "Favoriten"
+
+#: src/ablib/winnt.py:155
+msgid "Network"
+msgstr "Netzwerk"
+
+#: src/ablib/winnt.py:156
+msgid "Start menu"
+msgstr "Startmenü"
+
+#: src/ablib/winnt.py:157
+msgid "Recent"
+msgstr "Zuletzt verwendet"
+
+#: src/ablib/winnt.py:158
+msgid "History"
+msgstr "Verlauf"
+
+#: src/ablib/winnt.py:159
+msgid "Autostart"
+msgstr "Autostart"
+
+#: src/ablib/winnt.py:160
+msgid "System directory"
+msgstr "Systemverzeichnis"
+
+#: src/ablib/winnt.py:162
+msgid "Programs"
+msgstr "Programme"

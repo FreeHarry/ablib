@@ -13,6 +13,7 @@ import gettext
 import locale
 import logging
 from collections.abc import Iterable, Sequence
+from importlib import resources
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -37,6 +38,9 @@ for name in [
     # Skip categories that aren't available on this platform
     with contextlib.suppress(AttributeError):
         CATEGORIES[getattr(locale, name)] = name
+
+# Gettext domain of this library's own texts
+DOMAIN = "ablib"
 
 # ============================================================================ #
 
@@ -83,6 +87,25 @@ def init_locale(lang: int | str = "", category: int = locale.LC_ALL) -> bool:
     return False
 
 
+def _find_own_translation(
+    localedir: StrPath | None, languages: Sequence[str] | None
+) -> gettext.NullTranslations | None:
+    """Return the translation of this library's own texts, if there is one.
+
+    Frozen apps may lack the package's data files, so ``localedir`` is searched
+    as well.
+    """
+    # A missing directory raises FileNotFoundError, like a missing language
+    with contextlib.suppress(FileNotFoundError):
+        source = resources.files(__package__) / "locale"
+        with resources.as_file(source) as path:
+            return gettext.translation(DOMAIN, path, languages)
+    with contextlib.suppress(FileNotFoundError):
+        return gettext.translation(DOMAIN, localedir, languages)
+    logger.debug("No '%s' translation found for %s.", DOMAIN, languages)
+    return None
+
+
 def init_translation(
     domain: str,
     localedir: StrPath | None = None,
@@ -92,16 +115,23 @@ def init_translation(
     """Install the gettext translation; return `True` if the language is found.
 
     Used to translate the app's texts: installs :code:`_`, :code:`ngettext`,
-    :code:`pgettext` and :code:`npgettext` into the builtin namespace. Needs no
-    wx.
+    :code:`pgettext` and :code:`npgettext` into the builtin namespace. Texts
+    missing in the app's translation are taken from this library's own one.
+    Needs no wx.
     """
     if isinstance(languages, str):
         languages = [languages]
     translation = gettext.translation(
         domain, localedir, languages, fallback=fallback
     )
+    is_found = isinstance(translation, gettext.GNUTranslations)
+    # Without the app's translation, dialogs would differ from the app's texts
+    if is_found:
+        own_translation = _find_own_translation(localedir, languages)
+        if own_translation is not None:
+            translation.add_fallback(own_translation)
     translation.install(names=["ngettext", "pgettext", "npgettext"])
-    return isinstance(translation, gettext.GNUTranslations)
+    return is_found
 
 
 def get_languages_from_file(

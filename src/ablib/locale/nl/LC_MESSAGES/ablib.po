@@ -1,0 +1,793 @@
+# Draft, not yet checked by a native speaker.
+msgid ""
+msgstr ""
+"Project-Id-Version: ablib\n"
+"POT-Creation-Date: 2026-12-23 14:01+0100\n"
+"PO-Revision-Date: 2026-12-23 14:01+0100\n"
+"Last-Translator: Harald Hanöfner\n"
+"Language-Team: Harald Hanöfner\n"
+"Language: nl\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+"X-Poedit-SourceCharset: UTF-8\n"
+"X-Poedit-Basepath: ../../../../..\n"
+"X-Poedit-SearchPath-0: src/ablib\n"
+
+#: src/ablib/ospath.py:270
+#, python-brace-format
+msgid "Deleting failed (error code {code})"
+msgstr "Verwijderen mislukt (foutcode {code})"
+
+#: src/ablib/ospath.py:527
+msgid "Home"
+msgstr "Persoonlijke map"
+
+#: src/ablib/ospath.py:528
+#: src/ablib/winnt.py:149
+msgid "Desktop"
+msgstr "Bureaublad"
+
+#: src/ablib/ospath.py:529
+#: src/ablib/winnt.py:151
+msgid "Documents"
+msgstr "Documenten"
+
+#: src/ablib/ospath.py:530
+msgid "Downloads"
+msgstr "Downloads"
+
+#: src/ablib/ospath.py:531
+msgid "Pictures"
+msgstr "Afbeeldingen"
+
+#: src/ablib/ospath.py:532
+#: src/ablib/winnt.py:152
+msgid "Application data"
+msgstr "Toepassingsgegevens"
+
+#: src/ablib/ospath.py:534
+#: src/ablib/winnt.py:161
+msgid "Temporary directory"
+msgstr "Tijdelijke map"
+
+#: src/ablib/ui/checkdialog.py:68
+msgid "Select hits"
+msgstr "Treffers selecteren"
+
+#: src/ablib/ui/checkdialog.py:78
+msgid "Unselect hits"
+msgstr "Treffers deselecteren"
+
+#: src/ablib/ui/checkdialog.py:85
+#: src/ablib/ui/choicedialog.py:53
+#: src/ablib/ui/finddialog.py:893
+#: src/ablib/ui/msgdialog.py:108
+#: src/ablib/ui/pwddialog.py:129
+#: src/ablib/ui/scrollmsgdialog.py:152
+#: src/ablib/ui/stc.py:1065
+msgid "Ok"
+msgstr "OK"
+
+#: src/ablib/ui/checkdialog.py:86
+#: src/ablib/ui/choicedialog.py:54
+#: src/ablib/ui/copydialog.py:73
+#: src/ablib/ui/finddialog.py:603
+#: src/ablib/ui/finddialog.py:895
+#: src/ablib/ui/msgdialog.py:125
+#: src/ablib/ui/pathdialog/pathdialog.py:445
+#: src/ablib/ui/pwddialog.py:130
+#: src/ablib/ui/scrollmsgdialog.py:157
+#: src/ablib/ui/stc.py:1061
+msgid "Cancel"
+msgstr "Annuleren"
+
+#: src/ablib/ui/copydialog.py:114
+#: src/ablib/ui/pathdialog/pathdialog.py:1116
+#: src/ablib/ui/scrollmsgdialog.py:458
+msgid "Error"
+msgstr "Fout"
+
+#: src/ablib/ui/copydialog.py:139
+#: src/ablib/ui/copydialog.py:318
+msgid "Source and destination are identical!"
+msgstr "Bron en doel zijn identiek!"
+
+#: src/ablib/ui/copydialog.py:229
+#, python-brace-format
+msgid "From \"{src}\" to \"{dst}\""
+msgstr "Van \"{src}\" naar \"{dst}\""
+
+#: src/ablib/ui/copydialog.py:252
+msgid "Really break process?"
+msgstr "Proces echt afbreken?"
+
+#: src/ablib/ui/copydialog.py:253
+msgid "Break process"
+msgstr "Proces afbreken"
+
+#: src/ablib/ui/copydialog.py:266
+#, python-brace-format
+msgid "{size} from {tsize} ({percent}%)"
+msgstr "{size} van {tsize} ({percent}%)"
+
+#: src/ablib/ui/copydialog.py:287
+#, python-brace-format
+msgid ""
+"Existing file\n"
+"\n"
+"{dst}\n"
+"Size: {dstsize}\n"
+"Date: {dstdate}\n"
+"\n"
+"replace with?\n"
+"\n"
+"{src}\n"
+"Size: {srcsize}\n"
+"Date: {srcdate}\n"
+"\n"
+msgstr ""
+"Bestaand bestand\n"
+"\n"
+"{dst}\n"
+"Grootte: {dstsize}\n"
+"Datum: {dstdate}\n"
+"\n"
+"vervangen door?\n"
+"\n"
+"{src}\n"
+"Grootte: {srcsize}\n"
+"Datum: {srcdate}\n"
+"\n"
+
+#: src/ablib/ui/copydialog.py:301
+msgid "Replace file?"
+msgstr "Bestand vervangen?"
+
+#: src/ablib/ui/filetype.py:208
+#: src/ablib/ui/filetype.py:211
+msgid "Directory"
+msgstr "Map"
+
+#: src/ablib/ui/filetype.py:208
+#: src/ablib/ui/filetype.py:211
+#: src/ablib/ui/wxbmp.py:96
+msgid "File"
+msgstr "Bestand"
+
+#: src/ablib/ui/finddialog.py:167
+msgid "Search string not found!"
+msgstr "Zoektekst niet gevonden!"
+
+#: src/ablib/ui/finddialog.py:170
+msgid "Search string not found below the current position!"
+msgstr "Zoektekst niet gevonden onder de huidige positie!"
+
+#: src/ablib/ui/finddialog.py:172
+msgid "Search string not found above the current position!"
+msgstr "Zoektekst niet gevonden boven de huidige positie!"
+
+#: src/ablib/ui/finddialog.py:174
+#: src/ablib/ui/finddialog.py:321
+msgid "Pattern"
+msgstr "Patroon"
+
+#: src/ablib/ui/finddialog.py:177
+#: src/ablib/ui/pathdialog/linkdialog.py:154
+#: src/ablib/ui/pathdialog/pathdialog.py:1022
+#: src/ablib/ui/pathdialog/pathdialog.py:1112
+#: src/ablib/ui/restart.py:66
+#: src/ablib/ui/theme.py:261
+msgid "Information"
+msgstr "Informatie"
+
+#: src/ablib/ui/finddialog.py:323
+#: src/ablib/ui/finddialog.py:418
+msgid "Replace"
+msgstr "Vervangen"
+
+#: src/ablib/ui/finddialog.py:326
+msgid "Regular expression error"
+msgstr "Fout in reguliere expressie"
+
+#: src/ablib/ui/finddialog.py:405
+msgid "Find & Replace ..."
+msgstr "Zoeken en vervangen ..."
+
+#: src/ablib/ui/finddialog.py:415
+msgid "Find"
+msgstr "Zoeken"
+
+#: src/ablib/ui/finddialog.py:509
+msgid "Find:"
+msgstr "Zoeken:"
+
+#: src/ablib/ui/finddialog.py:513
+#: src/ablib/ui/finddialog.py:542
+#: src/ablib/ui/finddialog.py:741
+msgid "Edit multiline text"
+msgstr "Tekst met meerdere regels bewerken"
+
+#: src/ablib/ui/finddialog.py:520
+msgid "Find previous"
+msgstr "Vorige zoeken"
+
+#: src/ablib/ui/finddialog.py:526
+msgid "Find next"
+msgstr "Volgende zoeken"
+
+#: src/ablib/ui/finddialog.py:535
+msgid "Replace:"
+msgstr "Vervangen:"
+
+#: src/ablib/ui/finddialog.py:549
+msgid "Replace previous"
+msgstr "Vorige vervangen"
+
+#: src/ablib/ui/finddialog.py:555
+msgid "Replace next"
+msgstr "Volgende vervangen"
+
+#: src/ablib/ui/finddialog.py:575
+msgid "In selection"
+msgstr "In selectie"
+
+#: src/ablib/ui/finddialog.py:592
+msgid "Count all"
+msgstr "Alles tellen"
+
+#: src/ablib/ui/finddialog.py:595
+msgid "Replace all"
+msgstr "Alles vervangen"
+
+#: src/ablib/ui/finddialog.py:598
+msgid ""
+"Replace in\n"
+"all files"
+msgstr ""
+"Vervangen in\n"
+"alle bestanden"
+
+#: src/ablib/ui/finddialog.py:607
+msgid "Match whole word"
+msgstr "Alleen hele woorden"
+
+#: src/ablib/ui/finddialog.py:608
+msgid "Match case"
+msgstr "Hoofdlettergevoelig"
+
+#: src/ablib/ui/finddialog.py:609
+msgid "Wrap at top or end"
+msgstr "Doorgaan bij begin of einde"
+
+#: src/ablib/ui/finddialog.py:610
+msgid "Regular expression"
+msgstr "Reguliere expressie"
+
+#: src/ablib/ui/finddialog.py:614
+msgid "Transparency:"
+msgstr "Transparantie:"
+
+#: src/ablib/ui/finddialog.py:875
+msgid "Word wrap lines"
+msgstr "Regels afbreken"
+
+#: src/ablib/ui/finddialog.py:882
+msgid "Show all characters"
+msgstr "Alle tekens tonen"
+
+#: src/ablib/ui/msgdialog.py:103
+msgid "Help"
+msgstr "Help"
+
+#: src/ablib/ui/msgdialog.py:114
+#: src/ablib/ui/repldialog.py:41
+msgid "Yes"
+msgstr "Ja"
+
+#: src/ablib/ui/msgdialog.py:119
+#: src/ablib/ui/repldialog.py:43
+msgid "No"
+msgstr "Nee"
+
+#: src/ablib/ui/pathdialog/linkdialog.py:32
+msgid "Absolute link"
+msgstr "Absolute koppeling"
+
+#: src/ablib/ui/pathdialog/linkdialog.py:33
+msgid "Absolute link (the object doesn't exist)"
+msgstr "Absolute koppeling (het object bestaat niet)"
+
+#: src/ablib/ui/pathdialog/linkdialog.py:35
+msgid "Relative link: resolved from the current folder; wildcards are allowed"
+msgstr "Relatieve koppeling: wordt bepaald vanuit de huidige map; jokertekens zijn toegestaan"
+
+#: src/ablib/ui/pathdialog/linkdialog.py:61
+msgid "Name:"
+msgstr "Naam:"
+
+#: src/ablib/ui/pathdialog/linkdialog.py:64
+msgid "Origin:"
+msgstr "Oorsprong:"
+
+#: src/ablib/ui/pathdialog/linkdialog.py:66
+msgid "Absolute path or relative path"
+msgstr "Absoluut of relatief pad"
+
+#: src/ablib/ui/pathdialog/linkdialog.py:69
+msgid "An absolute path or a path relative to the current folder (e.g. 'docs' or '../*/docs'); the kind of the link is evaluated automatically"
+msgstr "Een absoluut pad of een pad ten opzichte van de huidige map (bijv. 'docs' of '../*/docs'); het soort koppeling wordt automatisch bepaald"
+
+#: src/ablib/ui/pathdialog/linkdialog.py:76
+msgid "Current folder"
+msgstr "Huidige map"
+
+#: src/ablib/ui/pathdialog/linkdialog.py:77
+msgid "Take over the current folder"
+msgstr "De huidige map overnemen"
+
+#: src/ablib/ui/pathdialog/linkdialog.py:81
+msgid "Browse..."
+msgstr "Bladeren..."
+
+#: src/ablib/ui/pathdialog/linkdialog.py:82
+#: src/ablib/ui/pathdialog/linkdialog.py:143
+msgid "Choose a folder"
+msgstr "Kies een map"
+
+#: src/ablib/ui/pathdialog/linkdialog.py:153
+msgid "Please enter the origin of the link!"
+msgstr "Voer de oorsprong van de koppeling in!"
+
+#: src/ablib/ui/pathdialog/pathctrl.py:232
+msgid "Show drives"
+msgstr "Stations tonen"
+
+#: src/ablib/ui/pathdialog/pathctrl.py:250
+#: src/ablib/ui/pathdialog/pathctrl.py:292
+msgid "List of last visited paths"
+msgstr "Lijst met laatst bezochte paden"
+
+#: src/ablib/ui/pathdialog/pathctrl.py:296
+msgid "Copy address"
+msgstr "Adres kopiëren"
+
+#: src/ablib/ui/pathdialog/pathctrl.py:299
+msgid "Paste address"
+msgstr "Adres plakken"
+
+#: src/ablib/ui/pathdialog/pathctrl.py:303
+msgid "Automatic scrolling"
+msgstr "Automatisch schuiven"
+
+#: src/ablib/ui/pathdialog/pathctrl.py:312
+msgid "Manual scrolling with pressed mouse button"
+msgstr "Handmatig schuiven met ingedrukte muisknop"
+
+#: src/ablib/ui/pathdialog/pathdata.py:168
+msgid "Folder"
+msgstr "Map"
+
+#: src/ablib/ui/pathdialog/pathdata.py:232
+#, python-brace-format
+msgid "The object '{}' already exists!"
+msgstr "Het object '{}' bestaat al!"
+
+#: src/ablib/ui/pathdialog/pathdata.py:259
+msgid "Floppy disk drive"
+msgstr "Diskettestation"
+
+#: src/ablib/ui/pathdialog/pathdata.py:260
+msgid "Removable disk"
+msgstr "Verwisselbare schijf"
+
+#: src/ablib/ui/pathdialog/pathdata.py:261
+msgid "Local disk"
+msgstr "Lokale schijf"
+
+#: src/ablib/ui/pathdialog/pathdata.py:262
+msgid "Network drive"
+msgstr "Netwerkstation"
+
+#: src/ablib/ui/pathdialog/pathdata.py:263
+msgid "CD drive"
+msgstr "Cd-station"
+
+#: src/ablib/ui/pathdialog/pathdata.py:264
+msgid "Unknown device"
+msgstr "Onbekend apparaat"
+
+#: src/ablib/ui/pathdialog/pathdialog.py:212
+msgid "Choose a file"
+msgstr "Kies een bestand"
+
+#: src/ablib/ui/pathdialog/pathdialog.py:359
+msgid "Back"
+msgstr "Terug"
+
+#: src/ablib/ui/pathdialog/pathdialog.py:362
+msgid "Create new folder"
+msgstr "Nieuwe map maken"
+
+#: src/ablib/ui/pathdialog/pathdialog.py:365
+msgid "Change view"
+msgstr "Weergave wijzigen"
+
+#: src/ablib/ui/pathdialog/pathdialog.py:403
+msgid "System folders"
+msgstr "Systeemmappen"
+
+#: src/ablib/ui/pathdialog/pathdialog.py:408
+msgid "Own links"
+msgstr "Eigen koppelingen"
+
+#: src/ablib/ui/pathdialog/pathdialog.py:424
+msgid "File name:"
+msgstr "Bestandsnaam:"
+
+#: src/ablib/ui/pathdialog/pathdialog.py:433
+msgid "Open"
+msgstr "Openen"
+
+#: src/ablib/ui/pathdialog/pathdialog.py:435
+#: src/ablib/ui/scrollmsgdialog.py:151
+msgid "Save"
+msgstr "Opslaan"
+
+#: src/ablib/ui/pathdialog/pathdialog.py:439
+msgid "File type:"
+msgstr "Bestandstype:"
+
+#: src/ablib/ui/pathdialog/pathdialog.py:449
+msgid "Options"
+msgstr "Opties"
+
+#: src/ablib/ui/pathdialog/pathdialog.py:456
+msgid "Advanced options"
+msgstr "Geavanceerde opties"
+
+#: src/ablib/ui/pathdialog/pathdialog.py:459
+msgid "System files"
+msgstr "Systeembestanden"
+
+#: src/ablib/ui/pathdialog/pathdialog.py:465
+msgid "Hidden files"
+msgstr "Verborgen bestanden"
+
+#: src/ablib/ui/pathdialog/pathdialog.py:470
+msgid "Only folders"
+msgstr "Alleen mappen"
+
+#: src/ablib/ui/pathdialog/pathdialog.py:475
+msgid "Own copy dialog"
+msgstr "Eigen kopieervenster"
+
+#: src/ablib/ui/pathdialog/pathdialog.py:554
+#: src/ablib/ui/scrollmsgdialog.py:449
+msgid "All files"
+msgstr "Alle bestanden"
+
+#: src/ablib/ui/pathdialog/pathdialog.py:665
+msgid "Icons"
+msgstr "Pictogrammen"
+
+#: src/ablib/ui/pathdialog/pathdialog.py:666
+msgid "List"
+msgstr "Lijst"
+
+#: src/ablib/ui/pathdialog/pathdialog.py:667
+msgid "Details"
+msgstr "Details"
+
+#: src/ablib/ui/pathdialog/pathdialog.py:682
+msgid "Open here"
+msgstr "Hier openen"
+
+#: src/ablib/ui/pathdialog/pathdialog.py:686
+#: src/ablib/ui/pathdialog/pathdialog.py:737
+msgid "Open in file manager"
+msgstr "Openen in bestandsbeheer"
+
+#: src/ablib/ui/pathdialog/pathdialog.py:693
+#: src/ablib/ui/stc.py:201
+msgid "Cut"
+msgstr "Knippen"
+
+#: src/ablib/ui/pathdialog/pathdialog.py:696
+#: src/ablib/ui/stc.py:206
+msgid "Copy"
+msgstr "Kopiëren"
+
+#: src/ablib/ui/pathdialog/pathdialog.py:700
+#: src/ablib/ui/pathdialog/pathdialog.py:1162
+#: src/ablib/ui/stc.py:216
+msgid "Delete"
+msgstr "Verwijderen"
+
+#: src/ablib/ui/pathdialog/pathdialog.py:703
+msgid "Rename"
+msgstr "Naam wijzigen"
+
+#: src/ablib/ui/pathdialog/pathdialog.py:709
+#: src/ablib/ui/pathdialog/pathdialog.py:755
+msgid "Add to 'Own links'..."
+msgstr "Toevoegen aan 'Eigen koppelingen'..."
+
+#: src/ablib/ui/pathdialog/pathdialog.py:733
+#: src/ablib/ui/pathdialog/pathdialog.py:1577
+msgid "New folder"
+msgstr "Nieuwe map"
+
+#: src/ablib/ui/pathdialog/pathdialog.py:746
+#: src/ablib/ui/stc.py:211
+msgid "Paste"
+msgstr "Plakken"
+
+#: src/ablib/ui/pathdialog/pathdialog.py:896
+msgid "Create link..."
+msgstr "Koppeling maken..."
+
+#: src/ablib/ui/pathdialog/pathdialog.py:899
+msgid "Edit link..."
+msgstr "Koppeling bewerken..."
+
+#: src/ablib/ui/pathdialog/pathdialog.py:903
+msgid "Delete link"
+msgstr "Koppeling verwijderen"
+
+#: src/ablib/ui/pathdialog/pathdialog.py:1020
+#, python-brace-format
+msgid "Shall the file '{}' be overwritten?"
+msgstr "Moet het bestand '{}' worden overschreven?"
+
+#: src/ablib/ui/pathdialog/pathdialog.py:1076
+msgid "The object doesn't exist or the access is denied!"
+msgstr "Het object bestaat niet of de toegang is geweigerd!"
+
+#: src/ablib/ui/pathdialog/pathdialog.py:1102
+msgid "Hide the advanced options"
+msgstr "Geavanceerde opties verbergen"
+
+#: src/ablib/ui/pathdialog/pathdialog.py:1104
+msgid "Show the advanced options"
+msgstr "Geavanceerde opties tonen"
+
+#: src/ablib/ui/pathdialog/pathdialog.py:1158
+#, python-brace-format
+msgid "Do you really want to move {} object(s) to the trash?"
+msgstr "Wilt u echt {} object(en) naar de prullenbak verplaatsen?"
+
+#: src/ablib/ui/pathdialog/pathdialog.py:1160
+#, python-brace-format
+msgid "Do you really want to delete {} object(s) permanently?"
+msgstr "Wilt u echt {} object(en) definitief verwijderen?"
+
+#: src/ablib/ui/pathdialog/pathdialog.py:1234
+msgid "Files will be moved"
+msgstr "Bestanden worden verplaatst"
+
+#: src/ablib/ui/pathdialog/pathdialog.py:1238
+msgid "Files will be copied"
+msgstr "Bestanden worden gekopieerd"
+
+#: src/ablib/ui/pathdialog/pathdialog.py:1289
+msgid "Create link"
+msgstr "Koppeling maken"
+
+#: src/ablib/ui/pathdialog/pathdialog.py:1298
+msgid "Edit link"
+msgstr "Koppeling bewerken"
+
+#: src/ablib/ui/pathdialog/pathdialog.py:1361
+msgid "The relative link doesn't refer to any object!"
+msgstr "De relatieve koppeling verwijst naar geen enkel object!"
+
+#: src/ablib/ui/pathdialog/pathdialog.py:1369
+#, python-brace-format
+msgid "More than one object was found in '{}':"
+msgstr "Meer dan één object gevonden in '{}':"
+
+#: src/ablib/ui/pathdialog/pathdialog.py:1370
+msgid "Choose object"
+msgstr "Object kiezen"
+
+#: src/ablib/ui/pathdialog/pathlist.py:97
+#: src/ablib/ui/pathdialog/pathlist.py:112
+msgid "Name"
+msgstr "Naam"
+
+#: src/ablib/ui/pathdialog/pathlist.py:98
+#: src/ablib/ui/pathdialog/pathlist.py:113
+msgid "Type"
+msgstr "Type"
+
+#: src/ablib/ui/pathdialog/pathlist.py:99
+msgid "Size"
+msgstr "Grootte"
+
+#: src/ablib/ui/pathdialog/pathlist.py:100
+msgid "Modified"
+msgstr "Gewijzigd"
+
+#: src/ablib/ui/pathdialog/pathlist.py:101
+msgid "Created"
+msgstr "Gemaakt"
+
+#: src/ablib/ui/pathdialog/pathlist.py:103
+msgid "Last access"
+msgstr "Laatst geopend"
+
+#: src/ablib/ui/pathdialog/pathlist.py:105
+msgid "Attributes"
+msgstr "Kenmerken"
+
+#: src/ablib/ui/pathdialog/pathlist.py:114
+msgid "Total size"
+msgstr "Totale grootte"
+
+#: src/ablib/ui/pathdialog/pathlist.py:115
+msgid "Free space"
+msgstr "Vrije ruimte"
+
+#: src/ablib/ui/pathdialog/pathlist.py:116
+msgid "Used space"
+msgstr "Gebruikte ruimte"
+
+#: src/ablib/ui/pwddialog.py:36
+msgid "Show/hide password"
+msgstr "Wachtwoord tonen/verbergen"
+
+#: src/ablib/ui/regexinfo.py:18
+msgid "Regular expression info - Quick reference"
+msgstr "Reguliere expressies - Beknopt overzicht"
+
+#: src/ablib/ui/repldialog.py:42
+msgid "Yes to All"
+msgstr "Ja op alles"
+
+#: src/ablib/ui/repldialog.py:44
+msgid "No to All"
+msgstr "Nee op alles"
+
+#: src/ablib/ui/restart.py:68
+msgid "Restart now"
+msgstr "Nu opnieuw starten"
+
+#: src/ablib/ui/restart.py:68
+msgid "Later"
+msgstr "Later"
+
+#: src/ablib/ui/scrollmsgdialog.py:148
+msgid "Go to page top/bottom"
+msgstr "Naar begin/einde van de pagina"
+
+#: src/ablib/ui/scrollmsgdialog.py:150
+msgid "Extra"
+msgstr "Extra"
+
+#: src/ablib/ui/scrollmsgdialog.py:446
+msgid "Save text"
+msgstr "Tekst opslaan"
+
+#: src/ablib/ui/statusbar.py:283
+msgid "Ready!"
+msgstr "Gereed!"
+
+#: src/ablib/ui/statusbar.py:287
+msgid "Working..."
+msgstr "Bezig..."
+
+#: src/ablib/ui/stc.py:190
+msgid "Undo"
+msgstr "Ongedaan maken"
+
+#: src/ablib/ui/stc.py:195
+msgid "Redo"
+msgstr "Opnieuw"
+
+#: src/ablib/ui/stc.py:222
+msgid "Select all"
+msgstr "Alles selecteren"
+
+#: src/ablib/ui/stc.py:230
+msgid "Smart highlighting only words"
+msgstr "Slim markeren alleen voor woorden"
+
+#: src/ablib/ui/stc.py:246
+msgid "Modify digits"
+msgstr "Getallen wijzigen"
+
+#: src/ablib/ui/stc.py:880
+msgid "Modify digits..."
+msgstr "Getallen wijzigen..."
+
+#: src/ablib/ui/stc.py:1049
+msgid "Operation: "
+msgstr "Bewerking: "
+
+#: src/ablib/ui/stc.py:1056
+msgid "Ignore minus"
+msgstr "Minteken negeren"
+
+#: src/ablib/ui/stc.py:1100
+msgid ""
+"Follow operators are possible ...\n"
+"\n"
+"+   addition (+number)\n"
+"-   subtraction (-number)\n"
+"*   multiplication (*number)\n"
+"/   division (/number)\n"
+"**   power (**number)\n"
+"=   increase or decrease (=start number; increment number)"
+msgstr ""
+"Mogelijke operatoren ...\n"
+"\n"
+"+   optellen (+getal)\n"
+"-   aftrekken (-getal)\n"
+"*   vermenigvuldigen (*getal)\n"
+"/   delen (/getal)\n"
+"**   machtsverheffen (**getal)\n"
+"=   verhogen of verlagen (=begingetal; stapgrootte)"
+
+#: src/ablib/ui/theme.py:251
+#, python-brace-format
+msgid ""
+"The system theme was changed.\n"
+"The new theme is used after restarting the {app}."
+msgstr ""
+"Het systeemthema is gewijzigd.\n"
+"Het nieuwe thema wordt gebruikt na het opnieuw starten van {app}."
+
+#: src/ablib/ui/wxbmp.py:94
+#, python-brace-format
+msgid "{} file"
+msgstr "{}-bestand"
+
+#: src/ablib/winnt.py:147
+msgid "User profile"
+msgstr "Gebruikersprofiel"
+
+#: src/ablib/winnt.py:148
+msgid "All users profile"
+msgstr "Profiel van alle gebruikers"
+
+#: src/ablib/winnt.py:150
+msgid "All users desktop"
+msgstr "Bureaublad van alle gebruikers"
+
+#: src/ablib/winnt.py:153
+msgid "Home drive"
+msgstr "Basisstation"
+
+#: src/ablib/winnt.py:154
+msgid "Favorites"
+msgstr "Favorieten"
+
+#: src/ablib/winnt.py:155
+msgid "Network"
+msgstr "Netwerk"
+
+#: src/ablib/winnt.py:156
+msgid "Start menu"
+msgstr "Startmenu"
+
+#: src/ablib/winnt.py:157
+msgid "Recent"
+msgstr "Recent"
+
+#: src/ablib/winnt.py:158
+msgid "History"
+msgstr "Geschiedenis"
+
+#: src/ablib/winnt.py:159
+msgid "Autostart"
+msgstr "Opstarten"
+
+#: src/ablib/winnt.py:160
+msgid "System directory"
+msgstr "Systeemmap"
+
+#: src/ablib/winnt.py:162
+msgid "Programs"
+msgstr "Programma's"
