@@ -51,13 +51,13 @@ def test_load_limits_and_centres(
     dims.load_dim(frame)
     assert frame.GetSize() == area.GetSize()
     # Unknown monitor: the primary one is used; too small: the minimum
-    frame.SetMinSize((120, 110))
+    frame.SetMinSize((220, 210))
     dims[idn] = [9, [area.x + 1, area.y + 1, 50, 50], True]
     # On Windows, maximising a hidden window changes its size at once
     maximized = []
     monkeypatch.setattr(frame, "Maximize", lambda *a: maximized.append(a))
     dims.load_dim(frame)
-    assert frame.GetSize() == wx.Size(120, 110)
+    assert frame.GetSize() == wx.Size(220, 210)
     assert len(maximized) == 1
 
 
