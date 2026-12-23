@@ -8,6 +8,7 @@ import wx
 
 from ablib.ui import pathdialog
 from ablib.ui.pathdialog import linkdialog, pathctrl, pathdata
+from ablib.ui.pathdialog.pathdialog import DEFAULT_OPTIONS
 
 
 def names(dlg: pathdialog.PathDialog) -> list[str]:
@@ -41,6 +42,39 @@ def test_pathdialog(frame: wx.Frame, tmp_path: Path) -> None:
     dlg.close_dialog()
     assert config["view_style"] == wx.LC_REPORT
     assert str(tmp_path) in config["path_mru"]
+
+
+def test_side_width(frame: wx.Frame, tmp_path: Path) -> None:
+    config = {}
+    dlg = pathdialog.PathDialog(frame, default_dir=tmp_path, config=config)
+    default = dlg.splitter.GetSashPosition()
+    assert dlg.ToDIP(default) == DEFAULT_OPTIONS["side_width"]
+    dlg.splitter.SetSashPosition(default + 60)
+    dlg.close_dialog()
+    assert config["side_width"] == dlg.ToDIP(default + 60)
+
+    # The width is restored and kept, if the dialog is resized
+    dlg = pathdialog.PathDialog(frame, default_dir=tmp_path, config=config)
+    dlg.Show()
+    wx.Yield()
+    assert dlg.splitter.GetSashPosition() == default + 60
+    assert dlg.side_panel.GetSize().width == default + 60
+    width, height = dlg.GetSize()
+    dlg.SetSize(wx.Size(width + 100, height + 50))
+    wx.Yield()
+    assert dlg.splitter.GetSashPosition() == default + 60
+    dlg.close_dialog()
+
+
+def test_side_width_limits(frame: wx.Frame, tmp_path: Path) -> None:
+    for width in (1, 100_000):
+        config = {"side_width": width}
+        dlg = pathdialog.PathDialog(frame, default_dir=tmp_path, config=config)
+        minimum = dlg.splitter.GetMinimumPaneSize()
+        assert dlg.splitter.IsSplit()
+        assert dlg.side_panel.GetSize().width >= minimum
+        assert dlg.list_panel.GetSize().width >= minimum
+        dlg.close_dialog()
 
 
 def test_rename_no_overwrite(tmp_path: Path) -> None:

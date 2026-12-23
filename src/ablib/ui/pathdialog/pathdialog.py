@@ -30,6 +30,7 @@ if ospath.IS_WIN32:
 # Default options
 DEFAULT_OPTIONS: dict[str, Any] = {
     "pos_size": None,  # ((x, y), (w, h))
+    "side_width": 154,  # width of the left side in DIP
     "expand_options": False,
     "show_system_files": False,
     "show_hidden_files": False,
@@ -299,6 +300,7 @@ class PathDialog(wx.Dialog):
 
         # Controls; the creation order is the tab order
         self.__create_path_row()
+        self.__create_splitter()
         self.__create_lists()
         self.__create_file_rows(Path(default_file).name, wildcard)
         self.__create_options_box()
@@ -337,10 +339,9 @@ class PathDialog(wx.Dialog):
     ) -> wx.ListCtrl:
         """Return a new list of the left side (system folders, own links)."""
         listctrl = wx.ListCtrl(
-            self,
+            self.side_panel,
             -1,
             style=wx.LC_REPORT | wx.BORDER_SUNKEN | wx.CLIP_CHILDREN | style,
-            size=(self.FromDIP(150), -1),
         )
         listctrl.SetImageList(imglist, wx.IMAGE_LIST_SMALL)
         listctrl.InsertColumn(0, label, wx.LIST_FORMAT_LEFT)
@@ -365,13 +366,21 @@ class PathDialog(wx.Dialog):
             wx.ART_REPORT_VIEW, self.__popup_view_button, _("Change view")
         )
 
+    def __create_splitter(self) -> None:
+        """Create the splitter window and its panels."""
+        self.splitter = wx.SplitterWindow(
+            self, -1, style=wx.SP_LIVE_UPDATE | wx.SP_NOBORDER
+        )
+        self.list_panel = wx.Panel(self.splitter)
+        self.side_panel = wx.Panel(self.splitter)
+
     def __create_lists(self) -> None:
         """Create the file list, the system folder list and the link list."""
         imglist = self.buf.get_imglist(self.small_icon_size)
 
         # File list
         self.main_list = pathlist.PathListCtrl(
-            self,
+            self.list_panel,
             self.buf,
             style=self.opt["view_style"]
             | wx.BORDER_SUNKEN
@@ -421,32 +430,36 @@ class PathDialog(wx.Dialog):
     def __create_file_rows(self, filename: str, wildcard: Wildcard) -> None:
         """Create the file name row, the filter row and the options button."""
         # File row
-        self.static1 = wx.StaticText(self, -1, _("File name:"))
+        self.static1 = wx.StaticText(self.list_panel, -1, _("File name:"))
 
         self.cb1 = wx.ComboBox(
-            self, -1, filename, choices=[], style=wx.TE_PROCESS_ENTER
+            self.list_panel,
+            -1,
+            filename,
+            choices=[],
+            style=wx.TE_PROCESS_ENTER,
         )
         self.Bind(wx.EVT_TEXT_ENTER, self.__combo_text_enter, self.cb1)
         self.Bind(wx.EVT_COMBOBOX, self.__combo_selection_change, self.cb1)
 
         if self.has_style(OPEN):
-            self.button1 = wx.Button(self, wx.ID_OPEN, _("Open"))
+            self.button1 = wx.Button(self.list_panel, wx.ID_OPEN, _("Open"))
         else:
-            self.button1 = wx.Button(self, wx.ID_SAVE, _("Save"))
+            self.button1 = wx.Button(self.list_panel, wx.ID_SAVE, _("Save"))
         self.Bind(wx.EVT_BUTTON, self.__ok, self.button1)
 
         # Filter row
-        self.static2 = wx.StaticText(self, -1, _("File type:"))
+        self.static2 = wx.StaticText(self.list_panel, -1, _("File type:"))
 
-        self.cb2 = wx.ComboBox(self, -1, style=wx.CB_READONLY)
+        self.cb2 = wx.ComboBox(self.list_panel, -1, style=wx.CB_READONLY)
         self.__set_filters(wildcard)
         self.Bind(wx.EVT_COMBOBOX, self.__filter_change, self.cb2)
 
-        self.button2 = wx.Button(self, wx.ID_CANCEL, _("Cancel"))
+        self.button2 = wx.Button(self.list_panel, wx.ID_CANCEL, _("Cancel"))
         self.Bind(wx.EVT_BUTTON, self.__cancel, self.button2)
 
         # Advanced options; the toggle button stays pressed while shown
-        self.button3 = wx.ToggleButton(self, -1, _("Options"))
+        self.button3 = wx.ToggleButton(self.side_panel, -1, _("Options"))
         self.button3.SetBitmap(imglib.bundle("options"))
         self.Bind(wx.EVT_TOGGLEBUTTON, self.expand_options, self.button3)
 
@@ -490,6 +503,7 @@ class PathDialog(wx.Dialog):
         side_box.Add(self.list2, 1, wx.EXPAND | wx.ALL, 2)
         side_box.Add(self.list3, 1, wx.EXPAND | wx.ALL, 2)
         side_box.Add(self.button3, 0, wx.EXPAND | wx.ALL, 2)
+        self.side_panel.SetSizer(side_box)
 
         file_row = wx.BoxSizer(wx.HORIZONTAL)
         file_row.Add(self.static1, 0, wx.ALIGN_CENTER_VERTICAL | wx.ALL, 2)
@@ -512,10 +526,11 @@ class PathDialog(wx.Dialog):
         list_box.Add(self.main_list, 1, wx.EXPAND | wx.ALL, 2)
         list_box.Add(file_row, 0, wx.EXPAND | wx.ALL, 0)
         list_box.Add(filter_row, 0, wx.EXPAND | wx.ALL, 0)
+        self.list_panel.SetSizer(list_box)
 
-        center_box = wx.BoxSizer(wx.HORIZONTAL)
-        center_box.Add(side_box, 0, wx.EXPAND | wx.ALL, 0)
-        center_box.Add(list_box, 1, wx.EXPAND | wx.ALL, 0)
+        # Neither side can be closed; the options button stays readable
+        self.splitter.SetMinimumPaneSize(self.button3.GetBestSize().width + 4)
+        self.splitter.SplitVertically(self.side_panel, self.list_panel)
 
         self.options_box = wx.StaticBoxSizer(self.static3, wx.HORIZONTAL)
         for checkbox in (
@@ -529,7 +544,7 @@ class PathDialog(wx.Dialog):
 
         self.main_box = wx.BoxSizer(wx.VERTICAL)
         self.main_box.Add(path_row, 0, wx.EXPAND | wx.ALL, 2)
-        self.main_box.Add(center_box, 1, wx.EXPAND | wx.ALL, 0)
+        self.main_box.Add(self.splitter, 1, wx.EXPAND | wx.ALL, 0)
         self.main_box.Add(self.options_box, 0, wx.EXPAND | wx.ALL, 2)
         self.expand_options(state=self.opt["expand_options"])
 
@@ -537,7 +552,7 @@ class PathDialog(wx.Dialog):
         self.Layout()
 
     def __restore_geometry(self) -> None:
-        """Set the minimum size and the saved position and size."""
+        """Set the minimum size and the saved position, size and side width."""
         minsize = scaling.dlu(self, (300, 215))
         self.SetMinSize(minsize)
         pos_size = self.opt["pos_size"]
@@ -547,6 +562,9 @@ class PathDialog(wx.Dialog):
         else:
             self.SetSize(minsize)
             self.CentreOnParent()
+        # The splitter limits the position to its size, so lay it out first
+        self.Layout()
+        self.splitter.SetSashPosition(self.FromDIP(self.opt["side_width"]))
 
     def __set_filters(self, wildcard: Wildcard) -> None:
         """Set the filter list and its choices; see :meth:`set_wildcard`."""
@@ -1646,6 +1664,7 @@ class PathDialog(wx.Dialog):
         """Save the options to the config mapping."""
         pos, size = self.GetPosition(), self.GetSize()
         self.opt["pos_size"] = (pos.Get(), size.Get())
+        self.opt["side_width"] = self.ToDIP(self.splitter.GetSashPosition())
 
         view_style = self.main_list.get_view_style()
         if view_style:
