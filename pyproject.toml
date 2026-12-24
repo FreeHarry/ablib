@@ -65,6 +65,7 @@ lint = [
   "docinspector>=0.1.0",
   "ruff>=0.17.7",
   "ty>=1.4.0",
+  "types-pywin32>=312.0.0.20261223",
 ]
 test = [
   "hypothesis>=6.177.0",
@@ -113,8 +114,6 @@ show_missing = true
 skip_covered = true
 
 [tool.ty.environment]
-# Stubs for the modules of pywin32 that ty finds only on Windows
-extra-paths = ["dev/typings"]
 python = ".venv"
 python-platform = "all"
 

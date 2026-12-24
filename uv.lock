@@ -53,6 +53,7 @@ dev = [
     { name = "sphinx-click" },
     { name = "sphinx-copybutton" },
     { name = "ty" },
+    { name = "types-pywin32" },
     { name = "wheel" },
 ]
 docs = [
@@ -66,6 +67,7 @@ lint = [
     { name = "docinspector" },
     { name = "ruff" },
     { name = "ty" },
+    { name = "types-pywin32" },
 ]
 test = [
     { name = "hypothesis" },
@@ -103,6 +105,7 @@ dev = [
     { name = "sphinx-click", specifier = ">=6.2.0" },
     { name = "sphinx-copybutton", specifier = ">=0.5.2" },
     { name = "ty", specifier = ">=1.4.0" },
+    { name = "types-pywin32", specifier = ">=312.0.0.20261223" },
     { name = "wheel", specifier = ">=0.48.0" },
 ]
 docs = [
@@ -116,6 +119,7 @@ lint = [
     { name = "docinspector", specifier = ">=0.1.0" },
     { name = "ruff", specifier = ">=0.17.7" },
     { name = "ty", specifier = ">=1.4.0" },
+    { name = "types-pywin32", specifier = ">=312.0.0.20261223" },
 ]
 test = [
     { name = "hypothesis", specifier = ">=6.177.0" },
@@ -1281,6 +1285,15 @@ wheels = [
     { url = "https://files.pythonhosted.org/packages/e2/e2/266e0f9993c9100fd248c96f647a983808cba0b0ad02395c699d1501683e/ty-1.4.0-py3-none-win32.whl", hash = "sha256:4be6c21963b38e69fe8b666b65e7283c277ecb81283175e5fa749c1d3bcdb332", size = 15040005, upload-time = "2026-12-10T21:26:13.797Z" },
     { url = "https://files.pythonhosted.org/packages/b9/a6/9d8b3fd5e527deea38899a7bb829572cabe7913adc2e862191ce8a34706c/ty-1.4.0-py3-none-win_amd64.whl", hash = "sha256:9b76220237baf5e2b34034488838e41be98a8d4adce0471307aa891a9105fc57", size = 15936380, upload-time = "2026-12-10T21:26:16.855Z" },
     { url = "https://files.pythonhosted.org/packages/9f/00/335b0771c82084da310b8095c8c29d6633106d844fbcef3ad5e192a81426/ty-1.4.0-py3-none-win_arm64.whl", hash = "sha256:21dff15538c9f3728e8f862daeeaa1d7cb3b4b0ab5b0f7514bbd6310bb71c9d4", size = 15164122, upload-time = "2026-12-10T21:26:19.77Z" },
+]
+
+[[package]]
+name = "types-pywin32"
+version = "312.0.0.20261223"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/4d/a8/e4296f874d60522096af3a6cc778b1d7e499106e7b4d9c3472c45df2e07d/types_pywin32-312.0.0.20261223.tar.gz", hash = "sha256:7d0ce6008914aea4c60373d5da12721e8124f30cb1b3c6d9147b96bf3cfa824b", size = 362083, upload-time = "2026-12-23T07:58:36.31Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/ca/33/0e5634504c823752df20a71d531837e448826201e30916f393114bb17421/types_pywin32-312.0.0.20261223-py3-none-any.whl", hash = "sha256:f494127837b893f44ed3e2491597d2c59c1e1f2e43fbd299da17838c8413be81", size = 423844, upload-time = "2026-12-23T07:58:35.316Z" },
 ]
 
 [[package]]

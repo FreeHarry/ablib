@@ -6,9 +6,8 @@ import re
 import winreg
 from pathlib import Path
 
-# pywin32 has no stubs
 import pywintypes
-import win32gui  # ty: ignore[import-not-found]
+import win32gui
 import wx
 
 from ablib import ospath, winnt

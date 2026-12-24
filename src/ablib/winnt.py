@@ -7,20 +7,19 @@ from collections.abc import Iterable
 from pathlib import Path
 from typing import Any, Protocol, Required, TypedDict, Unpack
 
-# pywin32 ships no stubs; it's only installed on Windows
 import pythoncom
 import pywintypes
-import win32api  # ty: ignore[import-not-found]
-import win32clipboard  # ty: ignore[import-not-found]
+import win32api
+import win32clipboard
 import win32com.client
-import win32file  # ty: ignore[import-not-found]
-import win32wnet  # ty: ignore[import-not-found]
+import win32file
+import win32wnet
 
 try:
     import wx
 except ImportError:
     wx = None
-from win32com.shell import shell, shellcon  # ty: ignore[import-not-found]
+from win32com.shell import shell, shellcon
 
 from ablib import ospath
 from ablib.etc import _  # init gettext translation
@@ -302,8 +301,8 @@ def del2recycler(
         except AttributeError:
             win = None
 
-    # Delete paths over windows delete dialog
-    file_op = (
+    # Delete paths over windows delete dialog; the stubs reject the tuple
+    file_op: Any = (
         (win and win.GetHandle()) or None,
         shellcon.FO_DELETE,
         "\0".join(os.fspath(p) for p in paths),  # a null-separated path string
@@ -342,8 +341,8 @@ def insert2dir(
     if Path(dname) == Path(paths[0]).parent:
         flag = shellcon.FOF_RENAMEONCOLLISION
 
-    # Copy or move paths over windows copy dialog
-    file_op = (
+    # Copy or move paths over windows copy dialog; the stubs reject the tuple
+    file_op: Any = (
         (win and win.GetHandle()) or None,
         ((do_move and shellcon.FO_MOVE) or shellcon.FO_COPY),
         "\0".join(os.fspath(p) for p in paths),  # a null-separated path string
@@ -453,7 +452,8 @@ class Process:
 class Link:
     def __init__(self, filename: StrPath | None = None) -> None:
         """Create a Windows link, or load an existing one."""
-        self.link = pythoncom.CoCreateInstance(
+        # The stubs know only IUnknown, not the requested interface
+        self.link: Any = pythoncom.CoCreateInstance(
             shell.CLSID_ShellLink,
             None,
             pythoncom.CLSCTX_INPROC_SERVER,

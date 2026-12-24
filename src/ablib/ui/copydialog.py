@@ -15,9 +15,8 @@ from ablib.ui import repldialog, scaling, top_window
 from ablib.ui.wxbmp import BitmapPanel
 
 if os.name == "nt":
-    # pywin32 has no stubs
     import pywintypes
-    import win32file  # ty: ignore[import-not-found]
+    import win32file
 
     IS_WINNT = True
     COPY_ERRORS = (OSError, pywintypes.error)
