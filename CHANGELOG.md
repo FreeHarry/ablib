@@ -13,6 +13,7 @@ this file.
 - Documentation with API reference: https://freeharry.github.io/ablib/.
 
 ### Changed
+- macOS is not supported for now; its code stays, but is untested.
 - `cfgfile` and `lrtscheduler` import wx lazily; they work without `gui` extra.
 - `cfgfile`: saving option names that can't be loaded raises `OptionError`.
 - `packer.ZipFile`: `compr_level` applies to the archive, not the process.

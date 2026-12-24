@@ -10,8 +10,7 @@ authors = [{name = "Harald Hanöfner"}]
 classifiers = [
   "Development Status :: 5 - Production/Stable",
   "Operating System :: Microsoft :: Windows",
-  "Operating System :: POSIX",
-  "Operating System :: MacOS",
+  "Operating System :: POSIX :: Linux",
   "Intended Audience :: Developers",
   "Topic :: Software Development :: Libraries",
   "Programming Language :: Python",
