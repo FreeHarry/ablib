@@ -126,9 +126,12 @@ def iecho(*objects: object, **kwargs: Unpack[PrintKwargs]) -> None:
         if file is None:
             return  # like print, e.g. a windowed application
     wrapper = FileWrapper(file)
-    # Forwards print's own options as given; ty can't pick an overload
-    print(  # ty: ignore[no-matching-overload]
-        *objects, **{**kwargs, "file": wrapper}
+    print(
+        *objects,
+        sep=kwargs.get("sep"),
+        end=kwargs.get("end"),
+        file=wrapper,
+        flush=kwargs.get("flush", False),
     )
 
 

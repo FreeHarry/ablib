@@ -66,8 +66,8 @@ def test_children(bar: statusbar.Statusbar) -> None:
     assert bar.get_child(1) is gauge
     bar.reposition()
     assert gauge.GetRect() == bar.GetFieldRect(1)
-    # Stub gap: wx.Point supports + at runtime
-    point = bar.GetFieldRect(1).GetPosition() + wx.Point(1, 1)  # ty: ignore[unsupported-operator]
+    rect = bar.GetFieldRect(1)
+    point = wx.Point(rect.x + 1, rect.y + 1)
     assert bar.get_field_to_point(point) == 1
     assert bar.get_child_to_point(point) is gauge
     assert bar.get_field_to_point(wx.Point(-5, -5)) is None

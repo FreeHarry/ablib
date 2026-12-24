@@ -47,6 +47,11 @@ def icon_size() -> wx.Size:
     return wx.Size(edge, edge)
 
 
+def _add(size: wx.Size, other: wx.Size) -> wx.Size:
+    # The wx stubs miss the operators of Size
+    return wx.Size(size.width + other.width, size.height + other.height)
+
+
 def fit_notebook_pages(win: wx.Window, notebook: wx.BookCtrlBase) -> None:
     """Enlarge the shown window if a notebook page is below its best size.
 
@@ -74,12 +79,11 @@ def fit_notebook_pages(win: wx.Window, notebook: wx.BookCtrlBase) -> None:
                 )
             )
         if missing != wx.Size(0, 0):
-            # The stubs miss the Size operators
-            notebook.SetMinSize(notebook.GetSize() + missing)  # ty: ignore[unsupported-operator]
+            notebook.SetMinSize(_add(notebook.GetSize(), missing))
             minsize = win.GetMinSize()  # a copy
             if minsize.width > 0 and minsize.height > 0:
-                win.SetMinSize(minsize + missing)  # ty: ignore[unsupported-operator]
-            win.SetSize(win.GetSize() + missing)  # ty: ignore[unsupported-operator]
+                win.SetMinSize(_add(minsize, missing))
+            win.SetSize(_add(win.GetSize(), missing))
             win.Layout()
 
     win.Bind(wx.EVT_SHOW, grow_after_show)

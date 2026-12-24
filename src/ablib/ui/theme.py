@@ -125,8 +125,9 @@ def set_stc_colors(
     ``styles`` is a dict like ``{style number: style spec}``, defined for a
     light theme.
     """
+    styles = styles or {}
     # Own attribute on the control
-    ctrl.theme_stc = styles or {}  # ty: ignore[missing-attribute]
+    ctrl.theme_stc = styles  # ty: ignore[missing-attribute]
     dark = is_dark()
     fg = wx.SystemSettings.GetColour(wx.SYS_COLOUR_WINDOWTEXT)
     bg = wx.SystemSettings.GetColour(wx.SYS_COLOUR_WINDOW)
@@ -162,7 +163,7 @@ def set_stc_colors(
     ctrl.IndicatorSetOutlineAlpha(INDIC_SMART_HIGHLIGHT, 200)
 
     # Syntax colors
-    for number, spec in ctrl.theme_stc.items():  # ty: ignore[missing-attribute]
+    for number, spec in styles.items():
         if dark:
             for light, dark_color in STC_COLORS_DARK.items():
                 spec = spec.replace(light, dark_color)
@@ -238,15 +239,15 @@ def watch_system_theme(
     # on Windows keep their theme
     if option != "system" and option in THEMES:
         return
-    # Own attribute on the window
-    frame.theme_state = get_state()  # ty: ignore[missing-attribute]
+    known_state = get_state()
 
     def check() -> None:
+        nonlocal known_state
         if not frame:
             return  # destroyed meanwhile
         state = get_state()
-        if state != frame.theme_state:  # ty: ignore[missing-attribute]
-            frame.theme_state = state  # show the message only once  # ty: ignore[invalid-assignment]
+        if state != known_state:
+            known_state = state  # show the message only once
             msg = _(
                 "The system theme was changed.\nThe new theme is used "
                 "after restarting the {app}."

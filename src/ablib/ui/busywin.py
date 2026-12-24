@@ -3,7 +3,6 @@
 import logging
 import threading
 import time
-from typing import cast
 
 import wx
 
@@ -97,9 +96,7 @@ class BusyWindow(wx.Dialog):
     def __yield(self) -> None:
         """Process pending GUI events."""
         try:
-            # wx accepts None as window; the stubs don't
-            app = cast("wx.App", wx.GetApp())
-            app.SafeYield(None, onlyIfNeeded=True)  # ty: ignore[invalid-argument-type]
+            wx.SafeYield(None, onlyIfNeeded=True)
         except Exception as err:
             logger.debug(err, exc_info=True)  # yield is optional
 

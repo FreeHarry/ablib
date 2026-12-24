@@ -7,12 +7,16 @@ its queries, e.g. for saving) and sets the restart request with :func:`request`.
 The launcher restarts it after the main loop has ended (see :func:`main_loop`).
 """
 
+import weakref
 from collections.abc import Callable
 
 import wx
 
 import ablib.ospath
 from ablib.etc import _  # init gettext translation
+
+# Main windows with a pending message
+_pending: weakref.WeakSet[wx.Window] = weakref.WeakSet()
 
 
 def is_quiet(
@@ -88,13 +92,12 @@ def offer(
         cancels the closing (e.g. a query for saving), there is no restart.
     :param is_busy: See :func:`is_quiet`.
     """
-    if getattr(frame, "restart_offer_pending", False):
+    if frame in _pending:
         return
-    # Own flag attribute on the window
-    frame.restart_offer_pending = True  # ty: ignore[missing-attribute]
+    _pending.add(frame)
 
     def show() -> None:
-        frame.restart_offer_pending = False  # ty: ignore[missing-attribute]
+        _pending.discard(frame)
         if ask(frame, msg):
             restart_func()
 

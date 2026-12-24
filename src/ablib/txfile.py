@@ -564,6 +564,14 @@ class Tree(BaseData):
                     break
         return newpath
 
+    def __get_existing(self, path: Iterable[str]) -> BaseData:
+        """Return the object at the path; :exc:`AttributeError` if missing."""
+        path = tuple(path)
+        data = self.get(path)
+        if data is None:
+            raise AttributeError(f"missing path: {'/'.join(path)}")
+        return data
+
     def __form_name(
         self,
         name: str,
@@ -643,11 +651,9 @@ class Tree(BaseData):
         """Return the object at the path, or `None` if missing."""
         node: BaseData | None = self
         for dname in path:
-            try:
-                # A missing child is None; its getchild ends the search
-                node = node.getchild(dname)  # ty: ignore[missing-union-attribute]
-            except AttributeError:
+            if node is None:
                 break
+            node = node.getchild(dname)
         return node
 
     def getcopy(self, path_or_obj: TreePath | BaseData) -> BaseData | None:
@@ -663,9 +669,7 @@ class Tree(BaseData):
         An empty path removes nothing and returns `None`.
         """
         if path:
-            data = self.get(path[:-1])
-            # A missing parent raises the AttributeError of None
-            return data.deletechild(path[-1])  # ty: ignore[missing-union-attribute]
+            return self.__get_existing(path[:-1]).deletechild(path[-1])
         return None
 
     def exist(self, path: Iterable[str] = ()) -> bool:
@@ -674,9 +678,8 @@ class Tree(BaseData):
 
     def setnewsortid(self, path: Iterable[str]) -> None:
         """Renumber the children of the path in their current order."""
-        data = self.get(path)
-        # A missing path raises the AttributeError of None
-        for i, child in enumerate(data.getchildren()):  # ty: ignore[missing-union-attribute]
+        data = self.__get_existing(path)
+        for i, child in enumerate(data.getchildren()):
             child.setsortid(i)
 
     def rename_parts(
@@ -938,8 +941,9 @@ class TxfFile:
                         )
                         path[-1] = value
                         # The part line set pdata before its end line
-                        pdata.name = value  # ty: ignore[invalid-assignment]
-                        pdata.desc = desc  # ty: ignore[invalid-assignment]
+                        part = cast("Part", pdata)
+                        part.name = value
+                        part.desc = desc
 
                 if len(path) - 1 == pathindent:
                     # Add part object
@@ -1034,9 +1038,8 @@ class TxfFile:
 
                     if pdata:
                         pdata.appendcomment(comment, -1)
-                    else:
-                        # Set, as checked above with 'pdata or folder'
-                        folder.appendcomment(comment)  # ty: ignore[missing-union-attribute]
+                    elif folder:
+                        folder.appendcomment(comment)
 
                 elif pdata:
                     pdata.appenddata((key, values), -1)
@@ -1157,7 +1160,8 @@ class TxfFile:
         ``progressfunc`` is called with 1 for each written object. For
         ``remove_tool_db_info`` see :meth:`update_header`.
         """
-        curdir: TreePath = ()
+        # Not `()`, which ty takes as always empty
+        curdir = tuple[str, ...]()
 
         # Write head
         self.update_header(remove_tool_db_info)
@@ -1171,7 +1175,7 @@ class TxfFile:
                 # Write folder end; an empty curdir always equals the slice
                 fobj.write(
                     self.get_part_end(
-                        curdir[-1],  # ty: ignore[index-out-of-bounds]
+                        curdir[-1],
                         get_line_format(self.sepindent),
                     )
                 )

@@ -271,6 +271,14 @@ def set_dropeffect_to_clipbrd(move: bool = False, flush: bool = False) -> None:
             win32clipboard.CloseClipboard()
 
 
+def _get_top_window() -> Window | None:
+    """Return the top window of the wx app; `None` without wx or app."""
+    if wx is None:
+        return None
+    app = wx.GetApp()
+    return app.GetTopWindow() if isinstance(app, wx.App) else None
+
+
 def del2recycler(
     *paths: StrPath, **kwargs: Unpack[RecycleOptions]
 ) -> tuple[int, bool] | None:
@@ -295,11 +303,7 @@ def del2recycler(
             | shellcon.FOF_NOERRORUI
         )
     else:
-        # Without wx or app, the AttributeError gives no parent window
-        try:
-            win = kwargs.get("window") or wx.GetApp().GetTopWindow()  # ty: ignore[missing-union-attribute, missing-attribute]
-        except AttributeError:
-            win = None
+        win = kwargs.get("window") or _get_top_window()
 
     # Delete paths over windows delete dialog; the stubs reject the tuple
     file_op: Any = (
@@ -330,11 +334,7 @@ def insert2dir(
 
     dname = os.fspath(kwargs["dir"])
     do_move = kwargs.get("do_move")
-    # Without wx or app, the AttributeError gives no parent window
-    try:
-        win = kwargs.get("window") or wx.GetApp().GetTopWindow()  # ty: ignore[missing-union-attribute, missing-attribute]
-    except AttributeError:
-        win = None
+    win = kwargs.get("window") or _get_top_window()
 
     # Test, whether srcdir is dstdir; Path compares ignoring case
     flag = 0

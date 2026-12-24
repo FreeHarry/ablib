@@ -293,10 +293,9 @@ class PathDialog(wx.Dialog):
         self.buf = pathdata.DataBuffer(self.small_icon_size)
 
         # Program icon
-        if self.parent:
+        if isinstance(self.parent, wx.TopLevelWindow):
             with contextlib.suppress(Exception):
-                # Any parent; one without an icon is skipped
-                self.SetIcon(self.parent.GetIcon())  # ty: ignore[missing-attribute]
+                self.SetIcon(self.parent.GetIcon())
 
         # Controls; the creation order is the tab order
         self.__create_path_row()

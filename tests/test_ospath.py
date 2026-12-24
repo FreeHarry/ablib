@@ -650,6 +650,7 @@ def test_filter_kinds() -> None:
 @pytest.mark.parametrize("pattern", [["a", 1], [1, 2], 5])
 def test_filter_rejects_wrong_types(pattern: object) -> None:
     with pytest.raises(ValueError, match="type"):
+        # Deliberately a wrong type
         ospath.Filter(pattern)  # ty: ignore[invalid-argument-type]
 
 

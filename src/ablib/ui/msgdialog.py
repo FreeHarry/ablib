@@ -170,9 +170,14 @@ class MsgDlg(wx.Dialog):
         return self.checkboxes.get(idn, None)
 
     def get_check_box_state(self, idn: int) -> bool:
-        """Return the state of the checkbox by its index in :code:`checks`."""
-        # An unknown idn raises AttributeError, as it always did
-        return self.checkboxes.get(idn, None).GetValue()  # ty: ignore[missing-union-attribute]
+        """Return the state of the checkbox by its index in :code:`checks`.
+
+        An unknown index raises an :exc:`AttributeError`.
+        """
+        checkbox = self.get_check_box(idn)
+        if checkbox is None:
+            raise AttributeError(f"no checkbox with index {idn}")
+        return checkbox.GetValue()
 
     def get_check_states(self) -> list[bool]:
         """Return the states of all checkboxes in their order."""

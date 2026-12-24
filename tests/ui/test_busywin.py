@@ -54,7 +54,11 @@ def test_yield_errors_are_logged(
     caplog: pytest.LogCaptureFixture,
 ) -> None:
     win = busywin.BusyWindow(frame, "Log")
-    monkeypatch.setattr(wx, "GetApp", lambda: None)
+
+    def failing(*args: object, **kwargs: object) -> None:
+        raise RuntimeError("SafeYield failed")
+
+    monkeypatch.setattr(wx, "SafeYield", failing)
     with caplog.at_level("DEBUG", logger="ablib.ui.busywin"):
         private(win, "yield")()
     assert "SafeYield" in caplog.text
