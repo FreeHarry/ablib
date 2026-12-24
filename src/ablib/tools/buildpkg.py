@@ -10,7 +10,7 @@ It uses the following files in the project directory:
 
 Run build::
 
-    buildpkg.py PROJECT_PATH [OUTPUT_PATH]
+    buildpkg PROJECT_PATH [OUTPUT_PATH]
 
 The packages go to a versioned subdir of the output path, which is ``dist-pkg``
 by default.

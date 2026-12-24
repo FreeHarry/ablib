@@ -6,7 +6,7 @@ controls.
 
 - Core modules work without wxPython; GUI parts need the `gui` extra.
 - Fully typed; ships a `py.typed` marker.
-- Runs on Windows and Linux; Windows-only helpers live in `winnt`.
+- Runs on Windows and Linux; `winnt` and `ui.filetype` are Windows-only.
 
 ## Requirements
 

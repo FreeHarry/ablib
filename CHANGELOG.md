@@ -22,7 +22,7 @@ this file.
 - `packer.ZipFile`: `compr_level` applies to the archive, not the process.
 - `buildpkg`, `builddoc`, `buildimglib`: usage errors on stderr, exit code 2.
 - `ui.checkdialog.CheckDialog`: `size` is in dialog units.
-- `ListCtrl.ensure_selection_visible`: keyword `ontop` renamed to `at_top`.
+- `VListCtrl.ensure_selection_visible`: keyword `ontop` renamed to `at_top`.
 - `img.embed` moved to `imgembed`, `img.wxbmp` to `ui.wxbmp`; `img` is gone.
 - `imgembed`: generated image modules pass ruff and ty without suppressions.
 - `ui.finddialog.FindData`: every instance has its own history.

@@ -12,6 +12,5 @@ graft src/ablib/locale
 graft tests
 
 prune dev
-prune tests/cache
 
 global-exclude *.py[cod]

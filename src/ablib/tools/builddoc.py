@@ -8,7 +8,6 @@ Build with :code:`auto` builder using mode ``-b`` in ``sphinx-build``::
 
 Build everything else in make-mode using mode ``-M`` in ``sphinx-build``::
 
-    builddoc MAKE_PY
     builddoc MAKE_PY html
     builddoc MAKE_PY html -a -E
     builddoc MAKE_PY text
@@ -19,6 +18,7 @@ Build everything else in make-mode using mode ``-M`` in ``sphinx-build``::
 Show default help of ``sphinx-build`` command::
 
     # List available builders
+    builddoc MAKE_PY
     builddoc MAKE_PY help
 
     # Show the help message
@@ -68,7 +68,7 @@ IS_WINNT = os.name == "nt"
 SPHINXBUILD = Path(os.getenv("SPHINXBUILD", "sphinx-build"))
 SPHINXINTL = Path(os.getenv("SPHINXINTL", "sphinx-intl"))
 
-# Set by 'main' from the configuration
+# Set by 'build' from the configuration
 ENVIRONMENT: dict[str, str]
 SOURCEDIR: Path
 BUILDDIR: Path
