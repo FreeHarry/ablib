@@ -19,10 +19,12 @@ version = release = VERSION
 extensions = [
     "myst_parser",
     "sphinx.ext.autodoc",
+    "sphinx.ext.autosummary",
     "sphinx.ext.intersphinx",
     "sphinx.ext.viewcode",
     "sphinx_copybutton",
 ]
+templates_path = ["templates"]
 smartquotes = False
 suppress_warnings = ["myst.header"]
 pygments_style = "default"
