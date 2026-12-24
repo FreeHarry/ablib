@@ -16,6 +16,7 @@ this file.
 - `txfile` renamed to `tebistxf` (Tebis Exchange Format).
 - macOS is not supported for now; its code stays, but is untested.
 - `cfgfile` and `lrtscheduler` import wx lazily; they work without `gui` extra.
+- `ui.clipboard` imports `winnt` lazily; only file paths need `pywin32`.
 - `cfgfile`: saving option names that can't be loaded raises `OptionError`.
 - `packer.ZipFile`: `compr_level` applies to the archive, not the process.
 - `buildpkg`, `builddoc`, `buildimglib`: usage errors on stderr, exit code 2.

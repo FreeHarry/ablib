@@ -1,10 +1,14 @@
 """Tests for ablib.ui.clipboard; a fake keeps the real clipboard untouched."""
 
+import runpy
+import sys
+import types
 from pathlib import Path
 
 import pytest
 import wx
 
+import ablib
 from ablib import ospath
 from ablib.ui import clipboard
 
@@ -110,5 +114,35 @@ def test_paths(
     assert not clipboard.is_cut(paths[:1])
     clipboard.reset_cut()
     assert not clipboard.is_cut(paths)
+    clipboard.set_paths(paths)
+    assert not clipboard.is_cut(paths)
+
+
+def test_import_without_winnt(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(ospath, "IS_WIN32", True)
+    monkeypatch.delattr(ablib, "winnt", raising=False)
+    monkeypatch.setitem(sys.modules, "ablib.winnt", None)
+    names = runpy.run_module("ablib.ui.clipboard")
+    with pytest.raises(ImportError):
+        names["get_paths"]()
+
+
+def test_paths_windows(monkeypatch: pytest.MonkeyPatch) -> None:
+    paths = [Path("a.txt"), Path("b.txt")]
+    state: dict[str, object] = {}
+    winnt = types.SimpleNamespace(
+        get_paths_from_clipbrd=lambda: state["paths"],
+        set_paths_to_clipbrd=lambda p: state.update(paths=p),
+        get_dropeffect_from_clipbrd=lambda: state["effect"],
+        set_dropeffect_to_clipbrd=lambda move: state.update(
+            effect=2 if move else 5
+        ),
+    )
+    monkeypatch.setattr(ospath, "IS_WIN32", True)
+    monkeypatch.setitem(sys.modules, "ablib.winnt", winnt)
+    monkeypatch.setattr(ablib, "winnt", winnt, raising=False)
+    clipboard.set_paths(paths, cut=True)
+    assert clipboard.get_paths() == paths
+    assert clipboard.is_cut(paths)
     clipboard.set_paths(paths)
     assert not clipboard.is_cut(paths)

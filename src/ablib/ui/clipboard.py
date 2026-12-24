@@ -15,9 +15,6 @@ import wx
 from ablib import ospath
 from ablib.etc import StrPath
 
-if ospath.IS_WIN32:
-    from ablib import winnt
-
 # Number of tries and the delay between them in seconds
 RETRIES = 10
 DELAY = 0.025
@@ -103,6 +100,9 @@ def flush_data() -> bool:
 def get_paths() -> list[Path]:
     """Return the paths in the clipboard."""
     if ospath.IS_WIN32:
+        # Lazy: only the file clipboard needs pywin32
+        from ablib import winnt  # noqa: PLC0415
+
         return winnt.get_paths_from_clipbrd()
     data = wx.FileDataObject()
     if get_data(data):
@@ -116,6 +116,9 @@ def set_paths(paths: Iterable[StrPath], cut: bool = False) -> None:
     ``cut`` moves the paths when they are inserted.
     """
     if ospath.IS_WIN32:
+        # Lazy: only the file clipboard needs pywin32
+        from ablib import winnt  # noqa: PLC0415
+
         winnt.set_paths_to_clipbrd(paths)
         winnt.set_dropeffect_to_clipbrd(move=cut)
         return
@@ -130,6 +133,9 @@ def set_paths(paths: Iterable[StrPath], cut: bool = False) -> None:
 def is_cut(paths: Iterable[StrPath]) -> bool:
     """Return `True` if the clipboard paths were cut."""
     if ospath.IS_WIN32:
+        # Lazy: only the file clipboard needs pywin32
+        from ablib import winnt  # noqa: PLC0415
+
         return winnt.get_dropeffect_from_clipbrd() == 2
     return bool(_cut_paths) and [Path(p) for p in paths] == _cut_paths
 
