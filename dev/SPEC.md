@@ -25,7 +25,7 @@ skill. Max 80 lines, one line per entry.
 | `packer` | Zip files with progress callbacks |
 | `pkginfo` | Store for package information |
 | `cadenv` | CAD environment helpers |
-| `txfile` | Read and write Tebis txf files |
+| `tebistxf` | Read and write Tebis TXF (Tebis Exchange Format) files |
 | `vcard` | vCard reader |
 | `imgembed` | Embed images as Python source |
 | `ui.*` | wx dialogs and controls; base: `ui` (`top_window`, `return_code`), `scaling`, `theme`, `imglib`, `clipboard`, `wxbmp` (bitmap helpers) |

@@ -20,6 +20,6 @@ These modules work without wxPython; ``winnt`` needs Windows.
    ablib.packer
    ablib.pkginfo
    ablib.progressbar
-   ablib.txfile
+   ablib.tebistxf
    ablib.vcard
    ablib.winnt

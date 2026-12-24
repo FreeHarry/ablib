@@ -52,7 +52,7 @@ reference.
 | `packer` | Zip files with progress callbacks |
 | `pkginfo` | Package information store |
 | `cadenv` | CAD environment helpers |
-| `txfile` | Read and write Tebis txf files |
+| `tebistxf` | Read and write Tebis TXF (Tebis Exchange Format) files |
 | `vcard` | vCard reader |
 | `imgembed` | Embed images as Python source |
 

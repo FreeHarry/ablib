@@ -1,4 +1,4 @@
-"""Tests for :mod:`ablib.txfile`."""
+"""Tests for :mod:`ablib.tebistxf`."""
 
 import configparser
 import io
@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from ablib import txfile
+from ablib import tebistxf
 
 HEADER = """\
 ********************************************************************************
@@ -51,15 +51,15 @@ End 'T1'
 """
 
 
-def read_txf(text: str, name: str = "sample.txf") -> txfile.TxfFile:
+def read_txf(text: str, name: str = "sample.txf") -> tebistxf.TxfFile:
     fobj = io.StringIO(text)
     fobj.name = name
-    txf = txfile.TxfFile(name)
+    txf = tebistxf.TxfFile(name)
     txf.readfobj(fobj)
     return txf
 
 
-def write_txf(txf: txfile.TxfFile) -> str:
+def write_txf(txf: tebistxf.TxfFile) -> str:
     out = io.StringIO()
     txf.writefobj(out)
     return out.getvalue()
@@ -70,8 +70,8 @@ def write_txf(txf: txfile.TxfFile) -> str:
 
 
 def test_get_line_format_pads_key() -> None:
-    assert txfile.get_line_format(4).format("ab", "1") == "ab  : 1\n"
-    assert txfile.get_line_format(None) == txfile.get_line_format()
+    assert tebistxf.get_line_format(4).format("ab", "1") == "ab  : 1\n"
+    assert tebistxf.get_line_format(None) == tebistxf.get_line_format()
 
 
 def test_update_header_sets_date_and_time_and_removes_db_info() -> None:
@@ -82,60 +82,62 @@ def test_update_header_sets_date_and_time_and_removes_db_info() -> None:
         "ExportFileUUID : 'y'",
         "no separator",
     ]
-    updated = txfile.update_header(lines, remove_tool_db_info=True)
+    updated = tebistxf.update_header(lines, remove_tool_db_info=True)
     assert len(updated) == 3
     assert re.fullmatch(r"Date : \d\d\.\d\d\.\d{4}", updated[0])
     assert re.fullmatch(r"Time : \d\d:\d\d", updated[1])
     assert updated[2] == "no separator"
-    assert len(txfile.update_header(lines)) == 5
+    assert len(tebistxf.update_header(lines)) == 5
 
 
 def test_get_part_start_of_folder_with_comments() -> None:
-    folder = txfile.Folder(name="F")
+    folder = tebistxf.Folder(name="F")
     folder.appendcomment("a")
     folder.appendcomment("b")
-    lform = txfile.get_line_format(8)
-    assert txfile.get_part_start(folder, lform) == (
+    lform = tebistxf.get_line_format(8)
+    assert tebistxf.get_part_start(folder, lform) == (
         "Folder  : 'F'\n Comment: 'a'\n Comment: 'b'\n"
     )
 
 
 def test_get_part_start_of_part_single_and_multi_comment() -> None:
-    part = txfile.Part("Tool", "T", "a\nb")
+    part = tebistxf.Part("Tool", "T", "a\nb")
     part.setlineformat(5)
-    assert txfile.get_part_start(part) == "Tool : 'T', 'a|b'\n"
-    assert txfile.get_part_start(part, multi_comment=True) == (
+    assert tebistxf.get_part_start(part) == "Tool : 'T', 'a|b'\n"
+    assert tebistxf.get_part_start(part, multi_comment=True) == (
         "Tool : 'T', 'a'\n Comment: 'b'\n"
     )
 
 
 def test_get_part_end_both_types() -> None:
-    part = txfile.Part("Tool", "T")
+    part = tebistxf.Part("Tool", "T")
     part.setlineformat(4)
-    assert txfile.get_part_end(part, txfile.CLOSE_PART_TYP_T3_4) == "End 'T'\n"
-    assert txfile.get_part_end(part, txfile.CLOSE_PART_TYP_T3_5) == (
+    assert (
+        tebistxf.get_part_end(part, tebistxf.CLOSE_PART_TYP_T3_4) == "End 'T'\n"
+    )
+    assert tebistxf.get_part_end(part, tebistxf.CLOSE_PART_TYP_T3_5) == (
         "End : 'T'\n"
     )
-    assert txfile.get_part_end("N", txfile.CLOSE_PART_TYP_T3_5).startswith(
-        "End" + " " * (txfile.KEY_LENGTH - 3) + ": 'N'"
+    assert tebistxf.get_part_end("N", tebistxf.CLOSE_PART_TYP_T3_5).startswith(
+        "End" + " " * (tebistxf.KEY_LENGTH - 3) + ": 'N'"
     )
 
 
 def test_quote_url_id_round_trip() -> None:
-    assert txfile.quote_url_id("ä b") == "%E4%20b"
-    assert txfile.unquote_url_id("%E4%20b") == "ä b"
+    assert tebistxf.quote_url_id("ä b") == "%E4%20b"
+    assert tebistxf.unquote_url_id("%E4%20b") == "ä b"
 
 
 @pytest.mark.parametrize(
     ("error", "args"),
     [
-        (txfile.TxfSectionError, ("k", 1, "a", "b")),
-        (txfile.TxfLineFormatError, (1, "line")),
-        (txfile.ReplaceDataError, (1, "line")),
-        (txfile.MissingVersionError, ()),
-        (txfile.DifferentClosePartTypesError, (1, "line")),
-        (txfile.UpdateChildError, ("k", int, str)),
-        (txfile.RenameChildError, ("typ", "name")),
+        (tebistxf.TxfSectionError, ("k", 1, "a", "b")),
+        (tebistxf.TxfLineFormatError, (1, "line")),
+        (tebistxf.ReplaceDataError, (1, "line")),
+        (tebistxf.MissingVersionError, ()),
+        (tebistxf.DifferentClosePartTypesError, (1, "line")),
+        (tebistxf.UpdateChildError, ("k", int, str)),
+        (tebistxf.RenameChildError, ("typ", "name")),
     ],
 )
 def test_errors_have_messages(
@@ -149,7 +151,7 @@ def test_errors_have_messages(
 
 
 def test_base_data_holds_data_lines() -> None:
-    part = txfile.Part("Tool", "T")
+    part = tebistxf.Part("Tool", "T")
     part.setlineformat(3)
     part.appenddata(("A", "1"))
     part.appenddata(("A", "2"))
@@ -168,11 +170,11 @@ def test_base_data_holds_data_lines() -> None:
 
 
 def test_base_data_children() -> None:
-    tree = txfile.Tree()
+    tree = tebistxf.Tree()
     assert bool(tree)
     assert not tree.haschildren()
-    second = tree.setchild("B", txfile.Folder())
-    first = txfile.Folder()
+    second = tree.setchild("B", tebistxf.Folder())
+    first = tebistxf.Folder()
     first.setsortid(0)
     second.setsortid(1)
     tree.setchild("A", first)
@@ -186,44 +188,44 @@ def test_base_data_children() -> None:
 
 
 def test_base_data_alpha_sort(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(txfile, "SORT_ALPHA", True)
-    tree = txfile.Tree()
-    tree.setchild("b", txfile.Folder())
-    tree.setchild("a", txfile.Folder())
+    monkeypatch.setattr(tebistxf, "SORT_ALPHA", True)
+    tree = tebistxf.Tree()
+    tree.setchild("b", tebistxf.Folder())
+    tree.setchild("a", tebistxf.Folder())
     assert [c.name for c in tree.getchildren()] == ["a", "b"]
     assert [name for name, _c in tree.getchilditems()] == ["a", "b"]
 
 
 def test_setchild_update_keeps_children_of_folders() -> None:
-    tree = txfile.Tree()
-    old = tree.setchild("F", txfile.Folder())
-    old.setchild("child", txfile.Part())
-    new = tree.setchild("f", txfile.Folder())
+    tree = tebistxf.Tree()
+    old = tree.setchild("F", tebistxf.Folder())
+    old.setchild("child", tebistxf.Part())
+    new = tree.setchild("f", tebistxf.Folder())
     assert new.name == "f"
     assert new.existchild("child")
-    assert tree.setchild("F", txfile.Folder(), update=False) is new
+    assert tree.setchild("F", tebistxf.Folder(), update=False) is new
 
 
 def test_setchild_update_keeps_the_place() -> None:
-    tree = txfile.Tree()
+    tree = tebistxf.Tree()
     for name in ("B", "A", "B"):
-        tree.setchild(name, txfile.Folder())
+        tree.setchild(name, tebistxf.Folder())
     assert [c.name for c in tree.getchildren()] == ["B", "A"]
 
 
 def test_setchild_update_with_other_class_fails() -> None:
-    tree = txfile.Tree()
-    tree.setchild("x", txfile.Folder())
+    tree = tebistxf.Tree()
+    tree.setchild("x", tebistxf.Folder())
     message = "key 'x'. Object type 'Part' unequal 'Folder'"
-    with pytest.raises(txfile.UpdateChildError, match=message):
-        tree.setchild("x", txfile.Part())
+    with pytest.raises(tebistxf.UpdateChildError, match=message):
+        tree.setchild("x", tebistxf.Part())
 
 
 def test_part_subparts_and_comments() -> None:
-    part = txfile.Part("Tool", "T")
+    part = tebistxf.Part("Tool", "T")
     assert not part.hassubparts()
     part.appendcomment("note", subpart=0)
-    sub = txfile.SubPart("Shaft", "S")
+    sub = tebistxf.SubPart("Shaft", "S")
     part.addsubpart(sub)
     part.appenddata(("L", "1"), subpart=0)
     part.appendcomment("a", subpart=0)
@@ -234,16 +236,16 @@ def test_part_subparts_and_comments() -> None:
     assert sub.data == [("L", "1")]
     assert sub.desc == "a\nb"
     assert part.desc == "note"
-    copied = txfile.Part()
+    copied = tebistxf.Part()
     copied.update(part)
     assert copied.name == "T"
 
 
 def test_tree_paths() -> None:
-    tree = txfile.Tree()
-    tree.set(("A", "B", "part"), txfile.Part("Tool"))
-    tree.set((), txfile.Part())
-    assert isinstance(tree.get(("A", "B")), txfile.Folder)
+    tree = tebistxf.Tree()
+    tree.set(("A", "B", "part"), tebistxf.Part("Tool"))
+    tree.set((), tebistxf.Part())
+    assert isinstance(tree.get(("A", "B")), tebistxf.Folder)
     assert tree.exist(("a", "b", "PART"))
     assert not tree.exist(("A", "missing", "x"))
     copied = tree.getcopy(("A",))
@@ -256,7 +258,7 @@ def test_tree_paths() -> None:
     assert popped is not None
     assert popped.typ == "Tool"
     assert tree.pop(()) is None
-    tree.set(("A", "C"), txfile.Folder())
+    tree.set(("A", "C"), tebistxf.Folder())
     folder = tree.get(("A",))
     assert folder is not None
     child = folder.getchild("C")
@@ -291,12 +293,12 @@ pattern = {RENAME_PATTERN}
 def test_tree_rename_parts(capsys: pytest.CaptureFixture[str]) -> None:
     configp = configparser.ConfigParser(interpolation=None)
     configp.read_string(RENAME_CFG)
-    tree = txfile.Tree()
+    tree = tebistxf.Tree()
     for name in ("T1", "X1"):
-        part = txfile.Part("Tool", name, "abc")
+        part = tebistxf.Part("Tool", name, "abc")
         part.appenddata(("Diameter", "10.50"))
         tree.set(("F", name), part)
-    tree.set(("F", "H"), txfile.Part("Holder", "H"))
+    tree.set(("F", "H"), tebistxf.Part("Holder", "H"))
     folder = tree.get(("F",))
     assert folder is not None
     child = folder.getchild("x1")
@@ -315,9 +317,9 @@ def test_tree_rename_parts(capsys: pytest.CaptureFixture[str]) -> None:
 def test_tree_rename_parts_below_path() -> None:
     configp = configparser.ConfigParser(interpolation=None)
     configp.read_string("[Searcher]\n[Tool]\npattern = new\n")
-    tree = txfile.Tree()
+    tree = tebistxf.Tree()
     for path in (("F", "a"), ("F", "Sub", "b"), ("G", "c")):
-        tree.set(path, txfile.Part("Tool", path[-1]))
+        tree.set(path, tebistxf.Part("Tool", path[-1]))
     tree.rename_parts(configp, ("F",))
     assert tree.exist(("F", "new"))
     assert tree.exist(("F", "Sub", "new"))
@@ -330,9 +332,9 @@ def test_tree_rename_parts_below_path() -> None:
 def test_tree_rename_parts_adds_index_to_doubled_names() -> None:
     configp = configparser.ConfigParser(interpolation=None)
     configp.read_string("[Searcher]\n[Tool]\npattern = same\n")
-    tree = txfile.Tree()
+    tree = tebistxf.Tree()
     for name in ("a", "b", "c"):
-        tree.set((name,), txfile.Part("Tool", name))
+        tree.set((name,), tebistxf.Part("Tool", name))
     tree.rename_parts(configp)
     assert sorted(c.name for c in tree.getchildren()) == [
         "same",
@@ -344,8 +346,8 @@ def test_tree_rename_parts_adds_index_to_doubled_names() -> None:
 def test_tree_rename_parts_changes_the_case() -> None:
     configp = configparser.ConfigParser(interpolation=None)
     configp.read_string("[Searcher]\n[Tool]\npattern = NAME\n")
-    tree = txfile.Tree()
-    tree.set(("name",), txfile.Part("Tool", "name"))
+    tree = tebistxf.Tree()
+    tree.set(("name",), tebistxf.Part("Tool", "name"))
     tree.rename_parts(configp)
     assert [c.name for c in tree.getchildren()] == ["NAME"]
 
@@ -359,14 +361,14 @@ def test_read_header_type_and_version() -> None:
     assert txf.typ == "Tool"
     assert txf.version == "2.3"
     assert txf.header[-1].startswith("Time")
-    assert txf.sepindent == txfile.KEY_LENGTH
-    assert txf.close_part_type == txfile.CLOSE_PART_TYP_T3_5
+    assert txf.sepindent == tebistxf.KEY_LENGTH
+    assert txf.close_part_type == tebistxf.CLOSE_PART_TYP_T3_5
 
 
 def test_read_folder_parts_and_subparts() -> None:
     txf = read_txf(HEADER + BODY_T3_5)
     folder = txf.lib.get(("Mills",))
-    assert isinstance(folder, txfile.Folder)
+    assert isinstance(folder, tebistxf.Folder)
     assert folder.desc == "Folder note\nno quotes\nbare"
     assert folder.data == [("Color", "1")]
     tool = txf.lib.get(("Mills", "T1"))
@@ -398,7 +400,7 @@ def test_read_reports_progress() -> None:
     sizes = []
     fobj = io.StringIO(HEADER + BODY_T3_4)
     fobj.name = "x.txf"
-    txfile.TxfFile("x.txf").readfobj(fobj, sizes.append)
+    tebistxf.TxfFile("x.txf").readfobj(fobj, sizes.append)
     assert sum(sizes) == len(HEADER + BODY_T3_4)
 
 
@@ -420,7 +422,7 @@ def test_write_round_trip_t3_4_and_nested_folders() -> None:
         "Folder : 'C'\nEnd 'C'\n"
     )
     txf = read_txf(HEADER + body)
-    assert txf.close_part_type == txfile.CLOSE_PART_TYP_T3_4
+    assert txf.close_part_type == tebistxf.CLOSE_PART_TYP_T3_4
     text = write_txf(txf)
     assert "End 'T1'\nEnd 'B'\nEnd 'A'\n" in text
     assert text.endswith("End 'C'\n")
@@ -439,21 +441,21 @@ def test_write_round_trip_t3_4_and_nested_folders() -> None:
 def test_read_invalid_endings(body: str) -> None:
     with pytest.raises(
         (
-            txfile.TxfSectionError,
-            txfile.DifferentClosePartTypesError,
-            txfile.TxfLineFormatError,
+            tebistxf.TxfSectionError,
+            tebistxf.DifferentClosePartTypesError,
+            tebistxf.TxfLineFormatError,
         )
     ):
         read_txf(HEADER + body)
 
 
 def test_read_without_version_fails() -> None:
-    with pytest.raises(txfile.MissingVersionError):
+    with pytest.raises(tebistxf.MissingVersionError):
         read_txf("* Tebis Tool Exchange Format\n")
 
 
 def test_setheader_accepts_string_and_header_helpers() -> None:
-    txf = txfile.TxfFile("x.txf")
+    txf = tebistxf.TxfFile("x.txf")
     txf.setheader("* Tebis Job Exchange Format\n\nVersion : 1\nExtra : x")
     assert (txf.typ, txf.version) == ("Job", "1")
     assert txf.getheaderstr().endswith("Extra : x\n")
@@ -467,7 +469,7 @@ def test_setheader_accepts_string_and_header_helpers() -> None:
 
 
 def test_update_takes_other_file_but_keeps_name() -> None:
-    txf = txfile.TxfFile("a.txf")
+    txf = tebistxf.TxfFile("a.txf")
     other = read_txf(HEADER + BODY_T3_4, "b.txf")
     txf.update(other)
     txf.update("not a txf file")
@@ -476,21 +478,21 @@ def test_update_takes_other_file_but_keeps_name() -> None:
 
 
 def test_write_without_reading_does_nothing(tmp_path: Path) -> None:
-    assert txfile.TxfFile(str(tmp_path / "x.txf")).write() is None
+    assert tebistxf.TxfFile(str(tmp_path / "x.txf")).write() is None
     assert not (tmp_path / "x.txf").exists()
 
 
 def test_read_and_write_file(tmp_path: Path) -> None:
     path = tmp_path / "job.txf"
     path.write_text(
-        HEADER.replace("Tool", "Job") + BODY_T3_4, encoding=txfile.ENCODING
+        HEADER.replace("Tool", "Job") + BODY_T3_4, encoding=tebistxf.ENCODING
     )
-    txf = txfile.TxfFile(str(path))
+    txf = tebistxf.TxfFile(str(path))
     txf.read()
     steps = []
     assert txf.write(progressfunc=steps.append) is None
     assert steps == [1]
-    assert "End 'T1'" in path.read_text(encoding=txfile.ENCODING)
+    assert "End 'T1'" in path.read_text(encoding=tebistxf.ENCODING)
     assert [p.name for p in tmp_path.iterdir()] == ["job.txf"]
 
 
@@ -507,24 +509,24 @@ def tooldir(tmp_path: Path) -> Path:
 
 @pytest.fixture
 def no_tebis(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(txfile, "find_tool_db_template", lambda: None)
+    monkeypatch.setattr(tebistxf, "find_tool_db_template", lambda: None)
 
 
 def make_txf(
     path: Path, db_name: Path | None = None, typ: str = "Tool"
-) -> txfile.TxfFile:
+) -> tebistxf.TxfFile:
     lines = [f"* Tebis {typ} Exchange Format", "Version              : 2.3"]
     if db_name:
         lines.append(f"ExportFileName       : '{db_name}'")
         lines.append("ExportFileUUID       : '1234'")
-    path.write_text("\n".join(lines) + "\n", encoding=txfile.ENCODING)
-    txf = txfile.TxfFile(str(path))
+    path.write_text("\n".join(lines) + "\n", encoding=tebistxf.ENCODING)
+    txf = tebistxf.TxfFile(str(path))
     txf.read()
     return txf
 
 
 def read_text(path: Path) -> str:
-    return path.read_text(encoding=txfile.ENCODING)
+    return path.read_text(encoding=tebistxf.ENCODING)
 
 
 def test_source_db_is_copied(tooldir: Path) -> None:
@@ -567,7 +569,7 @@ def test_auto_without_installation_returns_missing_db(
 
 def test_missing_template_raises_before_writing(tooldir: Path) -> None:
     txf = make_txf(tooldir / "nodb.txf")
-    with pytest.raises(txfile.ToolDbMissingError):
+    with pytest.raises(tebistxf.ToolDbMissingError):
         txf.write(str(tooldir / "d.txf"), tool_db=str(tooldir / "none.cnf"))
     assert not (tooldir / "d.txf").exists()
     assert txf.fname == tooldir / "nodb.txf"
@@ -578,7 +580,7 @@ def test_auto_takes_found_installation(
 ) -> None:
     txf = make_txf(tooldir / "nodb.txf")
     template = str(tooldir / "template.cnf")
-    monkeypatch.setattr(txfile, "find_tool_db_template", lambda: template)
+    monkeypatch.setattr(tebistxf, "find_tool_db_template", lambda: template)
     assert txf.write(str(tooldir / "e.txf")) is None
     assert (tooldir / "e.tool").read_bytes() == b"TEMPLATE"
 
@@ -600,27 +602,27 @@ def test_find_newest_tebis_installation(
     for var in ("ProgramW6432", "ProgramFiles(x86)"):
         monkeypatch.delenv(var, raising=False)
     monkeypatch.setenv("ProgramFiles", str(tmp_path))
-    assert txfile.find_tool_db_template() == (
+    assert tebistxf.find_tool_db_template() == (
         tmp_path / "Tebis_AG" / "Tebis V4.1" / "templates" / "database.cnf"
     )
     monkeypatch.delenv("ProgramFiles")
-    assert txfile.find_tool_db_template() is None
+    assert tebistxf.find_tool_db_template() is None
 
 
 def test_provide_tool_db(tooldir: Path, no_tebis: None) -> None:
     dst = str(tooldir / "g.tool")
     template = str(tooldir / "template.cnf")
-    assert txfile.provide_tool_db(dst, template=template) is None
+    assert tebistxf.provide_tool_db(dst, template=template) is None
     assert (tooldir / "g.tool").read_bytes() == b"TEMPLATE"
-    assert txfile.provide_tool_db(dst, source=dst) is None
+    assert tebistxf.provide_tool_db(dst, source=dst) is None
     missing = str(tooldir / "h.tool")
-    assert txfile.provide_tool_db(missing) == tooldir / "h.tool"
-    with pytest.raises(txfile.ToolDbMissingError):
-        txfile.provide_tool_db(dst, template=str(tooldir / "none.cnf"))
+    assert tebistxf.provide_tool_db(missing) == tooldir / "h.tool"
+    with pytest.raises(tebistxf.ToolDbMissingError):
+        tebistxf.provide_tool_db(dst, template=str(tooldir / "none.cnf"))
     assert (tooldir / "g.tool").exists()
 
 
 def test_missing_tool_db_lines() -> None:
-    lines = txfile.missing_tool_db_lines("x.tool", "set it here")
+    lines = tebistxf.missing_tool_db_lines("x.tool", "set it here")
     assert "-> x.tool" in lines
     assert lines[-1] == "   set it here."

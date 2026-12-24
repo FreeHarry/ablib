@@ -13,6 +13,7 @@ this file.
 - Documentation with API reference: https://freeharry.github.io/ablib/.
 
 ### Changed
+- `txfile` renamed to `tebistxf` (Tebis Exchange Format).
 - macOS is not supported for now; its code stays, but is untested.
 - `cfgfile` and `lrtscheduler` import wx lazily; they work without `gui` extra.
 - `cfgfile`: saving option names that can't be loaded raises `OptionError`.
@@ -42,7 +43,7 @@ this file.
 - `ospath.site_config_dir`: no stray apostrophe in the macOS path.
 - `winnt.get_drive_unc_map(swap=True)`: the first drive of a share wins.
 - `etc.decode_number`: respects `negative_number_sign`.
-- `txfile.Tree.rename_parts`: works with a `path`; `KeyError` if it's missing.
+- `tebistxf.Tree.rename_parts`: works with a `path`; `KeyError` if it's missing.
 - `Statusbar.fit_fields`: no clipped texts; fields with a child don't grow.
 - `Dimension`: close event bound once; windows close after `remove_dim`, too.
 - `GuiBar`: the gauge value stays in its range at the end and on `reset`.
@@ -68,7 +69,7 @@ this file.
 - `logkit`: lines written to stderr in parts stay one line; flushes stderr.
 - `ospath`: drives with escaped characters; no config dir moved into itself.
 - `winnt`: endless `get_child_pids`; missing special folders are left out.
-- `txfile`: updated children keep their place; renaming to an own old name.
+- `tebistxf`: updated children keep their place; renaming to an own old name.
 - `vcard`: binary properties, BOMs, whole groups; files without line end.
 - `imgembed`: images of subdirs from zip files land in the same subdirs.
 - `imgembed`: images may be on another drive than the root.

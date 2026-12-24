@@ -1,4 +1,16 @@
-"""Read, write and organize Tebis txf files."""
+"""Read, write and organise Tebis TXF files.
+
+TXF means Tebis Exchange Format. The header of a file names the type of its
+data, e.g. "Tebis Tool Exchange Format". These types can be read and written:
+
+- :code:`Tool`: tools, holders and their components
+- :code:`TSet`: tool sets, e.g. tool magazines
+- :code:`NcJob`: NC jobs
+- :code:`NcSet`: NC sets
+- :code:`Feat`: features
+
+Other types work, too, if they have the same structure.
+"""
 
 import ast
 import configparser
@@ -754,7 +766,7 @@ class TxfFile:
         # Following attributes are initialized at first self.read() call
         self.lib: Any = None  # instance of class Tree()
         self.header: Any = None  # list of lines (without line ends!)
-        # txt type string (e.g. Tool, NcSet, NcJob, ...)
+        # TXF type string (e.g. Tool, NcSet, NcJob, ...)
         self.typ: str | None = None
         self.version: str | None = None  # txf version string
         self.sepindent: int | None = None  # key/value separator
@@ -1229,7 +1241,7 @@ class TxfFile:
     def update_header(self, remove_tool_db_info: bool = False) -> None:
         """Update the date and time in the header.
 
-        For ``remove_tool_db_info`` see :func:`ablib.txfile.update_header`.
+        For ``remove_tool_db_info`` see :func:`ablib.tebistxf.update_header`.
         """
         self.header = update_header(self.header, remove_tool_db_info)
 
@@ -1293,7 +1305,7 @@ class TxfFile:
     def get_part_start(self, obj: BaseData, lform: str | None = None) -> str:
         """Return the starting lines of an object.
 
-        See :func:`ablib.txfile.get_part_start`.
+        See :func:`ablib.tebistxf.get_part_start`.
         """
         multi_comment = self.close_part_type == CLOSE_PART_TYP_T3_5
         return get_part_start(obj, lform, multi_comment)
@@ -1303,7 +1315,7 @@ class TxfFile:
     ) -> str:
         """Return the ending lines of an object.
 
-        See :func:`ablib.txfile.get_part_end`.
+        See :func:`ablib.tebistxf.get_part_end`.
         """
         return get_part_end(obj_or_name, self.close_part_type, lform)
 
