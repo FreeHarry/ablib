@@ -28,7 +28,7 @@ _cut_paths: list[Path] = []
 
 def _retry(func: Callable[[], bool]) -> bool:
     """Call ``func`` until it returns `True`; return `False` if it never did."""
-    nolog = wx.LogNull()  # noqa: F841 - suppress wx error messages meanwhile
+    _nolog = wx.LogNull()  # suppress wx error messages meanwhile
     for _i in range(RETRIES):
         if func():
             return True

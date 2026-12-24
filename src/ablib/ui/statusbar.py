@@ -172,7 +172,7 @@ class Statusbar(wx.StatusBar):
 
     def reposition(self) -> None:
         """Reposition the children."""
-        nolog = wx.LogNull()  # noqa: F841 - suppress the SB_GETRECT message
+        _nolog = wx.LogNull()  # suppress the SB_GETRECT message
         if self.state_panel:  # first, as it can change the field widths
             self.state_panel.SetSize(self.__get_state_rect())
         if self.children:

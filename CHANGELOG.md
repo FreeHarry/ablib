@@ -78,6 +78,8 @@ this file.
 
 ### Removed
 - `buildpkg.HERE`; it was unused.
+- `packer.fnform`; use `ospath.fnform`.
+- `txfile.USE_CACHE`; the cache was off and failed on Linux.
 
 ## [1.2.0] - 2026-12-19
 

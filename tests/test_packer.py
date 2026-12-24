@@ -164,6 +164,5 @@ def test_io_agent(tmp_path: Path) -> None:
     assert path.read_text(encoding="utf-8") == "ab\nc"
 
 
-def test_fnform_is_offered() -> None:
-    assert packer.fnform is not None
+def test_is_winnt() -> None:
     assert (os.name == "nt") == packer.IS_WINNT

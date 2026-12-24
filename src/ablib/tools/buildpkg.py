@@ -216,6 +216,12 @@ def create_iss_duplicate(project_path: Path, iss_file_org: Path) -> Path:
 # ============================================================================ #
 
 
+def _run_python(*args: StrPath) -> None:
+    """Run the current Python; a failure raises an error."""
+    argv = [sys.executable, *args]
+    subprocess.run(argv, check=True)  # noqa: S603 - the running Python
+
+
 def build_source_pkg(project_path: Path, output_path: Path) -> None:
     """Build the source (sdist) and built (wheel) distributions.
 
@@ -234,9 +240,7 @@ def build_source_pkg(project_path: Path, output_path: Path) -> None:
         remove_path(name)
 
     with perform_dist(project_path):
-        argv = [sys.executable, "-m", "build", "-o", output_path]
-        proc = subprocess.run(argv)  # noqa: S603 - the running Python
-        proc.check_returncode()
+        _run_python("-m", "build", "-o", output_path)
 
 
 def build_winnt_pkg(
@@ -262,9 +266,7 @@ def build_winnt_pkg(
         # cx_Freeze >= 8.6 runs 'egg_info' itself and adds the project's
         # metadata to the frozen build.
         print("Run build...")
-        argv = [sys.executable, setup_nt_path, "build"]
-        proc = subprocess.run(argv)  # noqa: S603 - the running Python
-        proc.check_returncode()
+        _run_python(setup_nt_path, "build")
 
         # Move build directory to distribution path.
         print()

@@ -11,9 +11,6 @@ from typing import IO, Any, Literal, Self, cast
 
 from ablib.etc import ProcessBreakError, StrPath
 
-# Specific filename forming. We import it for offering it inside this module.
-from ablib.ospath import fnform  # noqa: F401
-
 IS_WINNT = os.name == "nt"
 
 # Called with the number of bytes read or written

@@ -1,13 +1,11 @@
-"""Read, write and organise Tebis txf files."""
+"""Read, write and organize Tebis txf files."""
 
 import ast
-import atexit
 import configparser
 import contextlib
 import copy
 import os
 import re
-import shelve
 import shutil
 import tempfile
 import time
@@ -74,23 +72,8 @@ TOOL_DB_SEARCH = "Tebis_AG/Tebis V*/templates/database.cnf"
 CLOSE_PART_TYP_T3_4 = 1  # => "End '"
 CLOSE_PART_TYP_T3_5 = 2  # => "End            : 'VALUE'"
 
-# Save tree data temporary in tempfile and not in RAM while reading file(s)
-USE_CACHE = False
-
 # Errors of a defective format string or a value that doesn't match it
 FORMAT_ERRORS = (AttributeError, LookupError, TypeError, ValueError)
-if USE_CACHE:
-    with tempfile.TemporaryFile() as f:
-        _db_name = f.name
-
-    # Own temporary cache, open for the whole run; closed at exit
-    _db = shelve.open(_db_name, "n", protocol=-1)  # noqa: S301, SIM115
-    _id = [0]
-
-    def close_db() -> None:
-        _db.close()
-
-    atexit.register(close_db)
 
 
 # ============================================================================ #
@@ -300,9 +283,6 @@ class BaseData:
         self.setlineformat(None)
 
         self.sortid = -1  # default sort index
-        if USE_CACHE:
-            self.__db_id = _id[0]
-            _id[0] += 1
 
     # ========== #
 
@@ -343,33 +323,20 @@ class BaseData:
 
     def getdata(self) -> list[DataLine]:
         """Return the data lines as a list of (key, value) tuples."""
-        if USE_CACHE:
-            if str(self.__db_id) not in _db:
-                self.setdata([])
-            return _db[str(self.__db_id)]
-        else:
-            return self.data
+        return self.data
 
     def getdatastr(self) -> str:
         """Return the data lines as text."""
         s = ""
-        if USE_CACHE:
-            for key, values in self.getdata():
-                s += self.lformat.format(key, values)
-        else:
-            for key, values in self.data:
-                s += self.lformat.format(key, values)
+        for key, values in self.data:
+            s += self.lformat.format(key, values)
         return s
 
     def getwritedatastr(self) -> str:
         """Return the data lines as text for writing to a txf file."""
         s = ""
-        if USE_CACHE:
-            for key, values in self.getdata():
-                s += self.lformat.format(" " + key, values)
-        else:
-            for key, values in self.data:
-                s += self.lformat.format(" " + key, values)
+        for key, values in self.data:
+            s += self.lformat.format(" " + key, values)
         return s
 
     def getdatadict(self, lowercase_keys: bool = False) -> dict[str, str]:
@@ -394,11 +361,7 @@ class BaseData:
 
     def appenddata(self, data: DataLine) -> None:
         """Append a data line, a tuple like (key, value)."""
-        if USE_CACHE:
-            currentdata = self.getdata()
-            self.setdata([*currentdata, data])
-        else:
-            self.data.append(data)
+        self.data.append(data)
 
     def appendcomment(self, desc: str) -> None:
         """Append a line to the comment."""
@@ -409,10 +372,7 @@ class BaseData:
 
     def setdata(self, data: list[DataLine]) -> None:
         """Replace all data lines."""
-        if USE_CACHE:
-            _db[str(self.__db_id)] = data
-        else:
-            self.data = data
+        self.data = data
 
     def setlineformat(self, indent: int | None) -> None:
         """Set the width of the key column; `None` uses the default."""
@@ -553,17 +513,9 @@ class Part(BaseData):
         ignored if the part has no subparts.
         """
         if self.subparts and subpart is not None:
-            if USE_CACHE:
-                currentdata = self.subparts[subpart].getdata()
-                self.subparts[subpart].setdata([*currentdata, data])
-            else:
-                self.subparts[subpart].data.append(data)
+            self.subparts[subpart].data.append(data)
         else:
-            if USE_CACHE:
-                currentdata = self.getdata()
-                self.setdata([*currentdata, data])
-            else:
-                self.data.append(data)
+            self.data.append(data)
 
     def appendcomment(self, desc: str, subpart: int | None = None) -> None:
         """Append a line to the comment.

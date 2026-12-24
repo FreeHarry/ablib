@@ -195,6 +195,12 @@ def fnform(
     return Path(dstdir, name)
 
 
+def _start(command: str | list[str]) -> None:
+    """Start a program of the system without waiting for it."""
+    # Only the openers below, with the path as single argument
+    subprocess.Popen(command)  # noqa: S603
+
+
 def startfile(path: StrPath, open_with_fallback: bool = False) -> None:
     """Start a file with its associated application, on any system.
 
@@ -202,20 +208,18 @@ def startfile(path: StrPath, open_with_fallback: bool = False) -> None:
     raising an :exc:`OSError` if no application is associated.
     """
     path = os.fspath(path)
-    # The system's file openers are started with the path as single argument
     if os.name == "nt":
         try:
+            # Opens the path with the user's own application
             os.startfile(path)  # noqa: S606
         except OSError:
             if not open_with_fallback:
                 raise
-            subprocess.Popen(  # noqa: S603
-                ["rundll32.exe", "shell32.dll,OpenAs_RunDLL", path]  # noqa: S607
-            )
+            _start(["rundll32.exe", "shell32.dll,OpenAs_RunDLL", path])
     elif sys.platform == "darwin":
-        subprocess.Popen(["open", path])  # noqa: S603, S607
+        _start(["open", path])
     else:
-        subprocess.Popen(["xdg-open", path])  # noqa: S603, S607
+        _start(["xdg-open", path])
 
 
 def open_in_file_manager(path: StrPath) -> None:
@@ -227,11 +231,9 @@ def open_in_file_manager(path: StrPath) -> None:
     # The path is quoted by list2cmdline
     if IS_WIN32:
         if path.is_dir():
-            subprocess.Popen(  # noqa: S603
-                "explorer.exe /E, " + subprocess.list2cmdline([str(path)])
-            )
+            _start("explorer.exe /E, " + subprocess.list2cmdline([str(path)]))
         elif path.is_file():
-            subprocess.Popen(  # noqa: S603
+            _start(
                 "explorer.exe /E, /select, "
                 + subprocess.list2cmdline([str(path)])
             )
@@ -274,10 +276,9 @@ def trash(paths: Iterable[StrPath], allowundo: bool = True) -> list[str]:
     errors = []
     if allowundo and can_trash():
         # The paths follow '--', so they are never taken as options
+        command = ["gio", "trash", "--", *paths]
         result = subprocess.run(  # noqa: S603
-            ["gio", "trash", "--", *paths],  # noqa: S607
-            capture_output=True,
-            text=True,
+            command, capture_output=True, text=True
         )
         if result.returncode:
             errors.append(result.stderr.strip())
@@ -318,7 +319,7 @@ def open_default_webbrowser(url: str) -> None:
         # network paths included in os.environ["Path"]. That is because of the
         # design of shutil.which() that is called in the webbrowser module.
         try:
-            os.startfile(url)  # noqa: S606 - opens the url as document
+            startfile(url)
         except OSError:
             # In case of errors, e.g. no application is associated or found, we
             # use the webbrowser module as second step.
