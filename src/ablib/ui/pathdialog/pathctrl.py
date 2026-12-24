@@ -420,7 +420,8 @@ class PathCtrl(wx.Panel):
                 self.buttons[i][0].Destroy()
                 del self.buttons[i]
         button = None
-        for i, label in enumerate(parts):
+        for i, part in enumerate(parts):
+            label = wx.Control.EscapeMnemonics(part)  # shows "&" in dir names
             subpath = Path(*parts[: i + 1])
             if i in self.buttons:
                 # Update existing button

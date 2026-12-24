@@ -103,25 +103,31 @@ class RedirectTextOut:
 
     def __write(self, s: str, evt: threading.Event | None = None) -> None:
         """Write the string to the console; set the event when done."""
-        if s:
-            text = s.rstrip("\r")
-            self.textctrl.SetInsertionPointEnd()
-            if not s.startswith("\n") and self.linebuffer.endswith("\r"):
-                start = self.textctrl.get_cur_line_start_pos()
-                end = start + len(text)
-                self.textctrl.Replace(start, end, text)
-            else:
-                self.textctrl.WriteText(text)
+        try:
+            if s:
+                self.__show(s)
+        finally:
+            # Also on errors, else the writing thread waits forever
+            if evt is not None:
+                evt.set()
 
-            self.linebuffer = s
-            self.textctrl.LineDown()
-            try:
-                wx.GetApp().Yield(onlyIfNeeded=False)
-            except Exception as err:
-                logger.debug(err, exc_info=True)  # yield is optional
+    def __show(self, s: str) -> None:
+        """Show the string in the console."""
+        text = s.rstrip("\r")
+        self.textctrl.SetInsertionPointEnd()
+        if not s.startswith("\n") and self.linebuffer.endswith("\r"):
+            start = self.textctrl.get_cur_line_start_pos()
+            end = start + len(text)
+            self.textctrl.Replace(start, end, text)
+        else:
+            self.textctrl.WriteText(text)
 
-        if evt is not None:
-            evt.set()
+        self.linebuffer = s
+        self.textctrl.LineDown()
+        try:
+            wx.GetApp().Yield(onlyIfNeeded=False)
+        except Exception as err:
+            logger.debug(err, exc_info=True)  # yield is optional
 
     def write(self, s: str) -> None:
         r"""Write the string to the console.

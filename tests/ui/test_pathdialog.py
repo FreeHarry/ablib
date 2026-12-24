@@ -10,6 +10,7 @@ import wx
 from ablib.ui import pathdialog
 from ablib.ui.pathdialog import linkdialog, pathctrl, pathdata
 from ablib.ui.pathdialog.pathdialog import DEFAULT_OPTIONS
+from tests.ui.conftest import pump
 
 
 def names(dlg: pathdialog.PathDialog) -> list[str]:
@@ -90,6 +91,15 @@ def test_rename_no_overwrite(tmp_path: Path) -> None:
     assert (tmp_path / "b.txt").read_text(encoding="utf-8") == "b"
     assert info.rename("c.txt") is None
     assert (tmp_path / "c.txt").read_text(encoding="utf-8") == "a"
+
+
+def test_rename_does_not_move(tmp_path: Path) -> None:
+    (tmp_path / "sub").mkdir()
+    (tmp_path / "a.txt").write_text("a", encoding="utf-8")
+    buf = pathdata.DataBuffer()
+    info = pathdata.PathInfo.from_path(tmp_path / "a.txt", buf)
+    assert info.rename("sub/a.txt")  # error message
+    assert (tmp_path / "a.txt").exists()
 
 
 def test_links(frame: wx.Frame) -> None:
@@ -411,3 +421,39 @@ def test_drive_info(tmp_path: Path) -> None:
     missing = pathdata.DriveInfo(str(tmp_path / "missing"), "fictional")
     label = tmp_path.drive or tmp_path / "missing"
     assert missing.base == f"{label} ()"
+
+
+def test_path_button_shows_ampersand(frame: wx.Frame, tmp_path: Path) -> None:
+    path = tmp_path / "R&D"
+    path.mkdir()
+    ctrl = pathctrl.PathCtrl(frame, path=path)
+    button = ctrl.buttons[len(path.parts) - 1][0]
+    assert button.GetLabelText() == "R&D"
+
+
+def test_unreadable_dir_shows_its_parent(
+    frame: wx.Frame, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    path = tmp_path / "sub"
+    path.mkdir()
+    dlg = pathdialog.PathDialog(frame, default_dir=path, config={})
+    scandir = os.scandir
+
+    def denied(dname: Path) -> object:
+        if dname == path:
+            raise PermissionError("denied")
+        return scandir(dname)
+
+    shown = []
+
+    def show_info(msg: str) -> None:
+        shown.append(msg)
+        if len(shown) > 3:  # end an endless loop
+            monkeypatch.setattr(dlg, "set_current_dir", lambda *args: None)
+
+    monkeypatch.setattr(os, "scandir", denied)
+    monkeypatch.setattr(dlg, "show_info", show_info)
+    dlg.reload_current_dir()
+    assert pump(lambda: dlg.cur_dir == tmp_path)
+    assert shown == ["denied"]
+    dlg.close_dialog()

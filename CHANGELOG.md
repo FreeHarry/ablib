@@ -48,13 +48,19 @@ this file.
 - `tebistxf.Tree.rename_parts`: works with a `path`; `KeyError` if it's missing.
 - `Statusbar.fit_fields`: no clipped texts; fields with a child don't grow.
 - `Dimension`: close event bound once; windows close after `remove_dim`, too.
+- `Dimension`: cleaning a pane's last AUI attribute cut the next pane.
 - `GuiBar`: the gauge value stays in its range at the end and on `reset`.
 - `Bar.reset`: the current value is no longer added twice.
 - `Stc.modify_digits`: counting (`=5;2`), rectangles and `**` of negatives.
 - `Stc.move_lines_up`: the last line gets its line end.
+- `Stc.comment_block`: caret at the line start; `Stc.is_word`: umlauts.
+- `Stc.fold_all`: nested closed folds stay closed when expanding.
+- `RedirectTextOut`: threads don't hang if the console is destroyed.
 - `ui.copydialog`: never deletes a source that is linked as destination.
-- `ui.copydialog`: "No to all" copies missing files; right progress text.
-- `ui.finddialog`: searching backwards missed or cut matches; Cancel's result.
+- `ui.copydialog`: an unreadable source no longer deletes the old file.
+- `ui.copydialog`: "No to all" copies missing files; right texts, also `&`.
+- `ui.copydialog`: links to folders are copied and moved as links.
+- `ui.finddialog`: searching backwards; Cancel's result; whole words by regex.
 - Dialogs without parent end modally; closing them returns `wx.ID_CANCEL`.
 - `ui.scrollmsgdialog`: read-only STC shows new messages; save errors shown.
 - `ui.scrollmsgdialog`: scrolling a web view froze the dialog on Windows.
@@ -62,6 +68,8 @@ this file.
 - `ui.busywin`: no errors if the window is destroyed before its timeout.
 - `ui.filetype`: cached icons depend on their size; bitmaps in default size.
 - `ui.pathdialog`: blanks in filters; file name after a change of the dir.
+- `ui.pathdialog`: endless messages for an unreadable dir; `&` in dir names.
+- `ui.pathdialog`: renaming to a name with a slash no longer moves the file.
 - `VListCtrl.enable_grid_style`: works if only one kind of line is set.
 - `etc`: `bracespan` with stray closing braces.
 - `etc.splitcsv`: regex characters; doubled quotes in quoted fields.

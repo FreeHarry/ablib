@@ -209,3 +209,10 @@ def test_remove(frame: wx.Frame, splitter: wx.SplitterWindow) -> None:
     assert dims.has_dim(splitter)
     dims.remove_dim(splitter)
     assert not dims
+
+
+def test_clean_last_attribute_of_a_pane() -> None:
+    clean = private(dim.Dimension(), "clean_perspective")
+    data = r"layout2|name=a;caption=A\;\|x|name=b;caption=B;dir=4|size=1|"
+    expected = "layout2|name=a|name=b;dir=4|size=1|"
+    assert clean(data, "caption") == expected

@@ -1,6 +1,7 @@
 """Copy or move files with a progress dialog."""
 
 import contextlib
+import errno
 import os
 import shutil
 import time
@@ -26,6 +27,14 @@ else:
 
 
 # ============================================================================ #
+
+
+def is_kept_link(path: Path) -> bool:
+    """Return `True` for a link to a folder or to nothing.
+
+    It is copied as link; of a link to a file, the file is copied.
+    """
+    return path.is_symlink() and not path.is_file()
 
 
 class CopyDialog(wx.Dialog):
@@ -143,8 +152,12 @@ class CopyDialog(wx.Dialog):
             # Add newname of copyobject to source list
             srcobj.append(newobj or ospath.fnform(obj, src, dst, repl))
 
+            # Link that isn't followed
+            if is_kept_link(obj):
+                dstobj.append((obj, srcobj[-1]))
+
             # Search directory
-            if obj.is_dir():
+            elif obj.is_dir():
                 # Add first folder to destination list
                 if newobj:
                     dstobj.append((obj, newobj))
@@ -166,11 +179,13 @@ class CopyDialog(wx.Dialog):
                     # Search files
                     for fname in files:
                         f = root / fname
-                        with contextlib.suppress(Exception):
-                            size += f.stat().st_size
+                        is_link = is_kept_link(f)
+                        if not is_link:
+                            with contextlib.suppress(Exception):
+                                size += f.stat().st_size
                         newf = ospath.fnform(f, src, dst, repl)
                         # Create new name, if obj exists and srcdir is dstdir
-                        if newf.exists() and newobj:
+                        if newobj and (is_link or newf.exists()):
                             newf = newobj / f.relative_to(obj)
                         # Add file to destination list
                         dstobj.append((f, newf))
@@ -224,9 +239,9 @@ class CopyDialog(wx.Dialog):
         """Show the source and the destination file."""
         folder1 = src.parent.name or str(src.parent)
         folder2 = dst.parent.name or str(dst.parent)
-        self.text2.SetLabel(dst.name)
+        self.text2.SetLabelText(dst.name)
         msg = _('From "{src}" to "{dst}"').format(src=folder1, dst=folder2)
-        self.text3.SetLabel(msg)
+        self.text3.SetLabelText(msg)
 
     def __set_progress(
         self, curval: float = 0, maxval: float = 0, reset: bool = False
@@ -269,15 +284,18 @@ class CopyDialog(wx.Dialog):
 
     def __check_overwrite(self, src: Path, dst: Path) -> bool | None:
         """Ask whether to overwrite the destination file, if it exists."""
+        is_link = is_kept_link(src)
+        src_stat = src.stat(follow_symlinks=not is_link)
+        progress = 0 if is_link else src_stat.st_size
         # Test existence of path and whether to show the replace dialog
         if dst.exists() and self.replstate != wx.ID_YESTOALL:
             if self.replstate == wx.ID_NOTOALL:
-                self.__set_progress(src.stat().st_size)  # progress
+                self.__set_progress(progress)
                 return
 
             # Message
             src_date = time.strftime(
-                "%d.%m.%Y %H:%M", time.localtime(src.stat().st_mtime)
+                "%d.%m.%Y %H:%M", time.localtime(src_stat.st_mtime)
             )
             dst_date = time.strftime(
                 "%d.%m.%Y %H:%M", time.localtime(dst.stat().st_mtime)
@@ -292,21 +310,55 @@ class CopyDialog(wx.Dialog):
                 dstsize=ospath.kb(dst),
                 dstdate=dst_date,
                 src=src,
-                srcsize=ospath.kb(src),
+                srcsize=ospath.kb(src_stat.st_size),
                 srcdate=src_date,
             )
 
             # Show dialog
+            msg = wx.Control.EscapeMnemonics(msg)  # paths may contain "&"
             dlg = repldialog.ReplDialog(self, _("Replace file?"), msg=msg)
             self.replstate = dlg.ShowModal()
             dlg.Destroy()
             self.Update()
             if self.replstate in (wx.ID_NO, wx.ID_NOTOALL):
-                self.__set_progress(src.stat().st_size)  # progress
+                self.__set_progress(progress)
                 return
             elif self.replstate == wx.ID_CANCEL:
                 return
         return True
+
+    def __copy_link(self, src: Path, dst: Path, move: bool) -> bool:
+        """Copy the link itself, or move it."""
+        try:
+            if dst.exists(follow_symlinks=False):
+                # The same link by a linked folder; it would be lost
+                if os.path.samestat(src.lstat(), dst.lstat()):
+                    self.__show_error(
+                        _("Source and destination are identical!")
+                    )
+                    return False
+                if dst.is_dir() and not dst.is_symlink():
+                    msg = os.strerror(errno.EEXIST)
+                    raise FileExistsError(errno.EEXIST, msg, str(dst))
+            if move:
+                with contextlib.suppress(OSError):
+                    src.replace(dst)
+                    return True
+            # Created first, as it may fail, e.g. without the right on Windows
+            temp = self.__build_new_name(dst)
+            temp.symlink_to(src.readlink(), target_is_directory=src.is_dir())
+            try:
+                self.__del_old_file(dst)
+                temp.rename(dst)
+            except COPY_ERRORS:
+                self.__del_old_file(temp, True)
+                raise
+            if move:
+                self.__del_old_file(src, True)
+            return True
+        except COPY_ERRORS as err:
+            self.__show_error(str(err))
+            return False
 
     def __copy_file(
         self, src: Path, dst: Path, move: bool = False
@@ -319,16 +371,23 @@ class CopyDialog(wx.Dialog):
 
         # Copy file
         try:
-            # Reset dst file attribute
-            self.__del_old_file(dst)
-
             # Rename if possible; across file systems or drives it fails, so
             # the file is copied and deleted then
             if move:
                 with contextlib.suppress(OSError):
-                    src.rename(dst)
+                    src.replace(dst)
                     self.__set_progress(dst.stat().st_size)
                     return True
+
+            # Unreadable files must fail before the old one is deleted
+            try:
+                src.open("rb").close()
+            except OSError as err:
+                self.__show_error(str(err))
+                return None
+
+            # Reset dst file attribute
+            self.__del_old_file(dst)
 
             # Open files to copy
             with src.open("rb") as fsrc, dst.open("wb") as fdst:
@@ -376,7 +435,7 @@ class CopyDialog(wx.Dialog):
     ) -> list[Path]:
         """Copy the files and folders into ``folder``, or move them.
 
-        Return the new paths.
+        Links to folders are copied as links. Return the new paths.
         """
         self.Update()
         self.replstate = wx.ID_NO
@@ -388,8 +447,17 @@ class CopyDialog(wx.Dialog):
         dirs: list[Path] = []
         try:
             for src, dst in paths:
+                # Copy new link
+                if is_kept_link(src):
+                    if not self.__check_overwrite(src, dst):
+                        if self.replstate == wx.ID_CANCEL:
+                            break
+                        continue
+                    self.__set_copy_info(src, dst)
+                    if not self.__copy_link(src, dst, move):
+                        break
                 # Copy new directory
-                if src.is_dir():
+                elif src.is_dir():
                     dirs.append(src)
                     dst.mkdir(parents=True, exist_ok=True)
                 # Copy new file

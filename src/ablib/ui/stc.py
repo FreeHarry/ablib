@@ -420,14 +420,16 @@ class Stc(stc.StyledTextCtrl):
         # Check char before selection
         if (
             self.PositionFromLine(curline) < start
-            and self.GetTextRange(start - 1, start) not in NONE_WORD_CHARS
+            and self.GetTextRange(self.PositionBefore(start), start)
+            not in NONE_WORD_CHARS
         ):
             return None
 
         # Check char after selection
         if (
             self.GetLineEndPosition(curline) > end
-            and self.GetTextRange(end, end + 1) not in NONE_WORD_CHARS
+            and self.GetTextRange(end, self.PositionAfter(end))
+            not in NONE_WORD_CHARS
         ):
             return None
 
@@ -671,20 +673,23 @@ class Stc(stc.StyledTextCtrl):
         self.BeginUndoAction()
         start, end = self.GetSelection()
         comlen = len(self.comment_marker)
-        for i, n in enumerate(self.get_select_lines()):
+        for n in self.get_select_lines():
             pos = self.GetLineIndentPosition(n)
             if self.GetLine(n).rstrip():
                 char = self.GetTextRange(pos, pos + comlen)
                 if char == self.comment_marker:
-                    if not i:
-                        start -= comlen
-                    end -= comlen
+                    # A position before or inside the marker stays in the line
+                    if start > pos:
+                        start = max(pos, start - comlen)
+                    if end > pos:
+                        end = max(pos, end - comlen)
                     self.SetSelection(pos, pos + comlen)
                     self.ReplaceSelection("")
                 else:
-                    if not i:
+                    if start >= pos:
                         start += comlen
-                    end += comlen
+                    if end >= pos:
+                        end += comlen
                     self.InsertText(pos, self.comment_marker)
 
         self.SetSelection(start, end)
@@ -815,10 +820,7 @@ class Stc(stc.StyledTextCtrl):
                 if do_expand:
                     self.ShowLines(line, line)
 
-            if level == -1:
-                level = self.GetFoldLevel(line)
-
-            if level & stc.STC_FOLDLEVELHEADERFLAG:
+            if self.GetFoldLevel(line) & stc.STC_FOLDLEVELHEADERFLAG:
                 if force:
                     if vis_levels > 1:
                         self.SetFoldExpanded(line, True)

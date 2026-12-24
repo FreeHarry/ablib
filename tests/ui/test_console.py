@@ -69,3 +69,14 @@ def test_yield_errors_are_logged(
     with caplog.at_level("DEBUG", logger="ablib.ui.console"):
         out.write("x")
     assert "Yield" in caplog.text
+
+
+def test_thread_continues_if_the_console_is_destroyed(
+    ctrl: console.Console, capsys: pytest.CaptureFixture[str]
+) -> None:
+    out = console.RedirectTextOut(ctrl, thread_save=True)
+    ctrl.Destroy()
+    worker = threading.Thread(target=out.write, args=("x",), daemon=True)
+    worker.start()
+    assert pump(lambda: not worker.is_alive())
+    assert "RuntimeError" in capsys.readouterr().err

@@ -99,6 +99,13 @@ def test_regex_options_and_cache() -> None:
     assert regex.pattern == b"a.b"
 
 
+def test_whole_word_with_alternatives() -> None:
+    fd = data("foo|bar", match_regular_expr=True, match_whole_word=True)
+    regex = finddialog.FindService().get_re_object(fd)
+    assert regex is not None
+    assert regex.findall("foo bar foolish crowbar") == ["foo", "bar"]
+
+
 @pytest.mark.parametrize(
     ("text", "start", "kwargs", "sel", "eof"),
     [

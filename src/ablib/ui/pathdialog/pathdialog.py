@@ -1554,9 +1554,13 @@ class PathDialog(wx.Dialog):
             self.show_info(err.strerror or str(err))
             # Set last valid path
             lastdir = self.last_valid_dir
-            while lastdir is not None and not lastdir.exists():
+            # An existing dir can fail too, e.g. without read permission
+            while lastdir is not None and (
+                lastdir == dname or not lastdir.exists()
+            ):
                 parent = lastdir.parent
                 lastdir = None if parent == lastdir else parent
+            self.last_valid_dir = lastdir
             wx.CallAfter(self.set_current_dir, lastdir, None, False)
             return None
 

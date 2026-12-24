@@ -108,10 +108,10 @@ def test_move_to_other_file_system(
     answers: dict[str, Any],
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    def rename(self: Path, target: Path) -> Never:
+    def replace(self: Path, target: Path) -> Never:
         raise OSError(errno.EXDEV, "Invalid cross-device link")
 
-    monkeypatch.setattr(Path, "rename", rename)
+    monkeypatch.setattr(Path, "replace", replace)
     dlg = copydialog.CopyDialog(frame, "Move")
     src, dst = tree / "src", tree / "dst"
     dlg.move([str(src / "file.txt")], str(dst))
@@ -182,7 +182,7 @@ def test_failed_move_removes_partial_copy(
     def failing(*args: object) -> Never:
         raise OSError("disk full")
 
-    monkeypatch.setattr(Path, "rename", failing)
+    monkeypatch.setattr(Path, "replace", failing)
     monkeypatch.setattr(copydialog.shutil, "copystat", failing)
     src, dst = tree / "src", tree / "dst"
     copydialog.CopyDialog(frame, "Move").move([src / "file.txt"], dst)
@@ -318,3 +318,157 @@ def test_close(frame: wx.Frame) -> None:
     dlg.Close()
     assert pump(lambda: gone(dlg))
     dlg.close_dialog()
+
+
+def test_copy_info_shows_ampersands(
+    frame: wx.Frame, tmp_path: Path, answers: dict[str, Any]
+) -> None:
+    src = tmp_path / "R&D" / "a&b.txt"
+    src.parent.mkdir()
+    src.write_text("x", encoding="utf-8")
+    dst = tmp_path / "dst"
+    dst.mkdir()
+    dlg = copydialog.CopyDialog(frame, "Copy")
+    dlg.copy([src], dst)
+    assert dlg.text2.GetLabelText() == "a&b.txt"
+    assert '"R&D"' in dlg.text3.GetLabelText()
+
+
+@pytest.mark.parametrize("move", [False, True])
+def test_unreadable_source_keeps_the_old_file(
+    frame: wx.Frame,
+    tree: Path,
+    answers: dict[str, Any],
+    monkeypatch: pytest.MonkeyPatch,
+    move: bool,
+) -> None:
+    src, dst = tree / "src" / "file.txt", tree / "dst"
+    (dst / "file.txt").write_text("old", encoding="utf-8")
+    path_open = Path.open
+
+    def denied(path: Path, mode: str = "r") -> object:
+        if path == src:
+            raise PermissionError("denied")
+        return path_open(path, mode)
+
+    def replace(self: Path, target: Path) -> Never:
+        raise OSError(errno.EXDEV, "Invalid cross-device link")
+
+    monkeypatch.setattr(Path, "open", denied)
+    monkeypatch.setattr(Path, "replace", replace)
+    answers["replace"] = [wx.ID_YES]
+    dlg = copydialog.CopyDialog(frame, "Copy")
+    dlg.copy([src], dst, move)
+    monkeypatch.undo()
+    assert answers["asked"] == ["replace?", "denied"]
+    assert (dst / "file.txt").read_text(encoding="utf-8") == "old"
+
+
+def test_replace_question_shows_ampersands(
+    frame: wx.Frame, tree: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    shown = []
+
+    def replace(dlg: copydialog.repldialog.ReplDialog) -> int:
+        shown.append(dlg.st1.GetLabelText())
+        return wx.ID_NO
+
+    monkeypatch.setattr(copydialog.repldialog.ReplDialog, "ShowModal", replace)
+    src, dst = tree / "src" / "a & b.txt", tree / "dst"
+    for path in (src, dst / src.name):
+        path.write_text("text", encoding="utf-8")
+    copydialog.CopyDialog(frame, "Copy").copy([src], dst)
+    assert shown[0].count("a & b.txt") == 2
+
+
+@pytest.fixture
+def linked_tree(tree: Path) -> Path:
+    """Add a link to a folder and a broken one to the source folder."""
+    try:
+        (tree / "src" / "folder" / "link").symlink_to("sub", True)
+    except OSError:
+        pytest.skip("no symlinks here")
+    (tree / "src" / "folder" / "broken").symlink_to("missing")
+    return tree
+
+
+@pytest.mark.parametrize("move", [False, True])
+@pytest.mark.parametrize("rename", [False, True])
+def test_folder_links_stay_links(
+    frame: wx.Frame,
+    linked_tree: Path,
+    answers: dict[str, Any],
+    monkeypatch: pytest.MonkeyPatch,
+    move: bool,
+    rename: bool,
+) -> None:
+    src, dst = linked_tree / "src" / "folder", linked_tree / "dst"
+    path_replace = Path.replace
+
+    def replace(self: Path, target: Path) -> Path:
+        if not rename and self.is_relative_to(src):
+            raise OSError(errno.EXDEV, "Invalid cross-device link")
+        return path_replace(self, target)
+
+    monkeypatch.setattr(Path, "replace", replace)
+    copydialog.CopyDialog(frame, "Copy").copy([src], dst, move)
+    assert (dst / "folder" / "link").readlink() == Path("sub")
+    assert (dst / "folder" / "broken").readlink() == Path("missing")
+    assert (dst / "folder" / "link" / "deep.txt").is_file()
+    assert src.exists() is not move
+    assert answers["asked"] == []
+
+
+def test_chosen_folder_link_is_moved_itself(
+    frame: wx.Frame, linked_tree: Path, answers: dict[str, Any]
+) -> None:
+    folder, dst = linked_tree / "src" / "folder", linked_tree / "dst"
+    copydialog.CopyDialog(frame, "Move").move([folder / "link"], dst)
+    assert (dst / "link").is_symlink()
+    assert not (folder / "link").is_symlink()
+    assert (folder / "sub" / "deep.txt").is_file()
+
+
+def test_folder_links_are_copied_beside_themselves(
+    frame: wx.Frame, linked_tree: Path, answers: dict[str, Any]
+) -> None:
+    src = linked_tree / "src"
+    new = copydialog.CopyDialog(frame, "Copy").copy([src / "folder"], src)
+    assert (new[0] / "link").readlink() == Path("sub")
+    assert (new[0] / "broken").readlink() == Path("missing")
+    assert answers["asked"] == []
+
+
+def test_folder_link_replaces_after_asking(
+    frame: wx.Frame, linked_tree: Path, answers: dict[str, Any]
+) -> None:
+    link, dst = linked_tree / "src" / "folder" / "link", linked_tree / "dst"
+    (dst / "link").write_text("old", encoding="utf-8")
+    answers["replace"] = [wx.ID_NO, wx.ID_YES]
+    copydialog.CopyDialog(frame, "Copy").copy([link], dst)
+    assert (dst / "link").is_file()
+    copydialog.CopyDialog(frame, "Copy").copy([link], dst)
+    assert (dst / "link").is_symlink()
+
+
+def test_folder_link_never_replaces_a_folder(
+    frame: wx.Frame, linked_tree: Path, answers: dict[str, Any]
+) -> None:
+    link, dst = linked_tree / "src" / "folder" / "link", linked_tree / "dst"
+    (dst / "link").mkdir()
+    answers["replace"] = [wx.ID_YES]
+    copydialog.CopyDialog(frame, "Copy").copy([link], dst)
+    assert not (dst / "link").is_symlink()
+    assert "exists" in answers["asked"][-1]
+
+
+def test_same_folder_link_is_kept(
+    frame: wx.Frame, linked_tree: Path, answers: dict[str, Any]
+) -> None:
+    src, dst = linked_tree / "src" / "folder", linked_tree / "dst"
+    for name in ("a.txt", "broken"):
+        (src / name).unlink()
+    (dst / "folder").symlink_to(src, target_is_directory=True)
+    answers["replace"] = [wx.ID_YESTOALL]
+    copydialog.CopyDialog(frame, "Move").move([src], dst)
+    assert (src / "link").readlink() == Path("sub")

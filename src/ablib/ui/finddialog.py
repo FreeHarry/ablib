@@ -129,6 +129,8 @@ class FindService:
         flags = 0
         if finddata.match_regular_expr:
             pattern = find_string
+            if finddata.match_whole_word:
+                pattern = f"(?:{pattern})"  # keep alternatives together
         else:
             pattern = re.escape(find_string)  # treat as literal string
         if not finddata.match_case:

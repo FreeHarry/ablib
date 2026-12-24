@@ -45,6 +45,13 @@ def test_words(editor: stc.Stc) -> None:
     assert editor.GetSelectedText() == "beta"
 
 
+def test_words_beside_umlauts(editor: stc.Stc) -> None:
+    editor.SetText("äbcä äb")  # an umlaut has two bytes
+    assert editor.is_word(0, 6)
+    assert not editor.is_word(2, 6)
+    assert not editor.is_word(0, 4)
+
+
 def test_selection_helpers(editor: stc.Stc) -> None:
     editor.SetText("one\ntwo\nthree\n")
     editor.SetSelection(1, 6)
@@ -176,6 +183,26 @@ def test_comment_block(editor: stc.Stc) -> None:
     assert editor.GetSelection() == (5, 10)
     editor.comment_block()
     assert editor.GetText() == "  a\n\nb\n"
+
+
+@pytest.mark.parametrize(
+    ("text", "caret", "expected"),
+    [
+        ("#abc\nx", 0, 0),
+        ("  #abc\nx", 0, 0),
+        ("x\n#abc", 2, 2),
+        ("#abc\nx", 3, 2),
+    ],
+)
+def test_uncomment_keeps_the_caret_in_its_line(
+    editor: stc.Stc, text: str, caret: int, expected: int
+) -> None:
+    editor.set_comment_marker("#")
+    editor.SetText(text)
+    editor.SetSelection(caret, caret)
+    editor.comment_block()
+    assert editor.GetText() == text.replace("#", "")
+    assert editor.GetSelection() == (expected, expected)
 
 
 def test_move_lines(editor: stc.Stc) -> None:
@@ -410,3 +437,16 @@ def test_calc_dialog(frame: wx.Frame) -> None:
     assert dlg.get_operation() == "1.5"
     dlg.Close()
     assert pump(lambda: gone(dlg))
+
+
+def test_expanding_keeps_nested_folds_closed(editor: stc.Stc) -> None:
+    base, header = wxstc.STC_FOLDLEVELBASE, wxstc.STC_FOLDLEVELHEADERFLAG
+    editor.SetText("a\nb\nc\nd\ne\nf")
+    levels = [base | header, base + 1, base + 1 | header, base + 2, base + 1]
+    for line, level in enumerate([*levels, base]):
+        editor.SetFoldLevel(line, level)
+    editor.ToggleFold(2)
+    editor.fold_all()
+    editor.fold_all()
+    visible = [editor.GetLineVisible(n) for n in range(6)]
+    assert visible == [True, True, True, False, True, True]

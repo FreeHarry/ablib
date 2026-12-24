@@ -212,9 +212,9 @@ class Dimension(dict[str, Any]):
     def __clean_perspective(self, data: str, *attr: str) -> str:
         """Clean the attributes ``*attr`` from an AUI perspective string."""
         if attr:
-            data = data.replace("\\;", "\b")
-            data = re.sub(r"[;|](({})=[^;]*)".format("|".join(attr)), "", data)
-            data = data.replace("\b", "\\;")
+            # Values contain the separators ';' and '|' only escaped
+            names = "|".join(attr)
+            data = re.sub(rf"(?<!\\)[;|]({names})=(\\[;|]|[^;|])*", "", data)
         return data
 
     def __register_win(

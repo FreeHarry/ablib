@@ -5,6 +5,7 @@ and file types.
 """
 
 import contextlib
+import errno
 import os
 import shutil
 import stat
@@ -224,6 +225,9 @@ class PathInfo:
             newbase += ospath.LINK_EXT
         newpath = self.path.parent / newbase
         try:
+            if newpath.name != newbase:  # a separator would move the file
+                msg = os.strerror(errno.EINVAL)
+                raise OSError(errno.EINVAL, msg, newbase)
             # Path.rename replaces an existing file on posix; only a change of
             # the case on a case-insensitive file system is the same object
             if newpath.exists(follow_symlinks=False) and not os.path.samestat(
