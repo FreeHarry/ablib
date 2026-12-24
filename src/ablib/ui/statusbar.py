@@ -10,6 +10,7 @@ import wx
 
 from ablib.etc import _  # init gettext translation
 from ablib.ui import theme
+from ablib.ui.scaling import dlu
 
 # A field child: any control or sizer
 type Child = wx.Window | wx.Sizer
@@ -108,6 +109,8 @@ class Statusbar(wx.StatusBar):
 
         self.size_changed = False
         self.children: dict[int, Child] = {}
+        # Own widths of the windows, as they are resized to their fields
+        self._child_widths: dict[int, int] = {}
         self.widths: list[int] = []  # stores the original values!
         self.state_panel: StateIndicator | None = None
 
@@ -198,6 +201,8 @@ class Statusbar(wx.StatusBar):
         elif field < 0 or field >= fields:
             raise StatusbarError(f"invalid field index {field}")
         self.children[field] = child
+        if isinstance(child, wx.Window):
+            self._child_widths[field] = child.GetSize().Width
         wx.CallAfter(self.reposition)
         return child
 
@@ -233,20 +238,28 @@ class Statusbar(wx.StatusBar):
     def fit_fields(
         self,
         *fields: int,
-        space: int = 5,
+        space: int | None = None,
         minsize: int | None = None,
         maxsize: int | None = None,
     ) -> None:
         """Fit the fields to the width of their children or texts.
 
-        ``space`` is added to the width; all sizes are in pixels.
+        A control counts with its width at :meth:`set_child`, a sizer with its
+        minimum width.
+
+        ``space`` is added to the width; `None` adds 5 dialog units, which keeps
+        wx from shortening the text. All sizes are in pixels.
         """
+        if space is None:
+            space = dlu(self, 5)
         widths = []
         for field, width in enumerate(self.widths):
             if field in fields:
                 child = self.children.get(field)
-                if child:
-                    width = child.GetSize().Width
+                if isinstance(child, wx.Sizer):
+                    width = child.GetMinSize().Width
+                elif child:
+                    width = self._child_widths[field]
                 else:
                     text = self.GetStatusText(field)
                     width = self.GetTextExtent(text).Width

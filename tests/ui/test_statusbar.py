@@ -4,6 +4,7 @@ import pytest
 import wx
 
 from ablib.ui import statusbar, theme
+from ablib.ui.scaling import dlu
 from tests.ui.conftest import FakeEvent, as_event, fake_event, pump
 
 
@@ -95,6 +96,38 @@ def test_fit_fields(bar: statusbar.Statusbar) -> None:
     assert bar.widths[0] == 400
     bar.fit_fields(0, maxsize=10)
     assert bar.widths[0] == 10
+
+
+def test_fit_fields_default_space(bar: statusbar.Statusbar) -> None:
+    bar.SetStatusText("Id: 1", 0)
+    bar.set_child(1, wx.Gauge(bar, size=(50, 10)))
+    bar.fit_fields(0, 1)
+    space = dlu(bar, 5)
+    assert space > 5
+    assert bar.widths[0] == bar.GetTextExtent("Id: 1").Width + space
+    assert bar.widths[1] == 50 + space
+
+
+def test_fit_fields_repeatedly(bar: statusbar.Statusbar) -> None:
+    sizer = wx.BoxSizer()
+    sizer.Add(wx.StaticText(bar, label="in sizer"))
+    width = sizer.GetMinSize().Width
+    bar.set_child(0, sizer)
+    gauge = bar.set_child(1, wx.Gauge(bar, size=(50, 10)))
+    for _i in range(3):
+        bar.fit_fields(0, 1, space=20)
+        bar.reposition()
+        assert bar.widths[:2] == [width + 20, 70]
+        assert gauge.GetRect() == bar.GetFieldRect(1)
+
+
+@pytest.mark.parametrize("space", [0, 5, 20])
+def test_fit_fields_explicit_space(
+    bar: statusbar.Statusbar, space: int
+) -> None:
+    bar.SetStatusText("Id: 1", 0)
+    bar.fit_fields(0, space=space)
+    assert bar.widths[0] == bar.GetTextExtent("Id: 1").Width + space
 
 
 def test_size_events(bar: statusbar.Statusbar) -> None:

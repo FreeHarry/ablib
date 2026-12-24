@@ -43,6 +43,7 @@ this file.
 - `winnt.get_drive_unc_map(swap=True)`: the first drive of a share wins.
 - `etc.decode_number`: respects `negative_number_sign`.
 - `txfile.Tree.rename_parts`: works with a `path`; `KeyError` if it's missing.
+- `Statusbar.fit_fields`: no clipped texts; fields with a child don't grow.
 - `Dimension`: close event bound once; windows close after `remove_dim`, too.
 - `GuiBar`: the gauge value stays in its range at the end and on `reset`.
 - `Bar.reset`: the current value is no longer added twice.
