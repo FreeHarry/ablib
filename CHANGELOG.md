@@ -5,6 +5,8 @@ this file.
 
 ## [Unreleased]
 
+## [2.0.0] - 2026-12-24
+
 ### Added
 - `SourceNameScanner(obj_arg_name=...)` finds image names by keyword argument.
 - `ui.return_code`: dialog return code for a button or close event.
@@ -31,14 +33,15 @@ this file.
 - `PathDialog`, `PathEvent`, `CheckList`: methods renamed to snake_case.
 - `PathDialog`: arguments renamed to `default_dir` and `default_file`.
 - `ProcessBreak`, `TaskInterruption`: renamed with an `Error` suffix.
-- `txfile.DifferentClosePartTypes`: renamed with an `Error` suffix.
+- `tebistxf.DifferentClosePartTypes`: renamed with an `Error` suffix.
 - Event types `myEVT_*` renamed to `EVT_TYPE_*`; the binders keep their names.
 - `Stc.expand_fold`: argument `doExpand` renamed to `do_expand`.
 - `FindEvent`: argument `evtType` renamed to `evt_type`.
 - `RotatingFileHandlerWithHeader`: arguments `max_bytes` and `backup_count`.
 - `PathInfo.iId` renamed to `icon_id`.
-- `txfile.BaseData.iterate`: argument `path` renamed to `prefix`.
+- `tebistxf.BaseData.iterate`: argument `path` renamed to `prefix`.
 - `PathListCtrl`: own sorting (`sort_list_items`) without `ColumnSorterMixin`.
+- `ui.filetype`: a missing icon file raises `IconPathError`.
 
 ### Fixed
 - `SourceNameScanner`: nested calls not cut short; strings in source order.
@@ -49,6 +52,7 @@ this file.
 - `Statusbar.fit_fields`: no clipped texts; fields with a child don't grow.
 - `Dimension`: close event bound once; windows close after `remove_dim`, too.
 - `Dimension`: cleaning a pane's last AUI attribute cut the next pane.
+- `Dimension`: visibility ratios outside 0 to 99 are rejected.
 - `GuiBar`: the gauge value stays in its range at the end and on `reset`.
 - `Bar.reset`: the current value is no longer added twice.
 - `Stc.modify_digits`: counting (`=5;2`), rectangles and `**` of negatives.
@@ -84,7 +88,7 @@ this file.
 - `winnt`: endless `get_child_pids`; missing special folders are left out.
 - `tebistxf`: updated children keep their place, new ones come last; renaming.
 - `packer.IOAgent`: attributes before opening raise `AttributeError`.
-- Search in `ui.checkdialog` and `ui.popupbox`: brackets match literally.
+- `ospath` filters, `ui.checkdialog`, `ui.popupbox`: brackets are literal.
 - `vcard`: escaped characters; encodings are no longer listed as types.
 - `vcard`: binary properties, `ENCODING=B`, BOMs, groups; missing line ends.
 - `imgembed`: images of subdirs from zip files land in the same subdirs.
