@@ -621,6 +621,8 @@ def test_sizes_of_paths(tmp_path: Path) -> None:
 def test_optimize_filterstr() -> None:
     assert ospath.get_optimize_filterstr("abc") == "*abc*"
     assert ospath.get_optimize_filterstr("a?c") == "a?c"
+    assert ospath.get_optimize_filterstr("[a]") == "*[[]a[]]*"
+    assert ospath.get_optimize_filterstr("[a]*") == "[[]a[]]*"
     assert ospath.get_optimize_filterstr("") == ""
 
 
@@ -792,6 +794,25 @@ def test_info_roots_files_and_errors(walk_tree: Path) -> None:
     assert relative(info.files, walk_tree) == ["a.txt"]
     assert list(info.errors) == [walk_tree / "missing"]
     assert list(ospath.Info(str(walk_tree / "missing")).walk()) == []
+
+
+def test_info_follows_links(walk_tree: Path) -> None:
+    (walk_tree / "sub" / "loop").symlink_to(walk_tree)
+    (walk_tree / "empty" / "f.txt").symlink_to(walk_tree / "a.txt")
+    (walk_tree / "broken").symlink_to(walk_tree / "missing")
+    info = ospath.Info(walk_tree, fp="*.txt", follow_links=True)
+    assert relative(info.files, walk_tree) == [
+        "a.txt",
+        str(Path("empty", "f.txt")),
+        str(Path("link", "c.txt")),
+        str(Path("link", "deep", "d.txt")),
+        str(Path("sub", "c.txt")),
+        str(Path("sub", "deep", "d.txt")),
+    ]
+    assert list(info.errors) == [walk_tree / "broken"]
+    link = walk_tree / "link"
+    assert not ospath.Info(link).files
+    assert len(ospath.Info(link, fp="*.txt", follow_links=True).files) > 0
 
 
 def test_info_skips_empty_roots(

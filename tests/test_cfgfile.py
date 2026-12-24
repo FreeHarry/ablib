@@ -355,3 +355,23 @@ def test_save_rejects_invalid_options(
     assert isinstance(opt.save(), cfgfile.OptionError)
     assert "at saving" in capsys.readouterr().err
     assert list(tmp_path.iterdir()) == []
+
+
+def test_defaults_are_copied(tmp_path: Path) -> None:
+    opt = cfgfile.CfgFile(tmp_path / "o.cfg", save_at_system_exit=False)
+    default = {"a": [1], "b": {"c": [2]}}
+    opt.load(default)
+    opt["a"].append(3)
+    opt["b"]["c"].append(3)
+    assert default == {"a": [1], "b": {"c": [2]}}
+    opt.reset(default)
+    assert opt == default
+    opt["a"].append(3)
+    assert default["a"] == [1]
+
+
+def test_defaults_that_cannot_be_copied_are_shared(tmp_path: Path) -> None:
+    opt = cfgfile.CfgFile(tmp_path / "o.cfg", save_at_system_exit=False)
+    default = {"stream": sys.stdout, "module": sys}
+    opt.load(default)
+    assert opt["module"] is sys

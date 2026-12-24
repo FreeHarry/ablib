@@ -626,3 +626,18 @@ def test_missing_tool_db_lines() -> None:
     lines = tebistxf.missing_tool_db_lines("x.tool", "set it here")
     assert "-> x.tool" in lines
     assert lines[-1] == "   set it here."
+
+
+def test_new_child_comes_last_after_deletions() -> None:
+    folder = tebistxf.Folder(name="folder")
+    for name in "abcd":
+        folder.setchild(name, tebistxf.Part("Tool"))
+    folder.deletechild("a")
+    folder.deletechild("b")
+    folder.setchild("new", tebistxf.Part("Tool"))
+    assert [c.name for c in folder.getchildren()] == ["c", "d", "new"]
+
+    updated = tebistxf.Folder()
+    updated.updatechildren(folder)
+    updated.setchild("newer", tebistxf.Part("Tool"))
+    assert [c.name for c in updated.getchildren()][-2:] == ["new", "newer"]

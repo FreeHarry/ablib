@@ -157,7 +157,7 @@ class TebisConfig(Mapping[str, dict[str, Any]]):
         """
         item: object = value
         if section == "General":
-            if option not in self.default["General"]:
+            if option not in self.default.get("General", {}):
                 logger.warning("Option '%s' is not valid", option)
                 return
             item = os.path.expandvars(value)

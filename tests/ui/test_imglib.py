@@ -47,3 +47,11 @@ def test_add_keeps_position(png: str) -> None:
     imglib.add(png, imglib.catalog[png][1])
     assert imglib.pos(png) == index
     assert imglib.pos(png, disabled=True) == index + len(imglib.catalog)
+
+
+def test_add_shows_the_replaced_image(png: str, tmp_path: Path) -> None:
+    assert imglib.bundle(png).GetDefaultSize() == wx.Size(4, 4)
+    path = tmp_path / "new.png"
+    wx.Image(8, 8).SaveFile(str(path), wx.BITMAP_TYPE_PNG)
+    imglib.add(png, base64.b64encode(path.read_bytes()))
+    assert imglib.bundle(png).GetDefaultSize() == wx.Size(8, 8)

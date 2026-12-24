@@ -192,3 +192,10 @@ def test_missing_version(
     monkeypatch.setattr(importlib.metadata, "version", not_found)
     with pytest.raises(AttributeError, match="Version info is inaccessible"):
         load_package_copy()
+
+
+def test_toml_with_other_encoding(tmp_path: Path) -> None:
+    path = tmp_path / "ansi.toml"
+    path.write_bytes('key = "ä"'.encode("cp1252"))
+    with pytest.raises(cfgtoml.ConfigError, match="Invalid TOML"):
+        cfgtoml.Config([path]).load()

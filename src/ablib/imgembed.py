@@ -52,6 +52,8 @@ def add(name: str, data: bytes) -> None:
     """Add an image; a replaced image keeps its position."""
     index = catalog[name][0] if name in catalog else len(catalog)
     catalog[name] = [index, data]
+    for key in [key for key in _bundles if key[0] == name]:
+        del _bundles[key]  # shows the replaced image
 
 
 def size() -> wx.Size:
@@ -413,7 +415,8 @@ def build_image_db(
         elif has_wildcard.search(str(path)):
             anchor = Path(path.anchor)
             for fname in anchor.glob(str(path.relative_to(anchor))):
-                scr_paths[fname] = relative(fname)
+                if fname.is_file():
+                    scr_paths[fname] = relative(fname)
         else:
             for fname in path.iterdir():
                 if fname.is_file():
@@ -472,7 +475,9 @@ def build_image_db_from_cfg(fname: StrPath) -> None:
 
     The paths :code:`imagedir` and :code:`outputfile` may be relative to the
     directory of ``fname``. The option :code:`imagepattern` holds shell-style
-    patterns, separated by semicolons; default is ``*.png``.
+    patterns, separated by semicolons; default is ``*.png``. They match the
+    whole path, so a pattern for names needs a leading asterisk, like
+    ``*btn*.png``.
 
     Raise :exc:`Exception` if ``fname`` doesn't exist or one of the paths is
     missing or empty.

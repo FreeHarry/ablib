@@ -176,18 +176,27 @@ def splitcsv(
     :param s: Line to split.
     :param delmiter: One-character string that separates fields.
     :param quotechar: One-character string that quotes fields containing special
-        characters.
+        characters; doubled inside such a field, it stands for itself.
     :param fillchars: Leading and trailing characters to remove.
     """
     fill = f"[{re.escape(fillchars)}]*" if fillchars else ""
-    pattern = re.escape(quotechar) + fill + re.escape(delmiter)
+    quote = re.escape(quotechar)
+    pattern = quote + fill + re.escape(delmiter)
+    # Possessive, as a field with many quotes would take exponential time
+    field = re.compile(
+        f"((?:{quote}{quote}|(?!{pattern}).)*+){pattern}", re.DOTALL
+    )
     values = []
     s += delmiter
     while s:
         s = s.lstrip(fillchars)
         if s.startswith(quotechar):
-            value, s = re.split(pattern, s[1:], maxsplit=1)
-            values.append(value)
+            match = field.match(s, 1)
+            if match:
+                value, s = match[1], s[match.end() :]
+            else:  # a single quote before the closing one
+                value, s = re.split(pattern, s[1:], maxsplit=1)
+            values.append(value.replace(2 * quotechar, quotechar))
         else:
             value, s = (s).split(delmiter, 1)
             values.append(value.rstrip(fillchars))

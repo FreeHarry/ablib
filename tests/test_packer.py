@@ -166,3 +166,8 @@ def test_io_agent(tmp_path: Path) -> None:
 
 def test_is_winnt() -> None:
     assert (os.name == "nt") == packer.IS_WINNT
+
+
+def test_io_agent_before_opening(tmp_path: Path) -> None:
+    with pytest.raises(AttributeError, match="isn't open"):
+        _ = packer.IOAgent(None, tmp_path / "file").name

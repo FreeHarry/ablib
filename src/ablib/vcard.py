@@ -16,6 +16,9 @@ type TypeKey = tuple[str, ...]
 # Properties that are read
 PROPERTIES = ("N", "FN", "NICKNAME", "ADR", "TEL", "EMAIL", "NOTE")
 
+# Encodings, which vCard 2.1 allows without "ENCODING="
+ENCODINGS = ("7BIT", "8BIT", "QUOTED-PRINTABLE", "BASE64")
+
 
 # Helper functions for vcard files
 def join_vcard_files(
@@ -366,10 +369,12 @@ class LimitedVcardReader:
                     pvalue = self.__decode(
                         pparam, pvalue, version, fobj.encoding
                     )
+                    if pname not in ("N", "ADR"):  # split before unescaping
+                        pvalue = self.__unescape(pvalue, version)
 
                     # Fill vcard
                     if pname == "N":
-                        name = self.__split_pvalue(pvalue, 5)
+                        name = self.__split_pvalue(pvalue, version, 5)
                         vcard.set_name(name)
 
                     elif pname == "FN":
@@ -379,7 +384,7 @@ class LimitedVcardReader:
                         vcard.set_nickname(typ_pparam, pvalue)
 
                     elif pname == "ADR":
-                        address = self.__split_pvalue(pvalue, 7)
+                        address = self.__split_pvalue(pvalue, version, 7)
                         vcard.set_address(typ_pparam, address)
 
                     elif pname == "TEL":
@@ -475,7 +480,9 @@ class LimitedVcardReader:
 
     def __is_base64(self, pparam: list[str]) -> bool:
         """Return `True` if the value is encoded as BASE64."""
-        return any(spec in pparam for spec in ("ENCODING=BASE64", "BASE64"))
+        # vCard 3.0 names it "B"
+        specs = ("ENCODING=BASE64", "ENCODING=B", "BASE64")
+        return any(spec in pparam for spec in specs)
 
     def __get_charset(
         self, pparam: list[str], version: float, encoding: str
@@ -502,27 +509,45 @@ class LimitedVcardReader:
     def __get_type_param(self, pparam: list[str], version: float) -> list[str]:
         """Return the types in the property parameters.
 
-        Below vCard version 3, they may be given without ``TYPE=``.
+        Below vCard version 3, they may be given without ``TYPE=``, like the
+        encodings, which are left out.
         """
         type_pparam = []
         for p in pparam:
             if p.startswith("TYPE="):
                 type_pparam.extend(p[5:].split(","))
-            elif version < 3 and "=" not in p:
+            elif version < 3 and "=" not in p and p not in ENCODINGS:
                 type_pparam.append(p)
         return type_pparam
 
     def __split_pvalue(
-        self, pvalue: str, sections: int | None = None, sep: str = ";"
+        self, pvalue: str, version: float, sections: int
     ) -> list[str]:
-        """Split the property value at ``sep``.
+        """Return the unescaped sections of the property value.
 
-        With ``sections``, the result has exactly this number of values.
+        The result has exactly ``sections`` values.
         """
-        values = pvalue.split(sep)
-        if sections:
-            values = (values + sections * [""])[:sections]
-        return values
+        values = [""]
+        for part in re.findall(r"\\?.", pvalue, re.DOTALL):  # keeps escapes
+            if part == ";":
+                values.append("")
+            else:
+                values[-1] += part
+        values = [self.__unescape(v, version) for v in values]
+        return (values + sections * [""])[:sections]
+
+    def __unescape(self, value: str, version: float) -> str:
+        r"""Return the value without escapes.
+
+        Below vCard version 3, only ``\;`` is an escape.
+        """
+        if version < 3:
+            return value.replace(r"\;", ";")
+        return re.sub(
+            r"\\([\\,;:nN])",
+            lambda m: "\n" if m[1] in "nN" else m[1],
+            value,
+        )
 
     def __get_labels(
         self, properties: list[list[Any]], version: float, encoding: str
@@ -537,9 +562,8 @@ class LimitedVcardReader:
         for pname, pparam, pvalue in properties:
             pgroup, _sep, pname = pname.rpartition(".")
             if pgroup and pname == "X-ABLABEL":
-                labels[pgroup] = self.__decode(
-                    pparam, pvalue, version, encoding
-                )
+                label = self.__decode(pparam, pvalue, version, encoding)
+                labels[pgroup] = self.__unescape(label, version)
         return labels
 
     # ========== #

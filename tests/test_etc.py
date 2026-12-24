@@ -113,6 +113,25 @@ def test_splitcsv_takes_special_characters_literally() -> None:
     assert etc.splitcsv('"a^b"^c', delmiter="^") == ["a^b", "c"]
 
 
+@pytest.mark.parametrize(
+    ("line", "values"),
+    [
+        ('"a""b";c', ['a"b', "c"]),
+        ('"a"";b" ; c', ['a";b', "c"]),
+        ('"""a""";""', ['"a"', ""]),
+        ('"a"";b', ['a"', "b"]),  # not doubled correctly
+    ],
+)
+def test_splitcsv_with_doubled_quotes(line: str, values: list[str]) -> None:
+    assert etc.splitcsv(line) == values
+
+
+@given(st.lists(st.text(alphabet='ab"; '), min_size=1))
+def test_splitcsv_reads_quoted_fields(values: list[str]) -> None:
+    line = ";".join('"{}"'.format(v.replace('"', '""')) for v in values)
+    assert etc.splitcsv(line) == values
+
+
 def test_save_eval_keeps_backslashes() -> None:
     assert etc.save_eval(r"'C:\temp'") == "C:\\temp"
     assert etc.save_eval("[1, 'ä']") == [1, "ä"]

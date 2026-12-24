@@ -52,7 +52,7 @@ def cards(tmp_path: Path) -> list[vcard.Vcard]:
 def test_read_names_and_encodings(cards: list[vcard.Vcard]) -> None:
     jane, rick = cards
     assert jane.get_name() == ["Doe", "Jane", "Q", "Dr.", "PhD"]
-    assert jane.get_familyname() == {("QUOTED-PRINTABLE",): ["Jäne Doe"]}
+    assert jane.get_familyname() == {(): ["Jäne Doe"]}
     assert jane.get_note() == "Line one\r\nline two"
     assert rick.get_name() == ["Roe", "Rick", "", "", ""]
     assert rick.get_familyname_str() == "Rick Roe"
@@ -189,3 +189,43 @@ def test_join_vcard_files_without_line_end(tmp_path: Path) -> None:
     target = write(tmp_path / "all.vcf", "T")
     vcard.join_vcard_files([target, first, target], target, delete_sources=True)
     assert target.read_bytes() == b"T\r\nA\r\n"
+
+
+def test_read_base64_of_version_3(tmp_path: Path) -> None:
+    text = (
+        "BEGIN:VCARD\nVERSION:3.0\nN:Roe\n"
+        "NOTE;ENCODING=b:UmljayBSb2U=\nEND:VCARD\n"
+    )
+    reader = vcard.LimitedVcardReader()
+    reader.read_vcard_files([write(tmp_path / "card.vcf", text)])
+    assert reader.get_vcards()[0].get_note() == "Rick Roe"
+
+
+@pytest.mark.parametrize(
+    ("version", "name", "street", "note"),
+    [
+        ("3.0", ["Doe; Roe", "J\\"], "Elm Rd 1, b\nYard", "a, b; c\\n\nd"),
+        (
+            "2.1",
+            ["Doe; Roe", "J\\\\"],
+            r"Elm Rd 1\, b\nYard",
+            r"a\, b; c\\n\nd",
+        ),
+    ],
+)
+def test_read_escaped_values(
+    tmp_path: Path, version: str, name: list[str], street: str, note: str
+) -> None:
+    text = (
+        f"BEGIN:VCARD\nVERSION:{version}\n"
+        "N:Doe\\; Roe;J\\\\;\n"
+        "ADR:;;Elm Rd 1\\, b\\nYard;Town\n"
+        "NOTE:a\\, b\\; c\\\\n\\nd\n"
+        "END:VCARD\n"
+    )
+    reader = vcard.LimitedVcardReader()
+    reader.read_vcard_files([write(tmp_path / "card.vcf", text)])
+    card = reader.get_vcards()[0]
+    assert card.get_name()[:3] == [*name, ""]
+    assert card.get_address_section(())[0][2:4] == [street, "Town"]
+    assert card.get_note() == note

@@ -145,7 +145,7 @@ def get_languages_from_file(
     try:
         text = Path(path).read_text(encoding="utf-8")
         languages = [ln.strip() for ln in text.split(sep) if ln.strip()]
-    except OSError:
+    except (OSError, UnicodeDecodeError):
         languages = []
     if len(languages) < len(default):
         languages += default[len(languages) :]  # extend at minimum to default

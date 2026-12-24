@@ -285,3 +285,9 @@ def test_popen_cad_without_user_configuration(
     env = cadenv.TebisEnv(str(tebis))
     with pytest.raises(FileNotFoundError, match=r"Tebis V4\.1"):
         env.popen_cad("part.tbs", "standard.cct")
+
+
+def test_tebis_config_without_defaults_ignores_general() -> None:
+    config = cadenv.TebisConfig()
+    config.set("General", "x", "y")
+    assert len(config) == 0

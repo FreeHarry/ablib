@@ -318,3 +318,9 @@ def test_translation_names(
     monkeypatch.setattr(wx, "Locale", FakeLocale)
     assert isinstance(translation.init_wx_locale(), FakeLocale)
     assert created == [info.Language]
+
+
+def test_languages_file_with_other_encoding(tmp_path: Path) -> None:
+    path = tmp_path / "language"
+    path.write_bytes("ä".encode("cp1252"))
+    assert g11n.get_languages_from_file(path, ["en"]) == ["en"]

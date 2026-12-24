@@ -263,3 +263,11 @@ def test_getimgdatastr(tmp_path: Path) -> None:
     expected = "image = (\n'AAEC')\n\n" * 2
     assert imgembed.getimgdatastr([path, path]) == expected
     assert imgembed.getimgdatastr(path, path) == expected
+
+
+def test_build_image_db_skips_dirs_matching_a_pattern(tmp_path: Path) -> None:
+    write(tmp_path / "a.svg", "<svg/>")
+    (tmp_path / "dir.svg").mkdir()
+    out = tmp_path / "imglib.py"
+    imgembed.build_image_db([tmp_path / "*.svg"], tmp_path, out)
+    assert module_names(out) == ["a"]

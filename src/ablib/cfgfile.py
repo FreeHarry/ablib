@@ -7,6 +7,7 @@ section. The values are JSON strings.
 import ast
 import atexit
 import contextlib
+import copy
 import json
 import logging
 import os
@@ -335,6 +336,14 @@ class DataTransformer:
 
 
 # Option values are any data the transform table supports
+def _copy_value(value: object) -> object:
+    """Return a deep copy, or the value itself if it can't be copied."""
+    try:
+        return copy.deepcopy(value)
+    except (TypeError, copy.Error):  # e.g. a wx.Font
+        return value
+
+
 class CfgFile(dict[str, Any]):
     def __init__(
         self,
@@ -456,10 +465,10 @@ class CfgFile(dict[str, Any]):
         self.update(sorted_dict)
 
     def reset(self, default: Mapping[str, Any], *names: str) -> None:
-        """Reset the named options, or all, to their values in ``default``."""
+        """Reset the named options, or all, to copies of the default values."""
         for opt in default:
             if not names or opt in names:
-                self[opt] = default[opt]
+                self[opt] = _copy_value(default[opt])
 
     def load(
         self,
@@ -470,8 +479,8 @@ class CfgFile(dict[str, Any]):
         """Load the options from the file; return an error, if any.
 
         The options are cleared before. ``default``, a dict of the default
-        options, supplies missing ones. Only with it, ``tidy`` discards all
-        others and ``sort`` sorts them in its order.
+        options, supplies copies for missing ones. Only with it, ``tidy``
+        discards all others and ``sort`` sorts them in its order.
         """
         # Load options from file
         error: Exception | None = None
@@ -524,7 +533,7 @@ class CfgFile(dict[str, Any]):
             # Update to default options
             for opt in default:
                 if opt not in self:
-                    self[opt] = default[opt]
+                    self[opt] = _copy_value(default[opt])
 
             # Tidy obsolete options and maybe do also sort
             if tidy:

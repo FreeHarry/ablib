@@ -49,6 +49,8 @@ class IOAgent:
 
     # Proxies any attribute of the open file, like IO[Any] does
     def __getattr__(self, attr: str) -> Any:  # noqa: ANN401
+        if attr == "_IOAgent__file_obj":  # else endless before __enter__
+            raise AttributeError("file isn't open")
         return getattr(self.__file_obj, attr)
 
     def __iter__(self) -> Iterator[Any]:

@@ -295,6 +295,7 @@ class BaseData:
         self.setlineformat(None)
 
         self.sortid = -1  # default sort index
+        self._next_sortid = 0  # of the children; not reused after deletions
 
     # ========== #
 
@@ -444,8 +445,11 @@ class BaseData:
             child.name = name
             if not child.getsortid() + 1:
                 # Set sort id automatically, if default
-                child.setsortid(len(self.children))
+                child.setsortid(max(self._next_sortid, len(self.children)))
             self.children[keyname] = child
+        self._next_sortid = max(
+            self._next_sortid, self.children[keyname].getsortid() + 1
+        )
         return self.children[keyname]
 
     def getchild[T](
@@ -463,6 +467,7 @@ class BaseData:
         if not isinstance(child, (Part, SubPart)):
             # Update children only if not part or subpart
             self.children.update(child.children)
+            self._next_sortid = max(self._next_sortid, child._next_sortid)
 
     def getchildren(self) -> list["BaseData"]:
         """Return the sorted list of children."""

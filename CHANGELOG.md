@@ -10,6 +10,7 @@ this file.
 - `ui.return_code`: dialog return code for a button or close event.
 - Own translations: de, es, fr, hu, it, nl, pl, pt_PT, ru, tr; app texts win.
 - `PathDialog`: resizable sidebar; its width is kept in `config`.
+- `ospath.Info(follow_links=True)` treats links like their targets.
 - Documentation with API reference: https://freeharry.github.io/ablib/.
 
 ### Changed
@@ -62,21 +63,28 @@ this file.
 - `ui.filetype`: cached icons depend on their size; bitmaps in default size.
 - `ui.pathdialog`: blanks in filters; file name after a change of the dir.
 - `VListCtrl.enable_grid_style`: works if only one kind of line is set.
-- `etc`: `bracespan` with stray closing braces, `splitcsv` with regex chars.
+- `etc`: `bracespan` with stray closing braces.
+- `etc.splitcsv`: regex characters; doubled quotes in quoted fields.
 - `pkginfo.Date`: arithmetic, `today()` and pickling work.
 - `echo`: `join` waits for the output; no error without stdout.
 - `cfgfile`: one invalid value no longer stops loading; atomic saving.
-- `cfgtoml`: tables with overwrite prefix nested in each other.
+- `CfgFile`: changed options no longer change the default values.
+- `cfgtoml`: nested tables with overwrite prefix; `ConfigError` if not utf-8.
+- `g11n.get_languages_from_file`: ignores files that aren't utf-8.
 - `logkit`: lines written to stderr in parts stay one line; flushes stderr.
 - `ospath`: drives with escaped characters; no config dir moved into itself.
 - `winnt`: endless `get_child_pids`; missing special folders are left out.
-- `tebistxf`: updated children keep their place; renaming to an own old name.
-- `vcard`: binary properties, BOMs, whole groups; files without line end.
+- `tebistxf`: updated children keep their place, new ones come last; renaming.
+- `packer.IOAgent`: attributes before opening raise `AttributeError`.
+- Search in `ui.checkdialog` and `ui.popupbox`: brackets match literally.
+- `vcard`: escaped characters; encodings are no longer listed as types.
+- `vcard`: binary properties, `ENCODING=B`, BOMs, groups; missing line ends.
 - `imgembed`: images of subdirs from zip files land in the same subdirs.
-- `imgembed`: images may be on another drive than the root.
+- `imglib.add`: a replaced image is shown; rebuild own image libraries.
+- `imgembed`: images on another drive than the root; dirs matching a pattern.
 - `builddoc`: `sphinxopts` as string; order of options without a builder.
 - `buildpkg`: finds versioned `ablib` dependencies; works without any.
-- `cadenv`: trailing blanks in Tebis library and template paths.
+- `cadenv`: trailing blanks in Tebis paths; `TebisConfig` without defaults.
 - Source package excludes `dev/`, `CLAUDE.md` and `TODO.md`.
 
 ### Removed

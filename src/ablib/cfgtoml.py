@@ -168,7 +168,7 @@ class Config:
         with Path(fname).open("rb") as fobj:
             try:
                 data = tomllib.load(fobj)
-            except tomllib.TOMLDecodeError as err:
+            except (tomllib.TOMLDecodeError, UnicodeDecodeError) as err:
                 raise ConfigError(f"Invalid TOML in '{fname}': {err}") from err
         merge(data, self._org_map, self._source_info)
 

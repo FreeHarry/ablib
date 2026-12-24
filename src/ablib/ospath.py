@@ -634,20 +634,21 @@ def ab(path_or_int: float | StrPath, with_bytes: bool = False) -> str:
 # Filter functions
 
 
+def _escape_brackets(pattern: str) -> str:
+    """Escape the brackets of a pattern, so they match literally."""
+    return re.sub(r"[][]", lambda m: f"[{m[0]}]", pattern)
+
+
 def get_optimize_filterstr(filterstr: str) -> str:
     """Return the filter string as pattern for :mod:`fnmatch`.
 
     A string without wildcards (``*, ?``) is enclosed in ``*``, so that it
-    matches as substring.
+    matches as substring. Brackets match literally.
     """
+    pattern = _escape_brackets(filterstr)
     if filterstr and not IS_WILDCARD.search(filterstr):
-        return f"*{filterstr}*"
-    return filterstr
-
-
-def _escape_brackets(pattern: str) -> str:
-    """Escape the brackets of a pattern, so they match literally."""
-    return re.sub(r"[][]", lambda m: f"[{m[0]}]", pattern)
+        return f"*{pattern}*"
+    return pattern
 
 
 def get_filter2pattern(pattern: str) -> "Filter":
@@ -871,6 +872,7 @@ class Info:
         dp: FilterPattern | Filter = "*",
         subdir: bool = True,
         match_whole_path: bool = True,
+        follow_links: bool = False,
     ) -> None:
         """Collect the files and directories below a set of roots.
 
@@ -880,8 +882,12 @@ class Info:
             :code:`include`. An empty value matches nothing.
         :param dp: Same as ``fp``, but for directories.
         :param subdir: Search all subdirectories, too.
-        :param match_whole_path: Match the whole paths against the filters;
-            otherwise only the base names.
+        :param match_whole_path: Match the whole paths against the filters, so
+            a pattern for names needs a leading asterisk, like ``*btn*.png``;
+            otherwise match only the base names.
+        :param follow_links: Treat symbolic links like their targets, but skip
+            those leading back to a directory being searched; otherwise links
+            are skipped, except a root that links to a file.
         """
         # Path("") would be the working directory
         self.roots = [expand(r) for r in roots if os.fspath(r)]
@@ -889,6 +895,7 @@ class Info:
         self.dir_filter = dp if isinstance(dp, Filter) else Filter(dp)
         self.subdir = subdir
         self.match_whole_path = match_whole_path
+        self.follow_links = follow_links
 
         # It is always False at class initializing and always True after
         # calling self.update(). If one of the class property attribute
@@ -918,10 +925,31 @@ class Info:
 
         ``onerror`` is called with each :exc:`OSError`, as in :func:`os.walk`.
         """
+        follow = self.follow_links
+        active: list[os.stat_result] = []  # dirs being searched, for loops
+
+        def scantree(parent: Entry, level: int = 0) -> Iterator[Entry]:
+            if not follow:
+                yield from scandir(parent, level)
+                return
+            try:
+                # The stat of a scandir entry has no inode on Windows
+                st = parent.path.stat()
+            except OSError as err:
+                if onerror:
+                    onerror(err)
+                return
+            if any(os.path.samestat(st, other) for other in active):
+                return
+            active.append(st)
+            try:
+                yield from scandir(parent, level)
+            finally:
+                active.pop()
 
         # os.scandir, unlike Path.walk, gives each entry's stat without an
         # extra call on Windows, which is much faster on network drives
-        def scantree(parent: Entry, level: int = 0) -> Iterator[Entry]:
+        def scandir(parent: Entry, level: int) -> Iterator[Entry]:
             try:
                 entries = os.scandir(parent.path)
             except OSError as err:
@@ -943,8 +971,8 @@ class Info:
                         return
 
                     try:
-                        isfile = os_dir_entry.is_file(follow_symlinks=False)
-                        st = os_dir_entry.stat(follow_symlinks=False)
+                        isfile = os_dir_entry.is_file(follow_symlinks=follow)
+                        st = os_dir_entry.stat(follow_symlinks=follow)
                     except OSError as err:
                         if onerror is not None:
                             onerror(err)
@@ -976,7 +1004,7 @@ class Info:
         for root in self.roots:
             try:
                 isfile = root.is_file()
-                st = root.lstat()
+                st = root.stat(follow_symlinks=follow)
             except OSError as err:
                 if onerror is not None:
                     onerror(err)
