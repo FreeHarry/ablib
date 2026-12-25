@@ -8,6 +8,8 @@ from ablib.ui.imglib import _self as imglib
 
 
 class PwdField(wx.Panel):
+    """Password field with a toggle button to show the password."""
+
     def __init__(
         self,
         parent: wx.Window,
@@ -15,10 +17,7 @@ class PwdField(wx.Panel):
         show_pwd: bool = False,
         size: wx.Size | tuple[int, int] = wx.DefaultSize,
     ) -> None:
-        """Password field with a toggle button to show the password.
-
-        ``show_pwd`` shows it initially.
-        """
+        """Create the field; ``show_pwd`` shows the password initially."""
         super().__init__(parent, -1, size=size)
 
         # The first control hide the pwd, the second shows it
@@ -90,6 +89,8 @@ class PwdField(wx.Panel):
 
 
 class PwdDialog(wx.Dialog):
+    """Dialog that asks for a password."""
+
     def __init__(
         self,
         parent: wx.Window | None,
@@ -100,7 +101,7 @@ class PwdDialog(wx.Dialog):
         size: wx.Size | tuple[int, int] = wx.DefaultSize,
         style: int = wx.DEFAULT_DIALOG_STYLE,
     ) -> None:
-        """Ask for a password; ``message`` is shown above the field."""
+        """Show ``message`` above the field."""
         super().__init__(parent, -1, title, pos, size, style)
         self.SetIcon(top_window().GetIcon())
 

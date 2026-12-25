@@ -104,10 +104,12 @@ def get_folder_bmp(size: SizeSpec = (-1, -1)) -> wx.Bitmap:
 
 
 class FileTyp:
+    """File type of a file name or extension."""
+
     def __init__(
         self, name: StrPath, islink: bool = False, buffered: bool = False
     ) -> None:
-        """Hold the file type of a file name or extension.
+        """Read the file type.
 
         :param name: File name or file extension.
         :param islink: Show the icon as link.

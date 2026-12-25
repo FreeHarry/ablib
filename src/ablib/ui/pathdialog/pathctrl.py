@@ -25,8 +25,9 @@ EVT_BUTTON_PATH = wx.PyEventBinder(EVT_TYPE_BUTTON_PATH, 1)
 
 
 class PathEvent(wx.PyCommandEvent):
+    """Event of the buttons in :class:`PathCtrl`."""
+
     def __init__(self, evt_type: int, id: int) -> None:
-        """Event of the buttons in :class:`PathCtrl`."""
         super().__init__(evt_type, id)
         self.path: Path | None = None
 
@@ -45,8 +46,9 @@ class PathEvent(wx.PyCommandEvent):
 
 
 class PopupPathlist(wx.Dialog):
+    """Popup list to choose one of the paths."""
+
     def __init__(self, parent: wx.Window, choices: Sequence[str]) -> None:
-        """Popup list to choose one of the paths."""
         super().__init__(parent, -1, style=wx.SIMPLE_BORDER)
         self.path: str | None = None
         self.paths = choices
@@ -104,6 +106,11 @@ class PopupPathlist(wx.Dialog):
 
 
 class PathPanel(wx.ScrolledWindow):
+    """Horizontally scrolled panel for the path buttons.
+
+    Modified from :class:`wx.lib.scrolledpanel.ScrolledPanel`.
+    """
+
     def __init__(
         self,
         parent: wx.Window,
@@ -113,10 +120,6 @@ class PathPanel(wx.ScrolledWindow):
         style: int = wx.TAB_TRAVERSAL,
         name: str = "scrolledpanel",
     ) -> None:
-        """Create a horizontally scrolled panel for the path buttons.
-
-        Modified from :class:`wx.lib.scrolledpanel.ScrolledPanel`.
-        """
         super().__init__(parent, id, pos=pos, size=size, style=style, name=name)
         self.SetInitialSize(size)
 
@@ -171,6 +174,8 @@ class PathPanel(wx.ScrolledWindow):
 
 
 class PathCtrl(wx.Panel):
+    """Buttons to choose a path; the chosen paths are kept in a list."""
+
     def __init__(
         self,
         parent: wx.Window,
@@ -183,7 +188,7 @@ class PathCtrl(wx.Panel):
         scrollmode: int = SCROLL_MODE_MOTION,
         num_of_paths: int = 50,
     ) -> None:
-        """Choose a path with buttons; the chosen paths are kept in a list.
+        """Create the control.
 
         :param parent: Parent window.
         :param id: Window id.

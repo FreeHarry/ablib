@@ -38,10 +38,12 @@ def is_kept_link(path: Path) -> bool:
 
 
 class CopyDialog(wx.Dialog):
+    """Dialog that shows the progress of a copy operation."""
+
     def __init__(
         self, parent: wx.Window | None, title: str, message: str = ""
     ) -> None:
-        """Create the dialog; ``message`` is shown next to the copy icon."""
+        """Show ``message`` next to the copy icon."""
         super().__init__(
             parent,
             -1,

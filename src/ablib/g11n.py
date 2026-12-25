@@ -181,10 +181,12 @@ def get_wx_language_info(lang: int | str) -> "wx.LanguageInfo":
 
 
 class Translation:
+    """UI language of an app, from its start to a user's switch."""
+
     def __init__(
         self, langfile: StrPath, localedir: StrPath | None, domain: str
     ) -> None:
-        """Manage an app's UI language from start to a user's switch.
+        """Set where the translations and the language choice are stored.
 
         :param langfile: File that stores the language choice.
         :param localedir: Directory of the translations; `None` uses gettext's

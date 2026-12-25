@@ -25,8 +25,9 @@ type Sorter[T] = Callable[[T], Any]
 
 
 class StateImageChangedEvent(wx.PyCommandEvent):
+    """Event sent when the user changes a state image by a click."""
+
     def __init__(self, win: wx.Window, item_id: int, state: int) -> None:
-        """Event sent when the user changes a state image by a click."""
         super().__init__(EVT_LIST_ITEM_STATE_IMG_CHANGED.typeId, win.GetId())
         self.win = win
         self.item_id = item_id
@@ -42,8 +43,9 @@ class StateImageChangedEvent(wx.PyCommandEvent):
 
 
 class DataAgent[T]:
+    """Link of a data object to its list item; mainly for internal use."""
+
     def __init__(self, data: T, data_id: int) -> None:
-        """Connect a data object with its list item; mainly for internal use."""
         self.data = data
 
         # The id represents the natural position inside its superordinate
@@ -56,6 +58,8 @@ class DataAgent[T]:
 
 
 class Column[T]:
+    """Column of a list with its getter and sorter functions."""
+
     def __init__(
         self,
         label: str,
@@ -65,7 +69,7 @@ class Column[T]:
         sorter: Sorter[T] | Sequence[Sorter[T]] | None = None,
         image: int | None = None,
     ) -> None:
-        """Describe a column with its getter and sorter functions.
+        """Describe the column.
 
         ``width`` is the initial width in dialog units (see
         :func:`ablib.ui.scaling.dlu`), so it follows the system font; negative
@@ -103,6 +107,8 @@ class Column[T]:
 
 
 class VListCtrl[T](wx.ListCtrl):
+    """Virtual report list with columns."""
+
     def __init__(
         self,
         parent: wx.Window,

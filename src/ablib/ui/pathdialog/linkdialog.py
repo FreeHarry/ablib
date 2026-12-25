@@ -40,6 +40,8 @@ def describe(origin: str) -> str:
 
 
 class LinkDialog(wx.Dialog):
+    """Dialog to set the name and the origin of an own link."""
+
     def __init__(
         self,
         parent: wx.Window | None,
@@ -48,7 +50,7 @@ class LinkDialog(wx.Dialog):
         origin: str = "",
         curdir: StrPath | None = None,
     ) -> None:
-        """Dialog to set the name and the origin of an own link.
+        """Create the dialog.
 
         ``curdir`` is the current dir of the path dialog; it can be taken over
         as origin and is the start dir for browsing.

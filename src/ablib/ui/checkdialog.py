@@ -15,6 +15,8 @@ from ablib.ui.checklist import CheckList
 
 
 class CheckDialog(wx.Dialog):
+    """Dialog to check items of a list."""
+
     def __init__(
         self,
         parent: wx.Window | None,
@@ -25,7 +27,7 @@ class CheckDialog(wx.Dialog):
         size: scaling.SizeSpec = (-1, -1),
         style: int = 0,
     ) -> None:
-        """Show the choices with checkboxes, below ``text``.
+        """Show ``text`` above the choices.
 
         ``choices`` are strings, or objects shown as strings. ``size`` is in
         dialog units.

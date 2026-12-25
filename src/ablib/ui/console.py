@@ -19,6 +19,8 @@ def get_default_font(size: int = 0, face_name: str = "Consolas") -> wx.Font:
 
 
 class Console(wx.TextCtrl):
+    """Console on a text control."""
+
     def __init__(
         self,
         parent: wx.Window,
@@ -91,8 +93,10 @@ class Console(wx.TextCtrl):
 
 
 class RedirectTextOut:
+    """File-like object that redirects text to a console."""
+
     def __init__(self, textctrl: Console, thread_save: bool = False) -> None:
-        """Redirect text to the console, as a file-like object.
+        """Set the console.
 
         ``thread_save`` allows writing from other threads than that of the GUI;
         they wait until the text is shown. Don't use it in the GUI thread.

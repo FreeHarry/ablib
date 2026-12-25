@@ -223,10 +223,12 @@ class LogfileError(OSError):
 
 
 class RedirectStderrFileHandler:
+    """File-like object that writes to stderr and an error logfile."""
+
     _granularity = 1  # max-distance in seconds to glue error messages together
 
     def __init__(self, header: str, caption: str, indent: int = 0) -> None:
-        """File-like object that writes to stderr and an error logfile.
+        """Set the texts of the logfile.
 
         :param header: Text at the start of the file.
         :param caption: Caption of each error, a format string for the time.
@@ -297,6 +299,8 @@ class RedirectStderrFileHandler:
 
 
 class RotatingFileHandlerWithHeader(logging.handlers.RotatingFileHandler):
+    """Rotating file handler with a header at the start of each file."""
+
     def __init__(
         self,
         header: str,
@@ -308,7 +312,7 @@ class RotatingFileHandlerWithHeader(logging.handlers.RotatingFileHandler):
         delay: bool = False,
         errors: str | None = None,
     ) -> None:
-        """Extend the base class by a ``header`` at the start of each file."""
+        """Set the ``header``; the rest is as in the base class."""
         self.header = header
         super().__init__(
             filename, mode, max_bytes, backup_count, encoding, delay, errors
@@ -367,6 +371,8 @@ class LogCollectorHandler(logging.Handler):
 
 
 class MultilineFormatter(logging.Formatter):
+    """Formatter for multiline messages."""
+
     def __init__(
         self,
         fmt: str | None = None,
@@ -378,12 +384,12 @@ class MultilineFormatter(logging.Formatter):
         subsequent_indent: int | str = 2,
         multiline_marker: str = "",
     ) -> None:
-        """Format multiline messages, based on :class:`logging.Formatter`.
+        """Set the format of subsequent lines.
 
-        ``subsequent_indent`` is the indentation of subsequent lines: a number
-        for the position, or a regex pattern that measures the indentation on
-        the first line of the message. ``multiline_marker`` is added before
-        each subsequent line. The other parameters are those of the base class.
+        ``subsequent_indent`` is their indentation: a number for the position,
+        or a regex pattern that measures the indentation on the first line of
+        the message. ``multiline_marker`` is added before each of them. The
+        other parameters are those of :class:`logging.Formatter`.
         """
         super().__init__(fmt, datefmt, style, validate, defaults=defaults)
         self.set_subsequent_indent(subsequent_indent, multiline_marker)

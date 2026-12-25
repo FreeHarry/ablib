@@ -27,15 +27,17 @@ TYP_SPLITTER_WINDOW = 2  # wx.SplitterWindow
 
 
 class Dimension(dict[str, Any]):
+    """Dimensions of windows and dialogs, to save and restore them."""
+
     def __init__(
         self,
         data: Mapping[str, Any] | None = None,
         cleaning_perspective_attr: Sequence[str] | None = None,
     ) -> None:
-        """Load and save the dimensions of windows and dialogs.
+        """Set the dimensions saved before as ``data``.
 
-        ``data`` are dimensions saved before. ``cleaning_perspective_attr`` are
-        attributes to remove from AUI perspective strings when saving.
+        ``cleaning_perspective_attr`` are attributes to remove from AUI
+        perspective strings when saving.
         """
         super().__init__()
         if data is not None:

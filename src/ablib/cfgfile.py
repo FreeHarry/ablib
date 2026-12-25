@@ -162,11 +162,12 @@ class TransformTableError(ConfigFileError):
 
 
 class TransformTable:
-    def __init__(self) -> None:
-        """Map Python types to JSON-serialisable data and back.
+    """Mapping of Python types to JSON-serialisable data and back.
 
-        It makes types usable that JSON normally excludes.
-        """
+    It makes types usable that JSON normally excludes.
+    """
+
+    def __init__(self) -> None:
         self._py2json_table: dict[type, _TransformTableValues] = {}
         self._json2py_table: dict[str, _TransformTableValues] = {}
         for args in self._defaults():
@@ -252,11 +253,10 @@ class TransformTable:
 
 
 class DataTransformer:
-    def __init__(self, ttable: TransformTable | None = None) -> None:
-        """Transform between Python objects and JSON strings.
+    """Transformer between Python objects and JSON strings."""
 
-        Without ``ttable``, the default transform table is used.
-        """
+    def __init__(self, ttable: TransformTable | None = None) -> None:
+        """Use the default transform table without ``ttable``."""
         self.ttable = ttable or TransformTable()
 
     def __prep2json(self, data: object) -> JsonData:
@@ -345,6 +345,8 @@ def _copy_value(value: object) -> object:
 
 
 class CfgFile(dict[str, Any]):
+    """Options of an option file, as a dict."""
+
     def __init__(
         self,
         fname: StrPath,
@@ -353,7 +355,7 @@ class CfgFile(dict[str, Any]):
         ttable: TransformTable | None = None,
         grouping: bool = True,
     ) -> None:
-        """Hold the options of an option file, as a dict.
+        """Set the file and how to save it.
 
         :param fname: File name.
         :param title: Title for the header of the option file.

@@ -10,6 +10,8 @@ logger = logging.getLogger(__name__)
 
 
 class BusyWindow(wx.Dialog):
+    """Window that shows a message while the app is busy."""
+
     def __init__(
         self,
         parent: wx.Window | None,
@@ -22,10 +24,10 @@ class BusyWindow(wx.Dialog):
         pos: wx.Point | tuple[int, int] | None = None,
         transparency: int | None = None,
     ) -> None:
-        """Show a busy window.
+        """Show the window.
 
         Without ``timeout`` and ``close_on_loosing_focus``, the caller must
-        close or destroy the window.
+        close or destroy it.
 
         :param parent: Parent window.
         :param msg: Message to show in the window.

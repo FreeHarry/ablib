@@ -12,6 +12,8 @@ from ablib.ui import return_code, scaling, top_window
 
 
 class ChoiceDialog(wx.Dialog):
+    """Dialog to choose an item of a list."""
+
     def __init__(
         self,
         parent: wx.Window | None,
@@ -22,7 +24,7 @@ class ChoiceDialog(wx.Dialog):
         size: scaling.SizeSpec = (-1, -1),
         style: int = 0,
     ) -> None:
-        """Show the choices in a list, below ``text``.
+        """Show ``text`` above the choices.
 
         ``choices`` are strings, or objects shown as strings. ``size`` is in
         dialog units.

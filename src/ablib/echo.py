@@ -93,8 +93,9 @@ class EchoingScheduler(threading.Thread):
 
 
 class FileWrapper:
+    """Text file that escapes characters its encoding lacks."""
+
     def __init__(self, file: TextIO) -> None:
-        """Write to ``file``, escaping characters its encoding lacks."""
         self.file = file
 
     def write(self, s: str) -> None:

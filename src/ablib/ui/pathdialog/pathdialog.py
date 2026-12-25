@@ -93,8 +93,9 @@ def parse_link(link: str | Sequence[Any]) -> list[str] | None:
 
 
 class FileDropTarget(wx.FileDropTarget):
+    """Drop target of the file list."""
+
     def __init__(self, parent: "PathDialog") -> None:
-        """Drop target of the file list."""
         super().__init__()
         self.parent = parent
         self.drageffect: wx.DragResult | int | None = None
@@ -124,8 +125,9 @@ class FileDropTarget(wx.FileDropTarget):
 
 
 class TextDropTarget(wx.TextDropTarget):
+    """Drop target of the link list, to reorder the links."""
+
     def __init__(self, parent: "PathDialog", window: wx.ListCtrl) -> None:
-        """Drop target of the link list, to reorder the links."""
         super().__init__()
         self.parent = parent
         self.window = window
@@ -215,6 +217,8 @@ _DEFAULT_MESSAGE = _("Choose a file")
 
 
 class PathDialog(wx.Dialog):
+    """Dialog to choose files or dirs, similar to :class:`wx.FileDialog`."""
+
     def __init__(
         self,
         parent: wx.Window | None,
@@ -225,7 +229,7 @@ class PathDialog(wx.Dialog):
         style: int = OPEN,
         config: MutableMapping[str, Any] | None = None,
     ) -> None:
-        """Choose files or dirs, similar to :class:`wx.FileDialog`.
+        """Create the dialog.
 
         :param parent: Parent window.
         :param message: Dialog title.

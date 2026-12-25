@@ -63,6 +63,8 @@ class Value(float):
 
 
 class Bar:
+    """Progress bar for the command line."""
+
     def __init__(
         self,
         maxval: float = 0,
@@ -77,7 +79,7 @@ class Bar:
         value_container: type[float] = Value,
         printer: Printer = std_printer,
     ) -> None:
-        """Print a progress bar to the command line.
+        """Set the range and the look of the progress bar.
 
         :param maxval: Maximal value.
         :param curval: Current value; normally zero at the start.
@@ -239,6 +241,8 @@ class Bar:
 
 
 class GuiBar(Bar):
+    """Progress bar shown in a GUI gauge."""
+
     def __init__(
         self,
         maxval: float = 0,
@@ -246,10 +250,9 @@ class GuiBar(Bar):
         scope: int = 100,
         wxgauge: Gauge | None = None,
     ) -> None:
-        """Show the progress in a GUI progress bar.
+        """Set the gauge, or do it later with :meth:`set_wxgauge`.
 
-        ``wxgauge`` is set by :meth:`set_wxgauge`. For the other arguments see
-        :class:`Bar`.
+        For the other arguments see :class:`Bar`.
         """
         super().__init__(
             maxval, curval, scope, 0, end=scope, printer=lambda x: str(x)

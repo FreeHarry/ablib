@@ -82,11 +82,12 @@ class PseudoFindEvent:
 
 
 class FindService:
-    def __init__(self, backward_buf_len: int = 1000) -> None:
-        """Find text as set in the find data.
+    """Text search as set in the find data."""
 
-        ``backward_buf_len`` is the size of the first text block for searching
-        backwards; the next ones grow.
+    def __init__(self, backward_buf_len: int = 1000) -> None:
+        """Set the size of the first text block for searching backwards.
+
+        The next blocks grow.
         """
         self.backward_buf_len = backward_buf_len
 
@@ -244,6 +245,8 @@ class FindService:
 
 
 class FindObj:
+    """Result of a search."""
+
     def __init__(
         self,
         match: re.Match[Any] | None = None,
@@ -252,7 +255,7 @@ class FindObj:
         finddata: "FindData | None" = None,
         eof: bool = False,
     ) -> None:
-        """Hold the result of a search.
+        """Set the result.
 
         ``sel`` is the span of the match; ``eof`` is `True` if the search passed
         the start or end of the text.
@@ -285,6 +288,8 @@ class FindObj:
 
 
 class FindData:
+    """Texts and options for finding and replacing."""
+
     # Set from _default by __init__
     find_strings: list[str]
     repl_strings: list[str]
@@ -307,10 +312,7 @@ class FindData:
     }
 
     def __init__(self, **kwargs: object) -> None:
-        """Hold the texts and options for finding and replacing.
-
-        The arguments are values for existing attributes.
-        """
+        """Set values for existing attributes."""
         # Copied, else all instances would share the history lists
         self.__dict__.update(copy.deepcopy(self._default))
         self.set_data(kwargs)
@@ -384,6 +386,8 @@ _DEFAULT_FINDDATA = FindData()
 
 
 class FindReplaceDialog(wx.Dialog):
+    """Find and replace dialog; it sends a :class:`FindEvent` to its parent."""
+
     def __init__(
         self,
         parent: wx.Window | None,
@@ -392,7 +396,7 @@ class FindReplaceDialog(wx.Dialog):
         insel: bool = False,
         title: str = "",
     ) -> None:
-        """Find and replace dialog; it sends a :class:`FindEvent` to its parent.
+        """Create the dialog.
 
         :param parent: Parent window.
         :param finddata: Initial find data.
@@ -485,10 +489,12 @@ class FindReplaceDialog(wx.Dialog):
 
 
 class FindReplacePanel(wx.Panel):
+    """Find page or replace page of the dialog."""
+
     def __init__(
         self, parent: wx.Window, replace: bool = False, insel: bool = False
     ) -> None:
-        """Create the find page, or the replace page.
+        """Create the page.
 
         :param parent: Parent window, normally a :class:`wx.Notebook`.
         :param replace: Create the replace page.
@@ -846,8 +852,9 @@ class FindReplacePanel(wx.Panel):
 
 
 class TextEditDialog(wx.Dialog):
+    """Dialog to edit a text with several lines."""
+
     def __init__(self, parent: wx.Window | None, title: str, text: str) -> None:
-        """Edit a text with several lines."""
         super().__init__(
             parent,
             -1,

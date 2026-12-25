@@ -358,8 +358,9 @@ def insert2dir(
 
 
 class Process:
+    """Processes as of the last :meth:`update`."""
+
     def __init__(self) -> None:
-        """Access the processes as of the last :meth:`update`."""
         self.wmi = win32com.client.GetObject("winmgmts:")
         win32com.client.Dispatch(self.wmi._oleobj_)
         self.update()  # initialize buffers!
@@ -450,8 +451,10 @@ class Process:
 
 
 class Link:
+    """Windows link."""
+
     def __init__(self, filename: StrPath | None = None) -> None:
-        """Create a Windows link, or load an existing one."""
+        """Create a link, or load the existing one ``filename``."""
         # The stubs know only IUnknown, not the requested interface
         self.link: Any = pythoncom.CoCreateInstance(
             shell.CLSID_ShellLink,

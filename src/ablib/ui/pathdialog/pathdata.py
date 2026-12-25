@@ -98,8 +98,10 @@ def get_time_str(sec: float) -> str:
 
 
 class DataBuffer:
+    """Buffer of icons and file types."""
+
     def __init__(self, size: Iterable[int] | wx.Size = (16, 16)) -> None:
-        """Hold the icons and file types; ``size`` is the current icon size."""
+        """Set the current icon size."""
         self.size = size_tuple(size)
 
     # ========== #
@@ -141,6 +143,8 @@ class DataBuffer:
 
 
 class PathInfo:
+    """Data of a dir or file."""
+
     # Set for dirs; created lazily by get for files
     icon_id: int
     typ: str
@@ -150,7 +154,7 @@ class PathInfo:
     def __init__(
         self, curdir: StrPath, name: str, st: os.stat_result, buf: DataBuffer
     ) -> None:
-        """Hold the data of the dir or file ``name`` in ``curdir``."""
+        """Read the data of ``name`` in ``curdir``."""
         self.buf = buf
         self.base = name
         self.path = Path(curdir, name)
@@ -248,8 +252,10 @@ class PathInfo:
 
 
 class DriveInfo:
+    """Data of a drive."""
+
     def __init__(self, path: StrPath, kind: str) -> None:
-        """Hold the data of a drive.
+        """Read the data of the drive.
 
         ``path`` is the drive path or mount point, ``kind`` one of the constants
         ``ablib.ospath.DRIVE_*``.

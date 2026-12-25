@@ -31,6 +31,8 @@ EVAL_ERRORS = (
 
 
 class Stc(stc.StyledTextCtrl):
+    """Text editor with bookmarks, folding and smart highlighting."""
+
     def __init__(
         self,
         parent: wx.Window,
@@ -40,10 +42,7 @@ class Stc(stc.StyledTextCtrl):
         style: int = 0,
         name: str = stc.STCNameStr.decode(),
     ) -> None:
-        """Text editor with bookmarks, folding and smart highlighting.
-
-        The arguments are those of :class:`wx.stc.StyledTextCtrl`.
-        """
+        """Take the arguments of :class:`wx.stc.StyledTextCtrl`."""
         super().__init__(parent, id, pos, size, style, name)
 
         # Special state variables
@@ -1036,13 +1035,14 @@ _lastvalues: list[Any] = ["", False]
 
 
 class CalcDlg(wx.Dialog):
+    """Dialog for the operation of :meth:`Stc.modify_digits`."""
+
     def __init__(
         self,
         parent: wx.Window | None,
         title: str,
         style: int = wx.DEFAULT_DIALOG_STYLE | wx.RESIZE_BORDER,
     ) -> None:
-        """Ask for the operation of :meth:`Stc.modify_digits`."""
         super().__init__(parent, -1, title, size=(-1, -1), style=style)
         self.SetIcon(top_window().GetIcon())
 

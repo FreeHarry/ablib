@@ -60,7 +60,7 @@ docs = [
   "sphinx>=9.2.0",
 ]
 lint = [
-  "docinspector>=0.1.0",
+  "docinspector>=0.2.0",
   "ruff>=0.17.7",
   "ty>=1.4.0",
   "types-pywin32>=312.0.0.20261223",

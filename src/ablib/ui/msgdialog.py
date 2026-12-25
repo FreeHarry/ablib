@@ -21,6 +21,8 @@ ICON_STYLES: dict[int, str | None] = {
 
 
 class MsgDlg(wx.Dialog):
+    """Message dialog with optional checkboxes and extra buttons."""
+
     def __init__(
         self,
         parent: wx.Window | None,
@@ -32,7 +34,7 @@ class MsgDlg(wx.Dialog):
         style: int = wx.OK | wx.CANCEL,
         bmp: wx.Bitmap | str | None = None,
     ) -> None:
-        """Create the message dialog.
+        """Create the dialog.
 
         :param parent: Parent window.
         :param message: Message text.

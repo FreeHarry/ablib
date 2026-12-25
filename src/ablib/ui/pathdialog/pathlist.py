@@ -72,10 +72,12 @@ def select_all(listctrl: wx.ListCtrl, mode: bool = True) -> None:
 
 
 class _Column:
+    """Column of the list control."""
+
     def __init__(
         self, attr: str, label: str, width: int, align: int, sort_attr: str
     ) -> None:
-        """Describe a column of the list control.
+        """Describe the column.
 
         :param attr: Attribute of the shown value, see
             :meth:`~ablib.ui.pathdialog.pathdata.PathInfo.get`.
@@ -121,6 +123,8 @@ def _drive_columns() -> list[_Column]:
 
 
 class PathListCtrl(wx.ListCtrl):
+    """List of the files and dirs in the path dialog."""
+
     def __init__(
         self, parent: wx.Window, buf: pathdata.DataBuffer, style: int = 0
     ) -> None:

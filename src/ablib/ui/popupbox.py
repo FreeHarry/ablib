@@ -17,6 +17,8 @@ def get_screen_rect_to_windows(*windows: wx.Window) -> wx.Rect:
 
 
 class ListBox(wx.Dialog):
+    """Popup box to choose an item of a list."""
+
     def __init__(
         self,
         parent: wx.Window,
@@ -24,7 +26,7 @@ class ListBox(wx.Dialog):
         rect: wx.Rect | None = None,
         show_searchctrl: bool = False,
     ) -> None:
-        """Show a popup choice box.
+        """Show the box.
 
         :param parent: Parent window.
         :param choices: List of choices.

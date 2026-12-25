@@ -10,6 +10,8 @@ from ablib.ui.wxbmp import BitmapPanel
 
 
 class ReplDialog(wx.Dialog):
+    """Replace dialog with four buttons."""
+
     def __init__(
         self,
         parent: wx.Window | None,
@@ -18,7 +20,7 @@ class ReplDialog(wx.Dialog):
         msg: str = "",
         buttontext: Sequence[str] = (),
     ) -> None:
-        """Create the replace dialog.
+        """Create the dialog.
 
         ``buttontext`` holds four texts, for: yes, yes to all, no, no to all.
         """

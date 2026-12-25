@@ -25,8 +25,9 @@ def set_clipbrd_text(text: str) -> None:
 
 
 class HtmlWindow(wx.html.HtmlWindow):
+    """Window for simple HTML text."""
+
     def __init__(self, parent: wx.Window) -> None:
-        """Show simple HTML text."""
         super().__init__(parent, -1)
         self.SetBorders(5)
         self.Bind(wx.EVT_KEY_DOWN, self.key_stroke)
@@ -54,12 +55,13 @@ class HtmlWindow(wx.html.HtmlWindow):
 
 
 class StcTextCtrl(stc.StyledTextCtrl):
+    """Text control for code."""
+
     def __init__(
         self,
         parent: wx.Window,
         size: wx.Size | tuple[int, int] = wx.DefaultSize,
     ) -> None:
-        """Show code text."""
         super().__init__(parent, size=size, style=0)
         self.SetMarginWidth(1, 0)  # switch off margin typ 1
 
@@ -78,6 +80,8 @@ class StcTextCtrl(stc.StyledTextCtrl):
 
 
 class ScrolledMessageDialog(wx.Dialog):
+    """Scrolled message dialog."""
+
     def __init__(
         self,
         parent: wx.Window | None,
@@ -89,7 +93,7 @@ class ScrolledMessageDialog(wx.Dialog):
         size: wx.Size | tuple[int, int] | None = None,
         style: int = wx.DEFAULT_DIALOG_STYLE | wx.RESIZE_BORDER,
     ) -> None:
-        """Show a scrolled message dialog.
+        """Create the dialog.
 
         :param parent: Parent window.
         :param title: Dialog title.

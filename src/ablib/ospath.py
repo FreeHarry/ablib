@@ -761,10 +761,12 @@ def get_info2pattern(
 
 
 class Filter:
+    """Filter for paths by patterns, ignoring case except for regexes."""
+
     def __init__(
         self, include: FilterPattern, exclude: FilterPattern = None
     ) -> None:
-        """Filter paths by patterns, ignoring case except for regexes.
+        """Set the patterns.
 
         :param include: Shell pattern, list of shell patterns, regular
             expression object, or a boolean for all or nothing. An empty value
@@ -828,6 +830,8 @@ class Filter:
 
 
 class Entry:
+    """Path entry, similar to :class:`os.DirEntry`."""
+
     def __init__(
         self,
         path: StrPath,
@@ -835,7 +839,7 @@ class Entry:
         st: os.stat_result | None = None,
         name: str | None = None,
     ) -> None:
-        """Represent a path entry, similar to :class:`os.DirEntry`.
+        """Set the path and its known properties.
 
         :param path: Path.
         :param typ: Path type: 0 file, 1 dir, 2 empty dir.
@@ -865,6 +869,8 @@ class Entry:
 
 
 class Info:
+    """Files and directories below a set of roots."""
+
     def __init__(
         self,
         *roots: StrPath,
@@ -874,7 +880,7 @@ class Info:
         match_whole_path: bool = True,
         follow_links: bool = False,
     ) -> None:
-        """Collect the files and directories below a set of roots.
+        """Set the roots and what to collect.
 
         :param roots: Top roots; environment variables are expanded, empty roots
             are skipped.
@@ -1081,13 +1087,16 @@ class Info:
 
 
 class FileCache:
+    """Local cache of files that detects modified ones.
+
+    It helps to open network files faster and tells if a file has to be
+    reloaded.
+    """
+
     def __init__(
         self, cachedir: StrPath | None, auto_create: bool = True
     ) -> None:
-        """Cache files locally and detect modified ones.
-
-        It helps to open network files faster and tells if a file has to be
-        reloaded.
+        """Set the cache directory.
 
         :param cachedir: Local cache directory; with `None` or an empty path
             only the file states are kept.

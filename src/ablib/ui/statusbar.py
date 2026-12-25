@@ -83,6 +83,8 @@ class StateIndicator(wx.Window):
 
 
 class Statusbar(wx.StatusBar):
+    """Status bar with an optional state field."""
+
     def __init__(
         self,
         parent: wx.Window,

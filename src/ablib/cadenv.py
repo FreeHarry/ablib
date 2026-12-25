@@ -96,8 +96,9 @@ class ConfigError(Exception):
 
 
 class TebisConfig(Mapping[str, dict[str, Any]]):
+    """Tebis configuration loaded from one or more files."""
+
     def __init__(self, default: Sections | None = None) -> None:
-        """Hold the Tebis configuration loaded from one or more files."""
         # Initialize the default structure; the hierarchy is the same as
         # in module configparser
         self.default = {} if default is None else default
@@ -200,13 +201,15 @@ class TebisConfig(Mapping[str, dict[str, Any]]):
 
 
 class TebisEnv:
+    """Tebis environment for opening Tebis CAD files."""
+
     def __init__(
         self,
         cfgpath: StrPath,
         cfgpath_user: StrPath = "",
         cachedir: StrPath | None = None,
     ) -> None:
-        """Initialise the Tebis environment for opening Tebis CAD files.
+        """Read the Tebis environment.
 
         :param cfgpath: Common configuration file.
         :param cfgpath_user: User configuration file; empty for none.

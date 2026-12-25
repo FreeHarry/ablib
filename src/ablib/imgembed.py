@@ -152,6 +152,11 @@ add(
 
 
 class SourceNameScanner:
+    """Scanner for image names in Python files.
+
+    Use :meth:`findall` as filter function of :func:`find_imgnames`.
+    """
+
     def __init__(
         self,
         obj_start: str | re.Pattern[str],
@@ -160,10 +165,7 @@ class SourceNameScanner:
         obj_arg_name: str | None = None,
         exclude: str | re.Pattern[str] | None = None,
     ) -> None:
-        """Scan Python files for image names.
-
-        Use :meth:`findall` as filter function of :func:`find_imgnames`. Start
-        and end must enclose a complete Python expression.
+        """Set what to search; start and end must enclose an expression.
 
         :param obj_start: Text or regex at the start, e.g. ``module.function(``.
         :param obj_end: Text or regex at the end, e.g. ``)``.

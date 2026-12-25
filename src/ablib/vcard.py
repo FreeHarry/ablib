@@ -67,8 +67,9 @@ def join_vcard_files(
 
 
 class Vcard:
+    """Data of a vCard."""
+
     def __init__(self) -> None:
-        """Hold the data of a vCard."""
         # List like => [familyname, firstname, additionalname, prefix, suffix]
         self.name = ["", "", "", "", ""]
 
@@ -290,11 +291,12 @@ class Vcard:
 
 
 class LimitedVcardReader:
-    def __init__(self) -> None:
-        """Read a limited set of vCard properties.
+    """Reader for a limited set of vCard properties.
 
-        They are: name, family name, nickname, address, phone, email and note.
-        """
+    They are: name, family name, nickname, address, phone, email and note.
+    """
+
+    def __init__(self) -> None:
         self.files: Iterable[StrPath] = []
         self.vcards: list[Vcard] = []
         self.phone_area_code_repl_map: dict[str, str] = {}

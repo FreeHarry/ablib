@@ -276,13 +276,12 @@ class RenameChildError(Exception):
 
 
 class BaseData:
+    """Base structure of parts, folders and trees."""
+
     def __init__(
         self, typ: str | None = None, name: str | None = None, desc: str = ""
     ) -> None:
-        """Represent the base structure of parts, folders and trees.
-
-        ``typ``, ``name`` and ``desc`` are the type, name and comment.
-        """
+        """Set the type, name and comment."""
         self.children: dict[str, BaseData] = {}
 
         self.data: list[DataLine] = []
@@ -485,13 +484,11 @@ class BaseData:
 
 
 class SubPart(BaseData):
+    """Subpart, e.g. a tool component."""
+
     def __init__(
         self, typ: str | None = None, name: str | None = None, desc: str = ""
     ) -> None:
-        """Represent a subpart, e.g. a tool component.
-
-        For the arguments see :class:`BaseData`.
-        """
         super().__init__(typ, name, desc)
 
     def getsubparts(self) -> list["SubPart"]:
@@ -500,13 +497,11 @@ class SubPart(BaseData):
 
 
 class Part(BaseData):
+    """Part, e.g. a tool, holder or set."""
+
     def __init__(
         self, typ: str | None = None, name: str | None = None, desc: str = ""
     ) -> None:
-        """Represent a part, e.g. a tool, holder or set.
-
-        For the arguments see :class:`BaseData`.
-        """
         super().__init__(typ, name, desc)
         self.subparts: list[SubPart] = []
 
@@ -553,14 +548,18 @@ class Part(BaseData):
 
 
 class Folder(BaseData):
+    """Folder of a txf file."""
+
     def __init__(self, typ: str = "Folder", name: str | None = None) -> None:
-        """Represent a folder; ``typ`` is normally always "Folder"."""
+        """Set the name; ``typ`` is normally always "Folder"."""
         super().__init__(typ, name)
 
 
 class Tree(BaseData):
+    """Complete structure of a txf file."""
+
     def __init__(self) -> None:
-        """Represent the complete structure of a txf file."""
+        """Create an empty tree."""
         super().__init__()
 
     # ========== #
@@ -764,8 +763,9 @@ class Tree(BaseData):
 
 
 class TxfFile:
+    """Txf file to read and write."""
+
     def __init__(self, fname: StrPath) -> None:
-        """Read and write the txf file ``fname``."""
         self.fname = fname
 
         # Following attributes are initialized at first self.read() call

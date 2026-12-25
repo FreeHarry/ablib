@@ -106,13 +106,12 @@ def get_file_bitmap_and_type(
 
 
 class BitmapPanel(wx.Panel):
+    """Panel showing a bitmap, e.g. the icon of a dialog."""
+
     def __init__(
         self, parent: wx.Window, bmp: wx.Bitmap | str = wx.ART_INFORMATION
     ) -> None:
-        """Panel showing a bitmap, e.g. the icon of a dialog.
-
-        ``bmp`` is a bitmap or an art id (``wx.ART_*``), shown in 32x32 DIP.
-        """
+        """Show ``bmp``, a bitmap or an art id (``wx.ART_*``), in 32x32 DIP."""
         super().__init__(parent, -1)
 
         if not isinstance(bmp, wx.Bitmap):
