@@ -21,7 +21,8 @@ import wx
 import ablib.etc
 from ablib import ospath
 from ablib.etc import StrPath, _  # init gettext translation
-from ablib.ui import clipboard, copydialog, imglib, scaling
+from ablib.ui import clipboard, copydialog, scaling
+from ablib.ui.imglib import _self as imglib
 from ablib.ui.pathdialog import linkdialog, pathctrl, pathdata, pathlist
 
 if ospath.IS_WIN32:

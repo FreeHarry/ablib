@@ -12,7 +12,8 @@ from wx import stc as stc
 
 from ablib import ospath
 from ablib.etc import StrPath, _  # init gettext translation
-from ablib.ui import clipboard, imglib, return_code, scaling, theme, top_window
+from ablib.ui import clipboard, return_code, scaling, theme, top_window
+from ablib.ui.imglib import _self as imglib
 
 
 def set_clipbrd_text(text: str) -> None:

@@ -31,14 +31,15 @@ skill. Max 80 lines, one line per entry.
 | `ui.*` | wx dialogs and controls; base: `ui` (`top_window`, `return_code`), `scaling`, `theme`, `imglib`, `clipboard`, `wxbmp` (bitmap helpers) |
 | `ui.pathdialog` | File dialog: `pathdialog`, `pathctrl`, `pathlist`, `pathdata`, `linkdialog` |
 | `tools.builddoc` | CLI `builddoc`: Sphinx documentation build |
-| `tools.buildimglib` | CLI `buildimglib`: image library from `dev/buildimglib.cfg` |
+| `tools.buildimglib` | CLI `buildimglib`: image module from a config file |
 | `tools.buildpkg` | CLI `buildpkg`: build distribution packages |
 
 ## Data flow
 
 - Apps import modules directly; `ablib.etc._` provides translation everywhere.
 - `ui.*` builds on `ospath`, `winnt`, `ui.scaling`, `ui.theme` and `ui.wxbmp`.
-- `buildimglib` → `imgembed` → generated image module read by `ui.imglib`.
+- `resources/images/*.svg` → `ui.imglib.ImageLibrary` → icons of `ui.*` and apps.
+- `buildimglib` → `imgembed` → generated image module of an app.
 - `buildpkg` → `builddoc` → `dist-pkg/<name>-<version>/` artefacts.
 - `builddoc` also runs alone to build only the documentation.
 
@@ -47,7 +48,7 @@ skill. Max 80 lines, one line per entry.
 - wx is optional (`gui` extra); `pywin32` only on Windows.
 - Translation via a gettext `_` builtin; log messages stay untranslated.
 - Own texts are translated in `locale/`; used as fallback of the app's catalogue.
-- SVG icons are embedded via `imglib`.
+- SVG icons are package files, read lazily with `importlib.resources`.
 - Paths are `pathlib.Path` (ruff `PTH`); `str` only for display and settings.
 - Fully typed (ruff `ANN`, `ty`); ships `py.typed`.
 - Not on PyPI: tags create GitHub releases; own apps use an editable `../ablib`.

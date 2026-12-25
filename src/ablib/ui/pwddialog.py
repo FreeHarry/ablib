@@ -3,7 +3,8 @@
 import wx
 
 from ablib.etc import _  # init gettext translation
-from ablib.ui import imglib, return_code, scaling, top_window
+from ablib.ui import return_code, scaling, top_window
+from ablib.ui.imglib import _self as imglib
 
 
 class PwdField(wx.Panel):

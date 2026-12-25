@@ -9,7 +9,8 @@ import wx
 from wx import stc as stc
 
 from ablib.etc import _  # init gettext translation
-from ablib.ui import imglib, regexinfo, return_code, scaling, theme, top_window
+from ablib.ui import regexinfo, return_code, scaling, theme, top_window
+from ablib.ui.imglib import _self as imglib
 
 # Space used for widgets sizing
 SPACE = 3

@@ -1,15 +1,23 @@
-"""Tests for the generated module :mod:`ablib.ui.imglib`."""
+"""Tests for :mod:`ablib.ui.imglib`."""
 
 import base64
+import shutil
+import subprocess
+import sys
+import zipfile
 from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
 import wx
 
+import ablib
+from ablib import pkginfo
 from ablib.ui import imglib
 
 PNG_NAME = "fictional-png"
+SRCDIR = Path(ablib.__file__).parent
+SVG = b'<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16"/>'
 
 
 @pytest.fixture
@@ -17,41 +25,117 @@ def png(wx_app: wx.App, tmp_path: Path) -> Iterator[str]:
     """Add a PNG image to the catalog and remove it afterwards."""
     path = tmp_path / "image.png"
     wx.Image(4, 4).SaveFile(str(path), wx.BITMAP_TYPE_PNG)
-    imglib.add(PNG_NAME, base64.b64encode(path.read_bytes()))
+    imglib._self.add(PNG_NAME, base64.b64encode(path.read_bytes()))
     yield PNG_NAME
-    del imglib.catalog[PNG_NAME]
-    for key in [key for key in imglib._bundles if key[0] == PNG_NAME]:
-        del imglib._bundles[key]
+    del imglib._self.catalog[PNG_NAME]
+    for key in [key for key in imglib._self._bundles if key[0] == PNG_NAME]:
+        del imglib._self._bundles[key]
+
+
+@pytest.fixture
+def package(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> str:
+    """Create an importable package with images."""
+    name = "fictional_app"
+    images = tmp_path / name / "resources" / "images"
+    (images / "subdir").mkdir(parents=True)
+    (tmp_path / name / "__init__.py").touch()
+    for filename in ("b.svg", "a.b.svg", "c.svg"):
+        (images / filename).write_bytes(SVG)
+    monkeypatch.syspath_prepend(tmp_path)
+    monkeypatch.delitem(sys.modules, name, raising=False)
+    return name
+
+
+def test_library_of_a_package(package: str) -> None:
+    library = imglib.ImageLibrary(package)
+    assert list(library.catalog) == ["a.b", "b", "c"]
+    assert [library.pos(name) for name in library.catalog] == [0, 1, 2]
+    assert library.data("b") == SVG
+
+
+def test_libraries_are_independent(package: str) -> None:
+    library = imglib.ImageLibrary(package)
+    library.add("new", base64.b64encode(SVG))
+    assert "new" not in imglib.ImageLibrary(package).catalog
+    assert "new" not in imglib._self.catalog
+
+
+def test_missing_image_dir(package: str) -> None:
+    with pytest.raises(FileNotFoundError):
+        _ = imglib.ImageLibrary(package, "missing").catalog
+
+
+@pytest.mark.parametrize("name", list(imglib._self.catalog))
+def test_own_icons_are_valid(wx_app: wx.App, name: str) -> None:
+    assert imglib._self.bmp(name).IsOk()
+    assert imglib._self.bmp(name, disabled=True).IsOk()
+
+
+def test_conversions(wx_app: wx.App) -> None:
+    name = next(iter(imglib._self.catalog))
+    assert imglib._self.img(name).IsOk()
+    assert imglib._self.icon(name).IsOk()
+    assert imglib._self.wximagelist().GetImageCount() == 2 * len(
+        imglib._self.catalog
+    )
+
+
+def test_own_icons_of_zipped_package(tmp_path: Path) -> None:
+    # Like a frozen app with 'zip_includes'
+    ignore = shutil.ignore_patterns("resources", "__pycache__")
+    shutil.copytree(SRCDIR, tmp_path / "lib" / "ablib", ignore=ignore)
+    archive = shutil.make_archive(
+        str(tmp_path / "library"), "zip", tmp_path / "lib"
+    )
+    files = pkginfo.find_pkg_data_files(
+        {(SRCDIR, "ablib"): ["recursive-include resources/images *"]}
+    )
+    with zipfile.ZipFile(archive, "a") as fzip:
+        for src, dst in files:
+            fzip.write(src, dst.as_posix())
+    code = (
+        f"import sys; sys.path.insert(0, {archive!r});"
+        "from ablib.ui import imglib;"
+        "assert '.zip' in imglib.__file__;"
+        "assert 'catalog' not in vars(imglib._self), 'read on import';"
+        "print(*imglib._self.catalog)"
+    )
+    result = subprocess.run(
+        [sys.executable, "-c", code], capture_output=True, text=True, check=True
+    )
+    assert result.stdout.split() == list(imglib._self.catalog)
 
 
 def test_svg_bundle_is_cached(wx_app: wx.App) -> None:
-    name = next(iter(imglib.catalog))
-    assert imglib.bundle(name).IsOk()
-    assert imglib.bundle(name) is imglib.bundle(name)
+    name = next(iter(imglib._self.catalog))
+    assert imglib._self.bundle(name).IsOk()
+    assert imglib._self.bundle(name) is imglib._self.bundle(name)
 
 
 def test_png_bundle(png: str) -> None:
-    assert imglib.bmp(png).IsOk()
+    assert imglib._self.bmp(png).IsOk()
 
 
 def test_disabled_bundle_has_both_scales(wx_app: wx.App) -> None:
-    name = next(iter(imglib.catalog))
-    width, height = imglib.size().Get()
+    name = next(iter(imglib._self.catalog))
+    width, height = imglib._self.size().Get()
     double = wx.Size(2 * width, 2 * height)
-    bitmap = imglib.bundle(name, disabled=True).GetBitmap(double)
+    bitmap = imglib._self.bundle(name, disabled=True).GetBitmap(double)
     assert bitmap.GetSize() == double
 
 
 def test_add_keeps_position(png: str) -> None:
-    index = imglib.pos(png)
-    imglib.add(png, imglib.catalog[png][1])
-    assert imglib.pos(png) == index
-    assert imglib.pos(png, disabled=True) == index + len(imglib.catalog)
+    index = imglib._self.pos(png)
+    imglib._self.add(png, imglib._self.catalog[png][1])
+    assert imglib._self.pos(png) == index
+    assert imglib._self.pos(png, disabled=True) == index + len(
+        imglib._self.catalog
+    )
 
 
 def test_add_shows_the_replaced_image(png: str, tmp_path: Path) -> None:
-    assert imglib.bundle(png).GetDefaultSize() == wx.Size(4, 4)
+    assert imglib._self.bundle(png).GetDefaultSize() == wx.Size(4, 4)
     path = tmp_path / "new.png"
     wx.Image(8, 8).SaveFile(str(path), wx.BITMAP_TYPE_PNG)
-    imglib.add(png, base64.b64encode(path.read_bytes()))
-    assert imglib.bundle(png).GetDefaultSize() == wx.Size(8, 8)
+    imglib._self.add(png, base64.b64encode(path.read_bytes()))
+    assert imglib._self.bundle(png).GetDefaultSize() == wx.Size(8, 8)

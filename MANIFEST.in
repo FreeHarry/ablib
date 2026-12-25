@@ -9,6 +9,7 @@ include src/*.pyi
 exclude CLAUDE.md TODO.md
 
 graft src/ablib/locale
+graft src/ablib/resources
 graft tests
 
 prune dev

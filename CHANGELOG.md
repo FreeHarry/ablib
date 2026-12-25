@@ -5,6 +5,15 @@ this file.
 
 ## [Unreleased]
 
+### Added
+- `ui.imglib.ImageLibrary`: loads the image files of any package.
+
+### Changed
+- Own icons are package files; frozen apps must include them (see docs).
+
+### Removed
+- `ui.imglib`: functions and `catalog` of the module; use `ImageLibrary`.
+
 ## [2.0.0] - 2026-12-24
 
 ### Added
