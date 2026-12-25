@@ -5,6 +5,8 @@ this file.
 
 ## [Unreleased]
 
+## [2.1.0] - 2026-12-25
+
 ### Added
 - `ui.imglib.ImageLibrary`: loads images of any package, also in subfolders.
 
