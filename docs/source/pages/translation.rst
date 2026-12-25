@@ -14,20 +14,32 @@ app.
 Frozen apps
 ===========
 
-Apps frozen with cx_Freeze must add the catalogues of ``ablib`` to its zip file;
-otherwise its texts stay in English. In the setup script, with
+Freeze tools may leave out the catalogues of ``ablib``; its texts then stay in
+English. Add its ``locale/**/*.mo`` files to one of these places, searched in
+this order:
+
+1. The package ``ablib``, as ``ablib/locale``; in a folder or a zip file.
+2. The app's locale folder, the ``localedir`` of
+   :func:`~ablib.g11n.init_translation`.
+
+Folders load faster than zip files.
+
+Example for the app's locale folder with cx_Freeze and
 :func:`~ablib.pkginfo.find_pkg_data_files`:
 
 .. code-block:: python
 
-   ZIP_DATA_MAP = {
-       (Path(ablib.__file__).parent, "ablib"): [
+   PKG_DATA_MAP = {
+       Path("src", "myapp"): [
+           "recursive-include locale *.mo",
+       ],
+       Path(ablib.__file__).parent: [
            "recursive-include locale *.mo",
        ],
    }
 
    build_exe_options = {
-       "zip_includes": pkginfo.find_pkg_data_files(ZIP_DATA_MAP),
+       "include_files": pkginfo.find_pkg_data_files(PKG_DATA_MAP),
    }
 
-The icons of ``ablib`` go into the same map, see :doc:`images`.
+The icons of ``ablib`` must be in its package, see :doc:`images`.

@@ -6,7 +6,8 @@ ablib
 applications and tools: logging, configuration, paths, translation, packaging
 helpers and wxPython dialogs and controls.
 
-- Core modules work without wxPython; GUI parts need the ``gui`` extra.
+- Core modules work without wxPython, except ``imgembed``.
+- GUI parts, ``imgembed`` and ``buildimglib`` need the ``gui`` extra.
 - Fully typed; ships a ``py.typed`` marker.
 - Runs on Windows and Linux; ``winnt`` and ``ui.filetype`` are
   Windows-only.

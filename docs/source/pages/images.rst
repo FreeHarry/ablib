@@ -35,13 +35,17 @@ Sdist and wheel
 Frozen apps
 ===========
 
-Apps frozen with cx_Freeze must add their images to its zip file. If they use
-dialogs of ``ablib``, they need its icons, too. In the setup script, with
+Freeze tools may leave out the images. Add those of the app to its package, as
+``myapp/resources/images``. If the app uses dialogs of ``ablib``, add its icons
+to the package ``ablib`` in the same way. The packages may be in a folder or a
+zip file.
+
+Example for cx_Freeze with the packages in its zip file, using
 :func:`~ablib.pkginfo.find_pkg_data_files`:
 
 .. code-block:: python
 
-   ZIP_DATA_MAP = {
+   PKG_ZIP_DATA_MAP = {
        (Path(ablib.__file__).parent, "ablib"): [
            "recursive-include resources/images *",
        ],
@@ -51,7 +55,7 @@ dialogs of ``ablib``, they need its icons, too. In the setup script, with
    }
 
    build_exe_options = {
-       "zip_includes": pkginfo.find_pkg_data_files(ZIP_DATA_MAP),
+       "zip_includes": pkginfo.find_pkg_data_files(PKG_ZIP_DATA_MAP),
    }
 
 Missing images raise :exc:`FileNotFoundError` when the first one is needed.

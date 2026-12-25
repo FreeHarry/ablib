@@ -6,7 +6,8 @@ skill. Max 80 lines, one line per entry.
 ## Purpose
 
 - Shared base library for the author's Python desktop apps and tools.
-- Core modules work without wx; GUI parts need the `gui` extra.
+- Core modules work without wx, except `imgembed`.
+- GUI parts, `imgembed` and `buildimglib` need the `gui` extra.
 
 ## Modules
 
