@@ -6,7 +6,7 @@ this file.
 ## [Unreleased]
 
 ### Added
-- `ui.imglib.ImageLibrary`: loads the image files of any package.
+- `ui.imglib.ImageLibrary`: loads images of any package, also in subfolders.
 
 ### Changed
 - Own icons are package files; frozen apps must include them (see docs).

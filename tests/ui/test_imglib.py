@@ -18,6 +18,8 @@ from ablib.ui import imglib
 PNG_NAME = "fictional-png"
 SRCDIR = Path(ablib.__file__).parent
 SVG = b'<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16"/>'
+SUBDIR_SVG = SVG.replace(b"16", b"32")
+RECURSIVE_NAMES = ["a.b", "b", "bar/b", "bar/deep/d.e", "c"]
 
 
 @pytest.fixture
@@ -37,10 +39,11 @@ def package(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> str:
     """Create an importable package with images."""
     name = "fictional_app"
     images = tmp_path / name / "resources" / "images"
-    (images / "subdir").mkdir(parents=True)
+    (images / "bar" / "deep").mkdir(parents=True)
     (tmp_path / name / "__init__.py").touch()
-    for filename in ("b.svg", "a.b.svg", "c.svg"):
+    for filename in ("b.svg", "a.b.svg", "c.svg", "bar/deep/d.e.svg"):
         (images / filename).write_bytes(SVG)
+    (images / "bar" / "b.svg").write_bytes(SUBDIR_SVG)
     monkeypatch.syspath_prepend(tmp_path)
     monkeypatch.delitem(sys.modules, name, raising=False)
     return name
@@ -51,6 +54,32 @@ def test_library_of_a_package(package: str) -> None:
     assert list(library.catalog) == ["a.b", "b", "c"]
     assert [library.pos(name) for name in library.catalog] == [0, 1, 2]
     assert library.data("b") == SVG
+
+
+def test_recursive_library(package: str) -> None:
+    library = imglib.ImageLibrary(package, recursive=True)
+    assert list(library.catalog) == RECURSIVE_NAMES
+    assert [library.pos(name) for name in library.catalog] == [0, 1, 2, 3, 4]
+
+
+def test_equal_file_names_in_subfolders(package: str) -> None:
+    library = imglib.ImageLibrary(package, recursive=True)
+    assert library.data("b") == SVG
+    assert library.data("bar/b") == SUBDIR_SVG
+
+
+def test_recursive_library_of_zipped_package(
+    package: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    (tmp_path / "lib").mkdir()
+    (tmp_path / package).rename(tmp_path / "lib" / package)
+    archive = shutil.make_archive(
+        str(tmp_path / "library"), "zip", tmp_path / "lib"
+    )
+    monkeypatch.syspath_prepend(archive)
+    library = imglib.ImageLibrary(package, recursive=True)
+    assert list(library.catalog) == RECURSIVE_NAMES
+    assert library.data("bar/b") == SUBDIR_SVG
 
 
 def test_libraries_are_independent(package: str) -> None:

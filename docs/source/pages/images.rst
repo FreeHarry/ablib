@@ -15,6 +15,14 @@ extension:
 
 Outlines in ``#444445`` are lightened on dark themes.
 
+Subfolders are ignored by default. With ``recursive=True`` their images are
+loaded, too, and named by their relative path:
+
+.. code-block:: python
+
+   imglib = ImageLibrary("myapp", recursive=True)
+   button.SetBitmap(imglib.bundle("toolbar/open"))
+
 Sdist and wheel
 ===============
 

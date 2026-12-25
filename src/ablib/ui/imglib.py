@@ -6,8 +6,10 @@ An app creates one :class:`ImageLibrary` for its own images.
 import base64
 import functools
 import io
+from collections.abc import Iterator
 from importlib import resources
-from pathlib import PurePath
+from importlib.resources.abc import Traversable
+from pathlib import PurePosixPath
 from typing import Any, cast
 
 import wx
@@ -28,12 +30,35 @@ class ImageLibrary:
     ``subdir`` is relative to the package. The images are named like their files
     without extension and sorted by file name. This works for zipped packages,
     too. The files are read when an image is first needed.
+
+    ``recursive`` includes all subfolders. Their images are named by the path
+    relative to ``subdir``, always with slashes, e.g. ``toolbar/open``.
     """
 
-    def __init__(self, package: str, subdir: str = "resources/images") -> None:
+    def __init__(
+        self,
+        package: str,
+        subdir: str = "resources/images",
+        *,
+        recursive: bool = False,
+    ) -> None:
         self._package = package
         self._subdir = subdir
+        self._recursive = recursive
         self._bundles: dict[tuple[str, bool, bool], wx.BitmapBundle] = {}
+
+    # ========== #
+
+    def _find_files(
+        self, folder: Traversable, prefix: str = ""
+    ) -> Iterator[tuple[str, Traversable]]:
+        """Yield all image files with their path relative to the top folder."""
+        for item in folder.iterdir():
+            path = prefix + item.name
+            if item.is_file():
+                yield path, item
+            elif self._recursive and item.is_dir():
+                yield from self._find_files(item, f"{path}/")
 
     # ========== #
 
@@ -45,13 +70,12 @@ class ImageLibrary:
         in a frozen app without the package's data files.
         """
         folder = resources.files(self._package).joinpath(self._subdir)
-        files = sorted(
-            (file for file in folder.iterdir() if file.is_file()),
-            key=lambda file: file.name,
-        )
+        files = sorted(self._find_files(folder), key=lambda item: item[0])
         images = {
-            PurePath(file.name).stem: base64.b64encode(file.read_bytes())
-            for file in files
+            str(PurePosixPath(path).with_suffix("")): base64.b64encode(
+                file.read_bytes()
+            )
+            for path, file in files
         }
         return {
             name: [i, data] for i, (name, data) in enumerate(images.items())
