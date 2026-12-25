@@ -16,6 +16,8 @@ helpers and wxPython dialogs and controls.
    :maxdepth: 1
 
    pages/installation
+   pages/images
+   pages/translation
    pages/api-core
    pages/api-ui
    pages/api-tools
