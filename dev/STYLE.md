@@ -36,6 +36,8 @@ Rules ruff and ty cannot enforce. Line length 80 (ruff).
 4. Use fields only if most parameters need explaining and prose gets hard to
    read; then for every parameter.
 5. Mention return values only if they need explaining.
+6. Class docstring: what an instance is. `__init__` docstring: parameters
+   and exceptions, only if they need explaining.
 
 ## Comments
 

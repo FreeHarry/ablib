@@ -41,6 +41,7 @@ html_css_files = ["furo-custom.css"]
 # ============================================================================ #
 # Extensions
 
+autodoc_class_signature = "separated"
 autodoc_member_order = "bysource"
 autodoc_typehints = "description"
 if sys.platform != "win32":
