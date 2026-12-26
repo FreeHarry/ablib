@@ -5,6 +5,8 @@ this file.
 
 ## [Unreleased]
 
+## [2.2.0] - 2026-12-26
+
 ### Added
 - `buildpkg`: a switch for each output, e.g. `--no-docs`, `--no-installer`.
 - `buildpkg`: switches `--winnt-docs` and `--clean-zipped-dirs`.
@@ -15,8 +17,7 @@ this file.
 ### Changed
 - `ImageLibrary`: glob `pattern` replaces `recursive`; default is `*.svg`.
 - `buildpkg`: finds the project upwards; output path is now `--output-path`.
-- `buildpkg`, `builddoc`, `buildimglib`: own `--help`, new usage messages.
-- All three tools: short messages instead of tracebacks for user errors.
+- `buildpkg`, `builddoc`, `buildimglib`: own `--help`, short error messages.
 
 ### Removed
 - `buildpkg.clean_zipped_dirs`; now an argument of `build`.
