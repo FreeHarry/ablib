@@ -42,6 +42,7 @@ skill. Max 80 lines, one line per entry.
 - `resources/images/*.svg` → `ui.imglib.ImageLibrary` → icons of `ui.*` and apps.
 - `buildimglib` → `imgembed` → generated image module of an app.
 - `buildpkg` → `builddoc` → `dist-pkg/<name>-<version>/` artefacts.
+- `buildpkg`: `setup_nt.py` (freeze) → app docs → `setup.iss` (installer).
 - `builddoc` also runs alone to build only the documentation.
 
 ## Decisions

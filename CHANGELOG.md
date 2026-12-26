@@ -6,7 +6,9 @@ this file.
 ## [Unreleased]
 
 ### Added
-- `buildpkg`: options `--no-docs` and `--clean-zipped-dirs`.
+- `buildpkg`: a switch for each output, e.g. `--no-docs`, `--no-installer`.
+- `buildpkg`: switches `--winnt-docs` and `--clean-zipped-dirs`.
+- `buildpkg`: builds the Windows installer, if there is a `setup.iss`.
 - `buildpkg`: defaults per project in `[tool.ablib.buildpkg]`.
 - `ImageLibrary.refresh()` reads the image files again.
 

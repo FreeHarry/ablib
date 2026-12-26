@@ -7,7 +7,8 @@ are added if the project depends on it.
 It uses the following files in the project directory:
 
 - ``pyproject.toml`` (required)
-- ``setup_nt.py`` (optional, for creating the Windows executable)
+- ``setup_nt.py`` (optional, freezes the Windows app into the dir :code:`build`)
+- ``setup.iss`` (optional, the Inno Setup script of the Windows installer)
 - ``docs/make.py`` (optional, the :code:`builddoc` config file)
 
 Run build::
@@ -20,16 +21,23 @@ or its parents determines the project. The packages go to the subdir
 
 ``--output-path`` is relative to the project and ``dist-pkg`` by default.
 
-``--no-docs`` skips the documentation. ``--clean-zipped-dirs`` removes the
-generated dirs :code:`winnt` and :code:`docs` after zipping them.
-
-A project can set its own defaults in ``pyproject.toml``. The command line wins;
-``--docs`` and ``--no-clean-zipped-dirs`` turn the options back::
+A project can set its own defaults in ``pyproject.toml``::
 
     [tool.ablib.buildpkg]
     output-path = "dist-pkg"
-    docs = true
-    clean-zipped-dirs = false
+
+    # Outputs
+    docs = true                 # dir and zip file of the documentation
+    sdist = true                # also of ablib, if required
+    wheel = true                # also of ablib, if required
+    winnt = true                # dir and zip file of the Windows app
+    installer = true            # Windows installer (Inno Setup)
+
+    winnt-docs = false          # add the documentation to the Windows app
+    clean-zipped-dirs = false   # remove the dirs after zipping them
+
+The command line wins. Each switch has two forms there, e.g. ``--docs`` and
+``--no-docs``.
 """
 
 import argparse
@@ -59,12 +67,18 @@ IS_WINNT = os.name == "nt"
 DEFAULT_OPTIONS = {
     "output-path": str(OUTPUT_PATH),
     "docs": True,
+    "sdist": True,
+    "wheel": True,
+    "winnt": True,
+    "installer": True,
+    "winnt-docs": False,
     "clean-zipped-dirs": False,
 }
 
 # Files in the project directory; only pyproject.toml is required.
 PYPROJECT_TOML = Path("pyproject.toml")
 SETUP_NT_PY = Path("setup_nt.py")
+SETUP_ISS = Path("setup.iss")
 DOCS_DIR = Path("docs")
 DOCS_MAKE_PY = Path(DOCS_DIR, "make.py")
 
@@ -72,6 +86,7 @@ DOCS_MAKE_PY = Path(DOCS_DIR, "make.py")
 # installer script), located in the project directory. It is used to copy the
 # installer to the proper sub directory below 'dist'.
 INSTALLER_MARKER = "-setup-x64"
+INNO_SETUP_EXE = "iscc.exe"
 
 # ============================================================================ #
 # Functions to retrieve information from project files. Note, that these
@@ -267,12 +282,20 @@ def _run_python(*args: StrPath) -> None:
     subprocess.run(argv, check=True)  # noqa: S603 - the running Python
 
 
-def build_source_pkg(project_path: Path, output_path: Path) -> None:
+def build_source_pkg(
+    project_path: Path,
+    output_path: Path,
+    sdist: bool = True,
+    wheel: bool = True,
+) -> None:
     """Build the source (sdist) and built (wheel) distributions.
 
     Nothing is built without ``pyproject.toml``.
     """
-    print("Build sdist and wheel packages...")
+    names = [n for n, on in (("sdist", sdist), ("wheel", wheel)) if on]
+    if not names:
+        return
+    print(f"Build {' and '.join(names)}...")
     tomlfile = Path(project_path, PYPROJECT_TOML)
     if not tomlfile.exists():
         print(f"No '{PYPROJECT_TOML}' found!")
@@ -285,7 +308,31 @@ def build_source_pkg(project_path: Path, output_path: Path) -> None:
         remove_path(name)
 
     with perform_dist(project_path):
-        _run_python("-m", "build", "-o", output_path)
+        # Without a flag, the wheel is built from the sdist
+        flags = [f"--{names[0]}"] if len(names) == 1 else []
+        _run_python("-m", "build", "-o", output_path, *flags)
+
+
+def build_installer(project_path: Path) -> None:
+    """Build the Windows installer from the frozen app in :code:`build`.
+
+    It needs ``setup.iss`` and Inno Setup; nothing is built without them.
+    """
+    print("Build winnt installer...")
+    iss_file = Path(project_path, SETUP_ISS)
+    if not iss_file.exists():
+        print(f"No '{SETUP_ISS}' found!")
+        return
+    if not shutil.which(INNO_SETUP_EXE):
+        print("Warning: Inno Setup is not on $PATH!")
+        return
+
+    iss_duplicate = create_iss_duplicate(project_path, iss_file)
+    try:
+        argv = [INNO_SETUP_EXE, iss_duplicate]
+        subprocess.run(argv, check=True)  # noqa: S603 - Inno Setup, own script
+    finally:
+        iss_duplicate.unlink(missing_ok=True)
 
 
 def build_winnt_pkg(
@@ -293,54 +340,76 @@ def build_winnt_pkg(
     output_path: Path,
     zip: bool = False,
     clean_zipped_dirs: bool = False,
+    *,
+    winnt: bool = True,
+    installer: bool = True,
+    winnt_docs: bool = False,
 ) -> None:
     """Build the Windows executable package and the installer.
 
     It works on Windows only and needs ``setup_nt.py``. ``zip`` also zips the
     resulting :code:`winnt` folder, which ``clean_zipped_dirs`` then removes.
+    ``winnt`` and ``installer`` select the outputs. ``winnt_docs`` adds the
+    documentation to the app; it must be built already.
+
+    Raise :exc:`FileNotFoundError` if ``winnt_docs`` finds no documentation.
     """
-    if not IS_WINNT:
+    if not IS_WINNT or not (winnt or installer):
         return
     print("Build winnt packages...")
     setup_nt_path = Path(project_path, SETUP_NT_PY)
     if not setup_nt_path.exists():
         print(f"No '{SETUP_NT_PY}' found!")
         return
+    if winnt_docs and not Path(project_path, DOCS_MAKE_PY).exists():
+        raise FileNotFoundError(f"No '{DOCS_MAKE_PY}' for the app's docs!")
 
+    output_path.mkdir(parents=True, exist_ok=True)
     with perform_dist(project_path):
         # Subdir 'build' is fixed in 'setup_nt.py' and should not be changed.
         build_dir = Path(project_path, "build")
+        installer_dir = Path(str(build_dir) + INSTALLER_MARKER)
+        remove_path(installer_dir)  # of an earlier, incomplete build
 
         # cx_Freeze >= 8.6 runs 'egg_info' itself and adds the project's
         # metadata to the frozen build.
         print("Run build...")
         _run_python(setup_nt_path, "build")
 
-        # Move build directory to distribution path.
-        print()
-        print("Move winnt package to output path...")
-        winnt_path = Path(output_path, "winnt")
-        print_cp_op(build_dir, winnt_path, project_path)
-        move_path(build_dir, winnt_path)
-
-        # Zip winnt package.
-        if zip:
+        if winnt_docs:
             print()
-            print("Zip winnt package on output path...")
-            zip_fname = Path(output_path, f"{output_path.name}-winnt.zip")
-            print_cp_op(winnt_path, zip_fname, project_path)
-            zip_dir(zip_fname, winnt_path, clean=clean_zipped_dirs)
+            copy_doc(project_path, Path(build_dir, DOCS_DIR))
+
+        # An own 'setup_nt.py' may have built the installer already.
+        if installer and not installer_dir.exists():
+            print()
+            build_installer(project_path)
+
+        # Move build directory to distribution path.
+        if winnt:
+            print()
+            print("Move winnt package to output path...")
+            winnt_path = Path(output_path, "winnt")
+            print_cp_op(build_dir, winnt_path, project_path)
+            move_path(build_dir, winnt_path)
+
+            # Zip winnt package.
+            if zip:
+                print()
+                print("Zip winnt package on output path...")
+                zip_fname = Path(output_path, f"{output_path.name}-winnt.zip")
+                print_cp_op(winnt_path, zip_fname, project_path)
+                zip_dir(zip_fname, winnt_path, clean=clean_zipped_dirs)
 
         # Move setup-x64-installer to distribution path if it exists.
-        installer_dir = Path(str(build_dir) + INSTALLER_MARKER)
-        if installer_dir.exists():
+        if installer and installer_dir.exists():
             print()
             print("Move winnt installer to output path...")
             for src in installer_dir.iterdir():
                 dst = Path(output_path, src.name)
                 print_cp_op(src, dst, project_path)
                 move_path(src, dst)
-            remove_path(installer_dir)
+        remove_path(installer_dir)
 
 
 def build_doc(project_path: Path, fresh: bool = False) -> None:
@@ -426,29 +495,47 @@ def build(
     output_path: str | Path | None = None,
     *,
     docs: bool | None = None,
+    sdist: bool | None = None,
+    wheel: bool | None = None,
+    winnt: bool | None = None,
+    installer: bool | None = None,
+    winnt_docs: bool | None = None,
     clean_zipped_dirs: bool | None = None,
 ) -> None:
     """Build the distribution collection of the project at ``project_path``.
 
-    It goes into a versioned subdir of ``output_path``. Without ``docs``, the
-    documentation is neither built, copied nor cleaned. ``clean_zipped_dirs``
-    removes the generated dirs after zipping them. `None` takes the value of
-    :func:`read_options`. Raise :exc:`FileNotFoundError` if the project is
-    missing.
+    It goes into a versioned subdir of ``output_path``. ``docs``, ``sdist``,
+    ``wheel``, ``winnt`` and ``installer`` select the outputs. ``winnt_docs``
+    adds the documentation to the Windows app, even without ``docs``.
+    ``clean_zipped_dirs`` removes the generated dirs after zipping them. `None`
+    takes the value of :func:`read_options`.
+
+    Raise :exc:`FileNotFoundError` if the project is missing.
     """
     project_path = Path(project_path).resolve()
     if not project_path.exists():
         raise FileNotFoundError(f"Project path {project_path} doesn't exist!")
 
-    options = read_options(project_path)
-    if output_path is None:
-        output_path = options["output-path"]
-    if docs is None:
-        docs = options["docs"]
-    if clean_zipped_dirs is None:
-        clean_zipped_dirs = options["clean-zipped-dirs"]
+    arguments: dict[str, t.Any] = {
+        "output-path": output_path,
+        "docs": docs,
+        "sdist": sdist,
+        "wheel": wheel,
+        "winnt": winnt,
+        "installer": installer,
+        "winnt-docs": winnt_docs,
+        "clean-zipped-dirs": clean_zipped_dirs,
+    }
+    options = read_options(project_path) | {
+        name: value for name, value in arguments.items() if value is not None
+    }
+    needs_winnt_docs = (
+        IS_WINNT
+        and options["winnt-docs"]
+        and (options["winnt"] or options["installer"])
+    )
 
-    output_path = Path(project_path, output_path).resolve()
+    output_path = Path(project_path, options["output-path"]).resolve()
     if output_path == project_path:
         # Ensure output path is not the same as project path. Use the default
         # dir in this case.
@@ -469,23 +556,30 @@ def build(
         remove_path(versioned_output_path)
 
     # Build the documentation.
-    if docs:
+    if options["docs"] or needs_winnt_docs:
         print()
         build_doc(project_path, fresh=True)
+    if options["docs"]:
         copy_doc(
             project_path,
             Path(versioned_output_path, DOCS_DIR),
             zip=True,
-            clean_zipped_dirs=clean_zipped_dirs,
+            clean_zipped_dirs=options["clean-zipped-dirs"],
         )
 
     # Build source and built distribution.
-    print()
-    build_source_pkg(project_path, versioned_output_path)
+    source_paths = [project_path]
     if any(Requirement(dep).name == "ablib" for dep in dependencies):
         # Include 'ablib' distribution if required.
+        source_paths.append(ablib.PROJDIR)
+    for path in source_paths:
         print()
-        build_source_pkg(ablib.PROJDIR, versioned_output_path)
+        build_source_pkg(
+            path,
+            versioned_output_path,
+            sdist=options["sdist"],
+            wheel=options["wheel"],
+        )
 
     # Build windows executables (only if OS is Windows).
     print()
@@ -493,11 +587,14 @@ def build(
         project_path,
         versioned_output_path,
         zip=True,
-        clean_zipped_dirs=clean_zipped_dirs,
+        clean_zipped_dirs=options["clean-zipped-dirs"],
+        winnt=options["winnt"],
+        installer=options["installer"],
+        winnt_docs=options["winnt-docs"],
     )
 
     # Clean the build directory of the documentation.
-    if docs:
+    if options["docs"] or needs_winnt_docs:
         print()
         clean_doc(project_path)
 
@@ -523,29 +620,32 @@ def launch() -> None:
         metavar="PATH",
         help=f"relative to the project (default: {OUTPUT_PATH})",
     )
-    parser.add_argument(
-        "--docs",
-        action=argparse.BooleanOptionalAction,
-        help="build the documentation (default: yes)",
-    )
-    parser.add_argument(
-        "--clean-zipped-dirs",
-        action=argparse.BooleanOptionalAction,
-        help="remove the generated dirs after zipping them (default: no)",
-    )
-    args = parser.parse_args()
-    project_path = args.project_path
+    for name, text in (
+        ("docs", "output the documentation"),
+        ("sdist", "output the source distribution"),
+        ("wheel", "output the wheel"),
+        ("winnt", "output the Windows app"),
+        (
+            "installer",
+            "output the Windows installer (Inno Setup, needs setup.iss)",
+        ),
+        ("winnt-docs", "add the documentation to the Windows app"),
+        ("clean-zipped-dirs", "remove the generated dirs after zipping them"),
+    ):
+        default = "yes" if DEFAULT_OPTIONS[name] else "no"
+        parser.add_argument(
+            f"--{name}",
+            action=argparse.BooleanOptionalAction,
+            help=f"{text} (default: {default})",
+        )
+    options = vars(parser.parse_args())
+    project_path = options.pop("project_path")
     if project_path is None:
         try:
             project_path = find_project_path(Path.cwd())
         except FileNotFoundError as err:
             parser.error(str(err))
-    build(
-        project_path,
-        args.output_path,
-        docs=args.docs,
-        clean_zipped_dirs=args.clean_zipped_dirs,
-    )
+    build(project_path, **options)
 
 
 # ============================================================================ #

@@ -1,6 +1,7 @@
 """Tests for the CLI tools in :mod:`ablib.tools`; fakes external commands."""
 
 import os
+import shutil
 import subprocess
 import sys
 import zipfile
@@ -424,6 +425,21 @@ def test_build_source_pkg(
     assert len(runs) == 1
 
 
+@pytest.mark.parametrize(
+    ("sdist", "wheel", "flags"),
+    [
+        (True, False, [["--sdist"]]),
+        (False, True, [["--wheel"]]),
+        (False, False, []),
+    ],
+)
+def test_build_source_pkg_with_selected_outputs(
+    project: Path, runs: Runs, sdist: bool, wheel: bool, flags: list[list[str]]
+) -> None:
+    buildpkg.build_source_pkg(project, project / "out", sdist, wheel)
+    assert [cmd[5:] for cmd in runs] == flags
+
+
 def test_build_winnt_pkg_only_on_windows(
     project: Path,
     runs: Runs,
@@ -476,6 +492,107 @@ def test_build_winnt_pkg_without_installer(
     runs.action = lambda command, kwargs: write(project / "build" / "app.exe")
     buildpkg.build_winnt_pkg(project, tmp_path / "out")
     assert sorted(p.name for p in (tmp_path / "out").iterdir()) == ["winnt"]
+
+
+@pytest.fixture
+def winnt_runs(
+    project: Path, runs: Runs, monkeypatch: pytest.MonkeyPatch
+) -> Runs:
+    """Fake cx_Freeze and Inno Setup for the project on Windows."""
+    monkeypatch.setattr(buildpkg, "IS_WINNT", True)
+    monkeypatch.setattr(shutil, "which", lambda name: name)
+    write(project / "setup_nt.py")
+
+    def action(command: Sequence[object], kwargs: dict[str, object]) -> None:
+        build_dir = project / "build"
+        if command[0] == buildpkg.INNO_SETUP_EXE:
+            names = sorted(p.name for p in build_dir.iterdir())
+            installer = f"build{buildpkg.INSTALLER_MARKER}/setup.exe"
+            write(project / installer, " ".join(names))
+        elif "build" in command[1:] and "-m" not in command:
+            write(build_dir / "app.exe")
+
+    runs.action = action
+    return runs
+
+
+def test_build_winnt_pkg_builds_installer(
+    project: Path, winnt_runs: Runs, tmp_path: Path
+) -> None:
+    write(project / f"build{buildpkg.INSTALLER_MARKER}" / "old.exe")
+    buildpkg.build_winnt_pkg(project, tmp_path / "out")
+    assert [cmd[0] for cmd in winnt_runs] == [
+        sys.executable,
+        buildpkg.INNO_SETUP_EXE,
+    ]
+    assert not Path(winnt_runs[1][1]).exists()  # the duplicated iss-file
+    assert sorted(p.name for p in (tmp_path / "out").iterdir()) == [
+        "setup.exe",
+        "winnt",
+    ]
+
+
+def test_build_winnt_pkg_adds_docs_before_the_installer(
+    project: Path, winnt_runs: Runs, tmp_path: Path
+) -> None:
+    out = tmp_path / "out"
+    buildpkg.build_winnt_pkg(project, out, winnt_docs=True)
+    assert (out / "winnt" / "docs" / "index.html").exists()
+    text = (out / "setup.exe").read_text(encoding="utf-8")
+    assert text == "app.exe docs"
+
+
+def test_build_winnt_pkg_needs_docs_for_winnt_docs(
+    project: Path, winnt_runs: Runs, tmp_path: Path
+) -> None:
+    (project / "docs" / "make.py").unlink()
+    with pytest.raises(FileNotFoundError, match="app's docs"):
+        buildpkg.build_winnt_pkg(project, tmp_path / "out", winnt_docs=True)
+    assert winnt_runs == []
+
+
+@pytest.mark.parametrize(
+    ("winnt", "installer", "names"),
+    [
+        (True, False, ["winnt"]),
+        (False, True, ["setup.exe"]),
+    ],
+)
+def test_build_winnt_pkg_with_selected_outputs(
+    project: Path,
+    winnt_runs: Runs,
+    tmp_path: Path,
+    winnt: bool,
+    installer: bool,
+    names: list[str],
+) -> None:
+    out = tmp_path / "out"
+    buildpkg.build_winnt_pkg(project, out, winnt=winnt, installer=installer)
+    assert [p.name for p in out.iterdir()] == names
+    assert not (project / "build").exists()
+
+
+def test_build_winnt_pkg_without_outputs(
+    project: Path, winnt_runs: Runs, tmp_path: Path
+) -> None:
+    out = tmp_path / "out"
+    buildpkg.build_winnt_pkg(project, out, winnt=False, installer=False)
+    assert winnt_runs == []
+
+
+def test_build_installer_without_requirements(
+    project: Path,
+    runs: Runs,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    monkeypatch.setattr(shutil, "which", lambda name: None)
+    buildpkg.build_installer(project)
+    assert "Inno Setup is not on $PATH" in capsys.readouterr().out
+    (project / "setup.iss").unlink()
+    buildpkg.build_installer(project)
+    assert "No 'setup.iss' found!" in capsys.readouterr().out
+    assert runs == []
 
 
 def test_build_and_clean_doc(
@@ -572,6 +689,30 @@ def test_build_without_docs(
     assert len(runs) == 2
 
 
+def test_build_winnt_docs_without_separate_docs(
+    project: Path, doc_builds: list[str], winnt_runs: Runs
+) -> None:
+    write_options(project, "winnt-docs = true\nsdist = false\nwheel = false")
+    buildpkg.build(project, docs=False)
+    versioned = project / "dist-pkg" / "demo-1.0"
+    assert sorted(p.name for p in versioned.iterdir()) == [
+        "demo-1.0-winnt.zip",
+        "setup.exe",
+        "winnt",
+    ]
+    assert (versioned / "winnt" / "docs" / "index.html").exists()
+    assert doc_builds == ["clean", "auto", "clean"]
+
+
+def test_build_ignores_winnt_docs_without_app(
+    project: Path, doc_builds: list[str], winnt_runs: Runs
+) -> None:
+    buildpkg.build(
+        project, docs=False, winnt=False, installer=False, winnt_docs=True
+    )
+    assert doc_builds == []
+
+
 @pytest.mark.parametrize(
     ("dependencies", "count"),
     [
@@ -619,9 +760,12 @@ def test_buildpkg_launch(
     monkeypatch.chdir(project / "docs")
     found = project.resolve()
     built = []
-    monkeypatch.setattr(
-        buildpkg, "build", lambda *args, **kwargs: built.append((args, kwargs))
-    )
+
+    def build(project_path: str | Path, **options: object) -> None:
+        given = {k: v for k, v in options.items() if v is not None}
+        built.append((project_path, given))
+
+    monkeypatch.setattr(buildpkg, "build", build)
     monkeypatch.setattr(sys, "argv", ["buildpkg", "proj", "out"])
     with pytest.raises(SystemExit, match="2"):
         buildpkg.launch()
@@ -632,13 +776,23 @@ def test_buildpkg_launch(
         ["proj", "--output-path", "out"],
         ["proj", "--no-docs", "--clean-zipped-dirs"],
         ["proj", "--docs", "--no-clean-zipped-dirs"],
+        ["proj", "--no-sdist", "--no-wheel", "--no-winnt", "--winnt-docs"],
     ):
         monkeypatch.setattr(sys, "argv", ["buildpkg", *args])
         buildpkg.launch()
     assert built == [
-        ((found, None), {"docs": None, "clean_zipped_dirs": None}),
-        ((found, "out"), {"docs": None, "clean_zipped_dirs": None}),
-        (("proj", "out"), {"docs": None, "clean_zipped_dirs": None}),
-        (("proj", None), {"docs": False, "clean_zipped_dirs": True}),
-        (("proj", None), {"docs": True, "clean_zipped_dirs": False}),
+        (found, {}),
+        (found, {"output_path": "out"}),
+        ("proj", {"output_path": "out"}),
+        ("proj", {"docs": False, "clean_zipped_dirs": True}),
+        ("proj", {"docs": True, "clean_zipped_dirs": False}),
+        (
+            "proj",
+            {
+                "sdist": False,
+                "wheel": False,
+                "winnt": False,
+                "winnt_docs": True,
+            },
+        ),
     ]
