@@ -6,10 +6,18 @@ this file.
 ## [Unreleased]
 
 ### Added
+- `buildpkg`: options `--no-docs` and `--clean-zipped-dirs`.
 - `ImageLibrary.refresh()` reads the image files again.
 
 ### Changed
 - `ImageLibrary`: glob `pattern` replaces `recursive`; default is `*.svg`.
+- `buildpkg`, `builddoc`, `buildimglib`: own `--help`, new usage messages.
+
+### Removed
+- `buildpkg.clean_zipped_dirs`; now an argument of `build`.
+
+### Fixed
+- Docs: `imgembed` and `buildimglib` work without the `gui` extra.
 
 ## [2.1.0] - 2026-12-25
 

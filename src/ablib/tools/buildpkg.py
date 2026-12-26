@@ -1,24 +1,28 @@
 """Build the distribution collection of a project.
 
-The collection contains the different OS-specific packages.
+The collection contains the HTML documentation, sdist and wheel, and on Windows
+the executable package and its installer. The sdist and wheel of :mod:`ablib`
+are added if the project depends on it.
 
 It uses the following files in the project directory:
 
-- ``pyproject.toml``
-- ``setup_nt.py`` (for creating the Windows executable)
-- ``docs/make.py`` (the :code:`builddoc` config file)
+- ``pyproject.toml`` (required)
+- ``setup_nt.py`` (optional, for creating the Windows executable)
+- ``docs/make.py`` (optional, the :code:`builddoc` config file)
 
 Run build::
 
-    buildpkg PROJECT_PATH [OUTPUT_PATH]
+    buildpkg PROJECT_PATH [OUTPUT_PATH] [--no-docs] [--clean-zipped-dirs]
 
-The packages go to a versioned subdir of the output path, which is ``dist-pkg``
-by default.
+The packages go to the subdir ``<name>-<version>`` of the output path, which is
+emptied first. The output path is relative to the project and ``dist-pkg`` by
+default.
 
-If the module variable :data:`clean_zipped_dirs` is `True`, the generated dirs
-(:code:`winnt` and :code:`docs`) are removed after zipping them.
+``--no-docs`` skips the documentation. ``--clean-zipped-dirs`` removes the
+generated dirs :code:`winnt` and :code:`docs` after zipping them.
 """
 
+import argparse
 import functools
 import os
 import re
@@ -41,7 +45,7 @@ from ablib.tools import builddoc
 OUTPUT_PATH = Path("dist-pkg")
 IS_WINNT = os.name == "nt"
 
-# These files must exist in the project directory.
+# Files in the project directory; only pyproject.toml is required.
 PYPROJECT_TOML = Path("pyproject.toml")
 SETUP_NT_PY = Path("setup_nt.py")
 DOCS_DIR = Path("docs")
@@ -51,10 +55,6 @@ DOCS_MAKE_PY = Path(DOCS_DIR, "make.py")
 # installer script), located in the project directory. It is used to copy the
 # installer to the proper sub directory below 'dist'.
 INSTALLER_MARKER = "-setup-x64"
-
-# Controls if zipped packages (winnt and docs) can be cleaned after zipping, or
-# should be left next to zipped ones.
-clean_zipped_dirs = False
 
 # ============================================================================ #
 # Functions to retrieve information from project files. Note, that these
@@ -130,16 +130,12 @@ def remove_path(*paths: Path) -> None:
             path.unlink()
 
 
-def zip_dir(zip_fname: Path, root_dir: StrPath) -> None:
-    """Zip the content of ``root_dir`` into a zip file.
-
-    If the module variable :data:`clean_zipped_dirs` is `True`, the directory
-    is removed after archiving.
-    """
+def zip_dir(zip_fname: Path, root_dir: StrPath, clean: bool = False) -> None:
+    """Zip the content of ``root_dir``; with ``clean``, delete it afterwards."""
     shutil.make_archive(
         str(zip_fname.with_suffix("")), "zip", root_dir=root_dir
     )
-    if clean_zipped_dirs:
+    if clean:
         remove_path(Path(root_dir))
 
 
@@ -244,12 +240,15 @@ def build_source_pkg(project_path: Path, output_path: Path) -> None:
 
 
 def build_winnt_pkg(
-    project_path: Path, output_path: Path, zip: bool = False
+    project_path: Path,
+    output_path: Path,
+    zip: bool = False,
+    clean_zipped_dirs: bool = False,
 ) -> None:
     """Build the Windows executable package and the installer.
 
     It works on Windows only and needs ``setup_nt.py``. ``zip`` also zips the
-    resulting :code:`winnt` folder.
+    resulting :code:`winnt` folder, which ``clean_zipped_dirs`` then removes.
     """
     if not IS_WINNT:
         return
@@ -281,7 +280,7 @@ def build_winnt_pkg(
             print("Zip winnt package on output path...")
             zip_fname = Path(output_path, f"{output_path.name}-winnt.zip")
             print_cp_op(winnt_path, zip_fname, project_path)
-            zip_dir(zip_fname, winnt_path)
+            zip_dir(zip_fname, winnt_path, clean=clean_zipped_dirs)
 
         # Move setup-x64-installer to distribution path if it exists.
         installer_dir = Path(str(build_dir) + INSTALLER_MARKER)
@@ -327,11 +326,13 @@ def copy_doc(
     doc_output_path: Path,
     doc_type_pattern: str = "html*",
     zip: bool = False,
+    clean_zipped_dirs: bool = False,
 ) -> None:
     """Copy the documentation matching the type pattern.
 
-    ``zip`` also zips the resulting :code:`docs` folder. Raise
-    :exc:`FileNotFoundError` if nothing matches ``doc_type_pattern``.
+    ``zip`` also zips the resulting :code:`docs` folder, which
+    ``clean_zipped_dirs`` then removes. Raise :exc:`FileNotFoundError` if
+    nothing matches ``doc_type_pattern``.
     """
     print(f"Copy documentation based on type pattern '{doc_type_pattern}'...")
     make_py = Path(project_path, DOCS_MAKE_PY)
@@ -365,18 +366,24 @@ def copy_doc(
         doc_parent = doc_output_path.parent
         zip_fname = Path(doc_parent, f"{doc_parent.name}-docs.zip")
         print_cp_op(doc_output_path, zip_fname, project_path)
-        zip_dir(zip_fname, doc_output_path)
+        zip_dir(zip_fname, doc_output_path, clean=clean_zipped_dirs)
 
 
 # ============================================================================ #
 
 
 def build(
-    project_path: str | Path, output_path: str | Path = OUTPUT_PATH
+    project_path: str | Path,
+    output_path: str | Path = OUTPUT_PATH,
+    *,
+    docs: bool = True,
+    clean_zipped_dirs: bool = False,
 ) -> None:
     """Build the distribution collection of the project at ``project_path``.
 
-    It goes into a versioned subdir of ``output_path``. Raise
+    It goes into a versioned subdir of ``output_path``. Without ``docs``, the
+    documentation is neither built, copied nor cleaned. ``clean_zipped_dirs``
+    removes the generated dirs after zipping them. Raise
     :exc:`FileNotFoundError` if the project is missing.
     """
     project_path = Path(project_path).resolve()
@@ -404,9 +411,15 @@ def build(
         remove_path(versioned_output_path)
 
     # Build the documentation.
-    print()
-    build_doc(project_path, fresh=True)
-    copy_doc(project_path, Path(versioned_output_path, DOCS_DIR), zip=True)
+    if docs:
+        print()
+        build_doc(project_path, fresh=True)
+        copy_doc(
+            project_path,
+            Path(versioned_output_path, DOCS_DIR),
+            zip=True,
+            clean_zipped_dirs=clean_zipped_dirs,
+        )
 
     # Build source and built distribution.
     print()
@@ -418,11 +431,17 @@ def build(
 
     # Build windows executables (only if OS is Windows).
     print()
-    build_winnt_pkg(project_path, versioned_output_path, zip=True)
+    build_winnt_pkg(
+        project_path,
+        versioned_output_path,
+        zip=True,
+        clean_zipped_dirs=clean_zipped_dirs,
+    )
 
     # Clean the build directory of the documentation.
-    print()
-    clean_doc(project_path)
+    if docs:
+        print()
+        clean_doc(project_path)
 
     print()
     print(f"Completed! Distribution collection is on path '{output_path}'.")
@@ -430,14 +449,34 @@ def build(
 
 def launch() -> None:
     """Run as command line tool."""
-    argv = sys.argv[1:]
-    if len(argv) not in (1, 2):
-        print(
-            "Give me a project directory and an optional output path.",
-            file=sys.stderr,
-        )
-        sys.exit(2)
-    build(*argv)
+    parser = argparse.ArgumentParser(
+        description="Build the distribution collection of a project."
+    )
+    parser.add_argument("project_path", help="project directory")
+    parser.add_argument(
+        "output_path",
+        nargs="?",
+        default=OUTPUT_PATH,
+        help="relative to the project (default: %(default)s)",
+    )
+    parser.add_argument(
+        "--no-docs",
+        dest="docs",
+        action="store_false",
+        help="skip the documentation",
+    )
+    parser.add_argument(
+        "--clean-zipped-dirs",
+        action="store_true",
+        help="remove the generated dirs after zipping them",
+    )
+    args = parser.parse_args()
+    build(
+        args.project_path,
+        args.output_path,
+        docs=args.docs,
+        clean_zipped_dirs=args.clean_zipped_dirs,
+    )
 
 
 # ============================================================================ #

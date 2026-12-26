@@ -2,8 +2,7 @@
 API: core modules
 *****************
 
-These modules work without wxPython, except ``imgembed``; ``winnt`` needs
-Windows.
+These modules work without wxPython; ``winnt`` needs Windows.
 
 .. autosummary::
    :toctree: api

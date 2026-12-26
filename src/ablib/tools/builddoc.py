@@ -1,12 +1,14 @@
 """Python version of the sphinx-quickstart makefile, configured by make.py.
 
-It adds the builder :code:`auto` and the Python configuration file ``make.py``.
+:code:`MAKE_PY` is the path of the configuration file, which must be named
+``make.py``. Relative paths in it refer to its directory.
 
-Build with :code:`auto` builder using mode ``-b`` in ``sphinx-build``::
+Build all configured builders and languages, using mode ``-b`` of
+``sphinx-build``::
 
     builddoc MAKE_PY auto
 
-Build everything else in make-mode using mode ``-M`` in ``sphinx-build``::
+Build with a single builder, using mode ``-M`` (make-mode)::
 
     builddoc MAKE_PY html
     builddoc MAKE_PY html -a -E
@@ -15,41 +17,40 @@ Build everything else in make-mode using mode ``-M`` in ``sphinx-build``::
     builddoc MAKE_PY linkcheck
     builddoc MAKE_PY clean
 
-Show default help of ``sphinx-build`` command::
+If :code:`translations` are configured, :code:`gettext` also updates their
+catalogues with ``sphinx-intl``, which must be installed.
 
-    # List available builders
+List the available builders::
+
     builddoc MAKE_PY
     builddoc MAKE_PY help
 
-    # Show the help message
+Without a builder, the options go directly to ``sphinx-build``, e.g. to show its
+help::
+
     builddoc MAKE_PY --help
 
-    See https://www.sphinx-doc.org/en/master/man/sphinx-build.html.
+For all options, see
+https://www.sphinx-doc.org/en/master/man/sphinx-build.html.
 
-Conventional building, for comparison::
+The variables in ``make.py`` and their defaults::
 
-    Linux:
+    sourcedir = "source"
+    builddir = "build"
+    sphinxopts = ""      # options for sphinx-build, as text or list
+    translations = []    # languages besides "en", for 'auto' and 'gettext'
 
-    make html
-    make gettext && sphinx-intl update -p build/gettext -l de
+    # Only for 'auto'
+    builders = ["html"]
+    hhc = ""             # HTML Help compiler for 'htmlhelp' on Windows
+    preprocess = None    # function (lang, builder, builddir), called before
+    postprocess = None   # and after each build
 
-    Windows:
-
-    ./make.bat html
-    ./make.bat gettext "&" sphinx-intl update -p build/gettext -l de
-
-Default configuration (which can be changed in ``make.py``):
-
-    - sourcedir: "source"
-    - builddir: "build"
-    - sphinxopts: ""
-    - translations: []
-    - builders: ["html"]
-    - hhc: ""
-    - preprocess: `None`
-    - postprocess: `None`
+The environment variables :code:`SPHINXBUILD` and :code:`SPHINXINTL` replace the
+commands ``sphinx-build`` and ``sphinx-intl``.
 """
 
+import argparse
 import importlib.util
 import os
 import shlex
@@ -64,7 +65,7 @@ from ablib.etc import StrPath
 
 IS_WINNT = os.name == "nt"
 
-# Default options; you can set these variables from the command line.
+# Commands; environment variables can replace them.
 SPHINXBUILD = Path(os.getenv("SPHINXBUILD", "sphinx-build"))
 SPHINXINTL = Path(os.getenv("SPHINXINTL", "sphinx-intl"))
 
@@ -260,12 +261,18 @@ def build(make_py: StrPath, *args: str) -> None:
 
 def launch() -> None:
     """Run as command line tool."""
-    argv = sys.argv[1:]
-    if not argv:
-        print("Give me a make.py and valid options.", file=sys.stderr)
-        sys.exit(2)
+    parser = argparse.ArgumentParser(
+        description="Build the Sphinx documentation configured by a make.py."
+    )
+    parser.add_argument("make_py", help="path of the make.py")
+    parser.add_argument(
+        "args",
+        nargs=argparse.REMAINDER,
+        help="builder (default: help) and options for sphinx-build",
+    )
+    args = parser.parse_args()
     try:
-        build(*argv)
+        build(args.make_py, *args.args)
     except subprocess.CalledProcessError as err:
         name = Path(err.cmd[0]).name
         print(f"Error: {name} failed ({err.returncode}).", file=sys.stderr)

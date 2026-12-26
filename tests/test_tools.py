@@ -219,10 +219,23 @@ def test_builddoc_launch(
     monkeypatch.setattr(sys, "argv", ["builddoc"])
     with pytest.raises(SystemExit, match="2"):
         builddoc.launch()
-    assert "Give me a make.py" in capsys.readouterr().err
+    assert "required: make_py" in capsys.readouterr().err
     monkeypatch.setattr(sys, "argv", ["builddoc", "make.py", "html"])
     builddoc.launch()
     assert built == [("make.py", "html")]
+
+
+@pytest.mark.parametrize(
+    "options", [["--help"], ["html", "-a", "-E"], ["-b", "html", "src", "out"]]
+)
+def test_builddoc_launch_passes_options_to_sphinx(
+    monkeypatch: pytest.MonkeyPatch, options: list[str]
+) -> None:
+    built = []
+    monkeypatch.setattr(builddoc, "build", lambda *args: built.append(args))
+    monkeypatch.setattr(sys, "argv", ["builddoc", "make.py", *options])
+    builddoc.launch()
+    assert built == [("make.py", *options)]
 
 
 # ============================================================================ #
@@ -239,7 +252,7 @@ def test_buildimglib(
     monkeypatch.setattr(sys, "argv", ["buildimglib"])
     with pytest.raises(SystemExit, match="2"):
         buildimglib.launch()
-    assert "Give me a single config file" in capsys.readouterr().err
+    assert "required: config" in capsys.readouterr().err
     monkeypatch.setattr(sys, "argv", ["buildimglib", "images.cfg"])
     buildimglib.launch()
     assert built == ["images.cfg"]
@@ -322,12 +335,12 @@ def test_copy_move_and_remove_paths(tmp_path: Path) -> None:
     assert sorted(p.name for p in tmp_path.iterdir()) == ["dirmoved"]
 
 
-def test_zip_dir(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_zip_dir(tmp_path: Path) -> None:
     write(tmp_path / "dir" / "file", "1")
     buildpkg.zip_dir(tmp_path / "a.zip", tmp_path / "dir")
     assert zipfile.ZipFile(tmp_path / "a.zip").namelist() == ["file"]
-    monkeypatch.setattr(buildpkg, "clean_zipped_dirs", True)
-    buildpkg.zip_dir(tmp_path / "b.zip", tmp_path / "dir")
+    assert (tmp_path / "dir").exists()
+    buildpkg.zip_dir(tmp_path / "b.zip", tmp_path / "dir", clean=True)
     assert not (tmp_path / "dir").exists()
 
 
@@ -474,6 +487,35 @@ def test_build(project: Path, doc_builds: list[str], runs: Runs) -> None:
     assert [cmd[-1] for cmd in runs] == [str(versioned)] * 2
 
 
+def test_build_cleans_zipped_dirs(
+    project: Path,
+    doc_builds: list[str],
+    runs: Runs,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(buildpkg, "IS_WINNT", True)
+    write(project / "setup_nt.py")
+    runs.action = lambda command, kwargs: write(project / "build" / "app.exe")
+    buildpkg.build(project, clean_zipped_dirs=True)
+    versioned = project / "dist-pkg" / "demo-1.0"
+    assert sorted(p.name for p in versioned.iterdir()) == [
+        "demo-1.0-docs.zip",
+        "demo-1.0-winnt.zip",
+    ]
+
+
+def test_build_without_docs(
+    project: Path, doc_builds: list[str], runs: Runs
+) -> None:
+    buildpkg.build(project, docs=False)
+    versioned = project / "dist-pkg" / "demo-1.0"
+    assert doc_builds == []
+    assert not (versioned / "docs").exists()
+    assert not (versioned / "demo-1.0-docs.zip").exists()
+    assert (project / "docs" / "out" / "html" / "index.html").exists()
+    assert len(runs) == 2
+
+
 @pytest.mark.parametrize(
     ("dependencies", "count"),
     [
@@ -504,12 +546,24 @@ def test_buildpkg_launch(
     monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
     built = []
-    monkeypatch.setattr(buildpkg, "build", lambda *args: built.append(args))
+    monkeypatch.setattr(
+        buildpkg, "build", lambda *args, **kwargs: built.append((args, kwargs))
+    )
     for args in ([], ["proj", "out", "more"]):
         monkeypatch.setattr(sys, "argv", ["buildpkg", *args])
         with pytest.raises(SystemExit, match="2"):
             buildpkg.launch()
-        assert "Give me a project directory" in capsys.readouterr().err
-    monkeypatch.setattr(sys, "argv", ["buildpkg", "proj", "out"])
-    buildpkg.launch()
-    assert built == [("proj", "out")]
+        assert "usage: buildpkg" in capsys.readouterr().err
+    for args in (
+        ["proj", "out"],
+        ["proj", "--no-docs"],
+        ["proj", "--clean-zipped-dirs"],
+    ):
+        monkeypatch.setattr(sys, "argv", ["buildpkg", *args])
+        buildpkg.launch()
+    default = ("proj", buildpkg.OUTPUT_PATH)
+    assert built == [
+        (("proj", "out"), {"docs": True, "clean_zipped_dirs": False}),
+        (default, {"docs": False, "clean_zipped_dirs": False}),
+        (default, {"docs": True, "clean_zipped_dirs": True}),
+    ]

@@ -4,7 +4,7 @@ The library is a Python file with embedded images. The only argument is the
 config file, described at :func:`ablib.imgembed.build_image_db_from_cfg`.
 """
 
-import sys
+import argparse
 
 from ablib import imgembed
 from ablib.etc import StrPath
@@ -17,11 +17,12 @@ def build(fname: StrPath) -> None:
 
 def launch() -> None:
     """Run as command line tool."""
-    argv = sys.argv[1:]
-    if len(argv) != 1:
-        print("Give me a single config file.", file=sys.stderr)
-        sys.exit(2)
-    build(argv[0])
+    parser = argparse.ArgumentParser(
+        description="Build an image library from the images of a project."
+    )
+    parser.add_argument("config", help="config file of the image library")
+    args = parser.parse_args()
+    build(args.config)
 
 
 # ============================================================================ #

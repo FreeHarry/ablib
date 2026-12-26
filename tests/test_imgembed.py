@@ -35,6 +35,16 @@ def write(path: Path, data: str | bytes) -> Path:
     return path
 
 
+def test_import_needs_no_wx() -> None:
+    code = (
+        "import sys, ablib.tools.buildimglib;"
+        "assert 'ablib.imgembed' in sys.modules;"
+        "sys.exit('wx' in sys.modules)"
+    )
+    proc = subprocess.run([sys.executable, "-c", code], check=False)
+    assert proc.returncode == 0
+
+
 # ============================================================================ #
 # Finding image names
 
