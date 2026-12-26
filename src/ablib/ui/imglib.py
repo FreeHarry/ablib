@@ -24,15 +24,29 @@ OUTLINE_COLOR_DARK = b"#d0d0d0"
 # Library
 
 
+def _find_files(
+    folder: Traversable, prefix: str = ""
+) -> Iterator[tuple[PurePosixPath, Traversable]]:
+    """Yield all files with their path relative to the top folder."""
+    for item in folder.iterdir():
+        path = prefix + item.name
+        if item.is_file():
+            yield PurePosixPath(path), item
+        elif item.is_dir():
+            yield from _find_files(item, f"{path}/")
+
+
 class ImageLibrary:
-    """All images of a package directory, e.g. SVG or PNG files.
+    """The images of a package directory, e.g. SVG or PNG files.
 
     ``subdir`` is relative to the package. The images are named like their files
     without extension and sorted by file name. This works for zipped packages,
     too. The files are read when an image is first needed.
 
-    ``recursive`` includes all subfolders. Their images are named by the path
-    relative to ``subdir``, always with slashes, e.g. ``toolbar/open``.
+    ``pattern`` is a case-sensitive glob pattern relative to ``subdir``, as in
+    :meth:`pathlib.PurePath.full_match`; ``**/*.svg`` includes all subfolders.
+    Their images are named by the path relative to ``subdir``, always with
+    slashes, e.g. ``toolbar/open``.
     """
 
     def __init__(
@@ -40,25 +54,12 @@ class ImageLibrary:
         package: str,
         subdir: str = "resources/images",
         *,
-        recursive: bool = False,
+        pattern: str = "*.svg",
     ) -> None:
         self._package = package
         self._subdir = subdir
-        self._recursive = recursive
+        self._pattern = pattern
         self._bundles: dict[tuple[str, bool, bool], wx.BitmapBundle] = {}
-
-    # ========== #
-
-    def _find_files(
-        self, folder: Traversable, prefix: str = ""
-    ) -> Iterator[tuple[str, Traversable]]:
-        """Yield all image files with their path relative to the top folder."""
-        for item in folder.iterdir():
-            path = prefix + item.name
-            if item.is_file():
-                yield path, item
-            elif self._recursive and item.is_dir():
-                yield from self._find_files(item, f"{path}/")
 
     # ========== #
 
@@ -70,16 +71,24 @@ class ImageLibrary:
         in a frozen app without the package's data files.
         """
         folder = resources.files(self._package).joinpath(self._subdir)
-        files = sorted(self._find_files(folder), key=lambda item: item[0])
+        files = sorted(_find_files(folder), key=lambda item: str(item[0]))
         images = {
-            str(PurePosixPath(path).with_suffix("")): base64.b64encode(
-                file.read_bytes()
-            )
+            str(path.with_suffix("")): base64.b64encode(file.read_bytes())
             for path, file in files
+            if path.full_match(self._pattern)
         }
         return {
             name: [i, data] for i, (name, data) in enumerate(images.items())
         }
+
+    def refresh(self) -> None:
+        """Read the image files again when an image is next needed.
+
+        Images from :meth:`add` are dropped. The positions may change, so
+        recreate image lists.
+        """
+        self.__dict__.pop("catalog", None)
+        self._bundles.clear()
 
     def add(self, name: str, data: bytes) -> None:
         """Add an image as base64 data; a replaced image keeps its position."""

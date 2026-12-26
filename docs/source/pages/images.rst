@@ -15,13 +15,17 @@ extension:
 
 Outlines in ``#444445`` are lightened on dark themes.
 
-Subfolders are ignored by default. With ``recursive=True`` their images are
-loaded, too, and named by their relative path:
+By default, only the SVG files directly in this folder are loaded. Set a glob
+``pattern`` for other file types or subfolders, whose images are named by their
+relative path:
 
 .. code-block:: python
 
-   imglib = ImageLibrary("myapp", recursive=True)
+   imglib = ImageLibrary("myapp", pattern="**/*.svg")
    button.SetBitmap(imglib.bundle("toolbar/open"))
+
+The files are read once. After changing them, call
+:meth:`~ablib.ui.imglib.ImageLibrary.refresh` to read them again.
 
 Sdist and wheel
 ===============

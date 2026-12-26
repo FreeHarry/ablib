@@ -56,19 +56,61 @@ def test_library_of_a_package(package: str) -> None:
     assert library.data("b") == SVG
 
 
-def test_recursive_library(package: str) -> None:
-    library = imglib.ImageLibrary(package, recursive=True)
+def test_recursive_pattern(package: str) -> None:
+    library = imglib.ImageLibrary(package, pattern="**/*.svg")
     assert list(library.catalog) == RECURSIVE_NAMES
     assert [library.pos(name) for name in library.catalog] == [0, 1, 2, 3, 4]
 
 
+@pytest.mark.parametrize(
+    ("pattern", "names"),
+    [
+        ("*.svg", ["a.b", "b", "c"]),
+        ("*.png", ["photo"]),
+        ("bar/*.svg", ["bar/b"]),
+        ("*.gif", []),
+    ],
+)
+def test_pattern_selects_files(
+    package: str, tmp_path: Path, pattern: str, names: list[str]
+) -> None:
+    images = tmp_path / package / "resources" / "images"
+    (images / "photo.png").touch()
+    library = imglib.ImageLibrary(package, pattern=pattern)
+    assert list(library.catalog) == names
+
+
+def test_refresh_reads_the_files_again(package: str, tmp_path: Path) -> None:
+    images = tmp_path / package / "resources" / "images"
+    library = imglib.ImageLibrary(package)
+    library.refresh()  # nothing read yet
+    library.add("added", base64.b64encode(SVG))
+    (images / "c.svg").unlink()
+    (images / "new.svg").write_bytes(SVG)
+    assert list(library.catalog) == ["a.b", "b", "c", "added"]
+    library.refresh()
+    assert list(library.catalog) == ["a.b", "b", "new"]
+
+
+def test_refresh_shows_the_changed_image(
+    wx_app: wx.App, package: str, tmp_path: Path
+) -> None:
+    path = tmp_path / package / "resources" / "images" / "photo.png"
+    wx.Image(4, 4).SaveFile(str(path), wx.BITMAP_TYPE_PNG)
+    library = imglib.ImageLibrary(package, pattern="*.png")
+    assert library.bundle("photo").GetDefaultSize() == wx.Size(4, 4)
+    wx.Image(8, 8).SaveFile(str(path), wx.BITMAP_TYPE_PNG)
+    library.refresh()
+    assert library.bundle("photo").GetDefaultSize() == wx.Size(8, 8)
+
+
 def test_equal_file_names_in_subfolders(package: str) -> None:
-    library = imglib.ImageLibrary(package, recursive=True)
+    library = imglib.ImageLibrary(package, pattern="**/*.svg")
     assert library.data("b") == SVG
     assert library.data("bar/b") == SUBDIR_SVG
 
 
-def test_recursive_library_of_zipped_package(
+def test_recursive_pattern_in_zipped_package(
     package: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     (tmp_path / "lib").mkdir()
@@ -77,7 +119,7 @@ def test_recursive_library_of_zipped_package(
         str(tmp_path / "library"), "zip", tmp_path / "lib"
     )
     monkeypatch.syspath_prepend(archive)
-    library = imglib.ImageLibrary(package, recursive=True)
+    library = imglib.ImageLibrary(package, pattern="**/*.svg")
     assert list(library.catalog) == RECURSIVE_NAMES
     assert library.data("bar/b") == SUBDIR_SVG
 

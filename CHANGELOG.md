@@ -5,6 +5,12 @@ this file.
 
 ## [Unreleased]
 
+### Added
+- `ImageLibrary.refresh()` reads the image files again.
+
+### Changed
+- `ImageLibrary`: glob `pattern` replaces `recursive`; default is `*.svg`.
+
 ## [2.1.0] - 2026-12-25
 
 ### Added
