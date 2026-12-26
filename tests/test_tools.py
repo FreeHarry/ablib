@@ -734,6 +734,70 @@ def test_build_adds_ablib_only_if_required(
     assert len(runs) == count
 
 
+@pytest.mark.parametrize(
+    "output", ["build", "dist", "dist/sub", "docs", "../ablib/dist"]
+)
+def test_build_rejects_output_in_deleted_dirs(
+    project: Path, doc_builds: list[str], runs: Runs, output: str
+) -> None:
+    package = write(project / output / "demo-1.0" / "old.whl")
+    with pytest.raises(ValueError, match="must not be in"):
+        buildpkg.build(project, output)
+    assert package.exists()
+    assert doc_builds == runs == []
+
+
+def test_build_allows_output_in_dist_of_unused_ablib(
+    project: Path, doc_builds: list[str], runs: Runs
+) -> None:
+    text = PYPROJECT.replace('dependencies = ["ablib"]', "")
+    write(project / "pyproject.toml", text)
+    buildpkg.build(project, "../ablib/dist")
+    versioned = project.parent / "ablib" / "dist" / "demo-1.0"
+    assert (versioned / "docs" / "index.html").exists()
+
+
+@pytest.mark.parametrize("subdir", ["", "sub"])
+def test_build_rejects_output_containing_the_project(
+    project: Path,
+    doc_builds: list[str],
+    runs: Runs,
+    tmp_path: Path,
+    subdir: str,
+) -> None:
+    root = tmp_path / "demo-1.0" / subdir
+    shutil.copytree(project, root)
+    with pytest.raises(ValueError, match="contains the sources"):
+        buildpkg.build(root, tmp_path, clean_zipped_dirs=True)
+    assert (root / "docs" / "make.py").exists()
+    assert doc_builds == runs == []
+
+
+@pytest.mark.parametrize("marker", ["pyproject.toml", ".git"])
+def test_build_keeps_other_source_directories(
+    project: Path,
+    doc_builds: list[str],
+    runs: Runs,
+    tmp_path: Path,
+    marker: str,
+) -> None:
+    source = write(tmp_path / "demo-1.0" / marker)
+    with pytest.raises(ValueError, match="source directory"):
+        buildpkg.build(project, tmp_path)
+    assert source.exists()
+    assert doc_builds == runs == []
+
+
+def test_build_replaces_earlier_output(
+    project: Path, doc_builds: list[str], runs: Runs
+) -> None:
+    old = write(project / "dist-pkg" / "demo-1.0" / "old.whl")
+    other = write(project / "dist-pkg" / "demo-0.9" / "old.whl")
+    buildpkg.build(project)
+    assert not old.exists()
+    assert other.exists()
+
+
 def test_build_without_project(tmp_path: Path) -> None:
     with pytest.raises(FileNotFoundError, match="doesn't exist"):
         buildpkg.build(tmp_path / "missing")

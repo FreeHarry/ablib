@@ -20,6 +20,7 @@ or its parents determines the project. The packages go to the subdir
 ``<name>-<version>`` of the output path, which is emptied first.
 
 ``--output-path`` is relative to the project and ``dist-pkg`` by default.
+Paths where the build would delete packages or sources are rejected.
 
 A project can set its own defaults in ``pyproject.toml``::
 
@@ -81,6 +82,12 @@ SETUP_NT_PY = Path("setup_nt.py")
 SETUP_ISS = Path("setup.iss")
 DOCS_DIR = Path("docs")
 DOCS_MAKE_PY = Path(DOCS_DIR, "make.py")
+
+# Temporary directories in the project, deleted after each build
+BUILD_DIRS = ("build", "dist")
+
+# Entries that identify a source directory, which must not be deleted
+SOURCE_MARKERS = (str(PYPROJECT_TOML), ".git")
 
 # This marker depends on the setting in the file 'setup.iss' (Inno Setup
 # installer script), located in the project directory. It is used to copy the
@@ -217,7 +224,7 @@ def perform_dist(project_path: Path) -> t.Generator[None]:
         os.chdir(cwd)
 
         # Do clean up.
-        for name in ["build", "dist"]:
+        for name in BUILD_DIRS:
             remove_path(Path(project_path, name))
 
 
@@ -490,6 +497,29 @@ def copy_doc(
 # ============================================================================ #
 
 
+def _check_output_path(
+    versioned_output_path: Path, source_paths: list[Path]
+) -> None:
+    """Raise :exc:`ValueError` if the build would delete packages or sources.
+
+    The first one of ``source_paths`` is the project itself.
+    """
+    path = versioned_output_path.resolve()
+    temporary = [Path(src, name) for src in source_paths for name in BUILD_DIRS]
+    for folder in (*temporary, Path(source_paths[0], DOCS_DIR)):
+        if path.is_relative_to(folder.resolve()):
+            raise ValueError(f"Output path {path} must not be in {folder}!")
+    for src in source_paths:
+        if src.resolve().is_relative_to(path):
+            raise ValueError(f"Output path {path} contains the sources {src}!")
+    for name in SOURCE_MARKERS:
+        if Path(path, name).exists():
+            raise ValueError(
+                f"Output path {path} contains '{name}', it seems to be a "
+                "source directory!"
+            )
+
+
 def build(
     project_path: str | Path,
     output_path: str | Path | None = None,
@@ -510,7 +540,9 @@ def build(
     ``clean_zipped_dirs`` removes the generated dirs after zipping them. `None`
     takes the value of :func:`read_options`.
 
-    Raise :exc:`FileNotFoundError` if the project is missing.
+    Raise :exc:`FileNotFoundError` if the project is missing and
+    :exc:`ValueError` if the build would delete packages or sources at
+    ``output_path``.
     """
     project_path = Path(project_path).resolve()
     if not project_path.exists():
@@ -551,9 +583,14 @@ def build(
     version_dir = f"{pname}-{version}"
     versioned_output_path = Path(output_path, version_dir)
 
+    source_paths = [project_path]
+    if any(Requirement(dep).name == "ablib" for dep in dependencies):
+        # Include 'ablib' distribution if required.
+        source_paths.append(ablib.PROJDIR)
+
     # Cleanup versioned output path before building packages.
-    if not project_path.is_relative_to(versioned_output_path):
-        remove_path(versioned_output_path)
+    _check_output_path(versioned_output_path, source_paths)
+    remove_path(versioned_output_path)
 
     # Build the documentation.
     if options["docs"] or needs_winnt_docs:
@@ -568,10 +605,6 @@ def build(
         )
 
     # Build source and built distribution.
-    source_paths = [project_path]
-    if any(Requirement(dep).name == "ablib" for dep in dependencies):
-        # Include 'ablib' distribution if required.
-        source_paths.append(ablib.PROJDIR)
     for path in source_paths:
         print()
         build_source_pkg(
