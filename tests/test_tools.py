@@ -6,6 +6,7 @@ import subprocess
 import sys
 import zipfile
 from collections.abc import Callable, Iterator, Sequence
+from importlib.machinery import ModuleSpec
 from pathlib import Path
 from typing import Never
 
@@ -46,6 +47,29 @@ def write(path: Path, text: str = "") -> Path:
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(text, encoding="utf-8")
     return path
+
+
+@pytest.mark.parametrize(
+    ("name", "launch"),
+    [
+        ("builddoc", builddoc.launch),
+        ("buildimglib", buildimglib.launch),
+        ("buildpkg", buildpkg.launch),
+    ],
+)
+def test_help_shows_the_command_name(
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    name: str,
+    launch: Callable[[], None],
+) -> None:
+    # Launchers on Windows run as zip file, which changes argparse's default
+    spec = ModuleSpec("__main__", None)
+    monkeypatch.setattr(sys.modules["__main__"], "__spec__", spec)
+    monkeypatch.setattr(sys, "argv", [f"{name}.exe", "--help"])
+    with pytest.raises(SystemExit, match="0"):
+        launch()
+    assert capsys.readouterr().out.startswith(f"usage: {name} ")
 
 
 # ============================================================================ #

@@ -5,6 +5,9 @@ this file.
 
 ## [Unreleased]
 
+### Fixed
+- `buildpkg`, `builddoc`, `buildimglib`: command name in `--help` on Windows.
+
 ## [2.2.0] - 2026-12-26
 
 ### Added
