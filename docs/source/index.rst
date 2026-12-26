@@ -20,8 +20,8 @@ helpers and wxPython dialogs and controls.
    pages/images
    pages/translation
    pages/api-core
-   pages/api-ui
    pages/api-tools
+   pages/api-ui
    pages/md-includes/CHANGELOG
 
 Indices: :ref:`genindex`, :ref:`modindex`

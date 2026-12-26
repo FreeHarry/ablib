@@ -24,7 +24,7 @@ skill. Max 80 lines, one line per entry.
 | `progressbar` | Progress bar for console or GUI |
 | `lrtscheduler` | Threaded scheduling of long-running tasks |
 | `packer` | Zip files with progress callbacks |
-| `pkginfo` | Store for package information |
+| `pkginfo` | Package data files for freezing; store for package information |
 | `cadenv` | CAD environment helpers |
 | `tebistxf` | Read and write Tebis TXF (Tebis Exchange Format) files |
 | `vcard` | vCard reader |
