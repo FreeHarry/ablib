@@ -669,8 +669,9 @@ class VListCtrl[T](wx.ListCtrl):
         everything is deselected and `None` returned. With ``on_item_label``, an
         unselected item is only hit over its label.
         """
-        item_id, flags = self.HitTest(point)
-        if flags & wx.LIST_HITTEST_NOWHERE:
+        item_id, _flags = self.HitTest(point)
+        # GTK leaves the flags unset below the items
+        if item_id == wx.NOT_FOUND:
             self.select_all(False)
             return None
 

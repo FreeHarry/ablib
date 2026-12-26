@@ -138,10 +138,11 @@ def test_select_item_from_point(
     assert lst.select_item_from_point(near, on_item_label=True) == [1]
     lst.select_all(False)
     assert lst.select_item_from_point(far, on_item_label=True) is None
-    hit[0] = (-1, wx.LIST_HITTEST_NOWHERE)
-    lst.Select(0)
-    assert lst.select_item_from_point(near) is None
-    assert lst.get_selections() == []
+    for flags in (wx.LIST_HITTEST_NOWHERE, 0):  # GTK may set no flags
+        hit[0] = (wx.NOT_FOUND, flags)
+        lst.Select(0)
+        assert lst.select_item_from_point(near) is None
+        assert lst.get_selections() == []
 
 
 def test_keys_and_wheel(lst: listctrl.VListCtrl[tuple[str, int]]) -> None:

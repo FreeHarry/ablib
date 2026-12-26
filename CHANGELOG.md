@@ -22,6 +22,7 @@ this file.
 
 ### Fixed
 - Docs: `imgembed` and `buildimglib` work without the `gui` extra.
+- `VListCtrl.select_item_from_point`: error below the last item on Linux.
 
 ## [2.1.0] - 2026-12-25
 
