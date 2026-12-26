@@ -259,9 +259,24 @@ def test_builddoc_launch_passes_options_to_sphinx(
 # buildimglib
 
 
-def test_buildimglib(
-    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+def test_buildimglib_rejects_missing_config(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
 ) -> None:
+    path = tmp_path / "missing.cfg"
+    monkeypatch.setattr(sys, "argv", ["buildimglib", str(path)])
+    with pytest.raises(SystemExit, match="2"):
+        buildimglib.launch()
+    assert "missing.cfg' doesn't exist!" in capsys.readouterr().err
+
+
+def test_buildimglib(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    config = str(write(tmp_path / "images.cfg"))
     built = []
     monkeypatch.setattr(
         buildimglib.imgembed, "build_image_db_from_cfg", built.append
@@ -270,9 +285,9 @@ def test_buildimglib(
     with pytest.raises(SystemExit, match="2"):
         buildimglib.launch()
     assert "required: config" in capsys.readouterr().err
-    monkeypatch.setattr(sys, "argv", ["buildimglib", "images.cfg"])
+    monkeypatch.setattr(sys, "argv", ["buildimglib", config])
     buildimglib.launch()
-    assert built == ["images.cfg"]
+    assert built == [config]
 
 
 # ============================================================================ #
@@ -548,6 +563,26 @@ def test_build_winnt_pkg_builds_installer(
     ]
 
 
+def test_messages_are_flushed_before_each_command(
+    project: Path,
+    winnt_runs: Runs,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    events = []
+    fake = winnt_runs.action
+    assert fake
+
+    def action(command: Sequence[object], kwargs: dict[str, object]) -> None:
+        events.append("run")
+        fake(command, kwargs)
+
+    winnt_runs.action = action
+    monkeypatch.setattr(sys.stdout, "flush", lambda: events.append("flush"))
+    buildpkg.build_winnt_pkg(project, tmp_path / "out")
+    assert events == ["flush", "run"] * 2
+
+
 def test_build_winnt_pkg_adds_docs_before_the_installer(
     project: Path, winnt_runs: Runs, tmp_path: Path
 ) -> None:
@@ -720,6 +755,17 @@ def test_build_winnt_docs_without_separate_docs(
     assert doc_builds == ["clean", "auto", "clean"]
 
 
+def test_build_checks_winnt_docs_before_building(
+    project: Path, doc_builds: list[str], winnt_runs: Runs
+) -> None:
+    old = write(project / "dist-pkg" / "demo-1.0" / "old.whl")
+    (project / "docs" / "make.py").unlink()
+    with pytest.raises(FileNotFoundError, match="app's docs"):
+        buildpkg.build(project, winnt_docs=True)
+    assert old.exists()
+    assert doc_builds == winnt_runs == []
+
+
 def test_build_ignores_winnt_docs_without_app(
     project: Path, doc_builds: list[str], winnt_runs: Runs
 ) -> None:
@@ -866,6 +912,28 @@ def test_buildpkg_launch_reports_user_errors(
     assert "buildpkg: error: " in err
     assert message in err
     assert runs == []
+
+
+@pytest.mark.parametrize(
+    ("text", "name"),
+    [
+        ("", "name"),
+        ('[project]\nversion = "1.0"', "name"),
+        ('[project]\nname = "demo"\ndynamic = ["version"]', "version"),
+    ],
+)
+def test_buildpkg_launch_needs_name_and_version(
+    project: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    text: str,
+    name: str,
+) -> None:
+    write(project / "pyproject.toml", text)
+    monkeypatch.setattr(sys, "argv", ["buildpkg", str(project)])
+    with pytest.raises(SystemExit, match="2"):
+        buildpkg.launch()
+    assert f"buildpkg: error: No '{name}' in" in capsys.readouterr().err
 
 
 @pytest.mark.parametrize("subdir", ["missing", ""])

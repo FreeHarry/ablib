@@ -286,6 +286,7 @@ def create_iss_duplicate(project_path: Path, iss_file_org: Path) -> Path:
 def _run_python(*args: StrPath) -> None:
     """Run the current Python; a failure raises an error."""
     argv = [sys.executable, *args]
+    sys.stdout.flush()  # keeps the order of messages in pipes and files
     subprocess.run(argv, check=True)  # noqa: S603 - the running Python
 
 
@@ -337,6 +338,7 @@ def build_installer(project_path: Path) -> None:
     iss_duplicate = create_iss_duplicate(project_path, iss_file)
     try:
         argv = [INNO_SETUP_EXE, iss_duplicate]
+        sys.stdout.flush()
         subprocess.run(argv, check=True)  # noqa: S603 - Inno Setup, own script
     finally:
         iss_duplicate.unlink(missing_ok=True)
@@ -521,6 +523,15 @@ def _check_output_path(
             )
 
 
+def _needs_winnt_docs(options: dict[str, t.Any]) -> bool:
+    """Return `True` if the Windows app gets the documentation."""
+    return (
+        IS_WINNT
+        and options["winnt-docs"]
+        and (options["winnt"] or options["installer"])
+    )
+
+
 def _prepare(
     project_path: Path, **arguments: str | Path | bool | None
 ) -> tuple[dict[str, t.Any], Path, list[Path]]:
@@ -528,7 +539,9 @@ def _prepare(
 
     ``arguments`` are those of :func:`build`. Nothing is changed on disk.
 
-    Raise :exc:`FileNotFoundError` if the project is missing.
+    Raise :exc:`FileNotFoundError` if the project or the documentation for the
+    app is missing, and :exc:`ValueError` if the project has no static name or
+    version.
     """
     if not project_path.exists():
         raise FileNotFoundError(f"Project path {project_path} doesn't exist!")
@@ -544,7 +557,10 @@ def _prepare(
         # dir in this case.
         output_path = Path(project_path, OUTPUT_PATH).resolve()
 
-    pinfo = read_pyproject_toml(project_path)["project"]
+    pinfo = read_pyproject_toml(project_path).get("project", {})
+    for name in ("name", "version"):
+        if name not in pinfo:
+            raise ValueError(f"No '{name}' in [project] of {PYPROJECT_TOML}!")
     version_dir = f"{pinfo['name']}-{pinfo['version']}"
     versioned_output_path = Path(output_path, version_dir)
 
@@ -555,6 +571,12 @@ def _prepare(
         source_paths.append(ablib.PROJDIR)
 
     _check_output_path(versioned_output_path, source_paths)
+    if (
+        _needs_winnt_docs(options)
+        and Path(project_path, SETUP_NT_PY).exists()
+        and not Path(project_path, DOCS_MAKE_PY).exists()
+    ):
+        raise FileNotFoundError(f"No '{DOCS_MAKE_PY}' for the app's docs!")
     return options, versioned_output_path, source_paths
 
 
@@ -578,8 +600,9 @@ def build(
     ``clean_zipped_dirs`` removes the generated dirs after zipping them. `None`
     takes the value of :func:`read_options`.
 
-    Raise :exc:`FileNotFoundError` if the project is missing and
-    :exc:`ValueError` if the build would delete packages or sources at
+    Raise :exc:`FileNotFoundError` if the project or the documentation for
+    ``winnt_docs`` is missing, and :exc:`ValueError` if the project has no
+    static name or version, or if the build would delete packages or sources at
     ``output_path``. For invalid options, see :func:`read_options`.
     """
     project_path = Path(project_path).resolve()
@@ -595,11 +618,7 @@ def build(
         clean_zipped_dirs=clean_zipped_dirs,
     )
     output_path = versioned_output_path.parent
-    needs_winnt_docs = (
-        IS_WINNT
-        and options["winnt-docs"]
-        and (options["winnt"] or options["installer"])
-    )
+    needs_winnt_docs = _needs_winnt_docs(options)
 
     print(f"Perform building packages for <{project_path}>...")
     print(f"Build the distribution collection on path <{output_path}>...")

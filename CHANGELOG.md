@@ -16,7 +16,7 @@ this file.
 - `ImageLibrary`: glob `pattern` replaces `recursive`; default is `*.svg`.
 - `buildpkg`: finds the project upwards; output path is now `--output-path`.
 - `buildpkg`, `builddoc`, `buildimglib`: own `--help`, new usage messages.
-- `buildpkg`, `builddoc`: short messages instead of tracebacks for user errors.
+- All three tools: short messages instead of tracebacks for user errors.
 
 ### Removed
 - `buildpkg.clean_zipped_dirs`; now an argument of `build`.

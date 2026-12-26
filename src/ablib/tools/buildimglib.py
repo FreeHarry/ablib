@@ -5,6 +5,7 @@ config file, described at :func:`ablib.imgembed.build_image_db_from_cfg`.
 """
 
 import argparse
+from pathlib import Path
 
 from ablib import imgembed
 from ablib.etc import StrPath
@@ -22,6 +23,8 @@ def launch() -> None:
     )
     parser.add_argument("config", help="config file of the image library")
     args = parser.parse_args()
+    if not Path(args.config).is_file():
+        parser.error(f"The config file '{args.config}' doesn't exist!")
     build(args.config)
 
 
