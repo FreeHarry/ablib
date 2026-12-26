@@ -4,7 +4,7 @@ requires = ["setuptools"]
 
 [project]
 name = "ablib"
-version = "2.2.0"
+version = "2.2.1"
 description = "Assorted Base Library (ablib) bundles general modules and tools for general use."
 authors = [{name = "Harald Hanöfner"}]
 classifiers = [
