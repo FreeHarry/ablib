@@ -19,7 +19,7 @@ def build(fname: StrPath) -> None:
 def launch() -> None:
     """Run as command line tool."""
     parser = argparse.ArgumentParser(
-        prog="buildimglib",
+        prog=Path(__file__).stem,
         description="Build an image library from the images of a project.",
     )
     parser.add_argument("config", help="config file of the image library")

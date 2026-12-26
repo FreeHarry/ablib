@@ -267,7 +267,7 @@ def build(make_py: StrPath, *args: str) -> None:
 def launch() -> None:
     """Run as command line tool."""
     parser = argparse.ArgumentParser(
-        prog="builddoc",
+        prog=Path(__file__).stem,
         description="Build the Sphinx documentation configured by a make.py.",
     )
     parser.add_argument("make_py", help="path of the make.py")

@@ -680,7 +680,7 @@ def _command_name(command: str | list[StrPath]) -> str:
 def launch() -> None:
     """Run as command line tool."""
     parser = argparse.ArgumentParser(
-        prog="buildpkg",
+        prog=Path(__file__).stem,
         description="Build the distribution collection of a project.",
         epilog="Defaults can be set in pyproject.toml: [tool.ablib.buildpkg].",
     )
