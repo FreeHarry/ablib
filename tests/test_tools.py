@@ -212,9 +212,24 @@ def test_builddoc_launch_reports_failed_build(
     assert capsys.readouterr().err == "Error: sphinx-build failed (2).\n"
 
 
-def test_builddoc_launch(
-    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+def test_builddoc_launch_rejects_invalid_make_py(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
 ) -> None:
+    path = tmp_path / "make.py"
+    monkeypatch.setattr(sys, "argv", ["builddoc", str(path), "html"])
+    with pytest.raises(SystemExit, match="2"):
+        builddoc.launch()
+    assert "error: The first argument must be" in capsys.readouterr().err
+
+
+def test_builddoc_launch(
+    make_py: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    monkeypatch.chdir(make_py.parent)
     built = []
     monkeypatch.setattr(builddoc, "build", lambda *args: built.append(args))
     monkeypatch.setattr(sys, "argv", ["builddoc"])
@@ -230,8 +245,9 @@ def test_builddoc_launch(
     "options", [["--help"], ["html", "-a", "-E"], ["-b", "html", "src", "out"]]
 )
 def test_builddoc_launch_passes_options_to_sphinx(
-    monkeypatch: pytest.MonkeyPatch, options: list[str]
+    make_py: Path, monkeypatch: pytest.MonkeyPatch, options: list[str]
 ) -> None:
+    monkeypatch.chdir(make_py.parent)
     built = []
     monkeypatch.setattr(builddoc, "build", lambda *args: built.append(args))
     monkeypatch.setattr(sys, "argv", ["builddoc", "make.py", *options])
@@ -735,7 +751,15 @@ def test_build_adds_ablib_only_if_required(
 
 
 @pytest.mark.parametrize(
-    "output", ["build", "dist", "dist/sub", "docs", "../ablib/dist"]
+    "output",
+    [
+        "build",
+        "dist",
+        "dist/sub",
+        "docs",
+        buildpkg.INSTALLER_DIR,
+        "../ablib/dist",
+    ],
 )
 def test_build_rejects_output_in_deleted_dirs(
     project: Path, doc_builds: list[str], runs: Runs, output: str
@@ -816,12 +840,92 @@ def test_buildpkg_launch_without_project(
     assert "No 'fictional.toml' in" in capsys.readouterr().err
 
 
+@pytest.mark.parametrize(
+    ("options", "args", "message"),
+    [
+        ("", ["-o", "build"], "must not be in"),
+        ("doc = false", [], "Unknown buildpkg option 'doc'"),
+        ('docs = "no"', [], "must be of type bool"),
+        ("docs = ", [], "Invalid value"),
+    ],
+)
+def test_buildpkg_launch_reports_user_errors(
+    project: Path,
+    runs: Runs,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    options: str,
+    args: list[str],
+    message: str,
+) -> None:
+    write_options(project, options)
+    monkeypatch.setattr(sys, "argv", ["buildpkg", str(project), *args])
+    with pytest.raises(SystemExit, match="2"):
+        buildpkg.launch()
+    err = capsys.readouterr().err
+    assert "buildpkg: error: " in err
+    assert message in err
+    assert runs == []
+
+
+@pytest.mark.parametrize("subdir", ["missing", ""])
+def test_buildpkg_launch_with_invalid_project_path(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    subdir: str,
+) -> None:
+    monkeypatch.setattr(sys, "argv", ["buildpkg", str(tmp_path / subdir)])
+    with pytest.raises(SystemExit, match="2"):
+        buildpkg.launch()
+    assert "buildpkg: error: " in capsys.readouterr().err
+
+
+@pytest.mark.parametrize(
+    ("command", "name"),
+    [
+        ([sys.executable, "-m", "build", "-o", "x"], "build"),
+        ([sys.executable, Path("demo", "setup_nt.py"), "build"], "setup_nt.py"),
+        ([Path("sphinx-build"), "-b", "html"], "sphinx-build"),
+        ("make images", "make images"),
+    ],
+)
+def test_buildpkg_launch_reports_failed_command(
+    project: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    command: str | list[str | Path],
+    name: str,
+) -> None:
+    def build(project_path: str | Path, **options: object) -> Never:
+        raise subprocess.CalledProcessError(3, command)
+
+    monkeypatch.setattr(buildpkg, "build", build)
+    monkeypatch.setattr(sys, "argv", ["buildpkg", str(project)])
+    with pytest.raises(SystemExit, match="1"):
+        buildpkg.launch()
+    assert capsys.readouterr().err == f"Error: {name} failed (3).\n"
+
+
+def test_buildpkg_launch_keeps_the_traceback_of_other_errors(
+    project: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def build(project_path: str | Path, **options: object) -> Never:
+        raise ValueError("bug")
+
+    monkeypatch.setattr(buildpkg, "build", build)
+    monkeypatch.setattr(sys, "argv", ["buildpkg", str(project)])
+    with pytest.raises(ValueError, match="bug"):
+        buildpkg.launch()
+
+
 def test_buildpkg_launch(
     project: Path,
     monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
     monkeypatch.chdir(project / "docs")
+    write(project / "docs" / "proj" / "pyproject.toml", PYPROJECT)
     found = project.resolve()
     built = []
 

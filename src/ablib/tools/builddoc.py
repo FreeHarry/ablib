@@ -214,6 +214,14 @@ def auto_build(config: types.ModuleType) -> None:
 # ============================================================================ #
 
 
+def _resolve_make_py(make_py: StrPath) -> Path:
+    """Return the full path; raise :exc:`ValueError` if it's no ``make.py``."""
+    path = Path(make_py).resolve()
+    if not (path.name.lower() == "make.py" and path.exists()):
+        raise ValueError("The first argument must be a valid make.py!")
+    return path
+
+
 def build(make_py: StrPath, *args: str) -> None:
     """Build the documentation as configured in ``make_py``.
 
@@ -227,10 +235,7 @@ def build(make_py: StrPath, *args: str) -> None:
     Raise :exc:`ValueError` if ``make_py`` is no existing ``make.py``, and
     :exc:`subprocess.CalledProcessError` if sphinx-build or sphinx-intl fails.
     """
-    cfgpath = Path(make_py).resolve()
-    if not (cfgpath.name.lower() == "make.py" and cfgpath.exists()):
-        raise ValueError("The first argument must be a valid make.py!")
-
+    cfgpath = _resolve_make_py(make_py)
     config = load_config(cfgpath)
     global ENVIRONMENT, SOURCEDIR, BUILDDIR, SPHINXOPTS
     ENVIRONMENT = get_default_sphinx_env()
@@ -271,6 +276,10 @@ def launch() -> None:
         help="builder (default: help) and options for sphinx-build",
     )
     args = parser.parse_args()
+    try:
+        _resolve_make_py(args.make_py)
+    except ValueError as err:
+        parser.error(str(err))
     try:
         build(args.make_py, *args.args)
     except subprocess.CalledProcessError as err:

@@ -89,10 +89,10 @@ BUILD_DIRS = ("build", "dist")
 # Entries that identify a source directory, which must not be deleted
 SOURCE_MARKERS = (str(PYPROJECT_TOML), ".git")
 
-# This marker depends on the setting in the file 'setup.iss' (Inno Setup
-# installer script), located in the project directory. It is used to copy the
-# installer to the proper sub directory below 'dist'.
+# Must match the output dir set in 'setup.iss' (Inno Setup script). The
+# installer is moved from there to the output path.
 INSTALLER_MARKER = "-setup-x64"
+INSTALLER_DIR = f"build{INSTALLER_MARKER}"
 INNO_SETUP_EXE = "iscc.exe"
 
 # ============================================================================ #
@@ -375,7 +375,7 @@ def build_winnt_pkg(
     with perform_dist(project_path):
         # Subdir 'build' is fixed in 'setup_nt.py' and should not be changed.
         build_dir = Path(project_path, "build")
-        installer_dir = Path(str(build_dir) + INSTALLER_MARKER)
+        installer_dir = Path(project_path, INSTALLER_DIR)
         remove_path(installer_dir)  # of an earlier, incomplete build
 
         # cx_Freeze >= 8.6 runs 'egg_info' itself and adds the project's
@@ -506,7 +506,8 @@ def _check_output_path(
     """
     path = versioned_output_path.resolve()
     temporary = [Path(src, name) for src in source_paths for name in BUILD_DIRS]
-    for folder in (*temporary, Path(source_paths[0], DOCS_DIR)):
+    own = [Path(source_paths[0], name) for name in (DOCS_DIR, INSTALLER_DIR)]
+    for folder in (*temporary, *own):
         if path.is_relative_to(folder.resolve()):
             raise ValueError(f"Output path {path} must not be in {folder}!")
     for src in source_paths:
@@ -518,6 +519,43 @@ def _check_output_path(
                 f"Output path {path} contains '{name}', it seems to be a "
                 "source directory!"
             )
+
+
+def _prepare(
+    project_path: Path, **arguments: str | Path | bool | None
+) -> tuple[dict[str, t.Any], Path, list[Path]]:
+    """Return the options, the versioned output path and the source paths.
+
+    ``arguments`` are those of :func:`build`. Nothing is changed on disk.
+
+    Raise :exc:`FileNotFoundError` if the project is missing.
+    """
+    if not project_path.exists():
+        raise FileNotFoundError(f"Project path {project_path} doesn't exist!")
+
+    options: dict[str, t.Any] = read_options(project_path) | {
+        name.replace("_", "-"): value
+        for name, value in arguments.items()
+        if value is not None
+    }
+    output_path = Path(project_path, options["output-path"]).resolve()
+    if output_path == project_path:
+        # Ensure output path is not the same as project path. Use the default
+        # dir in this case.
+        output_path = Path(project_path, OUTPUT_PATH).resolve()
+
+    pinfo = read_pyproject_toml(project_path)["project"]
+    version_dir = f"{pinfo['name']}-{pinfo['version']}"
+    versioned_output_path = Path(output_path, version_dir)
+
+    source_paths = [project_path]
+    dependencies = pinfo.get("dependencies", [])
+    if any(Requirement(dep).name == "ablib" for dep in dependencies):
+        # Include 'ablib' distribution if required.
+        source_paths.append(ablib.PROJDIR)
+
+    _check_output_path(versioned_output_path, source_paths)
+    return options, versioned_output_path, source_paths
 
 
 def build(
@@ -542,54 +580,31 @@ def build(
 
     Raise :exc:`FileNotFoundError` if the project is missing and
     :exc:`ValueError` if the build would delete packages or sources at
-    ``output_path``.
+    ``output_path``. For invalid options, see :func:`read_options`.
     """
     project_path = Path(project_path).resolve()
-    if not project_path.exists():
-        raise FileNotFoundError(f"Project path {project_path} doesn't exist!")
-
-    arguments: dict[str, t.Any] = {
-        "output-path": output_path,
-        "docs": docs,
-        "sdist": sdist,
-        "wheel": wheel,
-        "winnt": winnt,
-        "installer": installer,
-        "winnt-docs": winnt_docs,
-        "clean-zipped-dirs": clean_zipped_dirs,
-    }
-    options = read_options(project_path) | {
-        name: value for name, value in arguments.items() if value is not None
-    }
+    options, versioned_output_path, source_paths = _prepare(
+        project_path,
+        output_path=output_path,
+        docs=docs,
+        sdist=sdist,
+        wheel=wheel,
+        winnt=winnt,
+        installer=installer,
+        winnt_docs=winnt_docs,
+        clean_zipped_dirs=clean_zipped_dirs,
+    )
+    output_path = versioned_output_path.parent
     needs_winnt_docs = (
         IS_WINNT
         and options["winnt-docs"]
         and (options["winnt"] or options["installer"])
     )
 
-    output_path = Path(project_path, options["output-path"]).resolve()
-    if output_path == project_path:
-        # Ensure output path is not the same as project path. Use the default
-        # dir in this case.
-        output_path = Path(project_path, OUTPUT_PATH).resolve()
-
     print(f"Perform building packages for <{project_path}>...")
     print(f"Build the distribution collection on path <{output_path}>...")
-    print("Read pyproject.toml to retrieve some project info...")
-    pinfo = read_pyproject_toml(project_path)
-    pname = pinfo["project"]["name"]
-    version = pinfo["project"]["version"]
-    dependencies = pinfo["project"].get("dependencies", [])
-    version_dir = f"{pname}-{version}"
-    versioned_output_path = Path(output_path, version_dir)
-
-    source_paths = [project_path]
-    if any(Requirement(dep).name == "ablib" for dep in dependencies):
-        # Include 'ablib' distribution if required.
-        source_paths.append(ablib.PROJDIR)
 
     # Cleanup versioned output path before building packages.
-    _check_output_path(versioned_output_path, source_paths)
     remove_path(versioned_output_path)
 
     # Build the documentation.
@@ -635,6 +650,14 @@ def build(
     print(f"Completed! Distribution collection is on path '{output_path}'.")
 
 
+def _command_name(command: str | list[StrPath]) -> str:
+    """Return the name of the failed command for the error message."""
+    if isinstance(command, str):
+        return command
+    names = [part for part in command if part not in (sys.executable, "-m")]
+    return Path(names[0]).name
+
+
 def launch() -> None:
     """Run as command line tool."""
     parser = argparse.ArgumentParser(
@@ -673,12 +696,19 @@ def launch() -> None:
         )
     options = vars(parser.parse_args())
     project_path = options.pop("project_path")
-    if project_path is None:
-        try:
+    # Only user errors: errors of the build itself keep their traceback
+    try:
+        if project_path is None:
             project_path = find_project_path(Path.cwd())
-        except FileNotFoundError as err:
-            parser.error(str(err))
-    build(project_path, **options)
+        _prepare(Path(project_path).resolve(), **options)
+    except (OSError, TypeError, ValueError) as err:
+        parser.error(str(err))
+    try:
+        build(project_path, **options)
+    except subprocess.CalledProcessError as err:
+        name = _command_name(err.cmd)
+        print(f"Error: {name} failed ({err.returncode}).", file=sys.stderr)
+        sys.exit(1)
 
 
 # ============================================================================ #
