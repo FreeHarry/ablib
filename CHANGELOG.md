@@ -7,10 +7,12 @@ this file.
 
 ### Added
 - `buildpkg`: options `--no-docs` and `--clean-zipped-dirs`.
+- `buildpkg`: defaults per project in `[tool.ablib.buildpkg]`.
 - `ImageLibrary.refresh()` reads the image files again.
 
 ### Changed
 - `ImageLibrary`: glob `pattern` replaces `recursive`; default is `*.svg`.
+- `buildpkg`: finds the project upwards; output path is now `--output-path`.
 - `buildpkg`, `builddoc`, `buildimglib`: own `--help`, new usage messages.
 
 ### Removed

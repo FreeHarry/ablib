@@ -12,14 +12,24 @@ It uses the following files in the project directory:
 
 Run build::
 
-    buildpkg PROJECT_PATH [OUTPUT_PATH] [--no-docs] [--clean-zipped-dirs]
+    buildpkg [PROJECT_PATH] [OPTIONS]
 
-The packages go to the subdir ``<name>-<version>`` of the output path, which is
-emptied first. The output path is relative to the project and ``dist-pkg`` by
-default.
+Without a project path, the nearest ``pyproject.toml`` in the current directory
+or its parents determines the project. The packages go to the subdir
+``<name>-<version>`` of the output path, which is emptied first.
+
+``--output-path`` is relative to the project and ``dist-pkg`` by default.
 
 ``--no-docs`` skips the documentation. ``--clean-zipped-dirs`` removes the
 generated dirs :code:`winnt` and :code:`docs` after zipping them.
+
+A project can set its own defaults in ``pyproject.toml``. The command line wins;
+``--docs`` and ``--no-clean-zipped-dirs`` turn the options back::
+
+    [tool.ablib.buildpkg]
+    output-path = "dist-pkg"
+    docs = true
+    clean-zipped-dirs = false
 """
 
 import argparse
@@ -45,6 +55,13 @@ from ablib.tools import builddoc
 OUTPUT_PATH = Path("dist-pkg")
 IS_WINNT = os.name == "nt"
 
+# Options of the table [tool.ablib.buildpkg] in pyproject.toml
+DEFAULT_OPTIONS = {
+    "output-path": str(OUTPUT_PATH),
+    "docs": True,
+    "clean-zipped-dirs": False,
+}
+
 # Files in the project directory; only pyproject.toml is required.
 PYPROJECT_TOML = Path("pyproject.toml")
 SETUP_NT_PY = Path("setup_nt.py")
@@ -61,6 +78,18 @@ INSTALLER_MARKER = "-setup-x64"
 # functions are memoized to fasten repeated access.
 
 
+def find_project_path(start: Path) -> Path:
+    """Return the nearest directory with ``pyproject.toml``, searching upwards.
+
+    Raise :exc:`FileNotFoundError` if neither ``start`` nor its parents have it.
+    """
+    start = start.resolve()
+    for path in (start, *start.parents):
+        if Path(path, PYPROJECT_TOML).is_file():
+            return path
+    raise FileNotFoundError(f"No '{PYPROJECT_TOML}' in {start} or its parents!")
+
+
 @functools.cache
 def read_pyproject_toml(project_path: Path) -> dict[str, t.Any]:
     """Return the content of ``pyproject.toml`` as a dict.
@@ -71,6 +100,26 @@ def read_pyproject_toml(project_path: Path) -> dict[str, t.Any]:
     with tomlfile.open("rb") as f:
         pinfo = tomllib.load(f)
     return pinfo
+
+
+def read_options(project_path: Path) -> dict[str, t.Any]:
+    """Return the build options of ``pyproject.toml``, filled with defaults.
+
+    Raise :exc:`ValueError` for unknown options and :exc:`TypeError` for values
+    of a wrong type.
+    """
+    tool = read_pyproject_toml(project_path).get("tool", {})
+    options = tool.get("ablib", {}).get("buildpkg", {})
+    for name, value in options.items():
+        if name not in DEFAULT_OPTIONS:
+            raise ValueError(f"Unknown buildpkg option '{name}'!")
+        expected = type(DEFAULT_OPTIONS[name])
+        if not isinstance(value, expected):
+            raise TypeError(
+                f"The buildpkg option '{name}' must be of type "
+                f"{expected.__name__}!"
+            )
+    return DEFAULT_OPTIONS | options
 
 
 @functools.cache
@@ -374,19 +423,31 @@ def copy_doc(
 
 def build(
     project_path: str | Path,
-    output_path: str | Path = OUTPUT_PATH,
+    output_path: str | Path | None = None,
     *,
-    docs: bool = True,
-    clean_zipped_dirs: bool = False,
+    docs: bool | None = None,
+    clean_zipped_dirs: bool | None = None,
 ) -> None:
     """Build the distribution collection of the project at ``project_path``.
 
     It goes into a versioned subdir of ``output_path``. Without ``docs``, the
     documentation is neither built, copied nor cleaned. ``clean_zipped_dirs``
-    removes the generated dirs after zipping them. Raise
-    :exc:`FileNotFoundError` if the project is missing.
+    removes the generated dirs after zipping them. `None` takes the value of
+    :func:`read_options`. Raise :exc:`FileNotFoundError` if the project is
+    missing.
     """
     project_path = Path(project_path).resolve()
+    if not project_path.exists():
+        raise FileNotFoundError(f"Project path {project_path} doesn't exist!")
+
+    options = read_options(project_path)
+    if output_path is None:
+        output_path = options["output-path"]
+    if docs is None:
+        docs = options["docs"]
+    if clean_zipped_dirs is None:
+        clean_zipped_dirs = options["clean-zipped-dirs"]
+
     output_path = Path(project_path, output_path).resolve()
     if output_path == project_path:
         # Ensure output path is not the same as project path. Use the default
@@ -394,9 +455,6 @@ def build(
         output_path = Path(project_path, OUTPUT_PATH).resolve()
 
     print(f"Perform building packages for <{project_path}>...")
-    if not project_path.exists():
-        raise FileNotFoundError(f"Project path {project_path} doesn't exist!")
-
     print(f"Build the distribution collection on path <{output_path}>...")
     print("Read pyproject.toml to retrieve some project info...")
     pinfo = read_pyproject_toml(project_path)
@@ -450,29 +508,40 @@ def build(
 def launch() -> None:
     """Run as command line tool."""
     parser = argparse.ArgumentParser(
-        description="Build the distribution collection of a project."
+        description="Build the distribution collection of a project.",
+        epilog="Defaults can be set in pyproject.toml: [tool.ablib.buildpkg].",
     )
-    parser.add_argument("project_path", help="project directory")
     parser.add_argument(
-        "output_path",
+        "project_path",
         nargs="?",
-        default=OUTPUT_PATH,
-        help="relative to the project (default: %(default)s)",
+        help="project directory (default: nearest one with pyproject.toml, "
+        "from the current directory upwards)",
     )
     parser.add_argument(
-        "--no-docs",
-        dest="docs",
-        action="store_false",
-        help="skip the documentation",
+        "-o",
+        "--output-path",
+        metavar="PATH",
+        help=f"relative to the project (default: {OUTPUT_PATH})",
+    )
+    parser.add_argument(
+        "--docs",
+        action=argparse.BooleanOptionalAction,
+        help="build the documentation (default: yes)",
     )
     parser.add_argument(
         "--clean-zipped-dirs",
-        action="store_true",
-        help="remove the generated dirs after zipping them",
+        action=argparse.BooleanOptionalAction,
+        help="remove the generated dirs after zipping them (default: no)",
     )
     args = parser.parse_args()
+    project_path = args.project_path
+    if project_path is None:
+        try:
+            project_path = find_project_path(Path.cwd())
+        except FileNotFoundError as err:
+            parser.error(str(err))
     build(
-        args.project_path,
+        project_path,
         args.output_path,
         docs=args.docs,
         clean_zipped_dirs=args.clean_zipped_dirs,

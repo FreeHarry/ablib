@@ -103,7 +103,7 @@ These tools are meant for projects that use ablib.
 
 | Command | Purpose |
 |---|---|
-| `buildpkg PROJECT_PATH [OUTPUT_PATH] [OPTIONS]` | Build docs, sdist, wheel and Windows app into `OUTPUT_PATH/<name>-<version>` (default `dist-pkg`) |
+| `buildpkg [PROJECT_PATH] [OPTIONS]` | Build docs, sdist, wheel and Windows app into `dist-pkg/<name>-<version>` |
 | `builddoc MAKE_PY [BUILDER] [OPTIONS]` | Build Sphinx documentation configured by a `make.py` |
 | `buildimglib CONFIG` | Build an image library module from a config file |
 

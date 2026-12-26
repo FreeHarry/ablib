@@ -296,6 +296,12 @@ def project(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Path]:
     buildpkg.read_doc_config.cache_clear()
 
 
+def write_options(project: Path, options: str) -> None:
+    """Add the options for buildpkg to the project's pyproject.toml."""
+    text = f"{PYPROJECT}\n[tool.ablib.buildpkg]\n{options}\n"
+    write(project / "pyproject.toml", text)
+
+
 @pytest.fixture
 def doc_builds(monkeypatch: pytest.MonkeyPatch) -> list[str]:
     """Record the documentation builds instead of running Sphinx."""
@@ -308,6 +314,35 @@ def doc_builds(monkeypatch: pytest.MonkeyPatch) -> list[str]:
 
 def test_read_pyproject_toml(project: Path) -> None:
     assert buildpkg.read_pyproject_toml(project)["project"]["name"] == "demo"
+
+
+def test_find_project_path(project: Path) -> None:
+    subdir = project / "src" / "demo"
+    subdir.mkdir()
+    assert buildpkg.find_project_path(project) == project.resolve()
+    assert buildpkg.find_project_path(subdir) == project.resolve()
+    write(subdir / "pyproject.toml")
+    assert buildpkg.find_project_path(subdir) == subdir.resolve()
+
+
+def test_read_options_defaults(project: Path) -> None:
+    assert buildpkg.read_options(project) == buildpkg.DEFAULT_OPTIONS
+
+
+@pytest.mark.parametrize(
+    ("option", "error"),
+    [
+        ("doc = false", ValueError),
+        ('docs = "no"', TypeError),
+        ("output-path = 1", TypeError),
+    ],
+)
+def test_read_options_rejects_invalid_options(
+    project: Path, option: str, error: type[Exception]
+) -> None:
+    write_options(project, option)
+    with pytest.raises(error, match=option.split(" ")[0]):
+        buildpkg.read_options(project)
 
 
 def test_print_cp_op(
@@ -504,6 +539,27 @@ def test_build_cleans_zipped_dirs(
     ]
 
 
+def test_build_takes_options_from_pyproject(
+    project: Path, doc_builds: list[str], runs: Runs
+) -> None:
+    write_options(project, 'output-path = "pkgs"\nclean-zipped-dirs = true')
+    buildpkg.build(project)
+    versioned = project / "pkgs" / "demo-1.0"
+    assert [p.name for p in versioned.iterdir()] == ["demo-1.0-docs.zip"]
+    assert not (project / buildpkg.OUTPUT_PATH).exists()
+
+
+def test_build_arguments_override_pyproject(
+    project: Path, doc_builds: list[str], runs: Runs
+) -> None:
+    write_options(
+        project, 'output-path = "x"\ndocs = false\nclean-zipped-dirs = true'
+    )
+    buildpkg.build(project, "pkgs", docs=True, clean_zipped_dirs=False)
+    assert (project / "pkgs" / "demo-1.0" / "docs" / "index.html").exists()
+    assert not (project / "x").exists()
+
+
 def test_build_without_docs(
     project: Path, doc_builds: list[str], runs: Runs
 ) -> None:
@@ -542,28 +598,47 @@ def test_build_without_project(tmp_path: Path) -> None:
         buildpkg.build(tmp_path / "missing")
 
 
-def test_buildpkg_launch(
-    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+def test_buildpkg_launch_without_project(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
 ) -> None:
+    monkeypatch.setattr(buildpkg, "PYPROJECT_TOML", Path("fictional.toml"))
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(sys, "argv", ["buildpkg"])
+    with pytest.raises(SystemExit, match="2"):
+        buildpkg.launch()
+    assert "No 'fictional.toml' in" in capsys.readouterr().err
+
+
+def test_buildpkg_launch(
+    project: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    monkeypatch.chdir(project / "docs")
+    found = project.resolve()
     built = []
     monkeypatch.setattr(
         buildpkg, "build", lambda *args, **kwargs: built.append((args, kwargs))
     )
-    for args in ([], ["proj", "out", "more"]):
-        monkeypatch.setattr(sys, "argv", ["buildpkg", *args])
-        with pytest.raises(SystemExit, match="2"):
-            buildpkg.launch()
-        assert "usage: buildpkg" in capsys.readouterr().err
+    monkeypatch.setattr(sys, "argv", ["buildpkg", "proj", "out"])
+    with pytest.raises(SystemExit, match="2"):
+        buildpkg.launch()
+    assert "usage: buildpkg" in capsys.readouterr().err
     for args in (
-        ["proj", "out"],
-        ["proj", "--no-docs"],
-        ["proj", "--clean-zipped-dirs"],
+        [],
+        ["-o", "out"],
+        ["proj", "--output-path", "out"],
+        ["proj", "--no-docs", "--clean-zipped-dirs"],
+        ["proj", "--docs", "--no-clean-zipped-dirs"],
     ):
         monkeypatch.setattr(sys, "argv", ["buildpkg", *args])
         buildpkg.launch()
-    default = ("proj", buildpkg.OUTPUT_PATH)
     assert built == [
-        (("proj", "out"), {"docs": True, "clean_zipped_dirs": False}),
-        (default, {"docs": False, "clean_zipped_dirs": False}),
-        (default, {"docs": True, "clean_zipped_dirs": True}),
+        ((found, None), {"docs": None, "clean_zipped_dirs": None}),
+        ((found, "out"), {"docs": None, "clean_zipped_dirs": None}),
+        (("proj", "out"), {"docs": None, "clean_zipped_dirs": None}),
+        (("proj", None), {"docs": False, "clean_zipped_dirs": True}),
+        (("proj", None), {"docs": True, "clean_zipped_dirs": False}),
     ]
