@@ -24,4 +24,5 @@
    a comment, named in your report.
 8. User-visible change → one line under `[Unreleased]` in `CHANGELOG.md`
    (Keep a Changelog 1.1.0 sections), max 80 chars, never wrapped; extend
-   a similar entry by condensing it, never by growing it.
+   a similar entry by condensing it, never by growing it. Add the
+   `[Unreleased]` heading with its first entry; never leave it empty.

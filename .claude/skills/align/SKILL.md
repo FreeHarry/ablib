@@ -28,7 +28,7 @@ URL → clone it into the scratchpad. Never commit; never touch `<ref>`.
 - Merge: `CLAUDE.md` (Commands, Rules; keep the target's own sections),
   `pyproject.toml` (`[tool.*]`, groups `lint` and `test`; coverage `source` =
   own package), `.gitignore` entries, `.python-version`, `CHANGELOG.md`
-  format.
+  format (an empty `[Unreleased]` section differs: delete it).
 - Never copy or merge from `<ref>`: `src/`, `tests/`, `[project]`, README
   and TODO content.
 - Conform: audit all target code and layout, `src/` and `tests/` included,

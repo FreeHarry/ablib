@@ -12,12 +12,12 @@ Argument, missing → ask:
 
 1. Tree must be clean except for the release; otherwise stop and ask.
 2. `uv version --bump <part> [--bump <pre>]`; note the new version `V`.
-3. Pre-release: skip this step. Stable: complete `[Unreleased]` in
-   `CHANGELOG.md` with the user-visible changes in
+3. Pre-release: skip this step. Stable: complete `[Unreleased]` (add it if
+   missing) in `CHANGELOG.md` with the user-visible changes in
    `git log --oneline <last stable v* tag, else last "Release" commit>..`;
    condense (merge similar entries, one line each); rename
-   `## [Unreleased]` to `## [V] - YYYY-MM-DD` (today); add a new empty
-   `## [Unreleased]` above. Empty sections: delete.
+   `## [Unreleased]` to `## [V] - YYYY-MM-DD` (today); add no new
+   `## [Unreleased]`. Empty sections: delete.
 4. `uv run dev/check.py` must pass.
 5. `uv audit --locked`. Findings → stop and report.
 6. Show the diff, wait for OK.

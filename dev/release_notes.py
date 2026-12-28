@@ -1,7 +1,7 @@
 """Print the changelog section of a version, e.g. as GitHub release notes.
 
 Run ``uv run dev/release_notes.py VERSION [CHANGELOG]``. Pre-releases have no
-section of their own and print ``[Unreleased]``.
+section of their own and print ``[Unreleased]``, or nothing if it is missing.
 """
 
 import argparse
@@ -15,7 +15,8 @@ CHANGELOG = Path(__file__).resolve().parent.parent / "CHANGELOG.md"
 def release_notes(version: str, changelog: str) -> str:
     """Return the section of ``version`` without heading and footer.
 
-    Raise :exc:`LookupError` if the changelog has no such section.
+    Pre-releases use ``[Unreleased]``; the result is empty if it is missing.
+    Raise :exc:`LookupError` if a stable version has no section.
     """
     is_prerelease = re.search("[a-z]", version)
     name = "Unreleased" if is_prerelease else version
@@ -25,6 +26,8 @@ def release_notes(version: str, changelog: str) -> str:
         re.DOTALL | re.MULTILINE,
     )
     if not match:
+        if is_prerelease:
+            return ""
         raise LookupError(f"No changelog section found for {name}.")
     return match[1].strip()
 

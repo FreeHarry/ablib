@@ -54,6 +54,13 @@ def test_prerelease_prints_unreleased(tmp_path: Path, version: str) -> None:
     assert run(tmp_path, version).stdout == "### Added\n- Pending.\n"
 
 
+def test_prerelease_without_unreleased_prints_nothing(tmp_path: Path) -> None:
+    text = "# Changelog\n\n## [1.0.0] - 2020-01-01\nFirst.\n"
+    result = run(tmp_path, "1.1.0rc1", text)
+    assert result.returncode == 0
+    assert not result.stdout.strip()
+
+
 def test_unknown_version_returns_error(tmp_path: Path) -> None:
     result = run(tmp_path, "9.9.9")
     assert result.returncode == 1
