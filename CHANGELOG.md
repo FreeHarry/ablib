@@ -5,6 +5,12 @@ this file.
 
 ## [Unreleased]
 
+### Fixed
+- `ImageLibrary`: `FileNotFoundError` for missing images in zipped packages.
+- `buildpkg`: adds ablib for any spelling of its name in the dependencies.
+- `buildpkg`: leaves no temporary file if `setup.iss` is not UTF-8.
+- `builddoc`: names a failed shell command of the `make.py` in full.
+
 ## [2.2.1] - 2026-12-26
 
 ### Fixed

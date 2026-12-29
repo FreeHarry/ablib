@@ -284,7 +284,9 @@ def launch() -> None:
     try:
         build(args.make_py, *args.args)
     except subprocess.CalledProcessError as err:
-        name = Path(err.cmd[0]).name
+        # Processes of the make.py can use a shell command as text
+        is_text = isinstance(err.cmd, str)
+        name = err.cmd if is_text else Path(err.cmd[0]).name
         print(f"Error: {name} failed ({err.returncode}).", file=sys.stderr)
         sys.exit(1)
 
