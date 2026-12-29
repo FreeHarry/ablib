@@ -1,16 +1,10 @@
-"""Tests for :mod:`ablib.cfgtoml` and the package metadata in :mod:`ablib`."""
+"""Tests for :mod:`ablib.cfgtoml`."""
 
-import importlib.metadata
-import importlib.util
-import os
-import sys
-import types
 from pathlib import Path
-from typing import Any, ClassVar, Never
+from typing import Any, ClassVar
 
 import pytest
 
-import ablib
 from ablib import cfgtoml
 from tests.conftest import RESOURCES_DIR
 
@@ -142,56 +136,6 @@ def test_template(tmp_path: Path) -> None:
     path.write_text("a = 1\n", encoding="utf-8")
     cfgtoml.create_user_config_template(path, "Other")
     assert path.read_text(encoding="utf-8") == "a = 1\n"
-
-
-# ============================================================================ #
-# Package metadata
-
-
-def load_package_copy() -> types.ModuleType:
-    """Execute ``ablib/__init__.py`` again as a separate module."""
-    spec = importlib.util.spec_from_file_location("ablib_copy", ablib.__file__)
-    assert spec is not None
-    assert spec.loader is not None
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
-
-
-def test_package_info() -> None:
-    assert ablib.PKG_INFO["name"] == "ablib"
-    assert ablib.PKG_INFO["version"] == ablib.VERSION
-    assert (ablib.PROJDIR / "pyproject.toml").is_file()
-
-
-def test_frozen_package(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    executable = tmp_path / "app.exe"
-    executable.write_bytes(b"")
-    os.utime(executable, (0, 1000))
-    monkeypatch.setattr(sys, "frozen", True, raising=False)
-    monkeypatch.setattr(sys, "executable", str(executable))
-    monkeypatch.setattr(importlib.metadata, "version", lambda name: "9.8.7")
-    module = load_package_copy()
-    assert tmp_path == module.PROJDIR
-    assert module.BUILD == "1000"
-    assert module.VERSION == "9.8.7"
-
-
-def test_missing_version(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    (tmp_path / "pyproject.toml").write_text("invalid", encoding="utf-8")
-    monkeypatch.setattr(sys, "frozen", True, raising=False)
-    monkeypatch.setattr(sys, "executable", str(tmp_path / "missing.exe"))
-
-    def not_found(name: str) -> Never:
-        raise importlib.metadata.PackageNotFoundError(name)
-
-    monkeypatch.setattr(importlib.metadata, "version", not_found)
-    with pytest.raises(AttributeError, match="Version info is inaccessible"):
-        load_package_copy()
 
 
 def test_toml_with_other_encoding(tmp_path: Path) -> None:

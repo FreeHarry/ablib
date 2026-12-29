@@ -68,7 +68,7 @@ test = [
 ]
 
 [tool.uv.build-backend]
-source-include = ["CHANGELOG.md", "extra/*.bat", "src/*.pyi", "tests/**"]
+source-include = ["CHANGELOG.md","src/*.pyi", "tests/**"]
 # uv_build ignores .gitignore, so secrets are excluded here as well. The
 # excluded tests need dev/, which is not packaged.
 source-exclude = [
@@ -107,7 +107,6 @@ patch = ["subprocess"]
 source = ["ablib"]
 
 [tool.coverage.report]
-exclude_also = ['if hasattr\(sys, "frozen"\):']
 fail_under = 85
 show_missing = true
 skip_covered = true

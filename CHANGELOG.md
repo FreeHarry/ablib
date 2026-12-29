@@ -9,6 +9,10 @@ this file.
 - Docs: state that ablib is mainly for the author's own apps and tools.
 - Build backend is `uv_build`; packages never contain `.env` or `*.pem` files.
 
+### Removed
+- `ablib`: `PKG_INFO`, `BUILD` and path constants, except `PROJDIR`.
+- `extra/launcher.bat`.
+
 ## [2.2.1] - 2026-12-26
 
 ### Fixed
