@@ -1,6 +1,9 @@
 ---
 name: handoff
-description: Save the session state to dev/HANDOFF.md, or resume from it. Use when the user wants to pause, continue later, resume, or the context is nearly full.
+description: >-
+  Save the session state to dev/HANDOFF.md, or resume from it. Use when the
+  user wants to pause, continue later, resume, or the context is nearly full.
+argument-hint: "[resume]"
 ---
 
 # Handoff

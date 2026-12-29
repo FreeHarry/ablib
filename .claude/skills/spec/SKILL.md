@@ -1,6 +1,9 @@
 ---
 name: spec
-description: Create, derive or update dev/SPEC.md, the project spec. Use for a new project, when adopting an existing codebase, or after module boundaries changed.
+description: >-
+  Create, derive or update dev/SPEC.md, the project spec. Use for a new
+  project, when adopting an existing codebase, or after module boundaries
+  changed.
 ---
 
 # Spec

@@ -30,7 +30,8 @@ The files are read once. After changing them, call
 Sdist and wheel
 ===============
 
-``MANIFEST.in`` needs this line:
+The build backend ``uv_build`` packs the images without any settings. With
+``setuptools``, ``MANIFEST.in`` needs this line:
 
 .. code-block:: text
 

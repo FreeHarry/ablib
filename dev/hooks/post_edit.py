@@ -1,6 +1,7 @@
 """Claude PostToolUse hook: format and lint an edited Python file.
 
-Exit code 2 feeds the remaining lint errors back to the agent.
+Files outside the project are skipped. Exit code 2 feeds the remaining lint
+errors back to the agent.
 """
 
 import json
@@ -14,11 +15,14 @@ data = json.load(sys.stdin)
 path = data.get("tool_input", {}).get("file_path", "")
 if not path.endswith((".py", ".pyi")):
     sys.exit(0)
+if not Path(path).resolve().is_relative_to(ROOT):
+    sys.exit(0)
 
 subprocess.run(["ruff", "format", "--quiet", path], check=False)
-commands = [["ruff", "check", "--fix", "--quiet", path]]
-if Path(path).resolve().is_relative_to(ROOT):
-    commands.append(["docinspector", path])
+commands = [
+    ["ruff", "check", "--fix", "--quiet", path],
+    ["docinspector", path],
+]
 results = [
     subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True, check=False)
     for cmd in commands

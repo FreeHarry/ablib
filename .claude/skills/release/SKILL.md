@@ -1,6 +1,9 @@
 ---
 name: release
-description: Release a new or pre-release version - bump, changelog, gate, audit, commit, annotated tag. Use when the user asks to release, bump the version or tag.
+description: >-
+  Release a new or pre-release version - bump, changelog, gate, audit, commit,
+  annotated tag. Use when the user asks to release, bump the version or tag.
+argument-hint: "[patch|minor|major] [dev|alpha|beta|rc] | stable"
 ---
 
 # Release

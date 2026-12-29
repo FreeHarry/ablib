@@ -1,6 +1,6 @@
 [build-system]
-build-backend = "setuptools.build_meta"
-requires = ["setuptools"]
+build-backend = "uv_build"
+requires = ["uv_build>=0.14.0,<0.15"]
 
 [project]
 name = "ablib"
@@ -44,11 +44,6 @@ Issues = "https://github.com/FreeHarry/ablib/issues"
 
 [dependency-groups]
 dev = [
-  "build>=1.6.1",
-  "cx-freeze>=8.6 ; sys_platform == 'win32'",
-  "pip>=26.3.1",
-  "setuptools>=84.2.1",
-  "wheel>=0.48.0",
   {include-group = "docs"},
   {include-group = "lint"},
   {include-group = "test"},
@@ -72,11 +67,17 @@ test = [
   "pytest-xvfb>=3.1.1",
 ]
 
-[tool.setuptools]
-zip-safe = false
-
-[tool.setuptools.packages.find]
-where = ["src"]
+[tool.uv.build-backend]
+source-include = ["CHANGELOG.md", "extra/*.bat", "src/*.pyi", "tests/**"]
+# uv_build ignores .gitignore, so secrets are excluded here as well. The
+# excluded tests need dev/, which is not packaged.
+source-exclude = [
+  ".env",
+  ".env.*",
+  "*.pem",
+  "/tests/test_post_edit.py",
+  "/tests/test_release_notes.py",
+]
 
 [tool.ruff]
 line-length = 80

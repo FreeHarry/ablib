@@ -1,6 +1,10 @@
 ---
 name: align
-description: Align this repo to the reference project (sampleproject) - compare, ask few grouped decisions, apply. Use when the user asks to align, sync or update a project to the reference or template.
+description: >-
+  Align this repo to the reference project (sampleproject) - compare, ask few
+  grouped decisions, apply. Use when the user asks to align, sync or update a
+  project to the reference or template.
+argument-hint: "[path|git-url]"
 ---
 
 # Align
