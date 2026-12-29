@@ -3,7 +3,7 @@ Translation in apps
 *******************
 
 ``ablib`` translates its own texts into German, Spanish, French, Hungarian,
-Italian, Dutch, Polish, Portuguese, Russian and Turkish.
+Italian, Dutch, Polish, European Portuguese (``pt_PT``), Russian and Turkish.
 :func:`ablib.g11n.init_translation` installs them together with the texts of the
 app.
 

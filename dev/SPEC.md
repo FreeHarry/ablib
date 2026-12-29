@@ -13,10 +13,11 @@ skill. Max 80 lines, one line per entry.
 
 | Module | Role |
 |---|---|
-| `etc` | Global helpers; lazy gettext `_` imported by most modules |
+| `ablib` | Package constants: `PKGNAME`, `PROJDIR`, `VERSION` |
+| `etc` | Global helpers; lazy gettext `_` for modules with translated texts |
 | `g11n` | App UI language: translation, locale, language file; wx imported lazily |
 | `logkit` | Logging setup for applications |
-| `cfgfile` | Option files for app settings; legacy `hhConfigParser` |
+| `cfgfile` | Option files for app settings; reads legacy hhlib files |
 | `cfgtoml` | TOML configuration with merged tables and converters |
 | `ospath` | Path helpers, drives, special folders, trash, links |
 | `winnt` | Windows-only helpers (drives, volumes, folders) |
@@ -24,7 +25,7 @@ skill. Max 80 lines, one line per entry.
 | `progressbar` | Progress bar for console or GUI |
 | `lrtscheduler` | Threaded scheduling of long-running tasks |
 | `packer` | Zip files with progress callbacks |
-| `pkginfo` | Package data files for freezing; store for package information |
+| `pkginfo` | Package data files for freezing; `Version` and `Date` types |
 | `cadenv` | CAD environment helpers |
 | `tebistxf` | Read and write Tebis TXF (Tebis Exchange Format) files |
 | `vcard` | vCard reader |

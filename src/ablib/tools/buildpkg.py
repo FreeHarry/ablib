@@ -2,7 +2,7 @@
 
 The collection contains the HTML documentation, sdist and wheel, and on Windows
 the executable package and its installer. The sdist and wheel of :mod:`ablib`
-are added if the project depends on it.
+are added if the project depends on it and it runs from its source directory.
 
 It uses the following files in the project directory:
 
@@ -17,7 +17,7 @@ Run build::
 
 Without a project path, the nearest ``pyproject.toml`` in the current directory
 or its parents determines the project. The packages go to the subdir
-``<name>-<version>`` of the output path, which is emptied first.
+``<name>-<version>`` of the output path; only this subdir is emptied first.
 
 ``--output-path`` is relative to the project and ``dist-pkg`` by default.
 Paths where the build would delete packages or sources are rejected.
@@ -96,8 +96,7 @@ INSTALLER_DIR = f"build{INSTALLER_MARKER}"
 INNO_SETUP_EXE = "iscc.exe"
 
 # ============================================================================ #
-# Functions to retrieve information from project files. Note, that these
-# functions are memoized to fasten repeated access.
+# Information from project files; the files are read only once.
 
 
 def find_project_path(start: Path) -> Path:

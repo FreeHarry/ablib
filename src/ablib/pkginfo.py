@@ -1,4 +1,4 @@
-"""Find package data files and hold package information."""
+"""Find package data files; handle versions and dates of packages."""
 
 import datetime
 import glob
