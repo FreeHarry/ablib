@@ -25,7 +25,8 @@ jobs:
           notes="$RUNNER_TEMP/notes.md"
           uv run --no-project dev/release_notes.py "$version" > "$notes"
           options=(--verify-tag --title "$GITHUB_REF_NAME")
-          if [[ "$version" == *[a-z]* ]]; then
+          # Post-releases are stable; keep in step with release_notes.py
+          if [[ "$version" =~ a|b|rc|dev ]]; then
             options+=(--prerelease)
           fi
           gh release create "$GITHUB_REF_NAME" "${options[@]}" \

@@ -18,7 +18,8 @@ def release_notes(version: str, changelog: str) -> str:
     Pre-releases use ``[Unreleased]``; the result is empty if it is missing.
     Raise :exc:`LookupError` if a stable version has no section.
     """
-    is_prerelease = re.search("[a-z]", version)
+    # Post-releases are stable; keep in step with release.yml
+    is_prerelease = re.search("a|b|rc|dev", version)
     name = "Unreleased" if is_prerelease else version
     match = re.search(
         rf"^## \[{re.escape(name)}\][^\n]*\n(.*?)(?=^## \[|^---$|\Z)",

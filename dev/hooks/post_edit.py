@@ -20,7 +20,8 @@ if not Path(path).resolve().is_relative_to(ROOT):
 
 subprocess.run(["ruff", "format", "--quiet", path], check=False)
 commands = [
-    ["ruff", "check", "--fix", "--quiet", path],
+    # Keeps an import whose use follows with the next edit
+    ["ruff", "check", "--fix", "--unfixable", "F401", "--quiet", path],
     ["docinspector", path],
 ]
 results = [
