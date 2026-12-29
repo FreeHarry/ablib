@@ -27,7 +27,6 @@ dependencies = [
     { name = "packaging" },
     { name = "pywin32", marker = "sys_platform == 'win32'" },
     { name = "setuptools" },
-    { name = "wheel" },
 ]
 
 [package.optional-dependencies]
@@ -80,7 +79,6 @@ requires-dist = [
     { name = "packaging", specifier = ">=26.4" },
     { name = "pywin32", marker = "sys_platform == 'win32'", specifier = ">=312" },
     { name = "setuptools", specifier = ">=84.2.1" },
-    { name = "wheel", specifier = ">=0.48.0" },
     { name = "wxpython", marker = "extra == 'gui'", specifier = ">=4.4.0" },
 ]
 provides-extras = ["gui"]

@@ -46,6 +46,7 @@ import functools
 import os
 import re
 import shutil
+import stat
 import subprocess
 import sys
 import tempfile
@@ -191,15 +192,29 @@ def move_path(src: Path, dst: Path, clean: bool = False) -> None:
         shutil.move(src, dst)
 
 
+def _retry_writable(
+    func: t.Callable[[str], object], path: str, exc: BaseException
+) -> None:
+    """Remove a read-only entry, which only Windows refuses."""
+    if not IS_WINNT or func not in (os.unlink, os.rmdir):
+        raise exc
+    Path(path).chmod(stat.S_IWRITE)
+    func(path)
+
+
 def remove_path(*paths: Path) -> None:
-    """Remove the files or directories; missing ones are ignored."""
+    """Remove the files or directories; missing ones are ignored.
+
+    The target of a link is kept. Raise :exc:`OSError` if something can't be
+    removed, e.g. because another program uses it.
+    """
     for path in paths:
-        if not path.exists():
-            continue
-        elif path.is_dir():
-            shutil.rmtree(path, ignore_errors=True)
-        else:
+        if path.is_symlink() or path.is_junction():
             path.unlink()
+        elif path.is_dir():
+            shutil.rmtree(path, onexc=_retry_writable)
+        else:
+            path.unlink(missing_ok=True)
 
 
 def zip_dir(zip_fname: Path, root_dir: StrPath, clean: bool = False) -> None:
@@ -224,9 +239,12 @@ def perform_dist(project_path: Path) -> t.Generator[None]:
     finally:
         os.chdir(cwd)
 
-        # Do clean up.
+        # Do clean up. An error must not hide one of the build.
         for name in BUILD_DIRS:
-            remove_path(Path(project_path, name))
+            try:
+                remove_path(Path(project_path, name))
+            except OSError as err:
+                print(f"Warning: {err}", file=sys.stderr)
 
 
 # ============================================================================ #
@@ -524,6 +542,34 @@ def _check_output_path(
             )
 
 
+def _check_doc_builddir(
+    versioned_output_path: Path, project_path: Path, needs_winnt_docs: bool
+) -> None:
+    """Raise :exc:`ValueError` if cleaning would delete packages or the docs.
+
+    The documentation is cleaned last. The app's docs are copied from it after
+    the temporary directories are deleted.
+    """
+    make_py = Path(project_path, DOCS_MAKE_PY)
+    if not make_py.exists():
+        return
+    builddir = Path(make_py.parent, read_doc_config(make_py).builddir).resolve()
+    path = versioned_output_path.resolve()
+    if path.is_relative_to(builddir) or builddir.is_relative_to(path):
+        raise ValueError(
+            f"Output path {path} and the documentation's builddir {builddir} "
+            "must not contain each other!"
+        )
+    if needs_winnt_docs:
+        for name in (*BUILD_DIRS, INSTALLER_DIR):
+            folder = Path(project_path, name).resolve()
+            if builddir.is_relative_to(folder):
+                raise ValueError(
+                    f"The documentation's builddir {builddir} must not be in "
+                    f"{folder}!"
+                )
+
+
 def _needs_winnt_docs(options: dict[str, t.Any]) -> bool:
     """Return `True` if the Windows app gets the documentation."""
     return (
@@ -579,6 +625,11 @@ def _prepare(
         and not Path(project_path, DOCS_MAKE_PY).exists()
     ):
         raise FileNotFoundError(f"No '{DOCS_MAKE_PY}' for the app's docs!")
+    needs_winnt_docs = _needs_winnt_docs(options)
+    if options["docs"] or needs_winnt_docs:
+        _check_doc_builddir(
+            versioned_output_path, project_path, needs_winnt_docs
+        )
     return options, versioned_output_path, source_paths
 
 

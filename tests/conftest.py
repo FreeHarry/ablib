@@ -2,6 +2,7 @@
 
 import sys
 import types
+import zipfile
 from collections.abc import Callable, Iterator
 from pathlib import Path
 from typing import TYPE_CHECKING, cast
@@ -12,6 +13,16 @@ if TYPE_CHECKING:
     import wx
 
 RESOURCES_DIR = Path(__file__).parent / "resources"
+
+
+def zip_package(archive: Path, package: Path, *excluded: str) -> None:
+    """Zip the package without the files and folders named in ``excluded``."""
+    names = {"__pycache__", *excluded}
+    # Files of an unpacked sdist can be older than zip allows
+    with zipfile.ZipFile(archive, "w", strict_timestamps=False) as fzip:
+        for path in sorted(package.rglob("*")):
+            if names.isdisjoint(path.relative_to(package).parts):
+                fzip.write(path, path.relative_to(package.parent))
 
 
 @pytest.fixture(scope="session")

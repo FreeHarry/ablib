@@ -4,7 +4,6 @@ import ast
 import builtins
 import gettext
 import locale
-import shutil
 import string
 import struct
 import subprocess
@@ -18,6 +17,7 @@ if TYPE_CHECKING:
     import wx
 
 from ablib import etc, g11n
+from tests.conftest import zip_package
 
 # An empty but valid gettext catalogue
 EMPTY_MO = struct.pack("<7I", 0x950412DE, 0, 0, 28, 28, 0, 28)
@@ -205,15 +205,11 @@ def test_missing_own_translation_is_logged(
 def test_own_translation_of_zipped_package(
     localedir: Path, tmp_path: Path, with_data: bool
 ) -> None:
-    ignore = shutil.ignore_patterns(
-        "ui", "tools", "__pycache__", *([] if with_data else ["locale"])
-    )
-    shutil.copytree(SRCDIR, tmp_path / "lib" / "ablib", ignore=ignore)
-    archive = shutil.make_archive(
-        str(tmp_path / "library"), "zip", tmp_path / "lib"
-    )
+    archive = tmp_path / "library.zip"
+    excluded = [] if with_data else ["locale"]
+    zip_package(archive, SRCDIR, "ui", "tools", *excluded)
     code = (
-        f"import sys; sys.path.insert(0, {archive!r});"
+        f"import sys; sys.path.insert(0, {str(archive)!r});"
         "from ablib import etc, g11n;"
         "assert '.zip' in g11n.__file__;"
         f"g11n.init_translation('app', {str(localedir)!r}, 'de');"
