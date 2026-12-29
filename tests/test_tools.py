@@ -236,6 +236,21 @@ def test_builddoc_launch_reports_failed_build(
     assert capsys.readouterr().err == "Error: sphinx-build failed (2).\n"
 
 
+def test_builddoc_launch_reports_failed_shell_command(
+    make_py: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    def build(make_py: str, *args: str) -> Never:
+        raise subprocess.CalledProcessError(3, "make images")
+
+    monkeypatch.setattr(builddoc, "build", build)
+    monkeypatch.setattr(sys, "argv", ["builddoc", str(make_py), "auto"])
+    with pytest.raises(SystemExit, match="1"):
+        builddoc.launch()
+    assert capsys.readouterr().err == "Error: make images failed (3).\n"
+
+
 def test_builddoc_launch_rejects_invalid_make_py(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
@@ -462,6 +477,15 @@ def test_create_iss_duplicate(project: Path) -> None:
         f'#define MyAppInstallerMarker "{buildpkg.INSTALLER_MARKER}"',
     ]
     assert duplicate.parent == project
+
+
+def test_create_iss_duplicate_leaves_no_file_on_error(project: Path) -> None:
+    iss_file = project / "setup.iss"
+    iss_file.write_bytes("; ä".encode("cp1252"))
+    before = sorted(project.iterdir())
+    with pytest.raises(UnicodeDecodeError):
+        buildpkg.create_iss_duplicate(project, iss_file)
+    assert sorted(project.iterdir()) == before
 
 
 def test_build_source_pkg(
@@ -803,6 +827,7 @@ def test_build_ignores_winnt_docs_without_app(
     ("dependencies", "count"),
     [
         ('dependencies = ["ablib[gui]>=1.2"]', 2),
+        ('dependencies = ["ABlib"]', 2),
         ('dependencies = ["ablib-extra"]', 1),
         ("", 1),
     ],

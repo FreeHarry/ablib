@@ -71,6 +71,10 @@ class ImageLibrary:
         in a frozen app without the package's data files.
         """
         folder = resources.files(self._package).joinpath(self._subdir)
+        if not folder.is_dir():  # zipped packages would raise ValueError
+            raise FileNotFoundError(
+                f"No image directory '{self._subdir}' in '{self._package}'!"
+            )
         files = sorted(_find_files(folder), key=lambda item: str(item[0]))
         images = {
             str(path.with_suffix("")): base64.b64encode(file.read_bytes())

@@ -56,6 +56,7 @@ from contextlib import contextmanager
 from pathlib import Path
 
 from packaging.requirements import Requirement
+from packaging.utils import canonicalize_name
 
 import ablib
 from ablib.etc import StrPath
@@ -268,12 +269,12 @@ def create_iss_duplicate(project_path: Path, iss_file_org: Path) -> Path:
         return full
 
     # Write out the duplicated iss-file, while replacing the definitions.
+    content = iss_file_org.read_text(encoding="utf-8-sig")
+    content = regex.sub(_replacer, content)
     iss_file_duplicated = None
     with tempfile.NamedTemporaryFile(
         "w+", encoding="utf-8-sig", dir=iss_file_org.parent, delete=False
     ) as fobj:
-        content = iss_file_org.read_text(encoding="utf-8-sig")
-        content = regex.sub(_replacer, content)
         fobj.write(content)
         iss_file_duplicated = Path(fobj.name)
     return iss_file_duplicated
@@ -565,7 +566,8 @@ def _prepare(
 
     source_paths = [project_path]
     dependencies = pinfo.get("dependencies", [])
-    if any(Requirement(dep).name == "ablib" for dep in dependencies):
+    names = [canonicalize_name(Requirement(dep).name) for dep in dependencies]
+    if ablib.PKGNAME in names:
         # Include 'ablib' distribution if required.
         source_paths.append(ablib.PROJDIR)
 

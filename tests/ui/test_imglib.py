@@ -136,6 +136,17 @@ def test_missing_image_dir(package: str) -> None:
         _ = imglib.ImageLibrary(package, "missing").catalog
 
 
+def test_missing_image_dir_in_zipped_package(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    archive = tmp_path / "library.zip"
+    with zipfile.ZipFile(archive, "w") as fzip:
+        fzip.writestr("fictional_zipped_app/__init__.py", "")
+    monkeypatch.syspath_prepend(archive)
+    with pytest.raises(FileNotFoundError):
+        _ = imglib.ImageLibrary("fictional_zipped_app").catalog
+
+
 @pytest.mark.parametrize("name", list(imglib._self.catalog))
 def test_own_icons_are_valid(wx_app: wx.App, name: str) -> None:
     assert imglib._self.bmp(name).IsOk()
