@@ -13,10 +13,13 @@ this file.
 ### Removed
 - `ablib`: `PKG_INFO`, `BUILD` and path constants, except `PROJDIR`.
 - `extra/launcher.bat`.
+- Dependency `wheel`; ablib doesn't use it.
 
 ### Fixed
 - `ImageLibrary`: `FileNotFoundError` for missing images in zipped packages.
 - `buildpkg`: adds ablib for any spelling of its name in the dependencies.
+- `buildpkg`: rejects output paths that overlap the `builddir` of the docs.
+- `buildpkg`: stops if old output can't be deleted; links are removed.
 - `buildpkg`: leaves no temporary file if `setup.iss` is not UTF-8.
 - `builddoc`: names a failed shell command of the `make.py` in full.
 

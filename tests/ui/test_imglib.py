@@ -14,6 +14,7 @@ import wx
 import ablib
 from ablib import pkginfo
 from ablib.ui import imglib
+from tests.conftest import zip_package
 
 PNG_NAME = "fictional-png"
 SRCDIR = Path(ablib.__file__).parent
@@ -164,19 +165,16 @@ def test_conversions(wx_app: wx.App) -> None:
 
 def test_own_icons_of_zipped_package(tmp_path: Path) -> None:
     # Like a frozen app with 'zip_includes'
-    ignore = shutil.ignore_patterns("resources", "__pycache__")
-    shutil.copytree(SRCDIR, tmp_path / "lib" / "ablib", ignore=ignore)
-    archive = shutil.make_archive(
-        str(tmp_path / "library"), "zip", tmp_path / "lib"
-    )
+    archive = tmp_path / "library.zip"
+    zip_package(archive, SRCDIR, "resources")
     files = pkginfo.find_pkg_data_files(
         {(SRCDIR, "ablib"): ["recursive-include resources/images *"]}
     )
-    with zipfile.ZipFile(archive, "a") as fzip:
+    with zipfile.ZipFile(archive, "a", strict_timestamps=False) as fzip:
         for src, dst in files:
             fzip.write(src, dst.as_posix())
     code = (
-        f"import sys; sys.path.insert(0, {archive!r});"
+        f"import sys; sys.path.insert(0, {str(archive)!r});"
         "from ablib.ui import imglib;"
         "assert '.zip' in imglib.__file__;"
         "assert 'catalog' not in vars(imglib._self), 'read on import';"

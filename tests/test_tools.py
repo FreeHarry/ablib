@@ -1,5 +1,6 @@
 """Tests for the CLI tools in :mod:`ablib.tools`; fakes external commands."""
 
+import errno
 import os
 import shutil
 import subprocess
@@ -441,6 +442,65 @@ def test_copy_move_and_remove_paths(tmp_path: Path) -> None:
     assert sorted(p.name for p in tmp_path.iterdir()) == ["dirmoved"]
 
 
+def test_remove_path_keeps_the_target_of_a_link(tmp_path: Path) -> None:
+    target = write(tmp_path / "target" / "file")
+    link = tmp_path / "link"
+    try:
+        link.symlink_to(target.parent, target_is_directory=True)
+    except OSError:
+        pytest.skip("symlinks need a privilege on Windows")
+    buildpkg.remove_path(link)
+    assert not link.is_symlink()
+    assert target.exists()
+
+
+def refuse_unlink(monkeypatch: pytest.MonkeyPatch, times: int) -> None:
+    """Let the first calls of :func:`os.unlink` fail."""
+    unlink = os.unlink
+    errors = [PermissionError(errno.EACCES, "in use")] * times
+
+    def fake(path: str, *, dir_fd: int | None = None) -> None:
+        if errors:
+            raise errors.pop()
+        if dir_fd is None:
+            unlink(path)
+        else:
+            unlink(path, dir_fd=dir_fd)
+
+    monkeypatch.setattr(os, "unlink", fake)
+
+
+def test_remove_path_reports_errors(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    path = write(tmp_path / "dir" / "file")
+    refuse_unlink(monkeypatch, times=2)
+    with pytest.raises(PermissionError, match="in use"):
+        buildpkg.remove_path(path.parent)
+    assert path.exists()
+
+
+def test_remove_path_removes_read_only_files_on_windows(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    path = write(tmp_path / "dir" / "file")
+    monkeypatch.setattr(buildpkg, "IS_WINNT", True)
+    refuse_unlink(monkeypatch, times=1)
+    buildpkg.remove_path(path.parent)
+    assert not path.parent.exists()
+
+
+def test_perform_dist_keeps_the_build_error_if_cleaning_fails(
+    project: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    refuse_unlink(monkeypatch, times=2)
+    with pytest.raises(RuntimeError, match="stop"):
+        fail_in_dist(project, [])
+    assert "in use" in capsys.readouterr().err
+
+
 def test_zip_dir(tmp_path: Path) -> None:
     write(tmp_path / "dir" / "file", "1")
     buildpkg.zip_dir(tmp_path / "a.zip", tmp_path / "dir")
@@ -864,6 +924,39 @@ def test_build_rejects_output_in_deleted_dirs(
         buildpkg.build(project, output)
     assert package.exists()
     assert doc_builds == runs == []
+
+
+@pytest.mark.parametrize(
+    "builddir", ["../pkgs", "../pkgs/demo-1.0", "../pkgs/demo-1.0/docs"]
+)
+def test_build_rejects_output_overlapping_the_docs_builddir(
+    project: Path, doc_builds: list[str], runs: Runs, builddir: str
+) -> None:
+    write(project / "docs" / "make.py", f"builddir = {builddir!r}\n")
+    package = write(project / "pkgs" / "demo-1.0" / "old.whl")
+    with pytest.raises(ValueError, match="must not contain each other"):
+        buildpkg.build(project, "pkgs")
+    assert package.exists()
+    assert doc_builds == runs == []
+
+
+def test_build_ignores_the_docs_builddir_without_docs(
+    project: Path, doc_builds: list[str], runs: Runs
+) -> None:
+    write(project / "docs" / "make.py", 'builddir = "../pkgs"\n')
+    buildpkg.build(project, "pkgs", docs=False)
+    assert doc_builds == []
+    assert len(runs) == 2
+
+
+@pytest.mark.parametrize("name", ["build", "dist", buildpkg.INSTALLER_DIR])
+def test_build_rejects_winnt_docs_from_deleted_dirs(
+    project: Path, doc_builds: list[str], winnt_runs: Runs, name: str
+) -> None:
+    write(project / "docs" / "make.py", f'builddir = "../{name}/docs"\n')
+    with pytest.raises(ValueError, match=r"builddir .* must not be in"):
+        buildpkg.build(project, winnt_docs=True)
+    assert doc_builds == winnt_runs == []
 
 
 def test_build_allows_output_in_dist_of_unused_ablib(
