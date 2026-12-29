@@ -3,6 +3,11 @@
 All notable changes to the Assorted Base Library (ablib) will be documented in
 this file.
 
+## [Unreleased]
+
+### Changed
+- Docs: state that ablib is mainly for the author's own apps and tools.
+
 ## [2.2.1] - 2026-12-26
 
 ### Fixed
