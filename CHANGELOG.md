@@ -13,6 +13,10 @@ this file.
 ### Removed
 - `ablib`: `PKG_INFO`, `BUILD` and path constants, except `PROJDIR`.
 - `extra/launcher.bat`.
+
+## [2.2.2] - 2026-12-30
+
+### Removed
 - Dependency `wheel`; ablib doesn't use it.
 
 ### Fixed
