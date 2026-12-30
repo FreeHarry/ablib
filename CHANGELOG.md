@@ -3,7 +3,7 @@
 All notable changes to the Assorted Base Library (ablib) will be documented in
 this file.
 
-## [Unreleased]
+## [2.2.2] - 2026-12-30
 
 ### Removed
 - Dependency `wheel`; ablib doesn't use it.
