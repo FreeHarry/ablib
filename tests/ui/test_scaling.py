@@ -16,6 +16,23 @@ def test_size_tuple(width: int, height: int) -> None:
     assert scaling.size_tuple([width, height]) == expected
 
 
+@pytest.mark.parametrize("base", [16, 24])
+@pytest.mark.parametrize(
+    ("char_height", "factor"), [(10, 1), (19, 1), (28, 1.5), (38, 2)]
+)
+def test_icon_size_follows_the_font(
+    wx_app: wx.App,
+    monkeypatch: pytest.MonkeyPatch,
+    base: int,
+    char_height: int,
+    factor: float,
+) -> None:
+    monkeypatch.setattr(wx.ScreenDC, "GetCharHeight", lambda dc: char_height)
+    monkeypatch.setattr(wx.Window, "ToDIP", lambda size, win: size)
+    edge = round(base * factor)
+    assert scaling.icon_size(base) == wx.Size(edge, edge)
+
+
 def test_dlu_takes_size_and_tuple(frame: wx.Frame) -> None:
     assert scaling.dlu(frame, wx.Size(40, 20)) == scaling.dlu(frame, (40, 20))
     assert scaling.dlu(frame, (-1, -1)) == wx.Size(-1, -1)

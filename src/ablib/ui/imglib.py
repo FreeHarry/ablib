@@ -59,7 +59,7 @@ class ImageLibrary:
         self._package = package
         self._subdir = subdir
         self._pattern = pattern
-        self._bundles: dict[tuple[str, bool, bool], wx.BitmapBundle] = {}
+        self._bundles: dict[tuple[str, bool, bool, int], wx.BitmapBundle] = {}
 
     # ========== #
 
@@ -117,11 +117,22 @@ class ImageLibrary:
             index += len(self.catalog)
         return index
 
-    def bundle(self, name: str, disabled: bool = False) -> wx.BitmapBundle:
-        """Return the image as bitmap bundle, cached per system theme."""
+    def bundle(
+        self,
+        name: str,
+        disabled: bool = False,
+        *,
+        base: int = scaling.ICON_BASE,
+    ) -> wx.BitmapBundle:
+        """Return the image as bitmap bundle, cached per system theme.
+
+        ``base`` is the edge length of an SVG image at 96 dpi, e.g. 24 for a
+        toolbar (see :func:`ablib.ui.scaling.icon_size`).
+        """
         is_dark = wx.SystemSettings.GetAppearance().IsDark()
-        key = (name, disabled, is_dark)
+        key = (name, disabled, is_dark, base)
         if key not in self._bundles:
+            size = scaling.icon_size(base)
             imgdata = self.data(name)
             is_svg = imgdata.lstrip().startswith((b"<svg", b"<?xml"))
             if is_svg and is_dark:
@@ -129,12 +140,12 @@ class ImageLibrary:
             # wx reads any Python file object as InputStream
             stream = cast("wx.InputStream", io.BytesIO(imgdata))
             if is_svg:
-                result = wx.BitmapBundle.FromSVG(stream, self.size())
+                result = wx.BitmapBundle.FromSVG(stream, size)
             else:
                 result = wx.BitmapBundle.FromImage(wx.Image(stream))
             if disabled:
                 brightness = 90 if is_dark else 255
-                width, height = self.size().Get()
+                width, height = size.Get()
                 result = wx.BitmapBundle.FromBitmaps(
                     [
                         wx.Bitmap(

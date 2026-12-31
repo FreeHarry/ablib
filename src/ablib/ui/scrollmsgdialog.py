@@ -64,6 +64,7 @@ class StcTextCtrl(stc.StyledTextCtrl):
     ) -> None:
         super().__init__(parent, size=size, style=0)
         self.SetMarginWidth(1, 0)  # switch off margin typ 1
+        theme.set_stc_colors(self)
 
     def set_lex_config(self) -> None:
         """Highlight the syntax of option files."""

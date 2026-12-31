@@ -3,6 +3,14 @@
 All notable changes to the Assorted Base Library (ablib) will be documented in
 this file.
 
+## [Unreleased]
+
+### Added
+- `ImageLibrary.bundle`, `icon_size`: `base` size, e.g. for toolbars.
+
+### Fixed
+- `ScrolledMessageDialog`: no black areas in the STC view on dark GTK themes.
+
 ## [2.3.0] - 2026-12-31
 
 ### Added

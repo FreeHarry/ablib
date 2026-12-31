@@ -5,8 +5,11 @@ from typing import cast, overload
 
 import wx
 
-# Char height of the default font at 96 dpi, where the icons have 16 pixels
+# Char height of the default font at 96 dpi, where icons have their base size
 REF_CHAR_HEIGHT = 19
+
+# Default edge length of an icon at that font size
+ICON_BASE = 16
 
 # A size as wx takes it
 type SizeSpec = wx.Size | tuple[int, int]
@@ -37,13 +40,16 @@ def dlu(win: wx.Window, value: float | SizeSpec) -> int | wx.Size:
     return win.ConvertDialogToPixels(wx.Size(*size_tuple(value)))
 
 
-def icon_size() -> wx.Size:
-    """Return the icon size in DIP that fits the system font."""
+def icon_size(base: int = ICON_BASE) -> wx.Size:
+    """Return the icon size in DIP that fits the system font.
+
+    ``base`` is the edge length at 96 dpi, which is also the minimum.
+    """
     dc = wx.ScreenDC()
     dc.SetFont(wx.SystemSettings.GetFont(wx.SYS_DEFAULT_GUI_FONT))
     # The static form (size, window) is missing in the wx stubs
     height = wx.Window.ToDIP(wx.Size(0, dc.GetCharHeight()), None).height  # ty: ignore[no-matching-overload]
-    edge = max(16, round(16 * height / REF_CHAR_HEIGHT / 4) * 4)
+    edge = max(base, round(base * height / REF_CHAR_HEIGHT / 4) * 4)
     return wx.Size(edge, edge)
 
 

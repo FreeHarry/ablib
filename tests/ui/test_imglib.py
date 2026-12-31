@@ -201,6 +201,14 @@ def test_disabled_bundle_has_both_scales(wx_app: wx.App) -> None:
     assert bitmap.GetSize() == double
 
 
+@pytest.mark.parametrize("disabled", [False, True])
+def test_bundle_has_the_base_size(wx_app: wx.App, disabled: bool) -> None:
+    name = next(iter(imglib._self.catalog))
+    for base in (16, 24):
+        bundle = imglib._self.bundle(name, disabled, base=base)
+        assert bundle.GetDefaultSize() == imglib.scaling.icon_size(base)
+
+
 def test_add_keeps_position(png: str) -> None:
     index = imglib._self.pos(png)
     imglib._self.add(png, imglib._self.catalog[png][1])

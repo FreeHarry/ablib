@@ -218,6 +218,17 @@ def test_clipboard_text(monkeypatch: pytest.MonkeyPatch) -> None:
     assert texts == ["abc"]
 
 
+def test_stc_has_system_colours(
+    frame: wx.Frame, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    colour = wx.Colour(1, 2, 3)
+    monkeypatch.setattr(wx.SystemSettings, "GetColour", lambda index: colour)
+    dlg = make(frame, "STC")
+    for style in (0, stc.STC_STYLE_DEFAULT):
+        assert dlg.textview.StyleGetBackground(style) == colour
+        assert dlg.textview.StyleGetForeground(style) == colour
+
+
 def test_stc_lexer(frame: wx.Frame) -> None:
     ctrl = scrollmsgdialog.StcTextCtrl(frame)
     ctrl.set_lex_config()
