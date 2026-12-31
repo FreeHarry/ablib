@@ -6,8 +6,9 @@
 ## Commands
 
 - Setup: `uv sync --extra gui`
-- Gate: `uv run dev/check.py` (`--fix` applies format/lint fixes)
+- Gate: `uv run dev/scripts/check.py` (`--fix` applies format/lint fixes)
 - Single test: `uv run pytest tests/test_x.py::test_y`
+- Build: `uv build`
 - Bump: `uv version --bump patch|minor|major`
 
 ## Rules

@@ -1,7 +1,7 @@
 #!/usr/bin/env -S uv run
 """Quality gate: format, lint, docstrings, types, tests with coverage.
 
-Run ``uv run dev/check.py`` (``--fix`` applies format and lint fixes).
+Run ``uv run dev/scripts/check.py`` (``--fix`` applies format and lint fixes).
 Stops at the first failing step. Exit code 0 = all passed.
 """
 
@@ -9,7 +9,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent.parent
+ROOT = Path(__file__).resolve().parent.parent.parent
 
 
 def steps(fix: bool) -> list[list[str]]:

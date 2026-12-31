@@ -4,8 +4,8 @@
       "Bash(uv sync)",
       "Bash(uv lock)",
       "Bash(uv version *)",
-      "Bash(uv run dev/check.py *)",
-      "Bash(./dev/check.py *)",
+      "Bash(uv run dev/scripts/check.py *)",
+      "Bash(./dev/scripts/check.py *)",
       "Bash(uv run pytest *)",
       "Bash(ruff *)",
       "Bash(ty check *)"

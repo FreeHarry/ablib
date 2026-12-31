@@ -27,7 +27,7 @@ if not changed:
     sys.exit(0)
 
 result = subprocess.run(
-    ["uv", "run", "dev/check.py"],
+    ["uv", "run", "dev/scripts/check.py"],
     cwd=ROOT,
     capture_output=True,
     text=True,

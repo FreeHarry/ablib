@@ -1,7 +1,8 @@
 """Print the changelog section of a version, e.g. as GitHub release notes.
 
-Run ``uv run dev/release_notes.py VERSION [CHANGELOG]``. Pre-releases have no
-section of their own and print ``[Unreleased]``, or nothing if it is missing.
+Run ``uv run dev/scripts/release_notes.py VERSION [CHANGELOG]``. Pre-releases
+have no section of their own and print ``[Unreleased]``, or nothing if it is
+missing.
 """
 
 import argparse
@@ -9,7 +10,8 @@ import re
 import sys
 from pathlib import Path
 
-CHANGELOG = Path(__file__).resolve().parent.parent / "CHANGELOG.md"
+ROOT = Path(__file__).resolve().parent.parent.parent
+CHANGELOG = ROOT / "CHANGELOG.md"
 
 
 def release_notes(version: str, changelog: str) -> str:

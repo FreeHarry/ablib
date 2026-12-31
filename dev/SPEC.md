@@ -54,4 +54,5 @@ skill. Max 80 lines, one line per entry.
 - `builddist` runs in the app's environment; the app itself installs cx_Freeze.
 - Not on PyPI: tags create GitHub releases; own apps pin a tag as uv source.
 - API docs come from the docstrings (`docs/`); tags deploy them to GitHub Pages.
-- Supports Linux and Windows, CI runs the gate on both; macOS code is untested.
+- Supports Linux and Windows; macOS code is untested.
+- CI runs the gate on both: nightly, by hand, before each release and docs.

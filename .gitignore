@@ -23,9 +23,6 @@ docs/source/pages/api/
 .env.*
 *.pem
 
-# Temporary dev-stuff
-/dev/temp/
-
 # Ruff cache
 .ruff_cache/
 
