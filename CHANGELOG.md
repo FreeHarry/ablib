@@ -3,7 +3,7 @@
 All notable changes to the Assorted Base Library (ablib) will be documented in
 this file.
 
-## [Unreleased]
+## [2.3.0] - 2026-12-31
 
 ### Added
 - `builddist`: builds docs, sdist, wheel, Windows app and installer.
