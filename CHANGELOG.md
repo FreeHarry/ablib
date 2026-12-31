@@ -5,6 +5,9 @@ this file.
 
 ## [Unreleased]
 
+### Added
+- `builddist`: builds docs, sdist, wheel, Windows app and installer.
+
 ### Changed
 - Docs: state that ablib is mainly for the author's own apps and tools.
 - Build backend is `uv_build`; ablib's packages omit `.env` and `*.pem`.

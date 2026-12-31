@@ -24,22 +24,12 @@ this order:
 
 Folders load faster than zip files.
 
-Example for the app's locale folder with cx_Freeze and
-:func:`~ablib.pkginfo.find_pkg_data_files`:
+Example for the app's locale folder with :doc:`builddist`:
 
-.. code-block:: python
+.. code-block:: toml
 
-   PKG_DATA_MAP = {
-       Path("src", "myapp"): [
-           "recursive-include locale *.mo",
-       ],
-       Path(ablib.__file__).parent: [
-           "recursive-include locale *.mo",
-       ],
-   }
-
-   build_exe_options = {
-       "include_files": pkginfo.find_pkg_data_files(PKG_DATA_MAP),
-   }
+   [tool.ablib.builddist.files]
+   ablib = ["locale/**/*.mo"]
+   myapp = ["locale/**/*.mo"]
 
 The icons of ``ablib`` must be in its package, see :doc:`images`.

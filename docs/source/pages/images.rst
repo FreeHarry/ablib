@@ -45,22 +45,12 @@ Freeze tools may leave out the images. Add those of the app to its package, as
 to the package ``ablib`` in the same way. The packages may be in a folder or a
 zip file.
 
-Example for cx_Freeze with the packages in its zip file, using
-:func:`~ablib.pkginfo.find_pkg_data_files`:
+Example for :doc:`builddist`, which puts the packages into a zip file:
 
-.. code-block:: python
+.. code-block:: toml
 
-   PKG_ZIP_DATA_MAP = {
-       (Path(ablib.__file__).parent, "ablib"): [
-           "recursive-include resources/images *",
-       ],
-       (Path("src", "myapp"), "myapp"): [
-           "recursive-include resources/images *",
-       ],
-   }
-
-   build_exe_options = {
-       "zip_includes": pkginfo.find_pkg_data_files(PKG_ZIP_DATA_MAP),
-   }
+   [tool.ablib.builddist.zip-files]
+   ablib = ["resources/images/**"]
+   myapp = ["resources/images/**"]
 
 Missing images raise :exc:`FileNotFoundError` when the first one is needed.

@@ -29,6 +29,7 @@ requires-python = ">=3.13.4"
 gui = ["wxpython>=4.4.0"]
 
 [project.scripts]
+builddist = "ablib.tools.builddist:launch"
 buildimglib = "ablib.tools.buildimglib:launch"
 
 [project.urls]

@@ -32,6 +32,7 @@ skill. Max 80 lines, one line per entry.
 | `imgembed` | Embed images as Python source |
 | `ui.*` | wx dialogs and controls; base: `ui` (`top_window`, `return_code`), `scaling`, `theme`, `imglib`, `clipboard`, `wxbmp` (bitmap helpers) |
 | `ui.pathdialog` | File dialog: `pathdialog`, `pathctrl`, `pathlist`, `pathdata`, `linkdialog` |
+| `tools.builddist` | CLI `builddist`: docs, sdist, wheel, Windows app, installer |
 | `tools.buildimglib` | CLI `buildimglib`: image module from a config file |
 
 ## Data flow
@@ -40,6 +41,7 @@ skill. Max 80 lines, one line per entry.
 - `ui.*` builds on `ospath`, `winnt`, `ui.scaling`, `ui.theme` and `ui.wxbmp`.
 - `resources/images/*.svg` → `ui.imglib.ImageLibrary` → icons of `ui.*` and apps.
 - `buildimglib` → `imgembed` → generated image module of an app.
+- `builddist`: `[tool.ablib.builddist]` of the app → `dist/<name>-<version>/`.
 
 ## Decisions
 
@@ -49,6 +51,7 @@ skill. Max 80 lines, one line per entry.
 - SVG icons are package files, read lazily with `importlib.resources`.
 - Paths are `pathlib.Path` (ruff `PTH`); `str` only for display and settings.
 - Fully typed (ruff `ANN`, `ty`); ships `py.typed`.
-- Not on PyPI: tags create GitHub releases; own apps use an editable `../ablib`.
+- `builddist` runs in the app's environment; the app itself installs cx_Freeze.
+- Not on PyPI: tags create GitHub releases; own apps pin a tag as uv source.
 - API docs come from the docstrings (`docs/`); tags deploy them to GitHub Pages.
 - Supports Linux and Windows, CI runs the gate on both; macOS code is untested.

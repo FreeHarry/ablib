@@ -7,12 +7,13 @@ from pathlib import Path
 
 import pytest
 
-from ablib.tools import buildimglib
+from ablib.tools import builddist, buildimglib
 
 
 @pytest.mark.parametrize(
     ("name", "launch"),
     [
+        ("builddist", builddist.launch),
         ("buildimglib", buildimglib.launch),
     ],
 )

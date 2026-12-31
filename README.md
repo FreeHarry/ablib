@@ -31,8 +31,8 @@ To build a project that refers to `../ablib`, clone ablib next to it.
 ## Documentation
 
 The [documentation](https://freeharry.github.io/ablib/) contains guides for
-images and translation in apps, and the API reference of all modules and
-command-line tools.
+images, translation and building in apps, and the API reference of all modules
+and command-line tools.
 
 ## Development
 
