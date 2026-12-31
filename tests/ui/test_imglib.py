@@ -12,7 +12,6 @@ import pytest
 import wx
 
 import ablib
-from ablib import pkginfo
 from ablib.ui import imglib
 from tests.conftest import zip_package
 
@@ -167,12 +166,10 @@ def test_own_icons_of_zipped_package(tmp_path: Path) -> None:
     # Like a frozen app with 'zip_includes'
     archive = tmp_path / "library.zip"
     zip_package(archive, SRCDIR, "resources")
-    files = pkginfo.find_pkg_data_files(
-        {(SRCDIR, "ablib"): ["recursive-include resources/images *"]}
-    )
+    images = SRCDIR / "resources" / "images"
     with zipfile.ZipFile(archive, "a", strict_timestamps=False) as fzip:
-        for src, dst in files:
-            fzip.write(src, dst.as_posix())
+        for path in images.rglob("*"):
+            fzip.write(path, path.relative_to(SRCDIR.parent).as_posix())
     code = (
         f"import sys; sys.path.insert(0, {str(archive)!r});"
         "from ablib.ui import imglib;"

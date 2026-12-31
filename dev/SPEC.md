@@ -25,16 +25,14 @@ skill. Max 80 lines, one line per entry.
 | `progressbar` | Progress bar for console or GUI |
 | `lrtscheduler` | Threaded scheduling of long-running tasks |
 | `packer` | Zip files with progress callbacks |
-| `pkginfo` | Package data files for freezing; `Version` and `Date` types |
+| `pkginfo` | `Version` and `Date` types |
 | `cadenv` | CAD environment helpers |
 | `tebistxf` | Read and write Tebis TXF (Tebis Exchange Format) files |
 | `vcard` | vCard reader |
 | `imgembed` | Embed images as Python source |
 | `ui.*` | wx dialogs and controls; base: `ui` (`top_window`, `return_code`), `scaling`, `theme`, `imglib`, `clipboard`, `wxbmp` (bitmap helpers) |
 | `ui.pathdialog` | File dialog: `pathdialog`, `pathctrl`, `pathlist`, `pathdata`, `linkdialog` |
-| `tools.builddoc` | CLI `builddoc`: Sphinx documentation build |
 | `tools.buildimglib` | CLI `buildimglib`: image module from a config file |
-| `tools.buildpkg` | CLI `buildpkg`: build distribution packages |
 
 ## Data flow
 
@@ -42,9 +40,6 @@ skill. Max 80 lines, one line per entry.
 - `ui.*` builds on `ospath`, `winnt`, `ui.scaling`, `ui.theme` and `ui.wxbmp`.
 - `resources/images/*.svg` → `ui.imglib.ImageLibrary` → icons of `ui.*` and apps.
 - `buildimglib` → `imgembed` → generated image module of an app.
-- `buildpkg` → `builddoc` → `dist-pkg/<name>-<version>/` artefacts.
-- `buildpkg`: `setup_nt.py` (freeze) → app docs → `setup.iss` (installer).
-- `builddoc` also runs alone to build only the documentation.
 
 ## Decisions
 

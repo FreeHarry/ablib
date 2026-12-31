@@ -16,10 +16,8 @@ classifiers = [
   "Programming Language :: Python",
 ]
 dependencies = [
-  "build>=1.6.1",
   "packaging>=26.4",
   "pywin32>=312 ; sys_platform == 'win32'",
-  "setuptools>=84.2.1",
 ]
 keywords = ["library", "tools", "general", "base", "modules"]
 license = "MIT"
@@ -31,9 +29,7 @@ requires-python = ">=3.13.4"
 gui = ["wxpython>=4.4.0"]
 
 [project.scripts]
-builddoc = "ablib.tools.builddoc:launch"
 buildimglib = "ablib.tools.buildimglib:launch"
-buildpkg = "ablib.tools.buildpkg:launch"
 
 [project.urls]
 Repository = "https://github.com/FreeHarry/ablib"

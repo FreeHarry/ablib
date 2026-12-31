@@ -11,6 +11,8 @@ this file.
 - `ablib`: a missing version raises `LookupError`, not `AttributeError`.
 
 ### Removed
+- `buildpkg` and `builddoc`; dependencies `build` and `setuptools`.
+- `pkginfo`: `find_pkg_data_files` and `find_pkg_data_files2`.
 - `ablib`: `PKG_INFO`, `BUILD` and path constants, except `PROJDIR`.
 - `extra/launcher.bat`.
 

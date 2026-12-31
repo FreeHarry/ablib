@@ -5,9 +5,7 @@ __pycache__/
 
 # Distribution / packaging
 /build/
-/build-setup-x64/
 /dist/
-/dist-pkg/
 /sdist/
 /wheels/
 *.egg-info/
