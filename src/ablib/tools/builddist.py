@@ -115,7 +115,8 @@ def _is_file_table(value: object) -> bool:
 
 
 def _is_step_list(value: object) -> bool:
-    return isinstance(value, list) and all(v in STEPS for v in value)
+    # A tuple, as nested lists can't be looked up in a dictionary
+    return isinstance(value, list) and all(v in tuple(STEPS) for v in value)
 
 
 SCRIPT_OPTIONS = (
@@ -135,6 +136,38 @@ OPTIONS = {
     "files": (_is_file_table, "a table of string lists"),
     "zip-files": (_is_file_table, "a table of string lists"),
 }
+# Options of cx_Freeze that `freeze` sets, with the builddist option to use
+# instead; values in [tool.cxfreeze.build_exe] would override them
+FREEZE_OPTIONS = {
+    "build_exe": "",
+    "path": "",
+    "include_files": "files",
+    "zip_includes": "zip-files",
+}
+
+
+def _get_table(parent: dict[str, Any], name: str) -> dict[str, Any]:
+    table = parent.get(name, {})
+    if not isinstance(table, dict):
+        raise TypeError(f"'{name}' in {PYPROJECT_TOML} must be a table!")
+    return table
+
+
+def _check_freeze_options(cxfreeze: dict[str, Any]) -> None:
+    def normalise(name: str) -> str:
+        # Like cx_Freeze
+        return name.lower().replace("-", "_")
+
+    for command in cxfreeze:
+        if normalise(command) != "build_exe":
+            continue
+        for name in _get_table(cxfreeze, command):
+            if normalise(name) in FREEZE_OPTIONS:
+                option = FREEZE_OPTIONS[normalise(name)]
+                hint = f", use its option '{option}'" if option else ""
+                raise ValueError(
+                    f"cx_Freeze option '{name}' is set by builddist{hint}!"
+                )
 
 
 def check_removable(settings: Settings, folder: Path) -> None:
@@ -155,12 +188,20 @@ def read_settings(root: Path) -> Settings:
     """
     text = (root / PYPROJECT_TOML).read_text(encoding="utf-8")
     pyproject = tomllib.loads(text)
-    project = pyproject.get("project", {})
+    project = _get_table(pyproject, "project")
+    if "version" in project.get("dynamic", []):
+        raise ValueError(
+            "A dynamic version isn't supported, set 'version' in [project]!"
+        )
     for name in ("name", "version"):
-        if name not in project:
+        value = project.get(name, "")
+        if not isinstance(value, str):
+            raise TypeError(f"'{name}' in [project] must be a string!")
+        if not value:
             raise ValueError(f"No '{name}' in [project]!")
-    tool = pyproject.get("tool", {})
-    table: dict[str, Any] = tool.get("ablib", {}).get("builddist", {})
+    tool = _get_table(pyproject, "tool")
+    _check_freeze_options(_get_table(tool, "cxfreeze"))
+    table = _get_table(_get_table(tool, "ablib"), "builddist")
     for name, value in table.items():
         if name not in OPTIONS:
             raise ValueError(f"Unknown builddist option '{name}'!")

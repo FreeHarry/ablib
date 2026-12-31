@@ -91,7 +91,8 @@ Windows app
 ===========
 
 The app is frozen with cx_Freeze, configured in its own table. ``builddist`` sets
-``build_exe``, ``path``, ``include_files`` and ``zip_includes``:
+``build_exe``, ``path``, ``include_files`` and ``zip_includes``, which can't be
+set there:
 
 .. code-block:: toml
 

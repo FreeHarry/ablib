@@ -77,6 +77,7 @@ def calls(project: Path, monkeypatch: pytest.MonkeyPatch) -> list[str]:
     def freeze(options: dict[str, dict[str, Any]], **_kwargs: object) -> None:
         names.append("freeze")
         assert Path.cwd() == project
+        assert set(options["build_exe"]) == set(builddist.FREEZE_OPTIONS)
         [(source, target)] = options["build_exe"]["include_files"]
         assert (source.name, target) == ("CHANGELOG.md", Path("CHANGELOG.md"))
         folder = Path(options["build_exe"]["build_exe"])
@@ -532,7 +533,12 @@ def test_reads_all_settings(project: Path) -> None:
 name = "demo"
 version = "1.0"
 
-[tool.cxfreeze]
+[[tool.cxfreeze.executables]]
+script = "src/demo/__main__.py"
+
+[tool.cxfreeze.build_exe]
+excludes = ["tkinter"]
+zip-include-packages = ["*"]
 
 [tool.ablib.builddist]
 skip-steps = ["win-zip"]
@@ -574,6 +580,7 @@ ablib = ["resources/images/**"]
         ('doc-script = "x.py"', "Unknown builddist option 'doc-script'"),
         ('skip-steps = ["zip"]', "must be a list of: clean, docs"),
         ('skip-steps = "docs"', "must be a list of: clean, docs"),
+        ('skip-steps = [["docs"]]', "must be a list of: clean, docs"),
         ("docs-script = 1", "must be a string"),
         ('docs-script = "docs/missing.py"', "No script 'docs/missing.py'"),
         ("docs-output = 1", "must be a string"),
@@ -591,6 +598,11 @@ ablib = ["resources/images/**"]
         ('files = ["*.md"]', "'files' must be"),
         ('zip-files = {demo = "*.svg"}', "'zip-files' must be"),
         ("files = ", "Invalid value"),
+        ("[tool.cxfreeze]\nbuild_exe = 1", "'build_exe' in"),
+        ('[tool.cxfreeze.build_exe]\nbuild-exe = "src"', "'build-exe' is set"),
+        ("[tool.cxfreeze.build_exe]\npath = []", "'path' is set"),
+        ("[tool.cxfreeze.build-exe]\ninclude_files = []", "option 'files'"),
+        ("[tool.cxfreeze.Build_Exe]\nZip-Includes = []", "option 'zip-files'"),
     ],
 )
 def test_wrong_settings_are_usage_errors(
@@ -610,14 +622,37 @@ def test_wrong_settings_are_usage_errors(
     assert old.exists()
 
 
-@pytest.mark.usefixtures("calls")
-def test_version_is_required(
-    project: Path, capsys: pytest.CaptureFixture[str]
+@pytest.mark.parametrize(
+    ("old", "new", "message"),
+    [
+        ('version = "1.0"', "", "No 'version'"),
+        ('version = "1.0"', 'dynamic = ["version"]', "A dynamic version"),
+        ('"1.0"', '""', "No 'version'"),
+        ('"1.0"', "1.0", "'version' in [project] must be a string"),
+        ('"demo"', '""', "No 'name'"),
+        ('"demo"', "1", "'name' in [project] must be a string"),
+        (PYPROJECT, "project = 1", "'project' in"),
+        ("[tool.ablib.builddist]", "[[tool]]", "'tool' in"),
+        ("[tool.ablib.builddist]", "[tool]\nablib = 1", "'ablib' in"),
+        ("[tool.ablib.builddist]", "[[tool.ablib.builddist]]", "'builddist'"),
+        ("[tool.ablib.builddist]", "[tool]\ncxfreeze = 1", "'cxfreeze' in"),
+    ],
+)
+def test_wrong_project_or_tables_are_usage_errors(
+    calls: list[str],
+    project: Path,
+    capsys: pytest.CaptureFixture[str],
+    old: str,
+    new: str,
+    message: str,
 ) -> None:
-    write(project / "pyproject.toml", '[project]\nname = "demo"\n')
+    kept = write(project / OUTPUT / "old.txt")
+    write(project / "pyproject.toml", PYPROJECT.replace(old, new))
     with pytest.raises(SystemExit, match="2"):
         builddist.main([])
-    assert "No 'version'" in capsys.readouterr().err
+    assert message in capsys.readouterr().err
+    assert calls == []
+    assert kept.exists()
 
 
 def test_missing_project(
