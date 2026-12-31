@@ -36,12 +36,10 @@ URL → clone it into the scratchpad. Never commit; never touch `<ref>`.
   `source` = own package; keep tables that `<ref>` lacks), `.gitignore` entries,
   `.python-version`, `CHANGELOG.md` format (an empty `[Unreleased]` section
   differs: delete it).
-- Never copy or merge from `<ref>`: `src/`, other `tests/`, `[project]`,
+- Never copy or merge from `<ref>`: `src/`, `tests/`, `[project]`,
   README and TODO content.
 - Conform: audit all target code and layout, `src/` and `tests/` included,
   against `dev/STYLE.md`, not only the diff or the gate's codes.
-- Moved: `check.py` and `release_notes.py` from `dev/` to `dev/scripts/`. Move
-  the target's files, too, and adapt all references.
 
 ## Steps
 
