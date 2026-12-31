@@ -340,9 +340,11 @@ def freeze(settings: Settings, target: Path) -> None:
     """Freeze the app into ``target``; ``[tool.cxfreeze]`` has the options."""
     # Imported dynamically, as it is only installed on Windows
     cx_freeze = importlib.import_module("cx_Freeze")
+    # Without builddist.exe, which is in the path and has a '__main__' module
+    folders = [path for path in sys.path if Path(path).is_dir()]
     options = {
         "build_exe": str(target),
-        "path": ["src", *sys.path],
+        "path": ["src", *folders],
         "include_files": find_files(settings, settings.files),
         "zip_includes": find_files(settings, settings.zip_files, zipped=True),
     }

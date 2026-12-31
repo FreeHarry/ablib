@@ -3,6 +3,7 @@
 import importlib.util
 import shutil
 import subprocess
+import sys
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
@@ -125,6 +126,27 @@ def test_docs_go_to_another_folder_of_the_app(project: Path) -> None:
     app = project / OUTPUT / "win-app"
     assert (app / "a" / "b" / "index.html").exists()
     assert not (app / "docs").exists()
+
+
+@pytest.mark.usefixtures("app", "calls")
+def test_app_is_not_searched_in_the_launcher(
+    project: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    launcher = write(project / "builddist.exe")
+    folder = project / "site-packages"
+    folder.mkdir()
+    monkeypatch.setattr(sys, "path", [str(launcher), str(folder)])
+    paths = []
+
+    def freeze(options: dict[str, dict[str, Any]], **_kwargs: object) -> None:
+        paths.extend(options["build_exe"]["path"])
+        Path(options["build_exe"]["build_exe"]).mkdir()
+
+    monkeypatch.setattr(
+        importlib, "import_module", lambda _name: SimpleNamespace(setup=freeze)
+    )
+    assert builddist.main(["--win-app"]) == 0
+    assert paths == ["src", str(folder)]
 
 
 def test_skips_missing_parts(calls: list[str]) -> None:
