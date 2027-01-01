@@ -9,6 +9,7 @@ this file.
 - `ImageLibrary.bundle`, `icon_size`: `base` size, e.g. for toolbars.
 - `ScrolledMessageDialog`: button to wrap long lines of texts.
 - `ui.htmlinfo`: dialog and button for own html info pages.
+- `ui.is_reachable`: checks if a window could be dragged at a saved position.
 - `Stc`: `calculate`, `walk_numbers`; `CalcDlg` steps through the numbers.
 - `echo.wrap_stdout`: text after `\r` replaces the whole line in terminals.
 - Docs: UI screenshots, explained flags, more detailed guides for apps.

@@ -123,4 +123,4 @@ in this order:
 
 Folders load faster than zip files.
 
-The icons of ``ablib`` must be in its package, see :doc:`images`.
+The icons and html pages of ``ablib`` must be in its package, see :doc:`images`.

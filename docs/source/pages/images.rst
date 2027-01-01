@@ -81,8 +81,8 @@ Frozen apps
 
 Freeze tools may leave out the images. Add those of the app to its package, as
 ``myapp/resources/images``. If the app uses dialogs of ``ablib``, add its icons
-to the package ``ablib`` in the same way. The packages may be in a folder or a
-zip file.
+and html pages to the package ``ablib`` in the same way, as
+``ablib/resources``. The packages may be in a folder or a zip file.
 
 Example for :doc:`builddist`, which puts the packages into a zip file:
 

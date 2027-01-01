@@ -159,7 +159,7 @@ class HtmlInfoButton(wx.StaticBitmap):
         evt.Skip()
 
     def show_dialog(self) -> HtmlInfoDialog:
-        """Show the info dialog and return it; it is created only once.
+        """Show the info dialog and return it; an existing one is used again.
 
         From a modal dialog, it is shown modal, too.
         """
