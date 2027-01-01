@@ -7,7 +7,15 @@ import wx
 from wx import stc as stc
 
 from ablib.etc import _, ffunc  # init gettext translation
-from ablib.ui import is_reachable, return_code, scaling, theme, top_window
+from ablib.ui import (
+    htmlinfo,
+    is_reachable,
+    return_code,
+    scaling,
+    theme,
+    top_window,
+)
+from ablib.ui.imglib import _self as imglib
 from ablib.ui.theme import INDIC_SMART_HIGHLIGHT
 
 # Some default settings
@@ -26,6 +34,94 @@ EVAL_ERRORS = (
     TypeError,
     ValueError,
 )
+
+# ============================================================================ #
+
+
+class _NumberOperation:
+    """Operation of :meth:`Stc.calculate`; a numbering counts its calls."""
+
+    def __init__(self, text: str) -> None:
+        self.text = text
+        self._operation = text.encode("utf-8")
+        self._count: int | None = None
+
+    def __number(self) -> bytes | None:
+        """Return the next number of the numbering, `None` without a start."""
+        initial, inc = self._operation[1:], b""
+        if b";" in initial:
+            initial, inc = initial.split(b";")
+        if not initial:
+            return None
+        if self._count is None:
+            self._count = int(initial)
+        else:
+            self._count += int(inc or b"0")
+        return b"%i" % self._count
+
+    def __evaluate(self, number: bytes) -> bytes:
+        """Return the result with the decimals of the operation or number."""
+        operation = self._operation
+        decimals = (operation if b"." in operation else number).partition(b".")
+        # The brackets keep the minus with the number for "**"
+        expr = b"(%s)%s" % (number, operation)
+        # Python rejects integers with leading zeros
+        expr = re.sub(rb"(?<![\d.])0+(?=\d)", b"", expr)
+        result = eval(expr)  # noqa: S307 - arithmetic of the user's own input
+        if decimals[1]:
+            return b"%.*f" % (len(decimals[2]), result)
+        return b"%i" % result
+
+    def calculate(self, number: bytes) -> bytes:
+        """Return the result in the format of the number.
+
+        It is the number itself if the operation isn't possible.
+        """
+        try:
+            if self._operation.startswith(b"="):
+                result = self.__number()
+            else:
+                result = self.__evaluate(number)
+        except EVAL_ERRORS:
+            return number
+        if result is None:
+            return number
+        digits = number.lstrip(b"-").partition(b".")[0]
+        if digits.startswith(b"0"):  # keep the width
+            whole, point, decimals = result.partition(b".")
+            width = len(digits) + whole.startswith(b"-")
+            result = whole.zfill(width) + point + decimals
+        return result
+
+
+class _NumberWalk:
+    """State of :meth:`Stc.walk_numbers` between two steps."""
+
+    def __init__(
+        self, areas: list[tuple[int, int]], current: tuple[int, int]
+    ) -> None:
+        """Set the ranges to search and the position of the current number."""
+        self.areas = areas
+        self.current = current
+        self.length = 0  # of the whole text, to notice changes
+        self._operation: _NumberOperation | None = None
+
+    def get_operation(self, text: str) -> _NumberOperation:
+        """Return the operation; the same text goes on with its numbering."""
+        if not self._operation or self._operation.text != text:
+            self._operation = _NumberOperation(text)
+        return self._operation
+
+    def resize(self, pos: int, diff: int) -> None:
+        """Adapt the areas to a text that grew by ``diff`` before ``pos``."""
+        self.areas = [
+            (
+                start + diff if start >= pos else start,
+                end + diff if end >= pos else end,
+            )
+            for start, end in self.areas
+        ]
+
 
 # ============================================================================ #
 
@@ -64,6 +160,9 @@ class Stc(stc.StyledTextCtrl):
         self.smart_highlighting = True
         self.smart_highlighting_word = True
         self.auto_margin_width = True
+
+        self._calc_dlg: CalcDlg | None = None
+        self._number_walk: _NumberWalk | None = None
 
         # Set default options for all languages; the colors according to the
         # system theme
@@ -877,159 +976,184 @@ class Stc(stc.StyledTextCtrl):
         else:
             self.BraceHighlight(brace_at_caret, brace_opposite)
 
-    def modify_digits(self) -> None:
-        """Calculate with the numbers in the selected or the whole text.
+    def __get_number_areas(self) -> list[tuple[int, int]]:
+        """Return the selected ranges, one per line of a rectangle.
 
-        The operation is asked for in a dialog.
+        Without a selection, it is the whole text.
         """
-        # Open dialog
-        dlg = CalcDlg(self, _("Modify digits..."))
-        if dlg.ShowModal() != wx.ID_OK:
-            dlg.Destroy()
+        columns = self.get_rect_selection_cols()
+        start, end = self.GetSelection()
+        if columns:
+            start = self.GetRectangularSelectionAnchor()
+            end = self.GetRectangularSelectionCaret()
+        if start == end:
+            return [(0, self.GetTextLength())]
+        if not columns:
+            return [(start, end)]
+        line1, line2 = sorted(map(self.LineFromPosition, (start, end)))
+        # Columns aren't bytes, e.g. with tabs or umlauts
+        return [
+            (self.FindColumn(n, columns[0]), self.FindColumn(n, columns[1]))
+            for n in range(line1, line2 + 1)
+        ]
+
+    def __find_numbers(
+        self, areas: list[tuple[int, int]], ignore_minus: bool
+    ) -> list[tuple[int, int]]:
+        """Return the positions of all numbers in the areas."""
+        # After a digit, it is a hyphen or the operator of a subtraction
+        sign = b"" if ignore_minus else rb"(?:(?<!\d)-)?"
+        regex = re.compile(sign + rb"\d+(?:\.\d+)?")
+        text = self.GetTextRaw()  # its positions are those of the control
+        return [
+            match.span()
+            for area in areas
+            for match in regex.finditer(text, *area)
+        ]
+
+    def __calculate_areas(
+        self, areas: list[tuple[int, int]], operation: str, ignore_minus: bool
+    ) -> None:
+        """Calculate with all numbers in the areas as one undo step."""
+        numbers = self.__find_numbers(areas, ignore_minus)
+        if not numbers:
             return
+        text = self.GetTextRaw()
+        number_operation = _NumberOperation(operation)
+        parts = []
+        first = pos = numbers[0][0]
+        for start, end in numbers:
+            parts += [
+                text[pos:start],
+                number_operation.calculate(text[start:end]),
+            ]
+            pos = end
 
-        # We have to work with the raw data to get a correct selection
-        op = dlg.get_operation().encode("utf-8")
-        ign_minus = dlg.is_minus_ignore()
-        dlg.Destroy()
-
-        ### subfunction ###
-        counter: list[int | None] = [None]
-
-        def do_op(bytstr: bytes) -> bytes:
-            """Execute the operation; return the result in its old format."""
-            try:
-                # Find the digit position
-                if op.startswith(b"="):
-                    initial, inc = op[1:], b""
-                    if b";" in op:
-                        initial, inc = op[1:].split(b";")
-                    if not initial:
-                        return bytstr
-                    elif counter[0] is None:
-                        counter[0] = int(initial)
-                    else:
-                        counter[0] += int(inc or b"0")
-                    return b"%i" % counter[0]
-                else:
-                    dpos = bytstr.rfind(b".")
-                    dpos_op = op.rfind(b".")
-                    if dpos_op != -1:
-                        dpos = dpos_op
-
-                    if dpos == -1:
-                        fmt = b"%i"
-                    else:
-                        if b"." in op:
-                            fmt = b"%%.%if" % (len(op) - dpos - 1)
-                        else:
-                            fmt = b"%%.%if" % (len(bytstr) - dpos - 1)
-                    # Arithmetic of the user's own input; the brackets keep the
-                    # minus with the number for "**"
-                    expr = b"(%s)%s" % (bytstr, op)
-                    return fmt % float(eval(expr))  # noqa: S307
-            except EVAL_ERRORS:  # keep the number
-                return bytstr
-
-        ###
-
-        # Set regular expression search for digits; wx.stc use utf-8 internally,
-        # so we have to work with the raw data to get a correct selection
-        if ign_minus:
-            regex = re.compile(rb"\d+\.\d+|\d+")
-        else:
-            regex = re.compile(rb"-?\d+\.\d+|-?\d+")
-
-        # Get selection
-        rectcols = self.get_rect_selection_cols()
-        startpos, endpos = self.GetSelection()
-        if rectcols:
-            startpos, endpos = sorted(
-                (
-                    self.GetRectangularSelectionAnchor(),
-                    self.GetRectangularSelectionCaret(),
-                )
-            )
-
-        sel_origin = startpos
-        blockstart = 0
-        if startpos == endpos:
-            rectcols = None
-            startpos, endpos = 0, self.GetTextLength()
-            sel_origin = startpos
-            text = self.GetTextRaw()
-            self.SelectAll()
-        else:
-            self.ClearSelections()
-            # Expand selection to whole lines
-            self.select_whole_line_to_pos(startpos, endpos)
-            blockstart = self.PositionFromLine(self.LineFromPosition(startpos))
-            startpos -= blockstart
-            endpos -= blockstart
-            text = self.GetSelectedTextRaw()
-            if rectcols:
-                # Its columns can begin before and end after both positions
-                startpos, endpos = 0, len(text)
-
-        # Search first occurrence
-        match = regex.search(text, startpos, endpos)
-        if not match:
-            return
-
-        # Find and execute operation in text
-        newtext = b""
-        prevpos = 0
-        while match:
-            fpos1, fpos2 = match.span()
-            newtext += text[prevpos:fpos1]
-
-            # If rectangle selection
-            if rectcols:
-                lineendpos = text.find(b"\n", fpos1)
-                if lineendpos < 0:
-                    lineendpos = len(text)
-
-                # Columns aren't bytes, e.g. with tabs or umlauts
-                line = self.LineFromPosition(blockstart + fpos1)
-                rselpos1, rselpos2 = (
-                    self.FindColumn(line, col) - blockstart for col in rectcols
-                )
-
-                newline = b""
-                prevline = fpos1
-                submatch = regex.search(text, rselpos1, rselpos2)
-
-                # Find and execute operation in selected text inside line
-                while submatch:
-                    fsubpos1, fsubpos2 = submatch.span()
-                    newline += text[prevline:fsubpos1]
-                    newline += do_op(text[fsubpos1:fsubpos2])
-
-                    prevline = fsubpos2
-                    submatch = regex.search(text, prevline, rselpos2)
-
-                newtext += newline + text[prevline:lineendpos]
-                prevpos = lineendpos
-
-            # If standard selection
-            else:
-                newtext += do_op(text[fpos1:fpos2])
-                prevpos = fpos2
-
-            match = regex.search(text, prevpos, endpos)
-
-        newtext += text[prevpos:]
-
-        # Replace affected lines
         firstline, endline = self.get_visible_area()
-        self.BeginUndoAction()
         self.Freeze()
-        self.ReplaceSelection(newtext.decode("utf-8"))
-        self.SetSelection(sel_origin, sel_origin)  # restore start sel point
+        self.SetTargetRange(first, pos)
+        self.ReplaceTarget(b"".join(parts).decode("utf-8"))
+        self.SetSelection(areas[0][0], areas[0][0])
         self.EnsureCaretVisible()
         self.set_visible_area(firstline, endline)
         self.Thaw()
-        self.EndUndoAction()
+
+    def __get_number_walk(self) -> "_NumberWalk | None":
+        """Return the current walk, unless the selection or text changed."""
+        walk = self._number_walk
+        if (
+            walk
+            and walk.current == self.GetSelection()
+            and walk.length == self.GetTextLength()
+        ):
+            return walk
+        return None
+
+    def modify_digits(self) -> None:
+        """Open the dialog to calculate with the numbers; it isn't modal.
+
+        It walks through the numbers as in :meth:`walk_numbers` or calculates
+        with all of them as in :meth:`calculate`.
+        """
+        if self._calc_dlg:  # false once it is destroyed
+            self._calc_dlg.Raise()
+            return
+
+        def calculate_all(evt: wx.CommandEvent) -> None:
+            walk = self.__get_number_walk()
+            self.__calculate_areas(
+                walk.areas if walk else self.__get_number_areas(),
+                dlg.get_operation(),
+                dlg.is_minus_ignore(),
+            )
+            evt.Skip()  # the dialog closes itself
+
+        def step(evt: wx.CommandEvent) -> None:
+            btn = evt.GetEventObject()
+            calculate = btn in (dlg.calc_btn_prev, dlg.calc_btn_next)
+            found = self.walk_numbers(
+                btn in (dlg.btn_next, dlg.calc_btn_next),
+                dlg.get_operation() if calculate else None,
+                dlg.is_minus_ignore(),
+            )
+            if not found:
+                wx.Bell()
+
+        self._calc_dlg = dlg = CalcDlg(self, _("Modify digits..."))
+        dlg.Bind(wx.EVT_BUTTON, calculate_all, id=wx.ID_OK)
+        for btn in (
+            dlg.btn_prev,
+            dlg.btn_next,
+            dlg.calc_btn_prev,
+            dlg.calc_btn_next,
+        ):
+            dlg.Bind(wx.EVT_BUTTON, step, btn)
+        dlg.Show()
+
+    def calculate(self, operation: str, ignore_minus: bool = False) -> None:
+        """Calculate with the numbers in the selected or the whole text.
+
+        ``operation`` is an operator with a number, e.g. ``+5`` or ``**2``, or
+        the start and increment of a numbering, e.g. ``=10;5``. A minus belongs
+        to the number, except after a digit as in ``12-3`` or with
+        ``ignore_minus``. Numbers with leading zeros keep their width.
+        """
+        areas = self.__get_number_areas()
+        self.__calculate_areas(areas, operation, ignore_minus)
+
+    def walk_numbers(
+        self,
+        forward: bool = True,
+        operation: str | None = None,
+        ignore_minus: bool = False,
+    ) -> bool:
+        """Select the next or previous number; return `False` if there is none.
+
+        The walk stays within the text selected at its start; without a
+        selection, it starts at the caret. With ``operation``, calculate the
+        number selected by the last step first, as in :meth:`calculate`; a
+        numbering goes on with each step.
+        """
+        walk = self.__get_number_walk()
+        if not walk:
+            areas = self.__get_number_areas()
+            start, end = self.GetSelection()
+            if start != end:
+                start, end = areas[-1][1], areas[0][0]
+            walk = _NumberWalk(areas, (start, end))
+            selected = calculated = False
+        else:
+            start, end = walk.current
+            selected, calculated = start < end, False
+
+        if operation is not None and selected and not self.GetReadOnly():
+            number = self.GetTextRangeRaw(start, end)
+            result = walk.get_operation(operation).calculate(number)
+            self.SetTargetRange(start, end)
+            self.ReplaceTarget(result.decode("utf-8"))
+            walk.resize(end, len(result) - len(number))
+            end = start + len(result)
+            calculated = True
+
+        numbers = self.__find_numbers(walk.areas, ignore_minus)
+        if forward:
+            found = next((n for n in numbers if n[0] >= end), None)
+        else:
+            found = next((n for n in reversed(numbers) if n[1] <= start), None)
+        if found:
+            walk.current = found
+        elif calculated:
+            # Not selected any more, else it would be calculated again
+            walk.current = (end, end) if forward else (start, start)
+        else:
+            return False
+
+        walk.length = self.GetTextLength()
+        self._number_walk = walk
+        self.EnsureVisible(self.LineFromPosition(walk.current[0]))
+        self.SetSelection(*walk.current)
+        self.EnsureCaretVisible()
+        return found is not None
 
 
 # ============================================================================ #
@@ -1037,6 +1161,36 @@ class Stc(stc.StyledTextCtrl):
 
 _lastpos: list[Any] = [None, None]
 _lastvalues: list[Any] = ["", False]
+
+
+def get_operator_info() -> str:
+    """Return the html page with the operators of :meth:`Stc.modify_digits`."""
+    texts = {
+        "operator": _("Operator"),
+        "meaning": _("Meaning"),
+        "example": _("Example"),
+        "addition": _("Addition"),
+        "subtraction": _("Subtraction"),
+        "multiplication": _("Multiplication"),
+        "division": _("Division"),
+        "power": _("Power"),
+        "numbering": _("Numbering (start; increment)"),
+    }
+    content = htmlinfo.read_html("operators")
+    return htmlinfo.get_page(_("Operators"), content, texts)
+
+
+class OperatorInfoDialog(htmlinfo.HtmlInfoDialog):
+    """Dialog that explains the operators of :meth:`Stc.modify_digits`."""
+
+    def __init__(self, parent: wx.Window) -> None:
+        """Create the dialog with its fixed page."""
+        super().__init__(
+            parent,
+            _("Operators"),
+            get_operator_info(),
+            scaling.dlu(parent, (190, 110)),
+        )
 
 
 class CalcDlg(wx.Dialog):
@@ -1055,28 +1209,48 @@ class CalcDlg(wx.Dialog):
 
         msglabel1 = wx.StaticText(self, -1, _("Operation: "))
         self.textctrl1 = wx.TextCtrl(
-            self, -1, _lastvalues[0], size=scaling.dlu(self, (100, -1))
+            self, -1, size=scaling.dlu(self, (100, -1))
         )
-        msglabel2 = wx.StaticText(self, -1, "[?]")
-        msglabel2.Bind(wx.EVT_LEFT_DOWN, self.get_help_str, msglabel2)
+        self.help_btn = htmlinfo.HtmlInfoButton(self, OperatorInfoDialog)
 
         self.cb1 = wx.CheckBox(self, -1, _("Ignore minus"))
-        self.cb1.SetValue(_lastvalues[1])
 
         stline = wx.StaticLine(self, -1, style=wx.LI_HORIZONTAL)
 
-        btn1 = wx.Button(self, wx.ID_CANCEL, _("Cancel"))
-        self.Bind(wx.EVT_BUTTON, self.close_window, btn1)
-        btn1.SetDefault()
+        # Buttons for single numbers; their events are up to the parent
+        self.btn_prev = self.__create_button("find-prev", _("Previous number"))
+        self.btn_next = self.__create_button("find-next", _("Next number"))
+        self.calc_btn_prev = self.__create_button(
+            "replace-prev", _("Calculate and go to the previous number")
+        )
+        self.calc_btn_next = self.__create_button(
+            "replace-next", _("Calculate and go to the next number")
+        )
 
-        btn2 = wx.Button(self, wx.ID_OK, _("Ok"))
+        btn1 = wx.Button(self, wx.ID_CANCEL, _("Close"))
+        self.Bind(wx.EVT_BUTTON, self.close_window, btn1)
+
+        btn2 = wx.Button(self, wx.ID_OK, _("All"))
+        btn2.SetToolTip(
+            _("Calculate all numbers in the selection or the whole text")
+        )
         self.Bind(wx.EVT_BUTTON, self.close_window, btn2)
         btn2.SetDefault()
 
         sizer = wx.BoxSizer(wx.HORIZONTAL)
         sizer.Add(msglabel1, 0, wx.ALIGN_CENTER_VERTICAL | wx.ALL, 3)
         sizer.Add(self.textctrl1, 1, wx.EXPAND | wx.ALL, 3)
-        sizer.Add(msglabel2, 0, wx.ALIGN_CENTER_VERTICAL | wx.ALL, 3)
+        sizer.Add(self.help_btn, 0, wx.ALIGN_CENTER_VERTICAL | wx.ALL, 3)
+
+        sizer4 = wx.BoxSizer(wx.HORIZONTAL)
+        sizer4.Add(self.cb1, 1, wx.ALIGN_CENTER_VERTICAL | wx.RIGHT, 10)
+        for btn in (
+            self.btn_prev,
+            self.btn_next,
+            self.calc_btn_prev,
+            self.calc_btn_next,
+        ):
+            sizer4.Add(btn, 0, wx.EXPAND | wx.LEFT, 3)
 
         sizer2 = wx.BoxSizer(wx.HORIZONTAL)
         sizer2.Add(btn1, 0, wx.EXPAND | wx.ALL, 3)
@@ -1084,7 +1258,8 @@ class CalcDlg(wx.Dialog):
 
         sizer3 = wx.BoxSizer(wx.VERTICAL)
         sizer3.Add(sizer, 0, wx.EXPAND | wx.ALL, 5)
-        sizer3.Add(self.cb1, 1, wx.EXPAND | wx.ALL, 8)
+        sizer3.Add(sizer4, 0, wx.EXPAND | wx.ALL, 8)
+        sizer3.AddStretchSpacer()
         sizer3.Add(stline, 0, wx.EXPAND | wx.ALL, 5)
         sizer3.Add(sizer2, 0, wx.ALIGN_RIGHT | wx.ALL, 5)
 
@@ -1093,9 +1268,26 @@ class CalcDlg(wx.Dialog):
         self.SetSizerAndFit(sizer3)
         self.SetAutoLayout(True)
         self.Layout()
-        if _lastpos[1]:
-            self.SetSize(_lastpos[1])
-        pos = _lastpos[0]
+        self.__restore_state()
+
+    def __create_button(self, image: str, tooltip: str) -> wx.Button:
+        """Return a square button with the image."""
+        btn = wx.Button(self, -1, style=wx.BU_EXACTFIT)
+        btn.SetBitmap(imglib.bundle(image))
+        btn.SetToolTip(tooltip)
+        # Exact fit is too narrow for the bitmap buttons on some GTK themes
+        size = btn.GetBestSize()
+        btn.SetMinSize(wx.Size(max(size.width, size.height), -1))
+        return btn
+
+    def __restore_state(self) -> None:
+        """Set the input, size and position of the last dialog."""
+        operation, ignore_minus = _lastvalues
+        self.textctrl1.SetValue(operation)
+        self.cb1.SetValue(ignore_minus)
+        pos, size = _lastpos
+        if size:
+            self.SetSize(size)
         if pos is not None and is_reachable(self, pos, self.GetSize()):
             self.SetPosition(pos)
         else:
@@ -1103,20 +1295,11 @@ class CalcDlg(wx.Dialog):
 
     # ========== #
 
-    def get_help_str(self, evt: wx.MouseEvent | None = None) -> wx.TipWindow:
+    def get_help_str(
+        self, evt: wx.MouseEvent | None = None
+    ) -> htmlinfo.HtmlInfoDialog:
         """Show the possible operations."""
-        helpstr = _(
-            "Follow operators are possible ...\n"
-            "\n"
-            "+   addition (+number)\n"
-            "-   subtraction (-number)\n"
-            "*   multiplication (*number)\n"
-            "/   division (/number)\n"
-            "**   power (**number)\n"
-            "=   increase or decrease (=start number; increment number)"
-        )
-        tip = wx.TipWindow(self, helpstr, 500)
-        return tip
+        return self.help_btn.show_dialog()
 
     def get_operation(self) -> str:
         """Return the operation, with points instead of commas."""

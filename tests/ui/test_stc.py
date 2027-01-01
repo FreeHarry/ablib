@@ -2,6 +2,8 @@
 
 import pytest
 import wx
+from hypothesis import given
+from hypothesis import strategies as st
 from wx import stc as wxstc
 
 from ablib.ui import stc
@@ -343,25 +345,11 @@ def test_popup(editor: stc.Stc, monkeypatch: pytest.MonkeyPatch) -> None:
 # Modify digits
 
 
-class FakeCalcDlg:
-    operation = "+1"
-    ignore_minus = False
-    result = wx.ID_OK
-
-    def __init__(self, parent: wx.Window, title: str) -> None:
-        pass
-
-    def ShowModal(self) -> int:  # noqa: N802 - mirrors the wx API
-        return self.result
-
-    def get_operation(self) -> str:
-        return self.operation
-
-    def is_minus_ignore(self) -> bool:
-        return self.ignore_minus
-
-    def Destroy(self) -> None:  # noqa: N802 - mirrors the wx API
-        pass
+@pytest.fixture
+def last_input(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Keep the input and position of the dialog per test."""
+    monkeypatch.setattr(stc, "_lastpos", [None, None])
+    monkeypatch.setattr(stc, "_lastvalues", ["", False])
 
 
 @pytest.mark.parametrize(
@@ -378,31 +366,31 @@ class FakeCalcDlg:
         ("=", False, "a1", "a1"),
         ("+x", False, "a1", "a1"),
         ("+1", False, "none", "none"),
+        ("+1", False, "X-10.5 12-3 -4", "X-9.5 13-4 -3"),
+        ("+1", False, "1023046367-12", "1023046368-13"),
+        ("=5;2", False, "1023046367-01", "5-07"),
+        ("+1", False, "01 09 099 -01", "02 10 100 00"),
+        ("-2", False, "001 000", "-001 -002"),
+        ("+01", False, "007.50 1.05", "008.50 2.05"),
+        ("+1", False, "12345678901234567", "12345678901234568"),
     ],
 )
-def test_modify_digits(
+def test_calculate(
     editor: stc.Stc,
-    monkeypatch: pytest.MonkeyPatch,
     operation: str,
     ignore_minus: bool,
     text: str,
     expected: str,
 ) -> None:
-    monkeypatch.setattr(FakeCalcDlg, "operation", operation)
-    monkeypatch.setattr(FakeCalcDlg, "ignore_minus", ignore_minus)
-    monkeypatch.setattr(stc, "CalcDlg", FakeCalcDlg)
     editor.SetText(text)
-    editor.modify_digits()
+    editor.calculate(operation, ignore_minus)
     assert editor.GetText() == expected
 
 
-def test_modify_digits_in_selection(
-    editor: stc.Stc, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    monkeypatch.setattr(stc, "CalcDlg", FakeCalcDlg)
+def test_calculate_in_selection(editor: stc.Stc) -> None:
     editor.SetText("1 1\n2 2\n3 3")
     editor.SetSelection(6, 9)
-    editor.modify_digits()
+    editor.calculate("+1")
     assert editor.GetText() == "1 1\n2 3\n4 3"
 
 
@@ -415,40 +403,210 @@ def test_modify_digits_in_selection(
         (3, 8, "1 2 1\n2 3 2\n3 3 3"),
     ],
 )
-def test_modify_digits_in_rectangle(
+def test_calculate_in_rectangle(
     editor: stc.Stc,
-    monkeypatch: pytest.MonkeyPatch,
     anchor: int,
     caret: int,
     expected: str,
 ) -> None:
-    monkeypatch.setattr(stc, "CalcDlg", FakeCalcDlg)
     editor.SetText("1 1 1\n2 2 2\n3 3 3")
     editor.SetRectangularSelectionAnchor(anchor)
     editor.SetRectangularSelectionCaret(caret)
-    editor.modify_digits()
+    editor.calculate("+1")
     assert editor.GetText() == expected
 
 
-def test_modify_digits_in_rectangle_after_umlauts(
-    editor: stc.Stc, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    monkeypatch.setattr(stc, "CalcDlg", FakeCalcDlg)
+def test_calculate_in_rectangle_after_umlauts(editor: stc.Stc) -> None:
     editor.SetText("ää1 1\naa1 1")
     editor.SetRectangularSelectionAnchor(editor.FindColumn(0, 2))
     editor.SetRectangularSelectionCaret(editor.FindColumn(1, 3))
-    editor.modify_digits()
+    editor.calculate("+1")
     assert editor.GetText() == "ää2 1\naa2 1"
 
 
-def test_modify_digits_cancelled(
-    editor: stc.Stc, monkeypatch: pytest.MonkeyPatch
+@given(st.integers(0, 10**20), st.integers(0, 10**20), st.integers(1, 25))
+def test_calculated_number_keeps_its_width(
+    number: int, summand: int, width: int
 ) -> None:
-    monkeypatch.setattr(FakeCalcDlg, "result", wx.ID_CANCEL)
-    monkeypatch.setattr(stc, "CalcDlg", FakeCalcDlg)
+    operation = stc._NumberOperation(f"+{summand}")
+    text = str(number).zfill(width)
+    result = operation.calculate(text.encode()).decode()
+    assert int(result) == number + summand
+    if text.startswith("0"):
+        assert len(result) == max(len(text), len(str(number + summand)))
+
+
+def test_calculate_without_numbers_keeps_the_selection(
+    editor: stc.Stc,
+) -> None:
+    editor.SetText("a b c")
+    editor.SetSelection(2, 3)
+    editor.calculate("+1")
+    assert editor.GetSelection() == (2, 3)
+
+
+def walk(editor: stc.Stc, steps: str, operation: str | None = None) -> str:
+    """Walk to the next (>) or previous (<) numbers; return the selected."""
+    return " ".join(
+        editor.GetSelectedText()
+        if editor.walk_numbers(step == ">", operation)
+        else "-"
+        for step in steps
+    )
+
+
+def test_walk_back_and_forth(editor: stc.Stc) -> None:
+    editor.SetText("ä1 b-2 c3")
+    assert walk(editor, ">>><<<>") == "1 -2 3 -2 1 - -2"
+    assert editor.GetText() == "ä1 b-2 c3"
+
+
+def test_walk_starts_at_the_caret(editor: stc.Stc) -> None:
+    editor.SetText("1 2 3 4")
+    editor.SetSelection(3, 3)
+    assert walk(editor, ">") == "3"
+    editor.SetSelection(3, 3)
+    assert walk(editor, "<") == "2"
+
+
+def test_walk_stays_in_the_selection(editor: stc.Stc) -> None:
+    editor.SetText("1 2 3 4")
+    editor.SetSelection(2, 5)
+    assert walk(editor, ">>><<") == "2 3 - 2 -"
+    editor.SetSelection(2, 5)
+    assert walk(editor, "<") == "3"
+
+
+def test_walk_ignores_the_minus(editor: stc.Stc) -> None:
+    editor.SetText("-1")
+    assert editor.walk_numbers(ignore_minus=True)
+    assert editor.GetSelectedText() == "1"
+
+
+def test_walk_calculates_the_number_before_each_step(editor: stc.Stc) -> None:
+    editor.SetText("9 9 9 9")
+    editor.SetSelection(0, 5)
+    assert walk(editor, ">", "+1") == "9"
+    assert editor.GetText() == "9 9 9 9"
+    assert walk(editor, ">>", "+1") == "9 9"
+    assert editor.GetText() == "10 10 9 9"
+    # The last one is calculated only once
+    assert walk(editor, ">>", "+1") == "- -"
+    assert editor.GetText() == "10 10 10 9"
+    assert walk(editor, "<<<", "+1") == "10 10 10"
+    assert editor.GetText() == "10 11 11 9"
+
+
+def test_walk_goes_on_with_a_numbering(editor: stc.Stc) -> None:
+    editor.SetText("a0 a0 a0")
+    walk(editor, ">>>>", "=5;5")
+    assert editor.GetText() == "a5 a10 a15"
+
+
+def test_walk_in_a_rectangle(editor: stc.Stc) -> None:
+    editor.SetText("ä 9 1\nb 9 1\nc 9 1")
+    editor.SetRectangularSelectionAnchor(editor.FindColumn(0, 2))
+    editor.SetRectangularSelectionCaret(editor.FindColumn(2, 3))
+    assert walk(editor, ">>>>", "+1") == "9 9 9 -"
+    assert editor.GetText() == "ä 10 1\nb 10 1\nc 10 1"
+    assert walk(editor, "<") == "10"
+
+
+def test_walk_starts_again_after_a_new_selection(editor: stc.Stc) -> None:
+    editor.SetText("1 2 3 4")
+    editor.SetSelection(0, 3)
+    walk(editor, ">>")
+    editor.SetSelection(4, 7)
+    assert walk(editor, ">>") == "3 4"
+
+
+def test_walk_keeps_a_read_only_text(editor: stc.Stc) -> None:
+    editor.SetText("1 2")
+    editor.SetReadOnly(True)
+    assert walk(editor, ">>", "+1") == "1 2"
+    assert editor.GetText() == "1 2"
+
+
+def test_dialog_steps_and_calculates_the_original_selection(
+    editor: stc.Stc, last_input: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    bells: list[bool] = []
+    monkeypatch.setattr(wx, "Bell", lambda: bells.append(True))
+    editor.SetText("1 1 1 1")
+    editor.SetSelection(2, 5)
+    editor.modify_digits()
+    dlg = editor._calc_dlg
+    assert dlg is not None
+    dlg.textctrl1.SetValue("+1")
+    click(dlg.btn_next)
+    click(dlg.calc_btn_next)
+    assert editor.GetText() == "1 2 1 1"
+    click(dlg.btn_prev)
+    assert editor.GetSelection() == (2, 3)
+    assert not bells
+    click(dlg.calc_btn_prev)
+    assert editor.GetText() == "1 3 1 1"
+    assert bells
+    click(dlg.FindWindowById(wx.ID_OK, dlg))
+    assert editor.GetText() == "1 4 2 1"
+
+
+@pytest.mark.parametrize(
+    ("button", "expected"), [(wx.ID_OK, "2"), (wx.ID_CANCEL, "1")]
+)
+def test_modify_digits(
+    editor: stc.Stc, last_input: None, button: int, expected: str
+) -> None:
     editor.SetText("1")
     editor.modify_digits()
+    dlg = editor._calc_dlg
+    assert dlg is not None
+    assert not dlg.IsModal()
+    dlg.textctrl1.SetValue("+1")
+    click(dlg.FindWindowById(button, dlg))
+    assert editor.GetText() == expected
+    assert pump(lambda: gone(dlg))
+
+
+def test_modify_digits_opens_one_dialog_at_a_time(
+    editor: stc.Stc, last_input: None
+) -> None:
+    editor.modify_digits()
+    first = editor._calc_dlg
+    assert first is not None
+    editor.modify_digits()
+    assert editor._calc_dlg is first
+    first.Close()
+    assert pump(lambda: not first)
+    editor.modify_digits()
+    assert editor._calc_dlg is not first
+
+
+def test_ok_of_the_help_does_not_calculate(
+    editor: stc.Stc, last_input: None
+) -> None:
+    editor.SetText("1")
+    editor.modify_digits()
+    dlg = editor._calc_dlg
+    assert dlg is not None
+    dlg.textctrl1.SetValue("+1")
+    info = dlg.get_help_str()
+    click(info.okbut)
+    assert pump(lambda: gone(info))
     assert editor.GetText() == "1"
+    assert not gone(dlg)
+
+
+def test_help_of_modify_digits_is_closed_with_it(
+    editor: stc.Stc, last_input: None
+) -> None:
+    editor.modify_digits()
+    dlg = editor._calc_dlg
+    assert dlg is not None
+    info = dlg.get_help_str()
+    assert not info.IsModal()
+    dlg.Close()
+    assert pump(lambda: gone(info))
 
 
 def test_calc_dialog(frame: wx.Frame) -> None:
@@ -457,7 +615,6 @@ def test_calc_dialog(frame: wx.Frame) -> None:
     dlg.cb1.SetValue(True)
     assert dlg.get_operation() == "1.5"
     assert dlg.is_minus_ignore()
-    assert dlg.get_help_str() is not None
     ok = dlg.FindWindowById(wx.ID_OK, dlg)
     assert modal(dlg, lambda: click(ok)) == wx.ID_OK
     dlg = stc.CalcDlg(frame, "Modify digits")
@@ -466,10 +623,29 @@ def test_calc_dialog(frame: wx.Frame) -> None:
     assert pump(lambda: gone(dlg))
 
 
+def test_operator_info_is_a_table(wx_app: wx.App) -> None:
+    info = stc.get_operator_info()
+    assert info.count("<th>") == 3
+    assert info.count("<td>") == 6 * 3
+    assert "$" not in info
+
+
+def test_calc_dialog_help(frame: wx.Frame) -> None:
+    dlg = stc.CalcDlg(frame, "Modify digits")
+    info = dlg.get_help_str()
+    assert info.IsShown()
+    assert info.message == stc.get_operator_info()
+    dlg.Destroy()
+
+
 def test_calc_dialog_position(
     frame: wx.Frame, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    for pos, kept in ((wx.Point(40, 30), True), (wx.Point(90000, 0), False)):
+    for pos, kept in (
+        (wx.Point(40, 30), True),
+        (wx.Point(90000, 0), False),
+        (wx.Point(40, -100), False),
+    ):
         monkeypatch.setattr(stc, "_lastpos", [pos, wx.Size(900, 400)])
         dlg = stc.CalcDlg(frame, "Modify digits")
         assert (dlg.GetPosition() == pos) == kept

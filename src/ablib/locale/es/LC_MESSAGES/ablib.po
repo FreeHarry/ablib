@@ -62,24 +62,22 @@ msgstr "Deseleccionar coincidencias"
 
 #: src/ablib/ui/checkdialog.py:85
 #: src/ablib/ui/choicedialog.py:53
-#: src/ablib/ui/finddialog.py:893
+#: src/ablib/ui/finddialog.py:939
 #: src/ablib/ui/msgdialog.py:108
 #: src/ablib/ui/pwddialog.py:129
 #: src/ablib/ui/scrollmsgdialog.py:152
-#: src/ablib/ui/stc.py:1065
 msgid "Ok"
 msgstr "Aceptar"
 
 #: src/ablib/ui/checkdialog.py:86
 #: src/ablib/ui/choicedialog.py:54
 #: src/ablib/ui/copydialog.py:73
-#: src/ablib/ui/finddialog.py:603
-#: src/ablib/ui/finddialog.py:895
+#: src/ablib/ui/finddialog.py:648
+#: src/ablib/ui/finddialog.py:941
 #: src/ablib/ui/msgdialog.py:125
 #: src/ablib/ui/pathdialog/pathdialog.py:445
 #: src/ablib/ui/pwddialog.py:130
 #: src/ablib/ui/scrollmsgdialog.py:157
-#: src/ablib/ui/stc.py:1061
 msgid "Cancel"
 msgstr "Cancelar"
 
@@ -156,24 +154,24 @@ msgstr "Directorio"
 msgid "File"
 msgstr "Archivo"
 
-#: src/ablib/ui/finddialog.py:167
+#: src/ablib/ui/finddialog.py:185
 msgid "Search string not found!"
 msgstr "¡Texto de búsqueda no encontrado!"
 
-#: src/ablib/ui/finddialog.py:170
+#: src/ablib/ui/finddialog.py:188
 msgid "Search string not found below the current position!"
 msgstr "¡Texto de búsqueda no encontrado después de la posición actual!"
 
-#: src/ablib/ui/finddialog.py:172
+#: src/ablib/ui/finddialog.py:190
 msgid "Search string not found above the current position!"
 msgstr "¡Texto de búsqueda no encontrado antes de la posición actual!"
 
-#: src/ablib/ui/finddialog.py:174
-#: src/ablib/ui/finddialog.py:321
+#: src/ablib/ui/finddialog.py:192
+#: src/ablib/ui/finddialog.py:340
 msgid "Pattern"
 msgstr "Patrón"
 
-#: src/ablib/ui/finddialog.py:177
+#: src/ablib/ui/finddialog.py:195
 #: src/ablib/ui/pathdialog/linkdialog.py:154
 #: src/ablib/ui/pathdialog/pathdialog.py:1022
 #: src/ablib/ui/pathdialog/pathdialog.py:1112
@@ -182,66 +180,66 @@ msgstr "Patrón"
 msgid "Information"
 msgstr "Información"
 
-#: src/ablib/ui/finddialog.py:323
-#: src/ablib/ui/finddialog.py:418
+#: src/ablib/ui/finddialog.py:342
+#: src/ablib/ui/finddialog.py:453
 msgid "Replace"
 msgstr "Reemplazar"
 
-#: src/ablib/ui/finddialog.py:326
+#: src/ablib/ui/finddialog.py:345
 msgid "Regular expression error"
 msgstr "Error en la expresión regular"
 
-#: src/ablib/ui/finddialog.py:405
+#: src/ablib/ui/finddialog.py:440
 msgid "Find & Replace ..."
 msgstr "Buscar y reemplazar ..."
 
-#: src/ablib/ui/finddialog.py:415
+#: src/ablib/ui/finddialog.py:450
 msgid "Find"
 msgstr "Buscar"
 
-#: src/ablib/ui/finddialog.py:509
+#: src/ablib/ui/finddialog.py:549
 msgid "Find:"
 msgstr "Buscar:"
 
-#: src/ablib/ui/finddialog.py:513
-#: src/ablib/ui/finddialog.py:542
-#: src/ablib/ui/finddialog.py:741
+#: src/ablib/ui/finddialog.py:553
+#: src/ablib/ui/finddialog.py:582
+#: src/ablib/ui/finddialog.py:786
 msgid "Edit multiline text"
 msgstr "Editar texto multilínea"
 
-#: src/ablib/ui/finddialog.py:520
+#: src/ablib/ui/finddialog.py:560
 msgid "Find previous"
 msgstr "Buscar anterior"
 
-#: src/ablib/ui/finddialog.py:526
+#: src/ablib/ui/finddialog.py:566
 msgid "Find next"
 msgstr "Buscar siguiente"
 
-#: src/ablib/ui/finddialog.py:535
+#: src/ablib/ui/finddialog.py:575
 msgid "Replace:"
 msgstr "Reemplazar:"
 
-#: src/ablib/ui/finddialog.py:549
+#: src/ablib/ui/finddialog.py:589
 msgid "Replace previous"
 msgstr "Reemplazar anterior"
 
-#: src/ablib/ui/finddialog.py:555
+#: src/ablib/ui/finddialog.py:595
 msgid "Replace next"
 msgstr "Reemplazar siguiente"
 
-#: src/ablib/ui/finddialog.py:575
+#: src/ablib/ui/finddialog.py:620
 msgid "In selection"
 msgstr "En la selección"
 
-#: src/ablib/ui/finddialog.py:592
+#: src/ablib/ui/finddialog.py:637
 msgid "Count all"
 msgstr "Contar todo"
 
-#: src/ablib/ui/finddialog.py:595
+#: src/ablib/ui/finddialog.py:640
 msgid "Replace all"
 msgstr "Reemplazar todo"
 
-#: src/ablib/ui/finddialog.py:598
+#: src/ablib/ui/finddialog.py:643
 msgid ""
 "Replace in\n"
 "all files"
@@ -249,31 +247,31 @@ msgstr ""
 "Reemplazar en\n"
 "todos los archivos"
 
-#: src/ablib/ui/finddialog.py:607
+#: src/ablib/ui/finddialog.py:652
 msgid "Match whole word"
 msgstr "Solo palabras completas"
 
-#: src/ablib/ui/finddialog.py:608
+#: src/ablib/ui/finddialog.py:653
 msgid "Match case"
 msgstr "Distinguir mayúsculas y minúsculas"
 
-#: src/ablib/ui/finddialog.py:609
+#: src/ablib/ui/finddialog.py:654
 msgid "Wrap at top or end"
 msgstr "Continuar desde el inicio o el final"
 
-#: src/ablib/ui/finddialog.py:610
+#: src/ablib/ui/finddialog.py:655
 msgid "Regular expression"
 msgstr "Expresión regular"
 
-#: src/ablib/ui/finddialog.py:614
+#: src/ablib/ui/finddialog.py:659
 msgid "Transparency:"
 msgstr "Transparencia:"
 
-#: src/ablib/ui/finddialog.py:875
+#: src/ablib/ui/finddialog.py:921
 msgid "Word wrap lines"
 msgstr "Ajustar líneas"
 
-#: src/ablib/ui/finddialog.py:882
+#: src/ablib/ui/finddialog.py:928
 msgid "Show all characters"
 msgstr "Mostrar todos los caracteres"
 
@@ -490,18 +488,18 @@ msgid "Open in file manager"
 msgstr "Abrir en el gestor de archivos"
 
 #: src/ablib/ui/pathdialog/pathdialog.py:693
-#: src/ablib/ui/stc.py:201
+#: src/ablib/ui/stc.py:300
 msgid "Cut"
 msgstr "Cortar"
 
 #: src/ablib/ui/pathdialog/pathdialog.py:696
-#: src/ablib/ui/stc.py:206
+#: src/ablib/ui/stc.py:305
 msgid "Copy"
 msgstr "Copiar"
 
 #: src/ablib/ui/pathdialog/pathdialog.py:700
 #: src/ablib/ui/pathdialog/pathdialog.py:1162
-#: src/ablib/ui/stc.py:216
+#: src/ablib/ui/stc.py:315
 msgid "Delete"
 msgstr "Eliminar"
 
@@ -520,7 +518,7 @@ msgid "New folder"
 msgstr "Nueva carpeta"
 
 #: src/ablib/ui/pathdialog/pathdialog.py:746
-#: src/ablib/ui/stc.py:211
+#: src/ablib/ui/stc.py:310
 msgid "Paste"
 msgstr "Pegar"
 
@@ -638,7 +636,7 @@ msgstr "Espacio usado"
 msgid "Show/hide password"
 msgstr "Mostrar/ocultar contraseña"
 
-#: src/ablib/ui/regexinfo.py:18
+#: src/ablib/ui/finddialog.py:410
 msgid "Regular expression info - Quick reference"
 msgstr "Expresiones regulares - Referencia rápida"
 
@@ -678,57 +676,106 @@ msgstr "¡Listo!"
 msgid "Working..."
 msgstr "Trabajando..."
 
-#: src/ablib/ui/stc.py:190
+#: src/ablib/ui/stc.py:289
 msgid "Undo"
 msgstr "Deshacer"
 
-#: src/ablib/ui/stc.py:195
+#: src/ablib/ui/stc.py:294
 msgid "Redo"
 msgstr "Rehacer"
 
-#: src/ablib/ui/stc.py:222
+#: src/ablib/ui/stc.py:321
 msgid "Select all"
 msgstr "Seleccionar todo"
 
-#: src/ablib/ui/stc.py:230
+#: src/ablib/ui/stc.py:329
 msgid "Smart highlighting only words"
 msgstr "Resaltado inteligente solo de palabras"
 
-#: src/ablib/ui/stc.py:246
+#: src/ablib/ui/stc.py:345
 msgid "Modify digits"
 msgstr "Modificar números"
 
-#: src/ablib/ui/stc.py:880
+#: src/ablib/ui/stc.py:1082
 msgid "Modify digits..."
 msgstr "Modificar números..."
 
-#: src/ablib/ui/stc.py:1049
+#: src/ablib/ui/stc.py:1210
 msgid "Operation: "
 msgstr "Operación: "
 
-#: src/ablib/ui/stc.py:1056
+#: src/ablib/ui/stc.py:1216
 msgid "Ignore minus"
 msgstr "Ignorar el signo menos"
 
-#: src/ablib/ui/stc.py:1100
-msgid ""
-"Follow operators are possible ...\n"
-"\n"
-"+   addition (+number)\n"
-"-   subtraction (-number)\n"
-"*   multiplication (*number)\n"
-"/   division (/number)\n"
-"**   power (**number)\n"
-"=   increase or decrease (=start number; increment number)"
-msgstr ""
-"Operadores posibles ...\n"
-"\n"
-"+   suma (+número)\n"
-"-   resta (-número)\n"
-"*   multiplicación (*número)\n"
-"/   división (/número)\n"
-"**   potencia (**número)\n"
-"=   aumentar o disminuir (=número inicial; incremento)"
+#: src/ablib/ui/stc.py:1221
+msgid "Previous number"
+msgstr "Número anterior"
+
+#: src/ablib/ui/stc.py:1222
+msgid "Next number"
+msgstr "Número siguiente"
+
+#: src/ablib/ui/stc.py:1224
+msgid "Calculate and go to the previous number"
+msgstr "Calcular e ir al número anterior"
+
+#: src/ablib/ui/stc.py:1227
+msgid "Calculate and go to the next number"
+msgstr "Calcular e ir al número siguiente"
+
+#: src/ablib/ui/stc.py:1230
+msgid "Close"
+msgstr "Cerrar"
+
+#: src/ablib/ui/stc.py:1233
+msgid "All"
+msgstr "Todos"
+
+#: src/ablib/ui/stc.py:1235
+msgid "Calculate all numbers in the selection or the whole text"
+msgstr "Calcular todos los números de la selección o de todo el texto"
+
+#: src/ablib/ui/stc.py:1169
+msgid "Operator"
+msgstr "Operador"
+
+#: src/ablib/ui/stc.py:1170
+msgid "Meaning"
+msgstr "Significado"
+
+#: src/ablib/ui/stc.py:1171
+msgid "Example"
+msgstr "Ejemplo"
+
+#: src/ablib/ui/stc.py:1180
+#: src/ablib/ui/stc.py:1190
+msgid "Operators"
+msgstr "Operadores"
+
+#: src/ablib/ui/stc.py:1172
+msgid "Addition"
+msgstr "Suma"
+
+#: src/ablib/ui/stc.py:1173
+msgid "Subtraction"
+msgstr "Resta"
+
+#: src/ablib/ui/stc.py:1174
+msgid "Multiplication"
+msgstr "Multiplicación"
+
+#: src/ablib/ui/stc.py:1175
+msgid "Division"
+msgstr "División"
+
+#: src/ablib/ui/stc.py:1176
+msgid "Power"
+msgstr "Potencia"
+
+#: src/ablib/ui/stc.py:1177
+msgid "Numbering (start; increment)"
+msgstr "Numeración (inicio; incremento)"
 
 #: src/ablib/ui/theme.py:251
 #, python-brace-format

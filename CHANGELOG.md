@@ -9,6 +9,7 @@ this file.
 - `ImageLibrary.bundle`, `icon_size`: `base` size, e.g. for toolbars.
 - `ScrolledMessageDialog`: button to wrap long lines of texts.
 - `ui.htmlinfo`: dialog and button for own html info pages.
+- `Stc`: `calculate`, `walk_numbers`; `CalcDlg` steps through the numbers.
 - Docs: UI screenshots, explained flags, more detailed guides for apps.
 
 ### Changed
@@ -16,6 +17,8 @@ this file.
 - `cfgfile`: option files have the same header lines as those of `cfgtoml`.
 - Frozen apps: pack `resources/**` of `ablib`, which now has html files, too.
 - Regex info: compact table; its link opens in the default browser.
+- `CalcDlg`: a help window shows the operators as a table with examples.
+- `Stc.modify_digits`: the dialog isn't modal.
 
 ### Removed
 - `ui.regexinfo`: use `HtmlInfoButton` with `finddialog.RegexInfoDialog`.
@@ -29,6 +32,7 @@ this file.
 - `set_stc_colors`: adapts lower-case colours to dark themes, too.
 - `Stc`, path dialog: bookmark margin and icons follow display scale and font.
 - Find dialog and `CalcDlg`: reopen with a reachable title bar.
+- `Stc.modify_digits`: calculates "01" to "02"; no sign in "12-3".
 - Find dialog: its width doesn't grow with long search texts any more.
 - `PathDialog`: keeps its position and size if it is slightly off-screen.
 - `VListCtrl.get_item_attr`: never returns the attribute of another font.
