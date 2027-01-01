@@ -10,7 +10,8 @@ from typing import TextIO, TypedDict, Unpack
 
 logger = logging.getLogger(__name__)
 
-ECHO_INTERVAL = 0.1  # do not set it to small!
+#: Interval in seconds of :class:`EchoingScheduler`; don't set it too small.
+ECHO_INTERVAL = 0.1
 _echoingscheduler: "EchoingScheduler | None" = None
 
 

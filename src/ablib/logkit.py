@@ -29,6 +29,7 @@ TITLE = f"LOGGING OF {APPNAME}"
 LOGFILE_ENCODING = "utf-8"
 #: Size in bytes at which the logfile is rotated (50 MB).
 LOGFILE_MAX_BYTES = 50 * 10**6
+#: Number of old logfiles kept when the logfile is rotated.
 LOGFILE_BACKUP_COUNT = 1
 EXCEPTION_INDENTATION = 33  # column of the message in a logfile line
 #: Replaces the newlines of a message in the logfile.
@@ -44,7 +45,7 @@ LOGGING_IS_INITIALIZED = False
 #: value is a deque of the flat messages (see :func:`flatten_message`).
 log_collector: dict[str, deque[str]] = {}
 
-# Default date time formatting
+#: Date and time format of the log messages, see :func:`time.strftime`.
 dt_format_str = "%Y-%m-%d %H:%M:%S"
 
 # Regular expression for the different newline representations.

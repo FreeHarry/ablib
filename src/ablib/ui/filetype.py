@@ -21,16 +21,27 @@ _icon_buf: dict[tuple[int | str, int, int], wx.Icon] = {}
 SPECIAL_FILE_EXT = (".exe", ".scr", ".ico", ospath.LINK_EXT, ".dll")
 SHELL_PATH = r"%SystemRoot%\system32\shell32.dll"
 
+#: Icon path for :func:`get_shell_icon`: a file.
 DEFAULT_ICON_FILE = f"{SHELL_PATH};{0}"
+#: Icon path for :func:`get_shell_icon`: a folder.
 DEFAULT_ICON_FOLDER = f"{SHELL_PATH};{3}"
+#: Icon path for :func:`get_shell_icon`: a program.
 DEFAULT_ICON_EXE = f"{SHELL_PATH};{2}"
+#: Icon path for :func:`get_shell_icon`: the overlay of links.
 DEFAULT_ICON_LINK = f"{SHELL_PATH};{29}"
+#: Icon path for :func:`get_shell_icon`: a floppy disk drive.
 DEFAULT_ICON_FLOPPY = f"{SHELL_PATH};{6}"
+#: Icon path for :func:`get_shell_icon`: a local disk.
 DEFAULT_ICON_DISK = f"{SHELL_PATH};{8}"
+#: Icon path for :func:`get_shell_icon`: a CD drive.
 DEFAULT_ICON_CD = f"{SHELL_PATH};{11}"
+#: Icon path for :func:`get_shell_icon`: a network drive.
 DEFAULT_ICON_SERVER = f"{SHELL_PATH};{9}"
+#: Icon path for :func:`get_shell_icon`: a removable disk.
 DEFAULT_ICON_USB = f"{SHELL_PATH};{7}"
+#: Icon path for :func:`get_shell_icon`: a missing drive.
 DEFAULT_ICON_MISSING = f"{SHELL_PATH};{10}"
+#: Icon path for :func:`get_shell_icon`: a system folder.
 DEFAULT_ICON_SYSTEMFOLDER = f"{SHELL_PATH};{205}"
 
 # ============================================================================ #

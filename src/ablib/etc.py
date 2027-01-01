@@ -14,7 +14,9 @@ from collections.abc import Callable, Iterable
 from pathlib import Path
 from typing import Any, cast, overload
 
+#: Default encoding of config files.
 CFGFILE_ENCODING = "utf-8"
+#: Encoding of files from legacy Windows tools (Western European ANSI).
 WIN_ENCODING = "cp1252"
 
 # Path arguments: a string or any path-like object

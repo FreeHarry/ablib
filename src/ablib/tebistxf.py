@@ -28,12 +28,9 @@ from typing import IO, Any, cast
 
 from ablib.ospath import StrPath
 
-# This buffer holds string portions, that can produce potential errors by
-# txf import. If any string from this buffer match in a possible part variable,
-# the variable will be ignored as part variable.
-# You can additional define a list of strings, that act as a subpath. Then the
-# end of the complete variable-path will be check to this subpath for excluding.
-# {excluding variable: None or excluding subpath, ...}
+#: Variables that never start a new part, as they can cause errors when reading:
+#: (text, subpath) tuples. A variable is excluded if its name contains the text
+#: and its path ends with the subpath; `None` stands for any path.
 EXCLUDE: list[tuple[str, list[str] | None]] = [
     ("/", None),
     ("Layer", None),
@@ -59,13 +56,17 @@ BUNDLE = ["ToolSet"]
 FOLDER = ["Folder", "TechFolder", "ProgFolder"]
 
 # File and line formatting
+#: Encoding of txf files.
 ENCODING = "cp1252"
+#: Line end of written txf files, on every platform.
 LINEEND = "\n"
+#: Default width of the key column in a line.
 KEY_LENGTH = 21
 SEPARATOR = "*" + 79 * "-" + LINEEND
 
 # Reg-ex's
 FIND_DB = re.compile(" *ExportFileName *: *'(.*)'")
+#: Finds the type of a txf file in its header, e.g. "Tool"; it is group 1.
 FIND_TYP = re.compile("Tebis (.+?) Exchange Format")
 FIND_VALUE = re.compile("'(.*)'")
 FIND_NAME_AND_DESC = re.compile("'(.+?)', *'(.*)'")

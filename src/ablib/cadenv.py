@@ -22,11 +22,11 @@ from ablib.ospath import StrPath
 
 logger = logging.getLogger(__name__)
 
-# This is the default configuration buffer for the Tebis-Cad-System. It
-# designates all necessary sections and options.
 # Sections of options; values are strings or [regex, replacement] pairs
 type Sections = dict[str, dict[str, Any]]
 
+#: Default for :class:`TebisConfig` with all sections and options that
+#: :class:`TebisEnv` needs.
 TEBIS_DEFAULT_CONFIG: Sections = {
     "General": {
         "appdir": "",

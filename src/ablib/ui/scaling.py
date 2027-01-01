@@ -8,7 +8,7 @@ import wx
 # Char height of the default font at 96 dpi, where icons have their base size
 REF_CHAR_HEIGHT = 19
 
-# Default edge length of an icon at that font size
+#: Default edge length of an icon in DIP at 96 dpi, see :func:`icon_size`.
 ICON_BASE = 16
 
 # A size as wx takes it

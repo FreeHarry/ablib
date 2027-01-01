@@ -35,9 +35,9 @@ logger = logging.getLogger(__name__)
 # The encoding for the config files. This should always be utf-8.
 CFGFILE_ENCODING = "utf-8"
 
-# Represents an original configuration value, given to the converters: 'data'
-# is the value itself and 'src' the file it originates from (None if the value
-# is missing in all files).
+#: Original configuration value, given to the converters: ``data`` is the value
+#: itself and ``src`` the file it comes from; both are `None` if the value is
+#: missing in all files.
 ConfigValue = namedtuple("ConfigValue", "data src")
 
 # Converters mirroring the TOML tables, see `Config`
