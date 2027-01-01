@@ -28,12 +28,9 @@ from pathlib import Path
 from typing import Any, ClassVar
 
 from ablib import ospath
-from ablib.etc import StrPath
+from ablib.etc import CFGFILE_ENCODING, StrPath
 
 logger = logging.getLogger(__name__)
-
-# The encoding for the config files. This should always be utf-8.
-CFGFILE_ENCODING = "utf-8"
 
 #: Original configuration value, given to the converters: ``data`` is the value
 #: itself and ``src`` the file it comes from; both are `None` if the value is

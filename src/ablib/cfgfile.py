@@ -19,7 +19,7 @@ from collections.abc import Callable, Collection, Iterable, Mapping
 from pathlib import Path
 from typing import Any, cast
 
-from ablib.ospath import StrPath
+from ablib.etc import CFGFILE_ENCODING, StrPath
 
 logger = logging.getLogger(__name__)
 
@@ -92,7 +92,7 @@ def load_legacy(fname: StrPath, sep: str = "=") -> dict[Any, Any]:
     """
     data = Path(fname).read_bytes()
     try:
-        text = data.decode("utf-8")
+        text = data.decode(CFGFILE_ENCODING)
     except UnicodeDecodeError:
         text = data.decode("latin-1")  # very old files are latin-1 encoded
 
@@ -489,10 +489,12 @@ class CfgFile(dict[str, Any]):
         try:
             self.clear()
             if self.fname.exists():
-                with self.fname.open(encoding="utf-8-sig") as fobj:
+                with self.fname.open(encoding=CFGFILE_ENCODING) as fobj:
                     active_group = None
                     gm1, gm2 = self.groupmarker[0], self.groupmarker[-1]
                     for lineno, line in enumerate(fobj, 1):
+                        if lineno == 1:
+                            line = line.removeprefix("\ufeff")  # BOM
                         line = line.strip()
                         if not line or line.startswith(self.annotator):
                             continue
@@ -558,7 +560,7 @@ class CfgFile(dict[str, Any]):
 
             # Save options to file; work with tempfile
             with tempfile.NamedTemporaryFile(
-                "w", dir=fdir, encoding="utf-8", delete=False
+                "w", dir=fdir, encoding=CFGFILE_ENCODING, delete=False
             ) as fobj:
                 temp_fname = fobj.name
                 active_group = None

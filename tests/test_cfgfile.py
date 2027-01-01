@@ -284,6 +284,15 @@ def test_load_ignores_invalid_lines(
     assert "Problem in line 8 at option 'g/bad'" in capsys.readouterr().err
 
 
+@pytest.mark.parametrize("text", ["a=1\n", "[a]\n"])
+def test_load_ignores_a_bom(tmp_path: Path, text: str) -> None:
+    path = tmp_path / "options.cfg"
+    path.write_text(f"{text}b=2\n", encoding="utf-8-sig")
+    opt = cfgfile.CfgFile(path, save_at_system_exit=False)
+    assert opt.load() is None
+    assert opt == ({"a": 1, "b": 2} if "=" in text else {"a/b": 2})
+
+
 def test_load_goes_on_after_untransformable_values(tmp_path: Path) -> None:
     path = tmp_path / "options.cfg"
     path.write_text('a={"unknown": 1}\nb={"Path": 1}\nc=3\n', encoding="utf-8")
