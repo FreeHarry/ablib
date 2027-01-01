@@ -111,7 +111,16 @@ class RedirectTextOut:
         # Without it, a loop that has ended looks like one not yet started
         self.__loop_seen = False
         if thread_save:
-            textctrl.Bind(wx.EVT_IDLE, self.__check_loop)
+            if wx.GetApp().IsMainLoopRunning():
+                self.__loop_seen = True
+            else:
+                # Only the GUI thread may use the control
+                wx.CallAfter(self.__watch_loop)
+
+    def __watch_loop(self) -> None:
+        """Wait for the start of the main loop."""
+        if self.textctrl:  # not destroyed in between
+            self.textctrl.Bind(wx.EVT_IDLE, self.__check_loop)
 
     def __check_loop(self, evt: wx.IdleEvent) -> None:
         """Notice the start of the main loop."""

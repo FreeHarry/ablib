@@ -159,6 +159,47 @@ def test_thread_does_not_wait_after_the_main_loop(
     assert ctrl.GetValue() == "abc"  # still shown if events are processed
 
 
+@pytest.mark.parametrize("in_main_loop", [True, False])
+def test_creation_in_a_thread_leaves_the_control_to_the_gui_thread(
+    wx_app: wx.App,
+    frame: wx.Frame,
+    ctrl: console.Console,
+    monkeypatch: pytest.MonkeyPatch,
+    in_main_loop: bool,
+) -> None:
+    threads: list[threading.Thread] = []
+    bind = ctrl.Bind
+
+    def spy_bind(
+        event: "wx.PyEventBinder[wx.IdleEvent]",
+        handler: Callable[[wx.IdleEvent], None],
+    ) -> None:
+        threads.append(threading.current_thread())
+        bind(event, handler)
+
+    monkeypatch.setattr(ctrl, "Bind", spy_bind)
+    outs: list[console.RedirectTextOut] = []
+
+    def create() -> None:
+        worker = threading.Thread(
+            target=lambda: outs.append(console.RedirectTextOut(ctrl, True))
+        )
+        worker.start()
+        worker.join()
+
+    frame.Show()
+    if in_main_loop:
+        run_main_loop(wx_app, create)
+    else:
+        create()
+        run_main_loop(wx_app)
+    assert set(threads) <= {threading.main_thread()}
+    # The end of the main loop is noticed, too
+    worker = write_in_thread(outs[0], "a")
+    worker.join(2)
+    assert not worker.is_alive()
+
+
 def test_thread_stops_waiting_when_the_main_loop_ends(
     wx_app: wx.App,
     frame: wx.Frame,
