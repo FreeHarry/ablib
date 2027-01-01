@@ -172,15 +172,21 @@ class TerminalWrapper:
         return len(s)
 
 
-def wrap_stdout() -> None:
+def wrap_stdout(force: bool = False) -> None:
     r"""Let text after ``\r`` replace the whole line in a terminal.
 
     Call it once at the start of an application. Then all output to
     :data:`sys.stdout`, e.g. of :func:`print`, looks as in a
     :class:`ablib.ui.console.RedirectTextOut`. Files and pipes aren't changed.
+
+    ``force`` is for terminals that aren't recognised, e.g. of some IDEs. Files
+    and a :class:`~ablib.ui.console.RedirectTextOut` would get extra blanks and
+    backspaces.
     """
     file = sys.stdout
-    if file and file.isatty() and not isinstance(file, TerminalWrapper):
+    if not file or isinstance(file, TerminalWrapper):
+        return
+    if force or file.isatty():
         sys.stdout = cast("TextIO", TerminalWrapper(file))
 
 

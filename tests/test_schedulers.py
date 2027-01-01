@@ -258,6 +258,20 @@ def test_wrap_stdout_keeps_files(monkeypatch: pytest.MonkeyPatch) -> None:
         assert sys.stdout is file
 
 
+def test_wrap_stdout_can_be_forced(monkeypatch: pytest.MonkeyPatch) -> None:
+    file = io.StringIO()
+    monkeypatch.setattr(sys, "stdout", file)
+    echo.wrap_stdout(force=True)
+    wrapper = sys.stdout
+    echo.wrap_stdout(force=True)
+    assert sys.stdout is wrapper
+    print("long\rab")
+    assert file.getvalue() == "long\rab  \b\b\n"
+    monkeypatch.setattr(sys, "stdout", None)
+    echo.wrap_stdout(force=True)
+    assert sys.stdout is None
+
+
 def test_wrapped_terminal_escapes_missing_characters() -> None:
     raw = io.BytesIO()
     stream = io.TextIOWrapper(raw, encoding="ascii", newline="")
