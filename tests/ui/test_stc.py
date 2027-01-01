@@ -476,6 +476,14 @@ def test_calc_dialog_position(
         assert dlg.GetSize() == wx.Size(900, 400)
 
 
+@pytest.mark.parametrize("pos", [wx.Point(-8, 100), wx.Point(40, -3)])
+def test_calc_dialog_restores_partly_visible_position(
+    frame: wx.Frame, monkeypatch: pytest.MonkeyPatch, pos: wx.Point
+) -> None:
+    monkeypatch.setattr(stc, "_lastpos", [pos, wx.Size(900, 400)])
+    assert stc.CalcDlg(frame, "Modify digits").GetPosition() == pos
+
+
 def test_expanding_keeps_nested_folds_closed(editor: stc.Stc) -> None:
     base, header = wxstc.STC_FOLDLEVELBASE, wxstc.STC_FOLDLEVELHEADERFLAG
     editor.SetText("a\nb\nc\nd\ne\nf")

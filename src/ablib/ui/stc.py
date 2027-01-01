@@ -1097,7 +1097,10 @@ class CalcDlg(wx.Dialog):
             self.SetSize(_lastpos[1])
         # The monitor may be removed meanwhile
         pos = _lastpos[0]
-        if pos is not None and wx.Display.GetFromPoint(pos) >= 0:
+        if (
+            pos is not None
+            and wx.Display.GetFromRect((*pos, *self.GetSize())) >= 0
+        ):
             self.SetPosition(pos)
         else:
             self.CenterOnParent()

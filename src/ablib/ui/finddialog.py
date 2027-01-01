@@ -30,7 +30,7 @@ OPTIONS: dict[str, Any] = {
 # Specific events
 
 EVT_TYPE_FIND = wx.NewEventType()
-#: Binds :class:`FindEvent`: first search since the dialog was opened.
+#: Binds :class:`FindEvent`: search as the first action on a page.
 EVT_FIND = wx.PyEventBinder(EVT_TYPE_FIND, 1)
 EVT_TYPE_FIND_NEXT = wx.NewEventType()
 #: Binds :class:`FindEvent`: any further search.
@@ -459,7 +459,7 @@ class FindReplaceDialog(wx.Dialog):
         # The monitor may be removed meanwhile
         if (
             position is not None
-            and wx.Display.GetFromPoint(wx.Point(*position)) >= 0
+            and wx.Display.GetFromRect((*position, *self.GetSize())) >= 0
         ):
             self.SetPosition(position)
         else:

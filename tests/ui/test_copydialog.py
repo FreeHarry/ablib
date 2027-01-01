@@ -451,6 +451,31 @@ def test_folder_link_replaces_after_asking(
     assert (dst / "link").is_symlink()
 
 
+def test_failed_link_keeps_the_old_file(
+    frame: wx.Frame,
+    linked_tree: Path,
+    answers: dict[str, Any],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    link, dst = linked_tree / "src" / "folder" / "link", linked_tree / "dst"
+    (dst / "link").write_text("old", encoding="utf-8")
+    answers["replace"] = [wx.ID_YES]
+    path_rename = Path.rename
+
+    def rename(self: Path, target: Path) -> Path:
+        if self.is_symlink():
+            raise OSError("rename failed")
+        return path_rename(self, target)
+
+    dlg = copydialog.CopyDialog(frame, "Copy")
+    with monkeypatch.context() as patch:
+        patch.setattr(Path, "rename", rename)
+        dlg.copy([link], dst)
+    assert answers["asked"] == ["replace?", "rename failed"]
+    assert (dst / "link").read_text(encoding="utf-8") == "old"
+    assert names(dst) == [Path("link")]
+
+
 def test_folder_link_never_replaces_a_folder(
     frame: wx.Frame, linked_tree: Path, answers: dict[str, Any]
 ) -> None:
@@ -533,3 +558,35 @@ def test_break_keeps_the_old_file(
     assert answers["asked"] == ["replace?", "Really break process?"]
     assert old_file.read_text(encoding="utf-8") == "old"
     assert names(old_file.parent) == [Path("file.txt")]
+
+
+def test_long_file_name_is_replaced(
+    frame: wx.Frame, tree: Path, answers: dict[str, Any]
+) -> None:
+    src, dst = tree / "src" / ("x" * 251 + ".txt"), tree / "dst"
+    try:
+        src.write_text("new", encoding="utf-8")
+    except OSError:
+        pytest.skip("no long names here")
+    (dst / src.name).write_text("old", encoding="utf-8")
+    answers["replace"] = [wx.ID_YES]
+    copydialog.CopyDialog(frame, "Copy").copy([src], dst)
+    assert answers["asked"] == ["replace?"]
+    assert (dst / src.name).read_text(encoding="utf-8") == "new"
+    assert names(dst) == [Path(src.name)]
+
+
+def test_long_link_name_is_replaced(
+    frame: wx.Frame, tree: Path, answers: dict[str, Any]
+) -> None:
+    link, dst = tree / "src" / ("x" * 255), tree / "dst"
+    try:
+        link.symlink_to("folder", target_is_directory=True)
+    except OSError:
+        pytest.skip("no symlinks or long names here")
+    (dst / link.name).write_text("old", encoding="utf-8")
+    answers["replace"] = [wx.ID_YES]
+    copydialog.CopyDialog(frame, "Copy").copy([link], dst)
+    assert answers["asked"] == ["replace?"]
+    assert (dst / link.name).readlink() == Path("folder")
+    assert names(dst) == [Path(link.name)]

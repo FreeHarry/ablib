@@ -3,6 +3,7 @@
 import contextlib
 import errno
 import os
+import secrets
 import shutil
 import time
 from collections.abc import Iterable
@@ -217,6 +218,14 @@ class CopyDialog(wx.Dialog):
             if not newname.exists(follow_symlinks=False):
                 return newname
 
+    def __build_temp_name(self, folder: Path) -> Path:
+        """Return a free path for a temporary file in the folder."""
+        while True:
+            # Short, as the destination's own name may be at the length limit
+            temp = folder / f"{secrets.token_hex(4)}.tmp"
+            if not temp.exists(follow_symlinks=False):
+                return temp
+
     def __del_old_file(
         self, name: StrPath, ignore_error: bool = False
     ) -> bool | None:
@@ -347,14 +356,21 @@ class CopyDialog(wx.Dialog):
                     src.replace(dst)
                     return True
             # Created first, as it may fail, e.g. without the right on Windows
-            temp = self.__build_new_name(dst)
+            temp = self.__build_temp_name(dst.parent)
             temp.symlink_to(src.readlink(), target_is_directory=src.is_dir())
+            # Renamed, as Windows can't replace a link to a folder
+            backup = None
             try:
-                self.__del_old_file(dst)
+                if dst.exists(follow_symlinks=False):
+                    backup = dst.rename(self.__build_temp_name(dst.parent))
                 temp.rename(dst)
             except COPY_ERRORS:
                 self.__del_old_file(temp, True)
+                if backup:
+                    backup.rename(dst)
                 raise
+            if backup:
+                self.__del_old_file(backup, True)
             if move:
                 self.__del_old_file(src, True)
             return True
@@ -391,7 +407,7 @@ class CopyDialog(wx.Dialog):
 
             # The old file is kept until the copy is complete
             is_old = dst.exists(follow_symlinks=False)
-            target = self.__build_new_name(dst) if is_old else dst
+            target = self.__build_temp_name(dst.parent) if is_old else dst
 
             # Open files to copy
             with src.open("rb") as fsrc, target.open("wb") as fdst:

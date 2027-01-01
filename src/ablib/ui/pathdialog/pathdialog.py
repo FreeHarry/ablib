@@ -568,7 +568,11 @@ class PathDialog(wx.Dialog):
         minsize = scaling.dlu(self, (300, 215))
         self.SetMinSize(minsize)
         pos_size = self.opt["pos_size"]
-        if pos_size and wx.Display.GetFromPoint(wx.Point(*pos_size[0])) >= 0:
+        # The monitor may be removed meanwhile
+        if (
+            pos_size
+            and wx.Display.GetFromRect((*pos_size[0], *pos_size[1])) >= 0
+        ):
             self.SetPosition(wx.Point(*pos_size[0]))
             self.SetSize(wx.Size(*pos_size[1]))
         else:

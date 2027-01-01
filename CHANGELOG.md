@@ -23,6 +23,7 @@ this file.
 - `set_stc_colors`: adapts lower-case colours to dark themes, too.
 - `Stc`, path dialog: bookmark margin and icons follow display scale and font.
 - Find dialog and `CalcDlg`: reopen on a visible monitor.
+- `PathDialog`: keeps its position and size if it is partly off-screen.
 - `VListCtrl.get_item_attr`: never returns the attribute of another font.
 - `ScrolledMessageDialog`: no black areas in the STC view on dark GTK themes.
 

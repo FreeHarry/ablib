@@ -396,3 +396,14 @@ def test_lost_position_is_not_restored(
     options["position"] = wx.Point(90000, 0)  # of a removed monitor
     dlg = finddialog.FindReplaceDialog(frame)
     assert dlg.GetPosition() != options["position"]
+
+
+@pytest.mark.parametrize("position", [wx.Point(-8, 100), (40, -3)])
+def test_partly_visible_position_is_restored(
+    frame: wx.Frame,
+    options: dict[str, object],
+    position: wx.Point | tuple[int, int],
+) -> None:
+    options["position"] = position
+    dlg = finddialog.FindReplaceDialog(frame)
+    assert dlg.GetPosition() == position
