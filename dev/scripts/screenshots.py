@@ -4,7 +4,7 @@
 Run ``uv run --extra gui dev/scripts/screenshots.py [NAME ...]``, by default
 for all parts, e.g. after changing a dialog. Each part is shown in an own X
 server with the system's default settings and fictional data, so nothing of the
-user's desktop gets into the images.
+user's desktop gets into the images. Images without visible changes are kept.
 """
 
 import argparse
@@ -31,6 +31,7 @@ from ablib.ui import (
     console,
     copydialog,
     finddialog,
+    htmlinfo,
     listctrl,
     msgdialog,
     popupbox,
@@ -52,6 +53,11 @@ TOOLS = ["Xvfb", "dbus-run-session", "xfwm4", "xprop", "import", "magick"]
 DRAW_TIME = 2000
 TIMEOUT = 60  # seconds per image
 MIN_SIZE = 40  # pixels; smaller images show no window
+# Largest invisible colour difference from 0 to 1: drawing varies by 1/255
+TOLERANCE = 0.01
+# Focus frames and popup positions vary at random: an image only counts as
+# changed if it differs in all attempts
+ATTEMPTS = 3
 
 CONTINENTS = [
     "Africa",
@@ -196,6 +202,38 @@ def show_password_dialog(frame: wx.Frame, panel: wx.Panel) -> None:
     dlg.Show()
 
 
+def _make_html_info(parent: wx.Window) -> htmlinfo.HtmlInfoDialog:
+    rows = "".join(
+        f"<tr><td>{name}</td><td>{diameter} km</td><td>{moons}</td></tr>"
+        for name, diameter, moons in PLANETS
+    )
+    head = "<tr><th>Planet</th><th>Diameter</th><th>Moons</th></tr>"
+    page = htmlinfo.get_page("Planets", f"<table>{head}{rows}</table>")
+    size = wx.Size(400, 280)
+    return htmlinfo.HtmlInfoDialog(parent, "Planets", page, size)
+
+
+def show_html_info(frame: wx.Frame, panel: wx.Panel) -> None:
+    _make_html_info(frame).Show()
+
+
+def show_html_info_button(frame: wx.Frame, panel: wx.Panel) -> None:
+    row = wx.Panel(panel)
+    sizer = wx.BoxSizer(wx.HORIZONTAL)
+    for win in (
+        wx.StaticText(row, label="Planet:"),
+        wx.TextCtrl(row, value="Mars"),
+        htmlinfo.HtmlInfoButton(row, _make_html_info),
+    ):
+        sizer.Add(win, 0, wx.ALIGN_CENTER_VERTICAL | wx.RIGHT, 8)
+    row.SetSizer(sizer)
+    _fill(frame, row, 220, 50)
+
+
+def show_operator_info(frame: wx.Frame, panel: wx.Panel) -> None:
+    stc.OperatorInfoDialog(frame).Show()
+
+
 def show_regex_info(frame: wx.Frame, panel: wx.Panel) -> None:
     finddialog.RegexInfoDialog(frame).Show()
 
@@ -250,8 +288,13 @@ def show_path_dialog(frame: wx.Frame, panel: wx.Panel) -> None:
         wildcard="All files|*|Text files|*.txt",
         config={"link_mru": [["Samples", "/srv/samples"]]},
     )
-    for col in (3, 4):  # complete dates
-        dlg.main_list.SetColumnWidth(col, 130)
+    # Instead of the temporary folder, whose name changes with each run; the
+    # event would open the path
+    dlg.Unbind(pathctrl.EVT_BUTTON_PATH, dlg.panel)
+    dlg.panel.create_panel_buttons("/home/sample/Documents")
+    dlg.main_list.SetColumnWidth(3, 130)  # complete date
+    for col in (4, 5):  # creation and access time change with each run
+        dlg.main_list.SetColumnWidth(col, 0)
     dlg.SetClientSize(1000, 480)
     dlg.Show()
 
@@ -351,6 +394,8 @@ PARTS: dict[str, Callable[[wx.Frame, wx.Panel], None]] = {
     "ablib.ui.finddialog.FindReplaceDialog": show_find_tab,
     "ablib.ui.finddialog.RegexInfoDialog": show_regex_info,
     "ablib.ui.finddialog.TextEditDialog": show_text_edit_dialog,
+    "ablib.ui.htmlinfo.HtmlInfoButton": show_html_info_button,
+    "ablib.ui.htmlinfo.HtmlInfoDialog": show_html_info,
     "ablib.ui.listctrl.VListCtrl": show_list_ctrl,
     "ablib.ui.msgdialog.MsgDlg": show_message,
     "ablib.ui.pathdialog.linkdialog.LinkDialog": show_link_dialog,
@@ -365,8 +410,19 @@ PARTS: dict[str, Callable[[wx.Frame, wx.Panel], None]] = {
     "ablib.ui.scrollmsgdialog.ScrolledMessageDialog": show_scrolled_message,
     "ablib.ui.statusbar.Statusbar": show_statusbar,
     "ablib.ui.stc.CalcDlg": show_calc_dialog,
+    "ablib.ui.stc.OperatorInfoDialog": show_operator_info,
     "ablib.ui.stc.Stc": show_editor,
 }
+# Windows without an own image: they are only used within others
+INNER_PARTS = [
+    "ablib.ui.finddialog.FindReplacePanel",
+    "ablib.ui.pathdialog.pathctrl.PathPanel",
+    "ablib.ui.pathdialog.pathlist.PathListCtrl",
+    "ablib.ui.scrollmsgdialog.HtmlWindow",
+    "ablib.ui.scrollmsgdialog.StcTextCtrl",
+    "ablib.ui.statusbar.StateIndicator",
+    "ablib.ui.wxbmp.BitmapPanel",
+]
 # Shown after the first view and placed beside it in the image
 SECOND_VIEWS = {"ablib.ui.finddialog.FindReplaceDialog": show_replace_tab}
 
@@ -506,32 +562,65 @@ def _environment(display: str, theme: str, home: Path) -> dict[str, str]:
     }
 
 
-def take(name: str, theme: str) -> str:
-    """Take one image; return an error message or an empty string."""
+def _differs(image: Path, target: Path) -> bool:
+    """Return `True` if the target is missing or looks different."""
+    if not target.is_file():
+        return True
+    new, old = image.read_bytes(), target.read_bytes()
+    if new == old:
+        return False
+    if new[16:24] != old[16:24]:  # width and height in the PNG header
+        return True
+    cmd = ["magick", "compare", "-metric", "PAE", str(image), str(target)]
+    result = subprocess.run(
+        [*cmd, "null:"], capture_output=True, text=True, check=False
+    )
+    if result.returncode > 1:  # 1: different
+        result.check_returncode()
+    # The largest difference of a pixel, e.g. "257 (0.00392157)"
+    return float(result.stderr.split("(")[1].split(")")[0]) > TOLERANCE
+
+
+def _take(name: str, theme: str, folder: Path) -> Path:
+    """Take one image and return it.
+
+    Raise :exc:`RuntimeError` if it fails.
+    """
+    image = folder / "image.png"
+    cmd = ["dbus-run-session", "--", sys.executable, __file__]
+    cmd += ["--show", str(image), name]
+    with _x_server() as display:
+        result = subprocess.run(
+            cmd,
+            env=_environment(display, theme, folder / "home"),
+            timeout=TIMEOUT,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+    if result.returncode or not image.is_file():
+        raise RuntimeError(f"failed\n{result.stderr}")
+    return image
+
+
+def update(name: str, theme: str) -> bool:
+    """Retake one image; return `True` if it changed and was saved.
+
+    Raise :exc:`RuntimeError`, :exc:`OSError` or
+    :exc:`subprocess.SubprocessError` if it fails.
+    """
     target = IMAGES / f"{name}-{theme}.png"
-    with tempfile.TemporaryDirectory(
-        prefix="samples-", ignore_cleanup_errors=True
-    ) as tmp:
-        image = Path(tmp, "image.png")
-        cmd = ["dbus-run-session", "--", sys.executable, __file__]
-        cmd += ["--show", str(image), name]
-        try:
-            with _x_server() as display:
-                env = _environment(display, theme, Path(tmp, "home"))
-                result = subprocess.run(
-                    cmd,
-                    env=env,
-                    timeout=TIMEOUT,
-                    capture_output=True,
-                    text=True,
-                    check=False,
-                )
-        except (OSError, subprocess.TimeoutExpired) as err:
-            return f"{target.name}: {err}"
-        if result.returncode or not image.is_file():
-            return f"{target.name}: failed\n{result.stderr}"
-        shutil.copyfile(image, target)
-    return ""
+    for attempt in range(1, ATTEMPTS + 1):
+        with tempfile.TemporaryDirectory(
+            prefix="samples-", ignore_cleanup_errors=True
+        ) as folder:
+            image = _take(name, theme, Path(folder))
+            if not _differs(image, target):
+                return False
+            if attempt == ATTEMPTS or not target.is_file():
+                shutil.copyfile(image, target)
+                break
+    return True
 
 
 def main() -> int:
@@ -550,12 +639,19 @@ def main() -> int:
         return 1
     IMAGES.mkdir(parents=True, exist_ok=True)
     jobs = [(name, theme) for name in args.names or PARTS for theme in THEMES]
+    changed = failed = 0
     with ThreadPoolExecutor(max_workers=6) as pool:
-        errors = [err for err in pool.map(lambda job: take(*job), jobs) if err]
-    for error in errors:
-        print(error, file=sys.stderr)
-    print(f"{len(jobs) - len(errors)} of {len(jobs)} images taken")
-    return 1 if errors else 0
+        futures = [pool.submit(update, *job) for job in jobs]
+        for (name, theme), future in zip(jobs, futures, strict=True):
+            try:
+                if future.result():
+                    changed += 1
+                    print(f"Changed: {name}-{theme}.png")
+            except (OSError, RuntimeError, subprocess.SubprocessError) as err:
+                failed += 1
+                print(f"{name}-{theme}.png: {err}", file=sys.stderr)
+    print(f"{changed} of {len(jobs)} images changed, {failed} failed")
+    return 1 if failed else 0
 
 
 if __name__ == "__main__":
