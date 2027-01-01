@@ -117,11 +117,21 @@ def test_button_in_a_modal_dialog_opens_a_modal_one(
 def test_page_is_hidden_until_it_is_loaded(frame: wx.Frame, title: str) -> None:
     page = htmlinfo.get_page(title, "<p>Text</p>")
     dlg = htmlinfo.HtmlInfoDialog(frame, "Info", page)
-    dlg.Show()
-    assert not dlg.textview.IsShown()
-    height = dlg.textview.GetSize().height
-    assert pump(dlg.textview.IsShown)
-    assert dlg.textview.GetSize().height == height
+    heights: list[int] = []
+
+    def check_hidden() -> None:
+        assert not dlg.textview.IsShown()
+        heights.append(dlg.textview.GetSize().height)
+
+    def wait() -> None:
+        if dlg and dlg.textview.IsShown():
+            dlg.EndModal(wx.ID_OK)
+        elif dlg:
+            wx.CallLater(20, wait)
+
+    # Needs a real event loop: on Windows, it stays hidden with 'pump'
+    assert modal(dlg, check_hidden, wait) == wx.ID_OK
+    assert heights == [dlg.textview.GetSize().height]
     dlg.Destroy()
 
 
