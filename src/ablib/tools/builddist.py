@@ -62,7 +62,9 @@ class Settings:
     version: str
     has_app: bool = False
     skip_steps: list[str] = field(default_factory=list)
-    docs_script: str = "docs/make.py"
+    docs_scripts: list[list[str]] = field(
+        default_factory=lambda: [["docs/make.py"]]
+    )
     docs_output: str = "docs/build/html"
     win_app_docs_dir: str = "docs"
     win_app_pre_scripts: list[list[str]] = field(default_factory=list)
@@ -120,6 +122,7 @@ def _is_step_list(value: object) -> bool:
 
 
 SCRIPT_OPTIONS = (
+    "docs-scripts",
     "win-app-pre-scripts",
     "win-app-post-scripts",
     "win-installer-post-scripts",
@@ -127,7 +130,6 @@ SCRIPT_OPTIONS = (
 # Options of the table: check of the value and its description
 OPTIONS = {
     "skip-steps": (_is_step_list, f"a list of: {', '.join(STEPS)}"),
-    "docs-script": (lambda v: isinstance(v, str), "a string"),
     "docs-output": (lambda v: isinstance(v, str), "a string"),
     "win-app-docs-dir": (lambda v: isinstance(v, str), "a string"),
     **dict.fromkeys(
@@ -215,7 +217,7 @@ def read_settings(root: Path) -> Settings:
         has_app="cxfreeze" in tool,
         **{name.replace("-", "_"): value for name, value in table.items()},
     )
-    scripts = [settings.docs_script] if "docs-script" in table else []
+    scripts = []
     for name in SCRIPT_OPTIONS:
         for script, *args in table.get(name, []):
             scripts.append(script)
@@ -305,13 +307,15 @@ def find_files(
 def make_docs(settings: Settings) -> Path | None:
     """Build the documentation; return its folder, `None` without docs.
 
-    The script itself must remove its old output. Raise :exc:`FileNotFoundError`
-    if there is no output.
+    The scripts themselves must remove their old output. Raise
+    :exc:`FileNotFoundError` if there is no output.
     """
-    if not (settings.root / settings.docs_script).exists():
+    scripts = [settings.root / script for script, *_ in settings.docs_scripts]
+    # Only the default script can be missing, see `read_settings`
+    if not scripts or not all(script.exists() for script in scripts):
         return None
     html = settings.root / settings.docs_output
-    run(settings, sys.executable, settings.docs_script)
+    run_scripts(settings, settings.docs_scripts)
     if not html.is_dir():
         raise FileNotFoundError(f"No documentation in {html}!")
     return html
@@ -320,7 +324,7 @@ def make_docs(settings: Settings) -> Path | None:
 def zip_docs(settings: Settings, html: Path | None) -> None:
     """Zip the documentation in the folder ``html``."""
     if html is None:
-        print(f"Skip the documentation: no '{settings.docs_script}'.")
+        print("Skip the documentation: no script builds it.")
         return
     shutil.make_archive(str(settings.output_path("-docs")), "zip", html)
 

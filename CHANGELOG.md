@@ -11,6 +11,7 @@ this file.
 - Docs: screenshots of the windows, dialogs and controls; flags explained.
 
 ### Changed
+- `builddist`: `docs-scripts`, a list of commands, replaces `docs-script`.
 - `cfgfile`: option files have the same header lines as those of `cfgtoml`.
 
 ### Fixed

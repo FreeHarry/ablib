@@ -362,6 +362,30 @@ def test_leaves_old_docs_to_their_script(
 # Scripts
 
 
+def test_docs_scripts_run_in_order(calls: list[str], project: Path) -> None:
+    write(project / "docs" / "make.py")
+    option = """\
+docs-scripts = [["dev/fetch.py"], ["docs/make.py", "de", "--log={output}"]]
+"""
+    text = PYPROJECT.replace("files = ", f"{option}files = ")
+    write(project / "pyproject.toml", text)
+    assert builddist.main(["--docs"]) == 0
+    assert calls == [
+        "dev/fetch.py",
+        f"docs/make.py de --log={Path('/', OUTPUT)}",
+    ]
+
+
+def test_empty_docs_scripts_build_no_docs(
+    calls: list[str], project: Path
+) -> None:
+    write(project / "docs" / "make.py")
+    text = PYPROJECT.replace("files = ", "docs-scripts = []\nfiles = ")
+    write(project / "pyproject.toml", text)
+    assert builddist.main(["--docs"]) == 0
+    assert calls == []
+
+
 def add_post_scripts(project: Path) -> None:
     """Let a script run after the app and one after the installer."""
     write(project / "dev" / "sign.py")
@@ -470,7 +494,7 @@ def test_docs_script_without_output_is_an_error(
 ) -> None:
     write(project / "dev" / "site.py")
     text = PYPROJECT.replace(
-        "files = ", 'docs-script = "dev/site.py"\nfiles = '
+        "files = ", 'docs-scripts = [["dev/site.py"]]\nfiles = '
     )
     write(project / "pyproject.toml", text)
     assert builddist.main(["--docs"]) == 1
@@ -564,7 +588,7 @@ zip-include-packages = ["*"]
 
 [tool.ablib.builddist]
 skip-steps = ["win-zip"]
-docs-script = "dev/site.py"
+docs-scripts = [["dev/fetch.py"], ["dev/site.py", "html"]]
 docs-output = "docs/build/site"
 win-app-docs-dir = "manual"
 win-app-pre-scripts = [["dev/fetch.py"]]
@@ -585,7 +609,7 @@ ablib = ["resources/images/**"]
         "1.0",
         has_app=True,
         skip_steps=["win-zip"],
-        docs_script="dev/site.py",
+        docs_scripts=[["dev/fetch.py"], ["dev/site.py", "html"]],
         docs_output="docs/build/site",
         win_app_docs_dir="manual",
         win_app_pre_scripts=[["dev/fetch.py"]],
@@ -603,8 +627,11 @@ ablib = ["resources/images/**"]
         ('skip-steps = ["zip"]', "must be a list of: clean, docs"),
         ('skip-steps = "docs"', "must be a list of: clean, docs"),
         ('skip-steps = [["docs"]]', "must be a list of: clean, docs"),
-        ("docs-script = 1", "must be a string"),
-        ('docs-script = "docs/missing.py"', "No script 'docs/missing.py'"),
+        ('docs-script = "dev/fetch.py"', "Unknown builddist option"),
+        ('docs-scripts = "dev/fetch.py"', "must be a list of"),
+        ('docs-scripts = ["dev/fetch.py"]', "must be a list of"),
+        ('docs-scripts = [["docs/no.py"]]', "No script 'docs/no.py'"),
+        ('docs-scripts = [["dev/fetch.py", "{app}"]]', "no '{app}'"),
         ("docs-output = 1", "must be a string"),
         ("win-app-docs-dir = false", "must be a string"),
         ('win-app-docs-dir = ""', "'win-app-docs-dir' must be"),
