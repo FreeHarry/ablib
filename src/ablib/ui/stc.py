@@ -24,7 +24,7 @@ NONE_WORD_CHARS = re.escape(
     """\t\n\x0b\x0c\r !"#$%&'()*+,-./:;<=>?@[\\]^`{|}~"""
 )
 
-# Errors of an invalid operation in the dialog of 'modify_digits'
+# Errors of an invalid operation, which keeps the number
 EVAL_ERRORS = (
     ArithmeticError,
     AttributeError,
@@ -60,14 +60,20 @@ class _NumberOperation:
         return b"%i" % self._count
 
     def __evaluate(self, number: bytes) -> bytes:
-        """Return the result with the decimals of the operation or number."""
+        """Return the result with the decimals of the operation or number.
+
+        :exc:`ValueError` is raised if the operation isn't just arithmetic.
+        """
         operation = self._operation
+        # Names, strings and the like could run any code
+        if not re.fullmatch(rb"[\d\s.()+\-*/%eE]*", operation):
+            raise ValueError("only arithmetic is allowed")
         decimals = (operation if b"." in operation else number).partition(b".")
         # The brackets keep the minus with the number for "**"
         expr = b"(%s)%s" % (number, operation)
         # Python rejects integers with leading zeros
         expr = re.sub(rb"(?<![\d.])0+(?=\d)", b"", expr)
-        result = eval(expr)  # noqa: S307 - arithmetic of the user's own input
+        result = eval(expr)  # noqa: S307 - only arithmetic, see above
         if decimals[1]:
             return b"%.*f" % (len(decimals[2]), result)
         return b"%i" % result

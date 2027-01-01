@@ -387,6 +387,51 @@ def test_calculate(
     assert editor.GetText() == expected
 
 
+@pytest.mark.parametrize(
+    ("operation", "expected"),
+    [
+        ("*(3+4)", "49"),
+        ("//2", "3"),
+        ("%4", "3"),
+        ("*1e3", "7000"),
+        ("*1E3", "7000"),
+        (" * ( 3 + 4 ) ", "49"),
+        ("**2/7", "7"),
+    ],
+)
+def test_compound_arithmetic(operation: str, expected: str) -> None:
+    assert stc._NumberOperation(operation).calculate(b"7").decode() == expected
+
+
+@pytest.mark.parametrize(
+    "operation",
+    [
+        "+len('ab')",
+        "+self._count",
+        "+(1).real",
+        "+[1][0]",
+        "+0x10",
+        "+1 if 1 else 2",
+        "+e",
+        "+1\N{ARABIC-INDIC DIGIT ONE}",
+    ],
+)
+def test_only_arithmetic_is_evaluated(operation: str) -> None:
+    assert stc._NumberOperation(operation).calculate(b"7") == b"7"
+
+
+def test_operation_runs_no_code(
+    editor: stc.Stc, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    calls: list[int] = []
+    monkeypatch.setattr(stc, "run", lambda: calls.append(1) or 1, raising=False)
+    editor.SetText("1 2")
+    editor.calculate("+run()")
+    walk(editor, ">>", "+run()")
+    assert editor.GetText() == "1 2"
+    assert calls == []
+
+
 def test_calculate_in_selection(editor: stc.Stc) -> None:
     editor.SetText("1 1\n2 2\n3 3")
     editor.SetSelection(6, 9)
