@@ -30,7 +30,7 @@ skill. Max 80 lines, one line per entry.
 | `tebistxf` | Read and write Tebis TXF (Tebis Exchange Format) files |
 | `vcard` | vCard reader |
 | `imgembed` | Embed images as Python source |
-| `ui.*` | wx dialogs and controls; base: `ui` (`top_window`, `return_code`), `scaling`, `theme`, `imglib`, `clipboard`, `wxbmp` (bitmap helpers) |
+| `ui.*` | wx dialogs and controls; base: `ui` (`top_window`, `return_code`, `is_reachable`), `scaling`, `theme`, `imglib`, `clipboard`, `wxbmp` (bitmap helpers) |
 | `ui.pathdialog` | File dialog: `pathdialog`, `pathctrl`, `pathlist`, `pathdata`, `linkdialog` |
 | `tools.builddist` | CLI `builddist`: docs, sdist, wheel, Windows app, installer |
 | `tools.buildimglib` | CLI `buildimglib`: image module from a config file |

@@ -21,7 +21,7 @@ import wx
 import ablib.etc
 from ablib import ospath
 from ablib.etc import StrPath, _  # init gettext translation
-from ablib.ui import clipboard, copydialog, scaling
+from ablib.ui import clipboard, copydialog, is_reachable, scaling
 from ablib.ui.imglib import _self as imglib
 from ablib.ui.pathdialog import linkdialog, pathctrl, pathdata, pathlist
 
@@ -568,11 +568,7 @@ class PathDialog(wx.Dialog):
         minsize = scaling.dlu(self, (300, 215))
         self.SetMinSize(minsize)
         pos_size = self.opt["pos_size"]
-        # The monitor may be removed meanwhile
-        if (
-            pos_size
-            and wx.Display.GetFromRect((*pos_size[0], *pos_size[1])) >= 0
-        ):
+        if pos_size and is_reachable(self, *pos_size):
             self.SetPosition(wx.Point(*pos_size[0]))
             self.SetSize(wx.Size(*pos_size[1]))
         else:

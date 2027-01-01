@@ -9,7 +9,14 @@ import wx
 from wx import stc as stc
 
 from ablib.etc import _  # init gettext translation
-from ablib.ui import regexinfo, return_code, scaling, theme, top_window
+from ablib.ui import (
+    is_reachable,
+    regexinfo,
+    return_code,
+    scaling,
+    theme,
+    top_window,
+)
 from ablib.ui.imglib import _self as imglib
 
 # Space used for widgets sizing
@@ -456,10 +463,8 @@ class FindReplaceDialog(wx.Dialog):
 
         # Positioning
         position = OPTIONS["position"]
-        # The monitor may be removed meanwhile
-        if (
-            position is not None
-            and wx.Display.GetFromRect((*position, *self.GetSize())) >= 0
+        if position is not None and is_reachable(
+            self, position, self.GetSize()
         ):
             self.SetPosition(position)
         else:

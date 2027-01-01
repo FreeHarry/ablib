@@ -10,6 +10,7 @@ from ablib.ui import (
     checkdialog,
     choicedialog,
     finddialog,
+    is_reachable,
     pwddialog,
     return_code,
     scrollmsgdialog,
@@ -41,6 +42,32 @@ def test_top_window_is_the_apps_top_window() -> None:
 def test_return_code() -> None:
     assert return_code(wx.CommandEvent(wx.wxEVT_BUTTON, wx.ID_OK)) == wx.ID_OK
     assert return_code(wx.CloseEvent(wx.wxEVT_CLOSE_WINDOW)) == wx.ID_CANCEL
+
+
+@pytest.mark.parametrize(
+    ("x", "y", "width", "reachable"),
+    [
+        (40, 30, 400, True),
+        (-8, -8, 400, True),
+        (-250, 30, 400, True),
+        (-350, 30, 400, False),  # only a strip at the left edge
+        (40, -100, 400, False),  # title bar above the monitor
+        (0, 0, 60, True),  # narrow, but completely visible
+        (90000, 0, 400, False),
+    ],
+)
+def test_is_reachable(
+    frame: wx.Frame, x: int, y: int, width: int, reachable: bool
+) -> None:
+    area = wx.Display(0).GetClientArea()
+    pos = (area.x + frame.FromDIP(x), area.y + frame.FromDIP(y))
+    size = frame.FromDIP(wx.Size(width, 300))
+    assert is_reachable(frame, pos, size) == reachable
+
+
+def test_title_bar_at_the_bottom_edge_is_not_reachable(frame: wx.Frame) -> None:
+    area = wx.Display(0).GetClientArea()
+    assert not is_reachable(frame, (area.x, area.bottom - 3), (400, 300))
 
 
 @pytest.mark.parametrize("with_parent", [True, False])

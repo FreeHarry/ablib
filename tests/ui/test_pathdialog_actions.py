@@ -148,9 +148,12 @@ def test_visible_geometry_is_restored(
     assert dlg.GetSize() == (790, 590)
 
 
-def test_lost_geometry_is_not_restored(make: MakeDialog) -> None:
-    dlg = make(config={"pos_size": ((90000, 0), (790, 590))})
-    assert dlg.GetPosition().x < 90000
+@pytest.mark.parametrize("pos", [(90000, 0), (40, -100)])
+def test_lost_geometry_is_not_restored(
+    make: MakeDialog, pos: tuple[int, int]
+) -> None:
+    dlg = make(config={"pos_size": (pos, (790, 590))})
+    assert dlg.GetPosition() != pos
     assert dlg.GetSize() != (790, 590)
 
 

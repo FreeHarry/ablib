@@ -7,7 +7,7 @@ import wx
 from wx import stc as stc
 
 from ablib.etc import _, ffunc  # init gettext translation
-from ablib.ui import return_code, scaling, theme, top_window
+from ablib.ui import is_reachable, return_code, scaling, theme, top_window
 from ablib.ui.theme import INDIC_SMART_HIGHLIGHT
 
 # Some default settings
@@ -1095,12 +1095,8 @@ class CalcDlg(wx.Dialog):
         self.Layout()
         if _lastpos[1]:
             self.SetSize(_lastpos[1])
-        # The monitor may be removed meanwhile
         pos = _lastpos[0]
-        if (
-            pos is not None
-            and wx.Display.GetFromRect((*pos, *self.GetSize())) >= 0
-        ):
+        if pos is not None and is_reachable(self, pos, self.GetSize()):
             self.SetPosition(pos)
         else:
             self.CenterOnParent()

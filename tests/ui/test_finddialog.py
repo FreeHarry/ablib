@@ -390,10 +390,11 @@ def test_text_edit_dialog(frame: wx.Frame, options: dict[str, object]) -> None:
     assert pump(lambda: gone(dlg))
 
 
+@pytest.mark.parametrize("position", [wx.Point(90000, 0), wx.Point(40, -100)])
 def test_lost_position_is_not_restored(
-    frame: wx.Frame, options: dict[str, object]
+    frame: wx.Frame, options: dict[str, object], position: wx.Point
 ) -> None:
-    options["position"] = wx.Point(90000, 0)  # of a removed monitor
+    options["position"] = position
     dlg = finddialog.FindReplaceDialog(frame)
     assert dlg.GetPosition() != options["position"]
 
