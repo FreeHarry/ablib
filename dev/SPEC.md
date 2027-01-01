@@ -30,7 +30,7 @@ skill. Max 80 lines, one line per entry.
 | `tebistxf` | Read and write Tebis TXF (Tebis Exchange Format) files |
 | `vcard` | vCard reader |
 | `imgembed` | Embed images as Python source |
-| `ui.*` | wx dialogs and controls; base: `ui` (`top_window`, `return_code`, `is_reachable`), `scaling`, `theme`, `imglib`, `clipboard`, `wxbmp` (bitmap helpers) |
+| `ui.*` | wx dialogs and controls; base: `ui` (`top_window`, `return_code`, `is_reachable`), `scaling`, `theme`, `imglib`, `clipboard`, `htmlinfo` (html info pages), `wxbmp` (bitmap helpers) |
 | `ui.pathdialog` | File dialog: `pathdialog`, `pathctrl`, `pathlist`, `pathdata`, `linkdialog` |
 | `tools.builddist` | CLI `builddist`: docs, sdist, wheel, Windows app, installer |
 | `tools.buildimglib` | CLI `buildimglib`: image module from a config file |
@@ -40,6 +40,7 @@ skill. Max 80 lines, one line per entry.
 - Apps import modules directly; `ablib.etc._` provides translation everywhere.
 - `ui.*` builds on `ospath`, `winnt`, `ui.scaling`, `ui.theme` and `ui.wxbmp`.
 - `resources/images/*.svg` → `ui.imglib.ImageLibrary` → icons of `ui.*` and apps.
+- `resources/html/*.html` → `ui.htmlinfo` → info dialogs of `ui.*` and apps.
 - `buildimglib` → `imgembed` → generated image module of an app.
 - `builddist`: `[tool.ablib.builddist]` of the app → `dist/<name>-<version>/`.
 
@@ -48,7 +49,7 @@ skill. Max 80 lines, one line per entry.
 - wx is optional (`gui` extra); `pywin32` only on Windows.
 - Translation via a gettext `_` builtin; log messages stay untranslated.
 - Own texts are translated in `locale/`; used as fallback of the app's catalogue.
-- SVG icons are package files, read lazily with `importlib.resources`.
+- SVG icons and html pages are package files, read lazily with `importlib.resources`.
 - Paths are `pathlib.Path` (ruff `PTH`); `str` only for display and settings.
 - Fully typed (ruff `ANN`, `ty`); ships `py.typed`.
 - `builddist` runs in the app's environment; the app itself installs cx_Freeze.

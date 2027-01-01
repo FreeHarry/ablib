@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <meta charset="utf-8">
+    <title>$title</title>
+    <style>
+      :root { color-scheme: $scheme; }
+      body { font-family: $font; font-size: ${size}pt; margin: 4px;
+             color: $fg; background: $bg; }
+      table { width: 100%; border-collapse: collapse; }
+      th, td { text-align: left; vertical-align: top; padding: 2px 4px;
+               border: 1px solid $grid; }
+      td:first-child { white-space: nowrap; color: $mark; font-weight: bold; }
+      td:first-child, code { font-family: monospace; }
+      a { color: $link; }
+    </style>
+  </head>
+  <body>
+$content
+  </body>
+</html>

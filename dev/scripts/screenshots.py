@@ -35,7 +35,6 @@ from ablib.ui import (
     msgdialog,
     popupbox,
     pwddialog,
-    regexinfo,
     repldialog,
     restart,
     scrollmsgdialog,
@@ -198,7 +197,7 @@ def show_password_dialog(frame: wx.Frame, panel: wx.Panel) -> None:
 
 
 def show_regex_info(frame: wx.Frame, panel: wx.Panel) -> None:
-    regexinfo.InfoDialog(frame).Show()
+    finddialog.RegexInfoDialog(frame).Show()
 
 
 def show_replace_dialog(frame: wx.Frame, panel: wx.Panel) -> None:
@@ -350,6 +349,7 @@ PARTS: dict[str, Callable[[wx.Frame, wx.Panel], None]] = {
     "ablib.ui.console.Console": show_console,
     "ablib.ui.copydialog.CopyDialog": show_copy_dialog,
     "ablib.ui.finddialog.FindReplaceDialog": show_find_tab,
+    "ablib.ui.finddialog.RegexInfoDialog": show_regex_info,
     "ablib.ui.finddialog.TextEditDialog": show_text_edit_dialog,
     "ablib.ui.listctrl.VListCtrl": show_list_ctrl,
     "ablib.ui.msgdialog.MsgDlg": show_message,
@@ -360,7 +360,6 @@ PARTS: dict[str, Callable[[wx.Frame, wx.Panel], None]] = {
     "ablib.ui.popupbox.ListBox": show_popup_box,
     "ablib.ui.pwddialog.PwdDialog": show_password_dialog,
     "ablib.ui.pwddialog.PwdField": show_password_field,
-    "ablib.ui.regexinfo.InfoDialog": show_regex_info,
     "ablib.ui.repldialog.ReplDialog": show_replace_dialog,
     "ablib.ui.restart.ask": show_restart_question,
     "ablib.ui.scrollmsgdialog.ScrolledMessageDialog": show_scrolled_message,

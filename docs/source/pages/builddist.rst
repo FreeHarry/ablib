@@ -93,7 +93,7 @@ A complete example:
 
    [tool.ablib.builddist.zip-files]
    myapp = ["resources/images/**"]
-   ablib = ["resources/images/**"]
+   ablib = ["resources/**"]
 
 Steps
 -----

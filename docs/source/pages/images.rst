@@ -89,7 +89,7 @@ Example for :doc:`builddist`, which puts the packages into a zip file:
 .. code-block:: toml
 
    [tool.ablib.builddist.zip-files]
-   ablib = ["resources/images/**"]
+   ablib = ["resources/**"]
    myapp = ["resources/images/**"]
 
 Missing images raise :exc:`FileNotFoundError` when the first one is needed.

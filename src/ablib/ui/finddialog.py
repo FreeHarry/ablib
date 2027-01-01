@@ -10,8 +10,8 @@ from wx import stc as stc
 
 from ablib.etc import _  # init gettext translation
 from ablib.ui import (
+    htmlinfo,
     is_reachable,
-    regexinfo,
     return_code,
     scaling,
     theme,
@@ -399,6 +399,20 @@ _DEFAULT_FINDDATA = FindData()
 # ============================================================================ #
 
 
+class RegexInfoDialog(htmlinfo.HtmlInfoDialog):
+    """Dialog that explains regular expressions."""
+
+    def __init__(self, parent: wx.Window) -> None:
+        """Create the dialog with its fixed page."""
+        content = htmlinfo.read_html("regex")
+        super().__init__(
+            parent,
+            _("Regular expression info - Quick reference"),
+            htmlinfo.get_page("Regular expressions", content),
+            scaling.dlu(parent, (270, 230)),
+        )
+
+
 class FindReplaceDialog(wx.Dialog):
     """Find and replace dialog; it sends a :class:`FindEvent` to its parent."""
 
@@ -639,7 +653,7 @@ class FindReplacePanel(wx.Panel):
         self.match_case_ctrl = wx.CheckBox(stbox1, -1, _("Match case"))
         self.wrap_ctrl = wx.CheckBox(stbox1, -1, _("Wrap at top or end"))
         self.regex_ctrl = wx.CheckBox(stbox1, -1, _("Regular expression"))
-        self.regex_help = regexinfo.InfoButton(stbox1)
+        self.regex_help = htmlinfo.HtmlInfoButton(stbox1, RegexInfoDialog)
 
         # Slider for transparence
         self.transp_stb = wx.StaticText(stbox1, -1, _("Transparency:"))

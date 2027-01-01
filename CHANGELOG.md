@@ -8,11 +8,17 @@ this file.
 ### Added
 - `ImageLibrary.bundle`, `icon_size`: `base` size, e.g. for toolbars.
 - `ScrolledMessageDialog`: button to wrap long lines of texts.
+- `ui.htmlinfo`: dialog and button for own html info pages.
 - Docs: UI screenshots, explained flags, more detailed guides for apps.
 
 ### Changed
 - `builddist`: `docs-scripts`, a list of commands, replaces `docs-script`.
 - `cfgfile`: option files have the same header lines as those of `cfgtoml`.
+- Frozen apps: pack `resources/**` of `ablib`, which now has html files, too.
+- Regex info: compact table; its link opens in the default browser.
+
+### Removed
+- `ui.regexinfo`: use `HtmlInfoButton` with `finddialog.RegexInfoDialog`.
 
 ### Fixed
 - `CopyDialog`: a failed or stopped copy keeps the old file.

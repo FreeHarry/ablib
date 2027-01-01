@@ -20,6 +20,7 @@ See :doc:`ui-screenshots` for how the windows, dialogs and controls look.
    ablib.ui.dim
    ablib.ui.filetype
    ablib.ui.finddialog
+   ablib.ui.htmlinfo
    ablib.ui.imglib
    ablib.ui.listctrl
    ablib.ui.msgdialog
@@ -31,7 +32,6 @@ See :doc:`ui-screenshots` for how the windows, dialogs and controls look.
    ablib.ui.pathdialog.pathlist
    ablib.ui.popupbox
    ablib.ui.pwddialog
-   ablib.ui.regexinfo
    ablib.ui.repldialog
    ablib.ui.restart
    ablib.ui.scaling

@@ -1,5 +1,6 @@
 """Tests for :mod:`ablib.ui.finddialog`."""
 
+import html
 import re
 
 import pytest
@@ -423,3 +424,14 @@ def test_partly_visible_position_is_restored(
     options["position"] = position
     dlg = finddialog.FindReplaceDialog(frame)
     assert dlg.GetPosition() == position
+
+
+def test_patterns_of_the_regex_info_are_valid(frame: wx.Frame) -> None:
+    dlg = finddialog.RegexInfoDialog(frame)
+    cells = re.findall(r"<tr><td>(.*?)</td>", dlg.message)
+    assert len(cells) == 18
+    for cell in cells:
+        for pattern in html.unescape(cell).split():
+            # Quantifiers and back references need something before them
+            re.compile(f"(a){pattern}")
+    dlg.Destroy()

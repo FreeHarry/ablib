@@ -1,0 +1,32 @@
+<p>Details:
+  <a href="https://docs.python.org/3/library/re.html#regular-expression-syntax"
+    >Regular expression syntax of Python</a></p>
+<table>
+  <tr><th>Pattern</th><th>Matches</th></tr>
+  <tr><td>.</td><td>Any character except a newline</td></tr>
+  <tr><td>[abc] [a-z]</td><td>One character of the set or range</td></tr>
+  <tr><td>[^abc]</td><td>One character that is not in the set</td></tr>
+  <tr><td>\d \D</td><td>A digit; anything but a digit</td></tr>
+  <tr><td>\w \W</td>
+    <td>A letter, digit or underscore; anything else</td></tr>
+  <tr><td>\s \S</td><td>A whitespace character; anything else</td></tr>
+  <tr><td>\n \r \t</td><td>Line feed, carriage return, tab</td></tr>
+  <tr><td>\. \* \\</td>
+    <td>A special character itself, here a dot, an asterisk, a backslash</td></tr>
+  <tr><td>^ $$</td><td>Start of the text; its end or before a last newline</td></tr>
+  <tr><td>\b \B</td><td>Start or end of a word; any other position</td></tr>
+  <tr><td>* + ?</td>
+    <td>The preceding item 0 or more times, 1 or more times, 0 or 1 time</td></tr>
+  <tr><td>{3} {2,5}</td>
+    <td>The preceding item exactly 3 times, 2 to 5 times</td></tr>
+  <tr><td>*? +? ?? {2,5}?</td>
+    <td>The same, but as few times as possible</td></tr>
+  <tr><td>a|b</td><td>Either a or b</td></tr>
+  <tr><td>(abc) \1</td>
+    <td>A group; the text of group 1 again, e.g. <code>(\w+) \1</code> finds
+      "the the"</td></tr>
+  <tr><td>(?:abc)</td><td>A group without a number</td></tr>
+  <tr><td>(?=abc) (?!abc)</td><td>If abc follows; if it doesn't</td></tr>
+  <tr><td>(?&lt;=abc) (?&lt;!abc)</td>
+    <td>If abc precedes; if it doesn't</td></tr>
+</table>
