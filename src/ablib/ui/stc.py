@@ -1189,7 +1189,7 @@ class OperatorInfoDialog(htmlinfo.HtmlInfoDialog):
             parent,
             _("Operators"),
             get_operator_info(),
-            scaling.dlu(parent, (190, 110)),
+            scaling.dlu(parent, (190, 118)),
         )
 
 
