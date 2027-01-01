@@ -3,16 +3,20 @@
 import atexit
 import logging
 import queue
+import re
 import sys
 import threading
 import time
-from typing import TextIO, TypedDict, Unpack
+import unicodedata
+from typing import TextIO, TypedDict, Unpack, cast
 
 logger = logging.getLogger(__name__)
 
 #: Interval in seconds of :class:`EchoingScheduler`; don't set it too small.
 ECHO_INTERVAL = 0.1
 _echoingscheduler: "EchoingScheduler | None" = None
+# Codes of a terminal that take no space, e.g. for colours
+_ESCAPE_CODES = re.compile(r"\x1b\[[0-9;?]*[ -/]*[@-~]")
 
 
 # ============================================================================ #
@@ -111,6 +115,73 @@ class FileWrapper:
     def flush(self) -> None:
         """Flush the file."""
         self.file.flush()
+
+
+# ============================================================================ #
+
+
+def _get_width(text: str) -> int:
+    """Return the number of columns of the text in a terminal."""
+    return sum(
+        0
+        if unicodedata.combining(char)
+        else 1 + (unicodedata.east_asian_width(char) in "WF")
+        for char in _ESCAPE_CODES.sub("", text)
+    )
+
+
+class TerminalWrapper:
+    r"""Terminal in which text after ``\r`` replaces the whole line.
+
+    Otherwise the end of a longer line stays visible. Everything else is passed
+    on to the wrapped file.
+    """
+
+    def __init__(self, file: TextIO) -> None:
+        self.file = file
+        self._width = 0  # columns of the current line
+        self._returned = False  # the cursor is at its start
+
+    def __getattr__(self, name: str) -> object:
+        return getattr(self.file, name)
+
+    def write(self, s: str) -> int:
+        """Write the string and blank the rest of a replaced line."""
+        width, returned = self._width, self._returned
+        output = []
+        for i, part in enumerate(s.split("\r")):
+            if i:
+                output.append("\r")
+                returned = True
+            if not part:
+                continue
+            first, newline, others = part.partition("\n")
+            output.append(first)
+            if returned and first:
+                rest = max(width - _get_width(first), 0)
+                output.append(" " * rest + "\b" * rest)
+                width = 0
+            width += _get_width(first)
+            if newline:
+                output.append(newline + others)
+                width = _get_width(others.rpartition("\n")[2])
+            returned = False
+        self.file.write("".join(output))
+        # Not if it failed, e.g. because of the encoding
+        self._width, self._returned = width, returned
+        return len(s)
+
+
+def wrap_stdout() -> None:
+    r"""Let text after ``\r`` replace the whole line in a terminal.
+
+    Call it once at the start of an application. Then all output to
+    :data:`sys.stdout`, e.g. of :func:`print`, looks as in a
+    :class:`ablib.ui.console.RedirectTextOut`. Files and pipes aren't changed.
+    """
+    file = sys.stdout
+    if file and file.isatty() and not isinstance(file, TerminalWrapper):
+        sys.stdout = cast("TextIO", TerminalWrapper(file))
 
 
 # ============================================================================ #

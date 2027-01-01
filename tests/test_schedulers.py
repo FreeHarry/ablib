@@ -5,9 +5,11 @@ import io
 import sys
 import threading
 from collections.abc import Callable, Iterator
-from typing import TYPE_CHECKING, Never
+from typing import TYPE_CHECKING, Never, TextIO, cast
 
 import pytest
+from hypothesis import given
+from hypothesis import strategies as st
 
 if TYPE_CHECKING:
     import wx
@@ -165,6 +167,104 @@ def test_file_wrapper_replaces_unencodable_chars() -> None:
     echo.FileWrapper(stream).write("Größe")
     stream.flush()
     assert raw.getvalue() == b"Gr\\xf6\\xdfe"
+
+
+class Terminal(io.StringIO):
+    """Terminal that overwrites single characters like a real one."""
+
+    def isatty(self) -> bool:
+        return True
+
+    def get_lines(self) -> list[str]:
+        """Return the visible lines without blanks at their ends."""
+        lines = []
+        for line in self.getvalue().split("\n"):
+            cells: dict[int, str] = {}
+            col = 0
+            for char in line:
+                if char == "\r":
+                    col = 0
+                elif char == "\b":
+                    col -= 1
+                else:
+                    cells[col] = char
+                    col += 1
+            lines.append("".join(cells[i] for i in sorted(cells)).rstrip())
+        return lines
+
+
+@given(st.lists(st.text("ab\r\n", max_size=8), max_size=6))
+def test_text_after_carriage_return_replaces_the_line(
+    strings: list[str],
+) -> None:
+    terminal = Terminal()
+    wrapper = echo.TerminalWrapper(terminal)
+    for s in strings:
+        assert wrapper.write(s) == len(s)
+    expected = [
+        next((part for part in reversed(line.split("\r")) if part), "")
+        for line in "".join(strings).split("\n")
+    ]
+    assert terminal.get_lines() == expected
+
+
+def test_text_is_appended_after_a_replaced_line() -> None:
+    terminal = Terminal()
+    wrapper = echo.TerminalWrapper(terminal)
+    for s in ("long message", "\rab", "cd"):
+        wrapper.write(s)
+    assert terminal.get_lines() == ["abcd"]
+
+
+@pytest.mark.parametrize(
+    ("text", "width"),
+    [
+        ("abc", 3),
+        ("Größe", 5),
+        ("e\u0301", 1),
+        ("漢字", 4),
+        ("\x1b[31mred\x1b[0m", 3),
+    ],
+)
+def test_columns_of_replaced_text(text: str, width: int) -> None:
+    terminal = Terminal()
+    wrapper = echo.TerminalWrapper(terminal)
+    wrapper.write(f"{text}\r")
+    wrapper.write("x")
+    rest = width - 1
+    assert terminal.getvalue() == f"{text}\rx" + " " * rest + "\b" * rest
+
+
+def test_wrap_stdout(monkeypatch: pytest.MonkeyPatch) -> None:
+    terminal = Terminal()
+    monkeypatch.setattr(sys, "stdout", terminal)
+    echo.wrap_stdout()
+    wrapper = sys.stdout
+    echo.wrap_stdout()
+    assert sys.stdout is wrapper
+    print("long message", end="\r")
+    print("short")
+    echo.iecho("long message", end="\r", flush=True)
+    sys.stdout.write("short\n")
+    progressbar.Bar(1, width=3, bar="#>-", prefix="\rlonger ").set(0.5)
+    progressbar.Bar(1, width=3, bar="#>-").set(1)
+    assert terminal.get_lines() == ["short", "short", "|###| 100% |", ""]
+
+
+def test_wrap_stdout_keeps_files(monkeypatch: pytest.MonkeyPatch) -> None:
+    for file in (io.StringIO(), None):
+        monkeypatch.setattr(sys, "stdout", file)
+        echo.wrap_stdout()
+        assert sys.stdout is file
+
+
+def test_wrapped_terminal_escapes_missing_characters() -> None:
+    raw = io.BytesIO()
+    stream = io.TextIOWrapper(raw, encoding="ascii", newline="")
+    wrapper = echo.TerminalWrapper(stream)
+    echo.iecho("ö", end="\r", file=cast("TextIO", wrapper))
+    echo.iecho("a", end="", file=cast("TextIO", wrapper), flush=True)
+    assert raw.getvalue() == b"\\xf6\ra   \b\b\b"
 
 
 def test_iecho(capsys: pytest.CaptureFixture[str]) -> None:

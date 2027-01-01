@@ -21,7 +21,7 @@ skill. Max 80 lines, one line per entry.
 | `cfgtoml` | TOML configuration with merged tables and converters |
 | `ospath` | Path helpers, drives, special folders, trash, links |
 | `winnt` | Windows-only helpers (drives, volumes, folders) |
-| `echo` | Encoding-safe console printing |
+| `echo` | Encoding-safe console printing; terminals that replace whole lines |
 | `progressbar` | Progress bar for console or GUI |
 | `lrtscheduler` | Threaded scheduling of long-running tasks |
 | `packer` | Zip files with progress callbacks |
