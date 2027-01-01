@@ -47,6 +47,7 @@ class Stc(stc.StyledTextCtrl):
 
         # Special state variables
         self.act_margin_text_length = 0
+        self.act_margin_width = 0
         self.act_view_state: tuple[tuple[int, int], tuple[int, int]] | None = (
             None
         )
@@ -97,7 +98,7 @@ class Stc(stc.StyledTextCtrl):
         # Set default marker margin for all languages
         self.SetMarginType(1, stc.STC_MARGIN_SYMBOL)
         self.SetMarginSensitive(1, True)
-        self.SetMarginWidth(1, 16)
+        self.SetMarginWidth(1, self.FromDIP(16))
         self.MarkerDefine(
             MARKER_NUMBER, stc.STC_MARK_SHORTARROW, "#CCFF00", "RED"
         )
@@ -332,10 +333,13 @@ class Stc(stc.StyledTextCtrl):
     def visible_view_is_changed(self, reset: bool = False) -> None:
         """Update the line number margin and the smart highlighting.
 
-        Without a change of the visible lines or the selection, it does nothing
-        unless ``reset`` is `True`.
+        Without a change of the visible lines or the selection, the highlighting
+        is kept unless ``reset`` is `True`.
         """
         self.break_smart_highlighting = True
+        # A zoom or font change may keep the visible lines
+        if self.auto_margin_width:
+            self.set_line_num_margin_auto_width()
         area = self.get_visible_area()
         curstate = (area, self.GetSelection())
 
@@ -343,9 +347,6 @@ class Stc(stc.StyledTextCtrl):
             return
         self.act_view_state = curstate
 
-        #
-        if self.auto_margin_width:
-            self.set_line_num_margin_auto_width()
         if self.smart_highlighting:
             self.__smart_highlighting(*area)
 
@@ -555,10 +556,14 @@ class Stc(stc.StyledTextCtrl):
         textlength = len(str(line + 1)) + 1
         if textlength < 4:
             textlength = 4
-        if textlength == self.act_margin_text_length:
+        width = self.TextWidth(stc.STC_STYLE_LINENUMBER, "9" * textlength)
+        if (textlength, width) == (
+            self.act_margin_text_length,
+            self.act_margin_width,
+        ):
             return
         self.act_margin_text_length = textlength
-        width = self.TextWidth(stc.STC_STYLE_LINENUMBER, "_" * textlength)
+        self.act_margin_width = width
         self.SetMarginWidth(0, width)
 
     # ========== #
@@ -1088,9 +1093,12 @@ class CalcDlg(wx.Dialog):
         self.SetSizerAndFit(sizer3)
         self.SetAutoLayout(True)
         self.Layout()
-        if _lastpos[0]:
-            self.SetPosition(_lastpos[0])
+        if _lastpos[1]:
             self.SetSize(_lastpos[1])
+        # The monitor may be removed meanwhile
+        pos = _lastpos[0]
+        if pos is not None and wx.Display.GetFromPoint(pos) >= 0:
+            self.SetPosition(pos)
         else:
             self.CenterOnParent()
 

@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 import wx
 
-from ablib.ui import pathdialog
+from ablib.ui import pathdialog, scaling
 from ablib.ui.pathdialog import linkdialog, pathctrl, pathdata
 from ablib.ui.pathdialog.pathdialog import DEFAULT_OPTIONS
 from tests.ui.conftest import pump
@@ -309,6 +309,21 @@ def test_view_styles(frame: wx.Frame, tmp_path: Path) -> None:
     imglist = dlg.list3.GetImageList(wx.IMAGE_LIST_SMALL)
     assert index < imglist.GetImageCount()
     assert imglist.GetSize(index) == dlg.small_icon_size
+    dlg.close_dialog()
+
+
+def test_icons_follow_the_font(
+    frame: wx.Frame, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def icon_size(base: int = 16) -> wx.Size:
+        return wx.Size(base * 2, base * 2)
+
+    monkeypatch.setattr(scaling, "icon_size", icon_size)
+    dlg = pathdialog.PathDialog(frame, default_dir=str(tmp_path), config={})
+    assert dlg.small_icon_size == dlg.FromDIP(wx.Size(32, 32))
+    for style, base in ((wx.LC_ICON, 64), (wx.LC_LIST, 32)):
+        dlg.main_list.set_view_style(style)
+        assert dlg.buf.size == dlg.FromDIP(wx.Size(base, base))
     dlg.close_dialog()
 
 

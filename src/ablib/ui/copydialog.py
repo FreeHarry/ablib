@@ -214,7 +214,7 @@ class CopyDialog(wx.Dialog):
         while True:
             newname = name.with_name(f"{stem} ({c}){ext}")
             c += 1
-            if not newname.exists():
+            if not newname.exists(follow_symlinks=False):
                 return newname
 
     def __del_old_file(
@@ -372,6 +372,7 @@ class CopyDialog(wx.Dialog):
             return None
 
         # Copy file
+        target = None
         try:
             # Rename if possible; across file systems or drives it fails, so
             # the file is copied and deleted then
@@ -381,18 +382,19 @@ class CopyDialog(wx.Dialog):
                     self.__set_progress(dst.stat().st_size)
                     return True
 
-            # Unreadable files must fail before the old one is deleted
+            # Unreadable files must fail before anything is written
             try:
                 src.open("rb").close()
             except OSError as err:
                 self.__show_error(str(err))
                 return None
 
-            # Reset dst file attribute
-            self.__del_old_file(dst)
+            # The old file is kept until the copy is complete
+            is_old = dst.exists(follow_symlinks=False)
+            target = self.__build_new_name(dst) if is_old else dst
 
             # Open files to copy
-            with src.open("rb") as fsrc, dst.open("wb") as fdst:
+            with src.open("rb") as fsrc, target.open("wb") as fdst:
                 while True:
                     buf = fsrc.read(64 * 1024)
                     if not buf:
@@ -401,23 +403,27 @@ class CopyDialog(wx.Dialog):
                     self.__set_progress(len(buf))  # progress
 
             # Copy file attributes from src to dst
-            shutil.copystat(src, dst)
+            shutil.copystat(src, target)
             if IS_WINNT:
                 attr = win32file.GetFileAttributesW(str(src))
-                win32file.SetFileAttributesW(str(dst), attr)
+                win32file.SetFileAttributesW(str(target), attr)
+            if is_old:
+                if IS_WINNT:  # a read-only file can't be replaced
+                    win32file.SetFileAttributesW(str(dst), 0)
+                target.replace(dst)
             # If should move, delete src
             if move:
                 self.__del_old_file(src, True)
             return True
 
         except ProcessBreakError:
-            if src.exists():  # else it is already moved
-                self.__del_old_file(dst, True)  # delete defect file, if exist
+            if target:  # else it is already moved
+                self.__del_old_file(target, True)
 
         except COPY_ERRORS as err:
             self.__show_error(str(err))
-            if src.exists():
-                self.__del_old_file(dst, True)  # delete defect file, if exist
+            if target:
+                self.__del_old_file(target, True)
 
     # ========== #
 

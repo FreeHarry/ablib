@@ -9,6 +9,15 @@ this file.
 - `ImageLibrary.bundle`, `icon_size`: `base` size, e.g. for toolbars.
 
 ### Fixed
+- `CopyDialog`: a failed or stopped copy keeps the old file.
+- `get_dock_art`: captions aren't scaled twice on Windows.
+- Disabled images have the size of the enabled ones at any display scale.
+- `Stc`: the line number margin fits after a zoom or font change.
+- `watch_system_theme`: no message if the used theme is active again.
+- `set_stc_colors`: adapts lower-case colours to dark themes, too.
+- `Stc`, path dialog: bookmark margin and icons follow display scale and font.
+- Find dialog and `CalcDlg`: reopen on a visible monitor.
+- `VListCtrl.get_item_attr`: never returns the attribute of another font.
 - `ScrolledMessageDialog`: no black areas in the STC view on dark GTK themes.
 
 ## [2.3.0] - 2026-12-31

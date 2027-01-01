@@ -2,6 +2,7 @@
 
 import base64
 import re
+import runpy
 import subprocess
 import sys
 import zipfile
@@ -281,3 +282,22 @@ def test_build_image_db_skips_dirs_matching_a_pattern(tmp_path: Path) -> None:
     out = tmp_path / "imglib.py"
     imgembed.build_image_db([tmp_path / "*.svg"], tmp_path, out)
     assert module_names(out) == ["a"]
+
+
+def test_generated_disabled_image_has_the_enabled_size(
+    wx_app: object, tmp_path: Path
+) -> None:
+    write(
+        tmp_path / "a.svg",
+        '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16">'
+        '<rect width="9" height="9"/></svg>',
+    )
+    out = tmp_path / "imglib.py"
+    imgembed.build_image_db([str(tmp_path / "a.svg")], str(tmp_path), str(out))
+    module = runpy.run_path(str(out))
+    for scale in (1, 1.25, 1.5, 1.75, 2, 2.5, 3):
+        enabled, disabled = (
+            module["bundle"]("a", state).GetPreferredBitmapSizeAtScale(scale)
+            for state in (False, True)
+        )
+        assert disabled == enabled

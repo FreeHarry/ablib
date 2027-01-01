@@ -388,3 +388,11 @@ def test_text_edit_dialog(frame: wx.Frame, options: dict[str, object]) -> None:
     dlg = finddialog.TextEditDialog(frame, "Edit", "")
     dlg.Close()
     assert pump(lambda: gone(dlg))
+
+
+def test_lost_position_is_not_restored(
+    frame: wx.Frame, options: dict[str, object]
+) -> None:
+    options["position"] = wx.Point(90000, 0)  # of a removed monitor
+    dlg = finddialog.FindReplaceDialog(frame)
+    assert dlg.GetPosition() != options["position"]

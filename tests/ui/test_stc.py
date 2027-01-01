@@ -136,6 +136,33 @@ def test_auto_margin_width(editor: stc.Stc) -> None:
     assert editor.GetMarginWidth(0) == width
 
 
+def number_width(editor: stc.Stc) -> int:
+    return editor.TextWidth(wxstc.STC_STYLE_LINENUMBER, "2000")
+
+
+def test_margin_fits_after_zoom_and_font_change(editor: stc.Stc) -> None:
+    editor.SetText("x\n" * 2000)
+    editor.ScrollToLine(1990)
+    editor.visible_view_is_changed()
+    assert editor.GetMarginWidth(0) >= number_width(editor)
+    editor.SetZoom(12)
+    editor.visible_view_is_changed()
+    assert editor.GetMarginWidth(0) >= number_width(editor)
+    editor.SetZoom(0)
+    font = wx.Font(wx.FontInfo(26).Family(wx.FONTFAMILY_TELETYPE))
+    editor.StyleSetFont(wxstc.STC_STYLE_LINENUMBER, font)
+    editor.visible_view_is_changed()
+    assert editor.GetMarginWidth(0) >= number_width(editor)
+
+
+def test_margin_without_auto_width(editor: stc.Stc) -> None:
+    editor.auto_margin_width = False
+    editor.SetMarginWidth(0, 0)
+    editor.SetZoom(12)
+    editor.visible_view_is_changed()
+    assert editor.GetMarginWidth(0) == 0
+
+
 def test_line_wrapping(editor: stc.Stc) -> None:
     editor.set_line_wrapping()
     assert editor.GetWrapIndentMode() == wxstc.STC_WRAPINDENT_SAME
@@ -437,6 +464,16 @@ def test_calc_dialog(frame: wx.Frame) -> None:
     assert dlg.get_operation() == "1.5"
     dlg.Close()
     assert pump(lambda: gone(dlg))
+
+
+def test_calc_dialog_position(
+    frame: wx.Frame, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    for pos, kept in ((wx.Point(40, 30), True), (wx.Point(90000, 0), False)):
+        monkeypatch.setattr(stc, "_lastpos", [pos, wx.Size(900, 400)])
+        dlg = stc.CalcDlg(frame, "Modify digits")
+        assert (dlg.GetPosition() == pos) == kept
+        assert dlg.GetSize() == wx.Size(900, 400)
 
 
 def test_expanding_keeps_nested_folds_closed(editor: stc.Stc) -> None:

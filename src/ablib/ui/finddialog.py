@@ -448,10 +448,15 @@ class FindReplaceDialog(wx.Dialog):
         self.SetTransparent(OPTIONS["transparency"])
 
         # Positioning
-        if OPTIONS["position"] is None:
-            self.CentreOnParent()
+        position = OPTIONS["position"]
+        # The monitor may be removed meanwhile
+        if (
+            position is not None
+            and wx.Display.GetFromPoint(wx.Point(*position)) >= 0
+        ):
+            self.SetPosition(position)
         else:
-            self.SetPosition(OPTIONS["position"])
+            self.CentreOnParent()
 
     # ========== #
 

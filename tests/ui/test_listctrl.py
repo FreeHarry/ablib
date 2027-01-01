@@ -131,7 +131,7 @@ def test_select_item_from_point(
 ) -> None:
     hit = [(1, wx.LIST_HITTEST_ONITEMLABEL)]
     monkeypatch.setattr(lst, "HitTest", lambda point: hit[0])
-    near, far = wx.Point(2, 0), wx.Point(45, 0)
+    near, far = wx.Point(2, 0), wx.Point(5000, 0)
     assert lst.select_item_from_point(near) == [1]
     assert lst.select_item_from_point(near) == [1]  # already selected
     lst.select_all(False)
@@ -242,6 +242,17 @@ def test_item_attributes(lst: listctrl.VListCtrl[tuple[str, int]]) -> None:
     assert attr.GetTextColour() == wx.RED
     assert attr.GetFont().GetUnderlined()
     assert lst.get_item_attr(0, fgcolor=wx.RED, font=font) is attr
+
+
+def test_item_attr_depends_on_the_font_style(
+    lst: listctrl.VListCtrl[tuple[str, int]],
+) -> None:
+    attrs = [
+        lst.get_item_attr(0, font=wx.Font(wx.FontInfo(10).Bold(bold)))
+        for bold in (True, True, False)
+    ]
+    assert attrs[0] is attrs[1]
+    assert attrs[0] is not attrs[2]
 
 
 def test_grid_style(lst: listctrl.VListCtrl[tuple[str, int]]) -> None:

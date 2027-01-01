@@ -794,7 +794,13 @@ class VListCtrl[T](wx.ListCtrl):
 
         if fgcolor is None and bgcolor is None and font is None:
             return None
-        key = repr((fgcolor, bgcolor, font))
+        # Only these properties are used; the repr of a font is its address
+        style = font and (
+            font.GetWeight(),
+            font.GetStyle(),
+            font.GetUnderlined(),
+        )
+        key = repr((fgcolor, bgcolor, style))
         if key not in self.attr:
             self.attr[key] = attr = wx.ItemAttr()
             if fgcolor is not None:

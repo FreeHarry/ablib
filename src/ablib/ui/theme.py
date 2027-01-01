@@ -165,8 +165,11 @@ def set_stc_colors(
     # Syntax colors
     for number, spec in styles.items():
         if dark:
-            for light, dark_color in STC_COLORS_DARK.items():
-                spec = spec.replace(light, dark_color)
+            spec = re.sub(
+                "#[0-9A-Fa-f]{6}",
+                lambda m: STC_COLORS_DARK.get(m[0].upper(), m[0]),
+                spec,
+            )
         ctrl.StyleSetSpec(number, spec)
 
 
@@ -195,9 +198,10 @@ def get_dock_art(win: wx.Window) -> aui.AuiDefaultDockArt:
     with the caption.
     """
     art = aui.AuiDefaultDockArt()
+    # In DIP; wx scales it for the window
     art.SetMetric(
         aui.AUI_DOCKART_CAPTION_SIZE,
-        max(win.FromDIP(scaling.icon_size()).height, win.GetCharHeight()) + 2,
+        max(scaling.icon_size().height, win.ToDIP(win.GetCharHeight())) + 2,
     )
     for bg, fg in (
         (
@@ -224,7 +228,8 @@ def watch_system_theme(
 
     The new theme is used after a restart, not before. The message waits for a
     quiet moment (no running process or open modal dialog, see
-    :func:`ablib.ui.restart.is_quiet`).
+    :func:`ablib.ui.restart.is_quiet`). It is dropped if the theme used by the
+    application is active again.
 
     :param frame: Main window.
     :param app_name: Application name for the message.
@@ -239,32 +244,36 @@ def watch_system_theme(
     # on Windows keep their theme
     if option != "system" and option in THEMES:
         return
-    known_state = get_state()
+    used_state = known_state = get_state()
+    is_pending = False
+
+    def show() -> None:
+        nonlocal is_pending
+        is_pending = False
+        if get_state() == used_state:
+            return
+        msg = _(
+            "The system theme was changed.\nThe new theme is used "
+            "after restarting the {app}."
+        ).format(app=app_name)
+        if restart_func:
+            restart.offer(frame, msg, restart_func, is_busy)
+        else:
+            wx.MessageBox(
+                msg, _("Information"), wx.OK | wx.ICON_INFORMATION, frame
+            )
 
     def check() -> None:
-        nonlocal known_state
+        nonlocal known_state, is_pending
         if not frame:
             return  # destroyed meanwhile
         state = get_state()
-        if state != known_state:
-            known_state = state  # show the message only once
-            msg = _(
-                "The system theme was changed.\nThe new theme is used "
-                "after restarting the {app}."
-            ).format(app=app_name)
-            if restart_func:
-                restart.offer(frame, msg, restart_func, is_busy)
-            else:
-                restart.call_when_quiet(
-                    frame,
-                    lambda: wx.MessageBox(
-                        msg,
-                        _("Information"),
-                        wx.OK | wx.ICON_INFORMATION,
-                        frame,
-                    ),
-                    is_busy,
-                )
+        if state == known_state:
+            return
+        known_state = state  # show the message only once
+        if state != used_state and not is_pending:
+            is_pending = True
+            restart.call_when_quiet(frame, show, is_busy)
 
     def sys_colour_changed(evt: wx.SysColourChangedEvent) -> None:
         wx.CallAfter(check)

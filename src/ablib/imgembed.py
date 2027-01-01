@@ -41,6 +41,9 @@ from ablib.ui import scaling
 OUTLINE_COLOR = b"#444445"
 OUTLINE_COLOR_DARK = b"#d0d0d0"
 
+# Display scales with an own bitmap of a disabled image
+DISABLED_SCALES = (1, 1.25, 1.5, 1.75, 2, 2.5, 3)
+
 catalog: dict[str, list[Any]] = {}  # name: [position, base64 data]
 _bundles: dict[tuple[str, bool, bool], wx.BitmapBundle] = {}
 
@@ -95,11 +98,13 @@ def bundle(name: str, disabled: bool = False) -> wx.BitmapBundle:
             result = wx.BitmapBundle.FromBitmaps(
                 [
                     wx.Bitmap(
-                        result.GetBitmap(wx.Size(width * f, height * f))
+                        result.GetBitmap(
+                            wx.Size(round(width * f), round(height * f))
+                        )
                         .ConvertToImage()
                         .ConvertToDisabled(brightness)
                     )
-                    for f in (1, 2)
+                    for f in DISABLED_SCALES
                 ]
             )
         _bundles[key] = result

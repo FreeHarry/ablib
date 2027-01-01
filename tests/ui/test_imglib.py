@@ -193,12 +193,16 @@ def test_png_bundle(png: str) -> None:
     assert imglib._self.bmp(png).IsOk()
 
 
-def test_disabled_bundle_has_both_scales(wx_app: wx.App) -> None:
+@pytest.mark.parametrize("scale", [1, 1.25, 1.5, 1.75, 2, 2.5, 3])
+def test_disabled_bundle_has_the_enabled_size(
+    wx_app: wx.App, scale: float
+) -> None:
     name = next(iter(imglib._self.catalog))
-    width, height = imglib._self.size().Get()
-    double = wx.Size(2 * width, 2 * height)
-    bitmap = imglib._self.bundle(name, disabled=True).GetBitmap(double)
-    assert bitmap.GetSize() == double
+    enabled, disabled = (
+        imglib._self.bundle(name, state).GetPreferredBitmapSizeAtScale(scale)
+        for state in (False, True)
+    )
+    assert disabled == enabled
 
 
 @pytest.mark.parametrize("disabled", [False, True])

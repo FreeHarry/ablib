@@ -294,7 +294,7 @@ class PathDialog(wx.Dialog):
         # Icon and file type buffer for quick buffered loading
         # The side lists always show small icons; the file list changes the
         # current icon size of the buffer with its view
-        self.small_icon_size = self.FromDIP(wx.Size(16, 16)).Get()
+        self.small_icon_size = self.FromDIP(scaling.icon_size()).Get()
         self.buf = pathdata.DataBuffer(self.small_icon_size)
 
         # Program icon

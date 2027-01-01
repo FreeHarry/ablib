@@ -472,3 +472,64 @@ def test_same_folder_link_is_kept(
     answers["replace"] = [wx.ID_YESTOALL]
     copydialog.CopyDialog(frame, "Move").move([src], dst)
     assert (src / "link").readlink() == Path("sub")
+
+
+@pytest.fixture
+def old_file(tree: Path) -> Path:
+    """Add a read-only file that the copy replaces."""
+    path = tree / "dst" / "file.txt"
+    path.write_text("old", encoding="utf-8")
+    path.chmod(0o444)
+    return path
+
+
+@pytest.mark.parametrize("move", [False, True])
+def test_failed_copy_keeps_the_old_file(
+    frame: wx.Frame,
+    old_file: Path,
+    answers: dict[str, Any],
+    monkeypatch: pytest.MonkeyPatch,
+    move: bool,
+) -> None:
+    src = old_file.parents[1] / "src" / "file.txt"
+    path_open = Path.open
+
+    def disk_full(path: Path, mode: str = "r") -> object:
+        if "w" in mode:
+            raise OSError("disk full")
+        return path_open(path, mode)
+
+    def replace(self: Path, target: Path) -> Never:
+        raise OSError(errno.EXDEV, "Invalid cross-device link")
+
+    answers["replace"] = [wx.ID_YES]
+    dlg = copydialog.CopyDialog(frame, "Copy")
+    with monkeypatch.context() as patch:
+        patch.setattr(Path, "open", disk_full)
+        patch.setattr(Path, "replace", replace)
+        dlg.copy([src], old_file.parent, move)
+    assert answers["asked"] == ["replace?", "disk full"]
+    assert old_file.read_text(encoding="utf-8") == "old"
+    assert names(old_file.parent) == [Path("file.txt")]
+    assert src.exists()
+
+
+def test_break_keeps_the_old_file(
+    frame: wx.Frame,
+    old_file: Path,
+    answers: dict[str, Any],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    src = old_file.parents[1] / "src" / "file.txt"
+    answers.update(message=wx.ID_YES, replace=[wx.ID_YES])
+    dlg = copydialog.CopyDialog(frame, "Copy")
+    src.write_bytes(b"x" * 300_000)
+
+    def user_stops(value: int, **kwargs: object) -> None:
+        dlg.stop = dlg.copy_process_isrun
+
+    monkeypatch.setattr(dlg.progressbar, "set", user_stops)
+    dlg.copy([src], old_file.parent)
+    assert answers["asked"] == ["replace?", "Really break process?"]
+    assert old_file.read_text(encoding="utf-8") == "old"
+    assert names(old_file.parent) == [Path("file.txt")]

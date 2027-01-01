@@ -12,7 +12,7 @@ import wx
 
 from ablib import ospath
 from ablib.etc import _  # init gettext translation
-from ablib.ui import theme
+from ablib.ui import scaling, theme
 from ablib.ui.pathdialog import pathdata
 from ablib.ui.pathdialog.pathdata import ObjInfo
 
@@ -350,10 +350,10 @@ class PathListCtrl(wx.ListCtrl):
         self.save_column_width()
 
         if style & wx.LC_ICON:
-            self.buf.set_size(self.FromDIP(wx.Size(32, 32)))
+            self.buf.set_size(self.FromDIP(scaling.icon_size(32)))
             self.SetImageList(self.buf.get_imglist(), wx.IMAGE_LIST_NORMAL)
         elif style & (wx.LC_LIST | wx.LC_REPORT):
-            self.buf.set_size(self.FromDIP(wx.Size(16, 16)))
+            self.buf.set_size(self.FromDIP(scaling.icon_size()))
             self.SetImageList(self.buf.get_imglist(), wx.IMAGE_LIST_SMALL)
 
         # Change the view, but keep the other flags (SetSingleStyle would
