@@ -111,7 +111,7 @@ Documentation
 ``docs-scripts``
    Commands that build the HTML documentation, see `Own scripts`_ for their form.
    Default: ``[["docs/make.py"]]``; if this file doesn't exist, the project has
-   no documentation.
+   no documentation. An empty list turns the documentation off.
 
    The scripts must remove old output themselves, otherwise pages that no longer
    exist are packed, too. If several commands write to ``docs-output``, each may

@@ -1,8 +1,8 @@
 """Build the documentation with Sphinx; warnings are errors.
 
-Run ``uv run docs/make.py [BUILDER]``. The builder defaults to 'html';
-'help' lists all builders and 'clean' removes the output, as each build does
-first.
+Run ``uv run --extra gui docs/make.py [BUILDER]``. The builder defaults to
+'html'; 'help' lists all builders and 'clean' removes the output, as each build
+does first.
 """
 
 import sys

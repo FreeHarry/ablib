@@ -31,8 +31,8 @@ To build a project that refers to `../ablib`, clone ablib next to it.
 ## Documentation
 
 The [documentation](https://freeharry.github.io/ablib/) contains guides for
-images, translation and building in apps, and the API reference of all modules
-and command-line tools.
+installation, images, translation and building apps, screenshots of the UI parts,
+and the API reference of all modules and command-line tools.
 
 ## Development
 
@@ -49,6 +49,7 @@ git config core.hooksPath dev/githooks   # run the gate before each commit
 | Apply format and lint fixes | `uv run dev/scripts/check.py --fix` |
 | Single test | `uv run pytest tests/test_x.py::test_y` |
 | Build the documentation in `docs/build/html` | `uv run --extra gui docs/make.py` |
+| Retake the UI screenshots (Linux only) | `uv run --extra gui dev/scripts/screenshots.py` |
 | Bump version | `uv version --bump patch\|minor\|major` |
 | Build sdist and wheel | `uv build` |
 
