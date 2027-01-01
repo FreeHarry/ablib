@@ -71,18 +71,20 @@ FIND_VALUE = re.compile("'(.*)'")
 FIND_NAME_AND_DESC = re.compile("'(.+?)', *'(.*)'")
 REPLACE_VARS = re.compile(r"(?<!\$)\$\(([^()]+)\)")
 
-# Sorting (default is in file reading order)
+#: Set to `True` to sort objects by name instead of in file reading order.
 SORT_ALPHA = False
 
-# Tool db template: search the 'database.cnf' of the local Tebis installation
+#: Tool db template: search the 'database.cnf' of the local Tebis installation.
 TOOL_DB_AUTO = "auto"
 TOOL_DB_SEARCH = "Tebis_AG/Tebis V*/templates/database.cnf"
 
 # Available close part types
 # Info: That can't handle via version string, because version is not a valid
 # info to determine part endings. Therefore we must handle that via this id.
-CLOSE_PART_TYP_T3_4 = 1  # => "End '"
-CLOSE_PART_TYP_T3_5 = 2  # => "End            : 'VALUE'"
+#: A part ends with a line ``End '``.
+CLOSE_PART_TYP_T3_4 = 1
+#: A part ends with a line ``End : 'VALUE'``.
+CLOSE_PART_TYP_T3_5 = 2
 
 # Errors of a defective format string or a value that doesn't match it
 FORMAT_ERRORS = (AttributeError, LookupError, TypeError, ValueError)

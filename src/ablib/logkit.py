@@ -22,23 +22,26 @@ from ablib.etc import StrPath
 HOSTNAME = platform.node()
 USERNAME = getpass.getuser()
 APPNAME = str(Path(sys.argv[0]).absolute())
+#: Default title in the header of the logfile; it names the running script.
 TITLE = f"LOGGING OF {APPNAME}"
 
 # Logfile settings
 LOGFILE_ENCODING = "utf-8"
+#: Size in bytes at which the logfile is rotated (50 MB).
 LOGFILE_MAX_BYTES = 50 * 10**6
 LOGFILE_BACKUP_COUNT = 1
 EXCEPTION_INDENTATION = 33  # column of the message in a logfile line
+#: Replaces the newlines of a message in the logfile.
 NEWLINE_SYMBOL = "⮐"  # Alternatives: ⮐ ⮒ ␊ ␤ ⏎ ↵ ␍
 
-# Maximum number of messages per level kept in `log_collector`.
+#: Maximum number of messages per level kept in :data:`log_collector`.
 LOG_COLLECTOR_MAXLEN = 10000
 
-# Set to `True` by the first successful call of `init_logging`.
+#: Set to `True` by the first successful call of :func:`init_logging`.
 LOGGING_IS_INITIALIZED = False
 
-# Logged messages by level name, e.g. ``log_collector.get("ERROR")``. Each
-# value is a deque of the flat messages (see `flatten_message`).
+#: Logged messages by level name, e.g. ``log_collector.get("ERROR")``. Each
+#: value is a deque of the flat messages (see :func:`flatten_message`).
 log_collector: dict[str, deque[str]] = {}
 
 # Default date time formatting

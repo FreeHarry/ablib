@@ -7,3 +7,7 @@ table.docutils {
 th, td {
   text-align: left;
 }
+
+img.screenshot {
+  margin: 0.5rem 0 1.5rem;
+}

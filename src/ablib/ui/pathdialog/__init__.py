@@ -1,6 +1,7 @@
 """File dialog for dirs and/or files, similar to :class:`wx.FileDialog`.
 
-For its additional features see :mod:`ablib.ui.pathdialog.pathdialog`.
+Import :class:`~ablib.ui.pathdialog.pathdialog.PathDialog` and its style flags
+from here.
 """
 
 from ablib.ui.pathdialog.pathdialog import (

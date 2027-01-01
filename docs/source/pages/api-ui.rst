@@ -3,6 +3,7 @@ API: GUI modules
 ****************
 
 These modules need the ``gui`` extra; ``ui.filetype`` also needs Windows.
+See :doc:`ui-screenshots` for how the windows, dialogs and controls look.
 
 .. autosummary::
    :toctree: api

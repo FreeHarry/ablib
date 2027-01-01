@@ -19,11 +19,13 @@ from ablib.ui.pathdialog.pathdata import ObjInfo
 logger = logging.getLogger(__name__)
 
 # Label ids
+#: Show the columns of drives.
 LABEL_MODE_DRIVE = 0
+#: Show the columns of dirs and files.
 LABEL_MODE_PATH = 1
 
-# The view flags of the list control; the other style flags are kept, if the
-# view changes
+#: The view flags of the list control; the other style flags are kept, if the
+#: view changes.
 VIEW_MASK = wx.LC_ICON | wx.LC_SMALL_ICON | wx.LC_LIST | wx.LC_REPORT
 
 # Columns and sort states (column, reverse) of the label modes

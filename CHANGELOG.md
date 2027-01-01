@@ -8,6 +8,7 @@ this file.
 ### Added
 - `ImageLibrary.bundle`, `icon_size`: `base` size, e.g. for toolbars.
 - `ScrolledMessageDialog`: button to wrap long lines of texts.
+- Docs: screenshots of the windows, dialogs and controls; flags explained.
 
 ### Changed
 - `cfgfile`: option files have the same header lines as those of `cfgtoml`.

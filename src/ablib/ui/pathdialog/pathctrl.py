@@ -15,10 +15,13 @@ from ablib.etc import StrPath, _  # init gettext translation
 from ablib.ui import clipboard, theme
 
 # Scrolling modes for children in the path panel (class PathCtrl)
+#: Scroll a long path by moving the mouse over it.
 SCROLL_MODE_MOTION = 0
+#: Scroll a long path by dragging it with the left or right mouse button.
 SCROLL_MODE_LEFTRIGHT_DOWN = 1
 
 EVT_TYPE_BUTTON_PATH = wx.NewEventType()
+#: Binds :class:`PathEvent`, sent when a path is set or chosen.
 EVT_BUTTON_PATH = wx.PyEventBinder(EVT_TYPE_BUTTON_PATH, 1)
 
 # ============================================================================ #

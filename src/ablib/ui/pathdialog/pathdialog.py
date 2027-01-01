@@ -28,7 +28,7 @@ from ablib.ui.pathdialog import linkdialog, pathctrl, pathdata, pathlist
 if ospath.IS_WIN32:
     from ablib import winnt
 
-# Default options
+#: Default settings; the ``config`` of a :class:`PathDialog` has the same keys.
 DEFAULT_OPTIONS: dict[str, Any] = {
     "pos_size": None,  # ((x, y), (w, h))
     "side_width": 154,  # width of the left side in DIP
@@ -44,13 +44,21 @@ DEFAULT_OPTIONS: dict[str, Any] = {
 }
 
 # Dialog styles
-OPEN = wx.FD_OPEN  # default
+#: Style: choose existing objects to open; default without :data:`SAVE`.
+OPEN = wx.FD_OPEN
+#: Style: choose the name of a file to save.
 SAVE = wx.FD_SAVE
+#: Style: allow choosing several objects; only together with :data:`OPEN`.
 MULTIPLE = wx.FD_MULTIPLE
+#: Style: ask before overwriting an existing file; only with :data:`SAVE`.
 OVERWRITE_PROMPT = wx.FD_OVERWRITE_PROMPT
+#: Style: make the chosen dir the working directory of the process.
 CHANGE_DIR = wx.FD_CHANGE_DIR
-RETURN_FILES = 2**20  # default
+#: Style: files can be chosen; default without :data:`RETURN_DIRS`.
+RETURN_FILES = 2**20
+#: Style: dirs can be chosen; add :data:`RETURN_FILES` to allow both.
 RETURN_DIRS = 2**21
+#: Style: list no files; the user can't change this option.
 SHOW_ONLY_DIRS = 2**22
 
 # A wildcard string or (name, pattern) tuples, see PathDialog
@@ -237,7 +245,7 @@ class PathDialog(wx.Dialog):
         :param default_file: Default file name (only for the save style).
         :param wildcard: List of (name, pattern) tuples or a wildcard string
             like ``All files|*|Text|*.txt``.
-        :param style: Dialog style flags (see the constants of this module).
+        :param style: Dialog style flags, e.g. :data:`OPEN` or :data:`SAVE`.
         :param config: Dict-like object keeping the settings (options, own
             links, last visited paths and files), changed in place when the
             dialog closes. With `None`, the settings last for the session only.

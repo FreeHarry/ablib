@@ -20,6 +20,7 @@ packaging helpers and wxPython dialogs and controls.
    pages/images
    pages/translation
    pages/builddist
+   pages/ui-screenshots
    pages/api-core
    pages/api-tools
    pages/api-ui

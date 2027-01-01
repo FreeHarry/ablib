@@ -12,7 +12,9 @@ import wx.lib.newevent
 
 from ablib.ui import scaling
 
+#: State flags of an item that is selected and focused.
 LIST_STATE_SELFOC = wx.LIST_STATE_SELECTED | wx.LIST_STATE_FOCUSED
+#: Binds :class:`StateImageChangedEvent`.
 EVT_LIST_ITEM_STATE_IMG_CHANGED = wx.PyEventBinder(wx.NewEventType(), 1)
 
 # Item colours as wx accepts them

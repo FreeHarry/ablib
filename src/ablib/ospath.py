@@ -450,11 +450,17 @@ def site_config_dir(
 # Drives and special folders
 
 # Drive kinds
+#: Drive of unknown kind.
 DRIVE_UNKNOWN = "unknown"
+#: Floppy disk drive.
 DRIVE_FLOPPY = "floppy"
+#: Removable disk, e.g. a USB stick.
 DRIVE_REMOVABLE = "removable"
+#: Local disk.
 DRIVE_FIXED = "fixed"
+#: Network drive.
 DRIVE_REMOTE = "remote"
+#: CD or DVD drive.
 DRIVE_CDROM = "cdrom"
 
 # File systems of remote and optical drives (posix)
@@ -544,7 +550,7 @@ def get_special_folders() -> list[tuple[str, Path]]:
 # ============================================================================ #
 # Size formatting functions
 
-# Decimal size units (SI)
+#: Decimal size units (SI) in bytes: B, KB, MB, GB and TB.
 SIZE_UNITS = {"B": 1, "KB": 10**3, "MB": 10**6, "GB": 10**9, "TB": 10**12}
 
 

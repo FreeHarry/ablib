@@ -2,6 +2,13 @@
 
 import importlib.metadata
 import sys
+from pathlib import Path
+
+from docutils import nodes
+from sphinx.application import Sphinx
+from sphinx.environment import BuildEnvironment
+from sphinx.util import logging
+from sphinx.util.docutils import SphinxDirective
 
 from ablib import PKGNAME, VERSION
 
@@ -42,6 +49,8 @@ html_css_files = ["furo-custom.css"]
 # Extensions
 
 autodoc_class_signature = "separated"
+# Values can hold data of the build machine, e.g. paths
+autodoc_default_options = {"no-value": True}
 autodoc_member_order = "bysource"
 autodoc_typehints = "description"
 if sys.platform != "win32":
@@ -58,3 +67,72 @@ if sys.platform != "win32":
         "winreg",
     ]
 intersphinx_mapping = {"python": ("https://docs.python.org/3", None)}
+
+# ============================================================================ #
+# Screenshots: taken by 'dev/scripts/screenshots.py', named after the objects
+
+THEMES = ["light", "dark"]
+SCREENSHOTS = {
+    path.stem.removesuffix("-light")
+    for path in Path(__file__).parent.glob("images/ui/*-light.png")
+}
+_unused = set(SCREENSHOTS)
+
+
+def screenshot_label(name: str) -> str:
+    """Return the link target of the screenshot."""
+    return "screenshot-" + name.lower().replace(".", "-")
+
+
+def link_screenshot(
+    app: Sphinx,
+    what: str,
+    name: str,
+    obj: object,
+    options: object,
+    lines: list[str],
+) -> None:
+    """Append a link to the screenshot to the description of its object."""
+    if name in SCREENSHOTS:
+        lines += ["", f":ref:`Screenshot <{screenshot_label(name)}>`", ""]
+        _unused.discard(name)
+
+
+def report_unused(app: Sphinx, env: BuildEnvironment) -> list[str]:
+    """Warn of screenshots without a documented object."""
+    for name in sorted(_unused):
+        logging.getLogger(__name__).warning("unused screenshot: %s", name)
+    return []
+
+
+class Screenshots(SphinxDirective):
+    """A section for each screenshot with a link to the described object."""
+
+    def run(self) -> list[nodes.Node]:
+        """Return the sections, sorted by title."""
+        sections = {}
+        for name in SCREENSHOTS:
+            _package, module, title = name.rsplit(".", 2)
+            if title.islower():  # functions are unclear without their module
+                title = f"{module}.{title}"
+            lines = [f".. _{screenshot_label(name)}:", ""]
+            lines += [title, "=" * len(title), "", f":py:obj:`{name}`", ""]
+            for theme in THEMES:  # the page shows the image of its theme
+                lines += [
+                    f".. image:: /images/ui/{name}-{theme}.png",
+                    f"   :class: screenshot only-{theme}",
+                    f"   :alt: Screenshot of {title}",
+                    "",
+                ]
+            sections[title.lower()] = lines
+        text = "\n".join(
+            line for title in sorted(sections) for line in sections[title]
+        )
+        return self.parse_text_to_nodes(text, allow_section_headings=True)
+
+
+def setup(app: Sphinx) -> None:
+    """Register the extensions of this file."""
+    app.add_directive("screenshots", Screenshots)
+    app.connect("autodoc-process-docstring", link_screenshot)
+    app.connect("env-updated", report_unused)

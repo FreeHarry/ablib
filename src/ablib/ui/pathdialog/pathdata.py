@@ -46,7 +46,7 @@ IMG_RELATIVE = 10
 # Bit of the attribute 'cut' of a PathInfo: the path was cut to the clipboard
 CUT_STATE = 2
 
-# Letters of the shown file attributes
+#: Letters of the shown file attributes and their bits.
 ATTR_CHARS = (
     ("R", stat.FILE_ATTRIBUTE_READONLY),
     ("H", stat.FILE_ATTRIBUTE_HIDDEN),

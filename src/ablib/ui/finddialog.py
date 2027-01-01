@@ -18,7 +18,7 @@ SPACE = 3
 # Cache for reloading regex's faster
 _re_cache: dict[tuple[str | bytes, int], re.Pattern[Any]] = {}
 
-# Store defaults and current instance options
+#: Options of the dialogs, kept for the session; set them to restore old ones.
 OPTIONS: dict[str, Any] = {
     "position": None,
     "transparency": 255,
@@ -30,20 +30,27 @@ OPTIONS: dict[str, Any] = {
 # Specific events
 
 EVT_TYPE_FIND = wx.NewEventType()
+#: Binds :class:`FindEvent`: first search since the dialog was opened.
 EVT_FIND = wx.PyEventBinder(EVT_TYPE_FIND, 1)
 EVT_TYPE_FIND_NEXT = wx.NewEventType()
+#: Binds :class:`FindEvent`: any further search.
 EVT_FIND_NEXT = wx.PyEventBinder(EVT_TYPE_FIND_NEXT, 1)
 EVT_TYPE_COUNT = wx.NewEventType()
+#: Binds :class:`FindEvent`: count all matches.
 EVT_COUNT = wx.PyEventBinder(EVT_TYPE_COUNT, 1)
 EVT_TYPE_FIND_REPLACE = wx.NewEventType()
+#: Binds :class:`FindEvent`: replace the previous or next match.
 EVT_FIND_REPLACE = wx.PyEventBinder(EVT_TYPE_FIND_REPLACE, 1)
 EVT_TYPE_FIND_REPLACE_ALL = wx.NewEventType()
+#: Binds :class:`FindEvent`: replace all matches.
 EVT_FIND_REPLACE_ALL = wx.PyEventBinder(EVT_TYPE_FIND_REPLACE_ALL, 1)
 EVT_TYPE_FIND_REPLACE_IN_ALL_OPEN_FILES = wx.NewEventType()
+#: Binds :class:`FindEvent`: replace all matches in all open files.
 EVT_FIND_REPLACE_IN_ALL_OPEN_FILES = wx.PyEventBinder(
     EVT_TYPE_FIND_REPLACE_IN_ALL_OPEN_FILES, 1
 )
 EVT_TYPE_FIND_CLOSE = wx.NewEventType()
+#: Binds :class:`FindEvent`: the dialog is closed.
 EVT_FIND_CLOSE = wx.PyEventBinder(EVT_TYPE_FIND_CLOSE, 1)
 
 

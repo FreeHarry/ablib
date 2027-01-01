@@ -19,11 +19,12 @@ from ablib.ui import restart, scaling
 # A colour: an rgb(a) tuple or a system colour id (wx.SYS_COLOUR_*)
 type ColorSpec = tuple[int, ...] | int
 
-# The colour definitions like {name: (light theme, dark theme)}, filled by the
-# applications
+#: The colour definitions like ``{name: (light theme, dark theme)}``, filled by
+#: the applications with :func:`add_colors`.
 COLORS: dict[str, tuple[ColorSpec, ColorSpec]] = {}
 
-# The selectable themes like {option value: wx appearance}
+#: The selectable themes like ``{option value: wx appearance}``; the options are
+#: "system", "light" and "dark".
 THEMES = {
     "system": wx.App.Appearance.System,
     "light": wx.App.Appearance.Light,
@@ -49,7 +50,8 @@ HTML_COLORS_DARK = {
     'color="#ff0000': 'color="#ff7373',
 }
 
-# Indicator of a StyledTextCtrl for the smart highlighting (and found text)
+#: Indicator of a :class:`wx.stc.StyledTextCtrl` for the smart highlighting (and
+#: found text).
 INDIC_SMART_HIGHLIGHT = 0
 
 

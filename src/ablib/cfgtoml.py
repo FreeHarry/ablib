@@ -46,8 +46,8 @@ type Converters = dict[str, Callable[[ConfigValue], object] | Converters]
 # A TOML table; its values are TOML data or, customized, any object
 type Table = dict[str, Any]
 
-# The default prefix of table names, which overwrite a table as a unit instead
-# of merging it into the table of the previously loaded files.
+#: The default prefix ``!`` of table names, which overwrite a table as a unit
+#: instead of merging it into the table of the previously loaded files.
 TABLE_OVERWRITE_PREFIX = "!"
 
 # ============================================================================ #
