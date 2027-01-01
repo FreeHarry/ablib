@@ -1,13 +1,15 @@
-"""Print messages encoding-safe, instantly or via a timed output scheduler."""
+"""Print encoding-safe, instantly or timed; replace whole lines in terminals."""
 
 import atexit
 import logging
+import os
 import queue
 import re
 import sys
 import threading
 import time
 import unicodedata
+from collections.abc import Iterable
 from typing import TextIO, TypedDict, Unpack, cast
 
 logger = logging.getLogger(__name__)
@@ -17,6 +19,9 @@ ECHO_INTERVAL = 0.1
 _echoingscheduler: "EchoingScheduler | None" = None
 # Codes of a terminal that take no space, e.g. for colours
 _ESCAPE_CODES = re.compile(r"\x1b\[[0-9;?]*[ -/]*[@-~]")
+# Windows consoles go to the next row after the last column, other terminals
+# before the next character
+_WRAPS_AT_ONCE = sys.platform == "win32"
 
 
 # ============================================================================ #
@@ -122,6 +127,8 @@ class FileWrapper:
 
 def _get_width(text: str) -> int:
     """Return the number of columns of the text in a terminal."""
+    if text.isascii() and "\x1b" not in text:
+        return len(text)  # much faster for the usual text
     return sum(
         0
         if unicodedata.combining(char)
@@ -145,6 +152,29 @@ class TerminalWrapper:
     def __getattr__(self, name: str) -> object:
         return getattr(self.file, name)
 
+    # ========== #
+
+    def __get_columns(self) -> int:
+        """Return the current width of the terminal, 0 if it is unknown."""
+        try:
+            return os.get_terminal_size(self.file.fileno()).columns
+        except (AttributeError, OSError, ValueError):
+            return 0
+
+    def __replace(self, text: str, width: int) -> str:
+        """Return the text with blanks for the rest of a line of ``width``."""
+        columns = self.__get_columns() if width else 0
+        if columns and width >= columns:
+            if not _WRAPS_AT_ONCE:
+                # Blanks first: backspaces after the last column differ between
+                # terminals, and a wide character may leave that column empty
+                return " " * columns + "\r" + text
+            width = columns - 1
+        rest = max(width - _get_width(text), 0)
+        return text + " " * rest + "\b" * rest
+
+    # ========== #
+
     def write(self, s: str) -> int:
         """Write the string and blank the rest of a replaced line."""
         width, returned = self._width, self._returned
@@ -156,11 +186,11 @@ class TerminalWrapper:
             if not part:
                 continue
             first, newline, others = part.partition("\n")
-            output.append(first)
             if returned and first:
-                rest = max(width - _get_width(first), 0)
-                output.append(" " * rest + "\b" * rest)
+                output.append(self.__replace(first, width))
                 width = 0
+            else:
+                output.append(first)
             width += _get_width(first)
             if newline:
                 output.append(newline + others)
@@ -170,6 +200,11 @@ class TerminalWrapper:
         # Not if it failed, e.g. because of the encoding
         self._width, self._returned = width, returned
         return len(s)
+
+    def writelines(self, lines: Iterable[str]) -> None:
+        """Write the strings like :meth:`write`."""
+        for line in lines:
+            self.write(line)
 
 
 def wrap_stdout(force: bool = False) -> None:

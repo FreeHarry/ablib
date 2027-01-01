@@ -2,13 +2,14 @@
 
 import atexit
 import io
+import os
 import sys
 import threading
 from collections.abc import Callable, Iterator
 from typing import TYPE_CHECKING, Never, TextIO, cast
 
 import pytest
-from hypothesis import given
+from hypothesis import example, given
 from hypothesis import strategies as st
 
 if TYPE_CHECKING:
@@ -233,6 +234,156 @@ def test_columns_of_replaced_text(text: str, width: int) -> None:
     wrapper.write("x")
     rest = width - 1
     assert terminal.getvalue() == f"{text}\rx" + " " * rest + "\b" * rest
+
+
+@given(st.text(st.characters(codec="ascii")))
+@example("\x1b[31mred\x1b[0m")
+def test_ascii_text_has_the_same_width_beside_others(text: str) -> None:
+    # The umlaut prevents the shortcut for ASCII
+    assert echo._get_width(text) == echo._get_width(text + "ö") - 1
+
+
+class Screen(Terminal):
+    """Terminal with a limited number of columns."""
+
+    def __init__(self, columns: int, wraps_at_once: bool = False) -> None:
+        super().__init__()
+        self.columns = columns
+        self.wraps_at_once = wraps_at_once  # else before the next character
+        self.rows: list[dict[int, str]] = [{}]
+        self.col = 0
+
+    def fileno(self) -> int:
+        return 1
+
+    def write(self, s: str) -> int:
+        for char in s:
+            if char == "\n":
+                self.__start_row()
+            elif char == "\r":
+                self.col = 0
+            elif char == "\b":
+                self.col = max(min(self.col, self.columns - 1) - 1, 0)
+            else:
+                width = 2 if char == "漢" else 1
+                if self.col + width > self.columns:
+                    self.__start_row()
+                for i in range(width):
+                    self.rows[-1][self.col + i] = "" if i else char
+                self.col += width
+                if self.wraps_at_once and self.col == self.columns:
+                    self.__start_row()
+        return len(s)
+
+    def __start_row(self) -> None:
+        self.rows.append({})
+        self.col = 0
+
+    def get_lines(self) -> list[str]:
+        return [
+            "".join(row[i] for i in sorted(row)).rstrip() for row in self.rows
+        ]
+
+
+@pytest.fixture
+def make_screen(monkeypatch: pytest.MonkeyPatch) -> Callable[..., Screen]:
+    def create(columns: int, wraps_at_once: bool = False) -> Screen:
+        screen = Screen(columns, wraps_at_once)
+        monkeypatch.setattr(
+            os,
+            "get_terminal_size",
+            lambda _fd: os.terminal_size((screen.columns, 24)),
+        )
+        monkeypatch.setattr(echo, "_WRAPS_AT_ONCE", wraps_at_once)
+        return screen
+
+    return create
+
+
+@pytest.mark.parametrize(
+    ("text", "wraps_at_once", "expected"),
+    [
+        ("0123456789ABCDE", False, ["0123456789", "xy"]),
+        ("0123456789ABCDE", True, ["0123456789", "xy"]),
+        ("0123456789", False, ["xy"]),
+        # The cursor is already in the next row
+        ("0123456789", True, ["0123456789", "xy"]),
+        ("012345678", True, ["xy"]),
+    ],
+)
+def test_replaced_line_stays_in_its_row(
+    make_screen: Callable[..., Screen],
+    text: str,
+    wraps_at_once: bool,
+    expected: list[str],
+) -> None:
+    screen = make_screen(10, wraps_at_once)
+    wrapper = echo.TerminalWrapper(screen)
+    for s in (text, "\rx", "y"):
+        wrapper.write(s)
+    assert screen.get_lines() == expected
+
+
+def test_replaced_line_after_resizing(
+    make_screen: Callable[..., Screen],
+) -> None:
+    screen = make_screen(20)
+    wrapper = echo.TerminalWrapper(screen)
+    wrapper.write("long\rx\r0123456789")
+    screen.columns = 10
+    wrapper.write("\rx")
+    wrapper.write("y")
+    assert screen.get_lines() == ["xy"]
+
+
+def test_replaced_line_in_terminal_of_unknown_size(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(
+        os, "get_terminal_size", lambda _fd: os.terminal_size((0, 0))
+    )
+    terminal = Terminal()
+    monkeypatch.setattr(terminal, "fileno", lambda: 1)
+    echo.TerminalWrapper(terminal).write("long\rab")
+    assert terminal.getvalue() == "long\rab  \b\b"
+
+
+@given(
+    st.lists(st.text("ab漢\r\n", max_size=12), max_size=6),
+    st.integers(2, 6),
+    st.booleans(),
+)
+@example(["aa\ra漢"], 2, False)  # the wide character doesn't fit in the row
+def test_replaced_lines_of_any_width(
+    strings: list[str], columns: int, wraps_at_once: bool
+) -> None:
+    screen = Screen(columns, wraps_at_once)
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(
+            os, "get_terminal_size", lambda _fd: os.terminal_size((columns, 24))
+        )
+        patch.setattr(echo, "_WRAPS_AT_ONCE", wraps_at_once)
+        wrapper = echo.TerminalWrapper(screen)
+        for s in strings:
+            wrapper.write(s)
+    # A terminal that clears its row itself
+    expected = Screen(columns, wraps_at_once)
+    returned = False
+    for char in "".join(strings):
+        if returned and char not in "\r\n":
+            expected.rows[-1].clear()
+        returned = char == "\r"
+        expected.write(char)
+    assert screen.get_lines() == expected.get_lines()
+    assert screen.col == expected.col
+
+
+def test_writelines_replaces_the_line() -> None:
+    terminal = Terminal()
+    wrapper = echo.TerminalWrapper(terminal)
+    wrapper.writelines(["long", "\rx"])
+    wrapper.writelines(iter(["y", "\ra"]))
+    assert terminal.get_lines() == ["a"]
 
 
 def test_wrap_stdout(monkeypatch: pytest.MonkeyPatch) -> None:
