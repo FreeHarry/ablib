@@ -9,6 +9,7 @@ import wx
 from wx import html2 as webview
 
 from ablib.ui import scaling, scrollmsgdialog, theme
+from ablib.ui.imglib import _self as imglib
 
 # ============================================================================ #
 # Html pages
@@ -132,10 +133,7 @@ class HtmlInfoButton(wx.StaticBitmap):
         size: scaling.SizeSpec = (-1, -1),
     ) -> None:
         """Create the button; ``make_dialog`` gets it as parent."""
-        bmp = wx.ArtProvider.GetBitmap(
-            wx.ART_TIP, size=wx.Window.FromDIP(scaling.icon_size(), parent)
-        )
-        super().__init__(parent, -1, bmp, size=size)
+        super().__init__(parent, -1, imglib.bundle("info"), size=size)
 
         self.parent = parent
         self.make_dialog = make_dialog

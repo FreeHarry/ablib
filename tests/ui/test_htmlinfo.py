@@ -4,7 +4,8 @@ import pytest
 import wx
 from wx import html2 as webview
 
-from ablib.ui import htmlinfo
+from ablib.ui import htmlinfo, scaling
+from ablib.ui.imglib import _self as imglib
 from tests.ui.conftest import FakeEvent, as_event, fake_event, gone, modal, pump
 
 
@@ -68,6 +69,15 @@ def test_only_web_links_open_in_the_browser(
     assert urls == ([url] if opened else [])
     assert evt.IsAllowed() != opened
     dlg.Destroy()
+
+
+def test_button_shows_the_package_icon(frame: wx.Frame) -> None:
+    button = htmlinfo.HtmlInfoButton(frame, make_dialog)
+    size = frame.FromDIP(scaling.icon_size())
+    assert button.GetBitmap().GetSize() == size
+    shown = button.GetBitmap().ConvertToImage().GetData()
+    icon = imglib.bundle("info").GetBitmap(size)
+    assert shown == icon.ConvertToImage().GetData()
 
 
 def test_button_creates_the_dialog_once(frame: wx.Frame) -> None:

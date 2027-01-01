@@ -18,7 +18,7 @@ this file.
 - `builddist`: `docs-scripts`, a list of commands, replaces `docs-script`.
 - `cfgfile`: option files have the same header lines as those of `cfgtoml`.
 - Frozen apps: pack `resources/**` of `ablib`, which now has html files, too.
-- Regex info: compact table; its link opens in the default browser.
+- Regex info: sharp icon, compact table; link opens in the default browser.
 - `CalcDlg`: a help window shows the operators as a table with examples.
 - `Stc.modify_digits`: the dialog isn't modal.
 - `echo.iecho`: writes text and end at once, so consoles are faster.
