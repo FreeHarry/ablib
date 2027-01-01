@@ -5,6 +5,17 @@ import sys
 from pathlib import Path
 
 from docutils import nodes
+from pygments.lexer import RegexLexer, bygroups, include
+from pygments.token import (
+    Comment,
+    Keyword,
+    Name,
+    Operator,
+    Punctuation,
+    String,
+    Text,
+    Whitespace,
+)
 from sphinx.application import Sphinx
 from sphinx.environment import BuildEnvironment
 from sphinx.util import logging
@@ -131,8 +142,56 @@ class Screenshots(SphinxDirective):
         return self.parse_text_to_nodes(text, allow_section_headings=True)
 
 
+# Rules of Inno Setup scripts without Pascal code
+INNO_SETUP_TOKENS = {
+    "root": [
+        (r"\s+", Whitespace),
+        (r";.*", Comment.Single),
+        (r"\[\w+\]", Keyword),
+        (r"(#error)(.*)", bygroups(Keyword.Namespace, String)),
+        (
+            r"(#define)(\s+)(\w+)",
+            bygroups(Keyword.Namespace, Whitespace, Name.Constant),
+            "expression",
+        ),
+        (r"#\w+", Keyword.Namespace, "expression"),
+        (r"(\w+)(=)", bygroups(Name.Attribute, Operator), "value"),
+    ],
+    "value": [
+        (r"\n", Whitespace, "#pop"),
+        (r"\{#", String.Interpol, "inline"),
+        (r"\{\w+\}", Name.Builtin),
+        (r"[^{\n]+|\{", Text),
+    ],
+    "inline": [
+        (r"\}", String.Interpol, "#pop"),
+        include("operands"),
+    ],
+    "expression": [
+        (r"\n", Whitespace, "#pop"),
+        include("operands"),
+    ],
+    "operands": [
+        (r"[^\S\n]+", Whitespace),
+        (r"\"[^\"\n]*\"|'[^'\n]*'", String),
+        (r"\w+(?=\()", Name.Function),
+        (r"\w+", Name.Constant),
+        (r"[(),]", Punctuation),
+        (r"[-+*/!=<>&|?:]+", Operator),
+    ],
+}
+
+
+class InnoSetupLexer(RegexLexer):
+    """Highlight Inno Setup scripts, which Pygments doesn't support."""
+
+    name = "Inno Setup"
+    tokens = INNO_SETUP_TOKENS
+
+
 def setup(app: Sphinx) -> None:
     """Register the extensions of this file."""
+    app.add_lexer("iss", InnoSetupLexer)
     app.add_directive("screenshots", Screenshots)
     app.connect("autodoc-process-docstring", link_screenshot)
     app.connect("env-updated", report_unused)

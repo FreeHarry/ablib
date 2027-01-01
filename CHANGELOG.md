@@ -8,7 +8,7 @@ this file.
 ### Added
 - `ImageLibrary.bundle`, `icon_size`: `base` size, e.g. for toolbars.
 - `ScrolledMessageDialog`: button to wrap long lines of texts.
-- Docs: screenshots of the windows, dialogs and controls; flags explained.
+- Docs: UI screenshots, explained flags, more detailed guides for apps.
 
 ### Changed
 - `builddist`: `docs-scripts`, a list of commands, replaces `docs-script`.
