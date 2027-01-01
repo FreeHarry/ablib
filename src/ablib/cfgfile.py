@@ -15,9 +15,9 @@ import sys
 import tempfile
 import time
 from collections import OrderedDict, UserDict, namedtuple
-from collections.abc import Callable, Collection, Iterable, Mapping
+from collections.abc import Callable, Collection, Iterable, Iterator, Mapping
 from pathlib import Path
-from typing import Any, cast
+from typing import IO, Any, cast
 
 from ablib.etc import CFGFILE_ENCODING, StrPath
 
@@ -434,6 +434,86 @@ class CfgFile(dict[str, Any]):
         ]
         return "\n".join(header) + "\n\n"
 
+    def __read_options(self) -> Iterator[tuple[int, str, str]]:
+        """Yield line number, name and JSON value of each option in the file.
+
+        Invalid lines are ignored; a missing file has no options.
+        """
+        if not self.fname.exists():
+            return
+        active_group = None
+        gm1, gm2 = self.groupmarker[0], self.groupmarker[-1]
+        with self.fname.open(encoding=CFGFILE_ENCODING) as fobj:
+            if fobj.read(1) != "\ufeff":  # skip a BOM
+                fobj.seek(0)
+            for lineno, line in enumerate(fobj, 1):
+                line = line.strip()
+                if not line or line.startswith(self.annotator):
+                    continue
+                opt, sep, value = line.partition(self.separator)
+                if line.startswith(gm1):
+                    if line.endswith(gm2) and not sep:
+                        active_group = line[1:-1].strip()
+                    continue
+                if not sep or not opt:
+                    continue
+                if active_group:
+                    opt = f"{active_group}{self.categorator}{opt}"
+                elif opt.startswith(self.categorator):
+                    continue
+                yield lineno, opt.strip(), value.strip()
+
+    def __write_options(self, fobj: IO[str]) -> None:
+        """Write the header and all options.
+
+        Raise :exc:`OptionError` if an option name can't be loaded again.
+        """
+        active_group = None
+        gm1, gm2 = self.groupmarker[0], self.groupmarker[-1]
+
+        # This sorter is very important for a correct
+        # saving/loading process!
+        def opt_sorter(key: str) -> bool:
+            # The names are checked below
+            return self.grouping and self.categorator in str(key)
+
+        fobj.write(self.__get_file_header())
+        for opt in sorted(self, key=opt_sorter):
+            if not isinstance(opt, str):
+                raise OptionError("option is not a string")
+            elif opt != opt.strip():
+                raise OptionError("option enclosed in white spaces")
+            elif self.separator in opt:
+                raise OptionError("separator in option")
+            elif "\n" in opt or "\r" in opt:
+                raise OptionError("line break in option")
+            elif opt.startswith(self.annotator):
+                raise OptionError("option starts with annotator")
+            elif opt.startswith(self.categorator):
+                raise OptionError("option starts with categorator")
+
+            value = self[opt]
+            if self.grouping and self.categorator in opt:
+                # Option grouping ...
+                group, opt = opt.split(self.categorator, 1)
+                if group != group.strip() or opt != opt.strip():
+                    raise OptionError("white spaces around categorator")
+                if group != active_group:
+                    fobj.write("\n")
+                    fobj.write(f"{gm1}{group}{gm2}\n")
+                    active_group = group
+
+            # Otherwise the line is ignored when loading
+            if not opt:
+                raise OptionError("option without a name")
+            elif opt.startswith((gm1, self.annotator)):
+                raise OptionError(
+                    "option starts with group marker or annotator"
+                )
+
+            json_value = self.transformer.to_json(value)
+            fobj.write(f"{opt}{self.separator}{json_value}\n")
+
     # ========== #
 
     def rename(self, old2new: Mapping[str, str]) -> None:
@@ -488,45 +568,20 @@ class CfgFile(dict[str, Any]):
         error: Exception | None = None
         try:
             self.clear()
-            if self.fname.exists():
-                with self.fname.open(encoding=CFGFILE_ENCODING) as fobj:
-                    active_group = None
-                    gm1, gm2 = self.groupmarker[0], self.groupmarker[-1]
-                    for lineno, line in enumerate(fobj, 1):
-                        if lineno == 1:
-                            line = line.removeprefix("\ufeff")  # BOM
-                        line = line.strip()
-                        if not line or line.startswith(self.annotator):
-                            continue
-                        elif line.startswith(gm1) and line.endswith(gm2):
-                            if self.separator not in line:
-                                active_group = line[1:-1].strip()
-                        else:
-                            try:
-                                opt, value = line.split(self.separator, 1)
-                            except ValueError:  # invalid line
-                                continue
-                            if not opt or opt.startswith(gm1):
-                                continue  # invalid lines are ignored
-                            if active_group:
-                                opt = f"{active_group}{self.categorator}{opt}"
-                            elif opt.startswith(self.categorator):
-                                continue
-                            opt = opt.strip()
-                            try:
-                                py_value = self.transformer.to_py(value.strip())
-                                self[opt] = py_value
-                            except Exception as err:  # of any converter
-                                logger.debug(err, exc_info=True)
-                                error = err
-                                self.__warning(
-                                    err,
-                                    category="loading",
-                                    details=(
-                                        f"Problem in line {lineno!r} at "
-                                        f"option {opt!r}. Set to default."
-                                    ),
-                                )
+            for lineno, opt, value in self.__read_options():
+                try:
+                    self[opt] = self.transformer.to_py(value)
+                except Exception as err:  # of any converter
+                    logger.debug(err, exc_info=True)
+                    error = err
+                    self.__warning(
+                        err,
+                        category="loading",
+                        details=(
+                            f"Problem in line {lineno!r} at option {opt!r}. "
+                            "Set to default."
+                        ),
+                    )
 
         except Exception as err:
             logger.debug(err, exc_info=True)
@@ -563,51 +618,7 @@ class CfgFile(dict[str, Any]):
                 "w", dir=fdir, encoding=CFGFILE_ENCODING, delete=False
             ) as fobj:
                 temp_fname = fobj.name
-                active_group = None
-                gm1, gm2 = self.groupmarker[0], self.groupmarker[-1]
-
-                # This sorter is very important for a correct
-                # saving/loading process!
-                def opt_sorter(key: str) -> bool:
-                    # The names are checked below
-                    return self.grouping and self.categorator in str(key)
-
-                fobj.write(self.__get_file_header())
-                for opt in sorted(self, key=opt_sorter):
-                    if not isinstance(opt, str):
-                        raise OptionError("option is not a string")
-                    elif opt != opt.strip():
-                        raise OptionError("option enclosed in white spaces")
-                    elif self.separator in opt:
-                        raise OptionError("separator in option")
-                    elif "\n" in opt or "\r" in opt:
-                        raise OptionError("line break in option")
-                    elif opt.startswith(self.annotator):
-                        raise OptionError("option starts with annotator")
-                    elif opt.startswith(self.categorator):
-                        raise OptionError("option starts with categorator")
-
-                    value = self[opt]
-                    if self.grouping and self.categorator in opt:
-                        # Option grouping ...
-                        group, opt = opt.split(self.categorator, 1)
-                        if group != group.strip() or opt != opt.strip():
-                            raise OptionError("white spaces around categorator")
-                        if group != active_group:
-                            fobj.write("\n")
-                            fobj.write(f"{gm1}{group}{gm2}\n")
-                            active_group = group
-
-                    # Otherwise the line is ignored when loading
-                    if not opt:
-                        raise OptionError("option without a name")
-                    elif opt.startswith((gm1, self.annotator)):
-                        raise OptionError(
-                            "option starts with group marker or annotator"
-                        )
-
-                    json_value = self.transformer.to_json(value)
-                    fobj.write(f"{opt}{self.separator}{json_value}\n")
+                self.__write_options(fobj)
 
             # Make tempfile a real file
             Path(temp_fname).replace(self.fname)
