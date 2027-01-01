@@ -82,7 +82,7 @@ TOOL_DB_SEARCH = "Tebis_AG/Tebis V*/templates/database.cnf"
 # Available close part types
 # Info: That can't handle via version string, because version is not a valid
 # info to determine part endings. Therefore we must handle that via this id.
-#: A part ends with a line ``End '``.
+#: A part ends with a line ``End 'VALUE'``.
 CLOSE_PART_TYP_T3_4 = 1
 #: A part ends with a line ``End : 'VALUE'``.
 CLOSE_PART_TYP_T3_5 = 2
