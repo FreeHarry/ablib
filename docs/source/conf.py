@@ -1,6 +1,7 @@
 """Configuration of Sphinx."""
 
 import importlib.metadata
+import re
 import sys
 from pathlib import Path
 
@@ -18,6 +19,7 @@ from pygments.token import (
 )
 from sphinx.application import Sphinx
 from sphinx.environment import BuildEnvironment
+from sphinx.errors import ConfigError
 from sphinx.util import logging
 from sphinx.util.docutils import SphinxDirective
 
@@ -26,9 +28,30 @@ from ablib import PKGNAME, VERSION
 # ============================================================================ #
 # Project
 
+LICENSE = Path(__file__).resolve().parents[2] / "LICENSE.txt"
+
+
+def read_copyright_years(path: Path) -> str:
+    """Return the years of the copyright line, e.g. "2004-2027".
+
+    Raise :exc:`~sphinx.errors.ConfigError` if they can't be read.
+    """
+    try:
+        text = path.read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError) as err:
+        raise ConfigError(f"Can't read the licence: {err}") from err
+    years = re.findall(r"^Copyright © (\d{4}(?:-\d{4})?) ", text, re.M)
+    if len(years) != 1:
+        raise ConfigError(
+            f"{path} must have exactly one line like 'Copyright © 2004-2027 "
+            f"Name', found {len(years)}!"
+        )
+    return years[0]
+
+
 project = PKGNAME
 author = importlib.metadata.metadata(PKGNAME)["Author"]
-copyright = f"2004-2026 {author}"
+copyright = f"{read_copyright_years(LICENSE)} {author}"
 version = release = VERSION
 
 # ============================================================================ #
