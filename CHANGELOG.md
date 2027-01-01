@@ -19,6 +19,7 @@ this file.
 - Regex info: compact table; its link opens in the default browser.
 - `CalcDlg`: a help window shows the operators as a table with examples.
 - `Stc.modify_digits`: the dialog isn't modal.
+- `echo.iecho`: writes text and end at once, so consoles are faster.
 
 ### Removed
 - `ui.regexinfo`: use `HtmlInfoButton` with `finddialog.RegexInfoDialog`.
@@ -33,6 +34,9 @@ this file.
 - `Stc`, path dialog: bookmark margin and icons follow display scale and font.
 - Find dialog and `CalcDlg`: reopen with a reachable title bar.
 - `Stc.modify_digits`: calculates "01" to "02"; no sign in "12-3".
+- `RedirectTextOut`: handles `\r` and `flush` like a terminal.
+- `RedirectTextOut`: threads and the exit don't hang after the main loop.
+- `RedirectTextOut`: `thread_save` also allows writing in the GUI thread.
 - Find dialog: its width doesn't grow with long search texts any more.
 - `PathDialog`: keeps its position and size if it is slightly off-screen.
 - `VListCtrl.get_item_attr`: never returns the attribute of another font.

@@ -175,6 +175,36 @@ def test_iecho(capsys: pytest.CaptureFixture[str]) -> None:
     assert capsys.readouterr().out == "b\n"
 
 
+@pytest.mark.parametrize(
+    ("objects", "sep", "end"),
+    [
+        ((), None, None),
+        (("a", None, 1.5), None, None),
+        (("a", "b"), "", ""),
+        (("a", "b"), "\n", "\r"),
+    ],
+)
+def test_iecho_writes_like_print_but_at_once(
+    monkeypatch: pytest.MonkeyPatch,
+    objects: tuple[object, ...],
+    sep: str | None,
+    end: str | None,
+) -> None:
+    out, expected = io.StringIO(), io.StringIO()
+    print(*objects, sep=sep, end=end, file=expected)
+    written = []
+    monkeypatch.setattr(out, "write", written.append)
+    echo.iecho(*objects, sep=sep, end=end, file=out)
+    assert written == [expected.getvalue()]
+
+
+def test_iecho_escapes_only_missing_characters() -> None:
+    raw = io.BytesIO()
+    stream = io.TextIOWrapper(raw, encoding="cp1252", newline="")
+    echo.iecho("Größe", "→", end="\r", file=stream, flush=True)
+    assert raw.getvalue() == "Größe \\u2192\r".encode("cp1252")
+
+
 def test_iecho_without_stdout(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(sys, "stdout", None)
     echo.iecho("a")

@@ -22,7 +22,7 @@ class PrintKwargs(TypedDict, total=False):
     """Keyword arguments of :func:`print`."""
 
     sep: str | None
-    end: str
+    end: str | None
     file: TextIO
     flush: bool
 
@@ -127,14 +127,13 @@ def iecho(*objects: object, **kwargs: Unpack[PrintKwargs]) -> None:
         file = sys.stdout
         if file is None:
             return  # like print, e.g. a windowed application
+    sep, end = kwargs.get("sep"), kwargs.get("end")
+    text = (" " if sep is None else sep).join(map(str, objects))
     wrapper = FileWrapper(file)
-    print(
-        *objects,
-        sep=kwargs.get("sep"),
-        end=kwargs.get("end"),
-        file=wrapper,
-        flush=kwargs.get("flush", False),
-    )
+    # At once, unlike print: each write to a console may wait for the GUI
+    wrapper.write(text + ("\n" if end is None else end))
+    if kwargs.get("flush"):
+        wrapper.flush()
 
 
 def qecho(*objects: object, **kwargs: Unpack[PrintKwargs]) -> None:
