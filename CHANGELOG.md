@@ -7,6 +7,7 @@ this file.
 
 ### Added
 - `ImageLibrary.bundle`, `icon_size`: `base` size, e.g. for toolbars.
+- `ScrolledMessageDialog`: button to wrap long lines of texts.
 
 ### Fixed
 - `CopyDialog`: a failed or stopped copy keeps the old file.

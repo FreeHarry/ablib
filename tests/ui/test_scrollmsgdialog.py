@@ -73,6 +73,45 @@ def test_stc_font_reaches_all_styles(frame: wx.Frame) -> None:
         assert dlg.textview.StyleGetSize(style) == 17
 
 
+@pytest.mark.parametrize("readonly", [True, False])
+def test_wrap_button_in_text_view(frame: wx.Frame, readonly: bool) -> None:
+    dlg = make(frame, "TEXT", readonly=readonly)
+    text = "word " * 300
+    dlg.set_message(text)
+    dlg.Show()
+
+    def last_row_is_below() -> bool:
+        return dlg.textview.PositionToCoords(len(text) - 1).y > 50
+
+    assert dlg.wrap_btn.IsShown()
+    assert not dlg.wrap_btn.GetValue()
+    assert not pump(last_row_is_below, 0.3)
+    click(dlg.wrap_btn, wx.wxEVT_TOGGLEBUTTON, 1)
+    assert pump(last_row_is_below)
+    assert dlg.get_modified_message() == text
+    click(dlg.wrap_btn, wx.wxEVT_TOGGLEBUTTON, 0)
+    assert pump(lambda: not last_row_is_below())
+
+
+def test_wrap_button_in_stc_view(frame: wx.Frame) -> None:
+    dlg = make(frame, "STC")
+    assert dlg.textview.GetWrapMode() == stc.STC_WRAP_NONE
+    click(dlg.wrap_btn, wx.wxEVT_TOGGLEBUTTON, 1)
+    assert dlg.textview.GetWrapMode() == stc.STC_WRAP_WORD
+    dlg.set_line_wrapping(False)
+    assert dlg.textview.GetWrapMode() == stc.STC_WRAP_NONE
+    assert not dlg.wrap_btn.GetValue()
+
+
+@pytest.mark.parametrize("mode", ["HTML", "WEBVIEW"])
+def test_no_wrap_button_for_pages(frame: wx.Frame, mode: str) -> None:
+    dlg = make(frame, mode)
+    dlg.show_all_buttons()
+    dlg.set_line_wrapping()
+    assert not dlg.wrap_btn.IsShown()
+    assert not dlg.wrap_btn.GetValue()
+
+
 def test_empty_text_width(frame: wx.Frame) -> None:
     dlg = scrollmsgdialog.ScrolledMessageDialog(frame, "Title")
     assert dlg.get_best_width_to_text(minwidth=120) >= 120

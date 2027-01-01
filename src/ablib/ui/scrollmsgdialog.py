@@ -15,6 +15,14 @@ from ablib.etc import StrPath, _  # init gettext translation
 from ablib.ui import clipboard, return_code, scaling, theme, top_window
 from ablib.ui.imglib import _self as imglib
 
+if sys.platform == "win32":
+    import win32gui
+
+# Message of the Windows rich edit control; wx has no name for it
+EM_SETTARGETDEVICE = 0x0448
+
+# ============================================================================ #
+
 
 def set_clipbrd_text(text: str) -> None:
     """Set the text to the clipboard."""
@@ -153,6 +161,11 @@ class ScrolledMessageDialog(wx.Dialog):
         self.toggle_view_pos_btn.SetBitmap(imglib.bundle("goto-top-bottom"))
         self.toggle_view_pos_btn.SetToolTip(_("Go to page top/bottom"))
 
+        self.wrap_btn = wx.ToggleButton(self, -1, style=wx.BU_EXACTFIT)
+        self.wrap_btn.SetBitmap(imglib.bundle("word-wrap"))
+        self.wrap_btn.SetToolTip(_("Word wrap lines"))
+        self.show_wrap_button()
+
         self.extrabut = wx.Button(self, wx.ID_MORE, _("Extra"))
         self.savebut = wx.Button(self, wx.ID_SAVE, _("Save"))
         self.okbut = wx.Button(self, wx.ID_OK, _("Ok"))
@@ -160,6 +173,7 @@ class ScrolledMessageDialog(wx.Dialog):
         # As high as the text buttons and square
         height = self.okbut.GetBestSize().height
         self.toggle_view_pos_btn.SetMinSize(wx.Size(height, height))
+        self.wrap_btn.SetMinSize(wx.Size(height, height))
         self.cancelbut = wx.Button(self, wx.ID_CANCEL, _("Cancel"))
         self.extrabut.Show(False)
         self.savebut.Show(False)
@@ -169,6 +183,7 @@ class ScrolledMessageDialog(wx.Dialog):
         self.Bind(wx.EVT_CLOSE, self.close_window)
         self.Bind(wx.EVT_INIT_DIALOG, self.init_dialog)
         self.Bind(wx.EVT_BUTTON, self.toggle_view_pos, self.toggle_view_pos_btn)
+        self.Bind(wx.EVT_TOGGLEBUTTON, self.toggle_line_wrapping, self.wrap_btn)
         self.Bind(wx.EVT_BUTTON, self.extra, self.extrabut)
         self.Bind(wx.EVT_BUTTON, self.save, self.savebut)
         self.Bind(wx.EVT_BUTTON, self.commit, self.okbut)
@@ -177,6 +192,7 @@ class ScrolledMessageDialog(wx.Dialog):
         # Sizing
         sizer = wx.BoxSizer(wx.HORIZONTAL)
         sizer.Add(self.toggle_view_pos_btn, 0, wx.EXPAND)
+        sizer.Add(self.wrap_btn, 0, wx.EXPAND | wx.LEFT, 5)
         sizer.Add(wx.Size(), 1, wx.EXPAND | wx.ALL, 0)
         sizer.Add(self.extrabut, 0, wx.EXPAND | wx.LEFT, 5)
         sizer.Add(self.savebut, 0, wx.EXPAND | wx.LEFT, 5)
@@ -193,6 +209,10 @@ class ScrolledMessageDialog(wx.Dialog):
 
         # The html view draws a focus frame, so the focus starts at the button
         self.okbut.SetFocus()
+
+    def __can_wrap(self) -> bool:
+        """Return `True` if the line wrapping of the view can be changed."""
+        return self.msgmode in ("TEXT", "STC")
 
     def __run_script(self, script: str) -> None:
         """Run the JavaScript in the web view."""
@@ -333,6 +353,35 @@ class ScrolledMessageDialog(wx.Dialog):
         if self.msgmode != "HTML":
             self.textview.SetFocus()
 
+    def toggle_line_wrapping(self, evt: wx.CommandEvent) -> None:
+        """Wrap long lines or not, as the button is pressed."""
+        self.set_line_wrapping(evt.IsChecked())
+
+    def set_line_wrapping(self, state: bool = True) -> None:
+        """Wrap long lines or not; HTML pages always wrap."""
+        if not self.__can_wrap():
+            return
+        self.wrap_btn.SetValue(state)
+        if self.msgmode == "STC":
+            self.textview.SetWrapMode(
+                stc.STC_WRAP_WORD if state else stc.STC_WRAP_NONE
+            )
+        elif sys.platform == "win32":
+            # wx can't change the style of an existing control here
+            win32gui.SendMessage(
+                self.textview.GetHandle(), EM_SETTARGETDEVICE, 0, int(not state)
+            )
+        else:
+            style = self.textview.GetWindowStyleFlag() & ~wx.HSCROLL
+            self.textview.SetWindowStyleFlag(
+                style if state else style | wx.HSCROLL
+            )
+
+    def show_wrap_button(self, state: bool = True) -> None:
+        """Show or hide the button to wrap lines; HTML pages never show it."""
+        self.wrap_btn.Show(state and self.__can_wrap())
+        self.Update()
+
     def show_view_pos_button(self, state: bool = True) -> None:
         """Show or hide the button to go to the top or bottom."""
         self.toggle_view_pos_btn.Show(state)
@@ -362,6 +411,7 @@ class ScrolledMessageDialog(wx.Dialog):
         """Show or hide all buttons."""
         for btn in (
             self.show_view_pos_button,
+            self.show_wrap_button,
             self.show_extra_button,
             self.show_save_button,
             self.show_cancel_button,
