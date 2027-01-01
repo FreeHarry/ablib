@@ -390,6 +390,21 @@ def test_text_edit_dialog(frame: wx.Frame, options: dict[str, object]) -> None:
     assert pump(lambda: gone(dlg))
 
 
+@pytest.mark.parametrize("replace", [True, False])
+def test_width_is_independent_of_the_texts(
+    frame: wx.Frame, options: dict[str, object], replace: bool
+) -> None:
+    widths = []
+    for text in ("a", "long text " * 50):
+        data = finddialog.FindData(find_strings=[text], repl_strings=[text])
+        dlg = finddialog.FindReplaceDialog(frame, data, replace=replace)
+        dlg.Show()
+        pump(timeout=0.2)
+        widths.append(dlg.GetSize().width)
+        dlg.Destroy()
+    assert widths[0] == widths[1]
+
+
 @pytest.mark.parametrize("position", [wx.Point(90000, 0), wx.Point(40, -100)])
 def test_lost_position_is_not_restored(
     frame: wx.Frame, options: dict[str, object], position: wx.Point

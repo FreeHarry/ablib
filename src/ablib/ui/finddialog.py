@@ -585,6 +585,11 @@ class FindReplacePanel(wx.Panel):
             self.Bind(wx.EVT_BUTTON, self.execute_event, self.repl_btn_prev)
             self.Bind(wx.EVT_BUTTON, self.execute_event, self.repl_btn_next)
 
+        # Otherwise the longest text sets the minimum width of the dialog
+        for ctrl in (self.find_ctrl, getattr(self, "repl_ctrl", None)):
+            if ctrl:
+                ctrl.SetMinSize(wx.Size(ctrl.GetBestSize().width, -1))
+
         # Exact fit is too narrow for the bitmap buttons on some GTK themes
         for btn in (
             self.find_btn_multiline,
