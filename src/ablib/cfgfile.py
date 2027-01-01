@@ -423,7 +423,7 @@ class CfgFile(dict[str, Any]):
     def __get_file_header(self) -> str:
         """Return the header of the option file."""
         appname = (self.title and f" of {self.title}") or ""
-        border = "{a}{l}{a}".format(a=self.annotator, l="=" * 77)
+        border = f"{self.annotator} {'=' * 78}"
         header = [
             border,
             f"{self.annotator} Configuration file{appname}",

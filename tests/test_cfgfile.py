@@ -200,7 +200,7 @@ def test_save_and_load_options(
     opt1.update(sample_options())
     assert opt1.save() is None
     text = path.read_text(encoding="utf-8")
-    assert text.startswith("#====")
+    assert text.startswith(f"# {'=' * 78}\n")
     assert "# Configuration file of Fictional App" in text
     assert "\n[group_1]\n01=null\n" in text
     opt2 = cfgfile.CfgFile(str(path), save_at_system_exit=False)

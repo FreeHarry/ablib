@@ -131,6 +131,7 @@ def test_template(tmp_path: Path) -> None:
     path = tmp_path / "cfgtoml" / "user.toml"
     cfgtoml.create_user_config_template(path, "Test Configuration")
     text = path.read_text(encoding="utf-8")
+    assert text.startswith(f"# {'=' * 78}\n")
     assert "# Test Configuration" in text
     assert cfgtoml.Config([path]).load() == {}
     path.write_text("a = 1\n", encoding="utf-8")

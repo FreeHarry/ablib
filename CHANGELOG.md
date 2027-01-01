@@ -9,6 +9,9 @@ this file.
 - `ImageLibrary.bundle`, `icon_size`: `base` size, e.g. for toolbars.
 - `ScrolledMessageDialog`: button to wrap long lines of texts.
 
+### Changed
+- `cfgfile`: option files have the same header lines as those of `cfgtoml`.
+
 ### Fixed
 - `CopyDialog`: a failed or stopped copy keeps the old file.
 - `get_dock_art`: captions aren't scaled twice on Windows.
