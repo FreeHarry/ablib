@@ -4,7 +4,7 @@ requires = ["uv_build>=0.14.0,<0.15"]
 
 [project]
 name = "ablib"
-version = "2.3.0"
+version = "2.4.0"
 description = "Assorted Base Library (ablib) bundles general modules, mainly for the author's own Python desktop apps and tools."
 authors = [{name = "Harald Hanöfner"}]
 classifiers = [

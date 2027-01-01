@@ -3,7 +3,7 @@
 All notable changes to the Assorted Base Library (ablib) will be documented in
 this file.
 
-## [Unreleased]
+## [2.4.0] - 2027-01-01
 
 ### Added
 - `ImageLibrary.bundle`, `icon_size`: `base` size, e.g. for toolbars.
@@ -20,7 +20,7 @@ this file.
 - Frozen apps: pack `resources/**` of `ablib`, which now has html files, too.
 - Regex info: sharp icon, compact table; link opens in the default browser.
 - `CalcDlg`: a help window shows the operators as a table with examples.
-- `Stc.modify_digits`: the dialog isn't modal.
+- `Stc.modify_digits`: the dialog isn't modal and accepts only arithmetic.
 - `echo.iecho`: writes text and end at once, so consoles are faster.
 
 ### Removed
